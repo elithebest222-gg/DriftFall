@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { tex, geo } from './assets.js';
 import { gearMat } from './animation.js';
 import { clamp, lerp } from './util.js';
+import { snowfall } from './winter.js';
 
 const MAX = 1700, DEC = 150, R = Math.random, rr = (a, b) => a + R() * (b - a);
 export const SPR = { dot: 0, smoke: 1, streak: 4, ring: 5, star: 6, glint: 7, leaf: 8, splinter: 9, chip: 10, drop: 11, hole: 12, sparkle: 13, fire: 14, disc: 15 };
-const COL = { wood: [.78, .52, .28], stone: [.72, .68, .62], metal: [.62, .72, .82], concrete: [.72, .70, .66], grass: [.38, .55, .18], dirt: [.52, .38, .25], sand: [.92, .82, .58], snow: [.95, .97, 1], water: [.75, .92, 1], soft: [.5, .7, .3], glass: [.8, .95, 1] };
+const COL = { wood: [.78, .52, .28], stone: [.72, .68, .62], metal: [.62, .72, .82], concrete: [.72, .70, .66], grass: [.38, .55, .18], dirt: [.52, .38, .25], sand: [.92, .82, .58], snow: [.95, .97, 1], ice: [.75, .92, 1], water: [.75, .92, 1], soft: [.5, .7, .3], glass: [.8, .95, 1] };
 const vs = `attribute vec4 aP,aX,aC;attribute vec2 aM;varying vec2 vU;varying vec4 vC;varying float vA;
 void main(){vec4 mv;vec2 q=position.xy;float tile=aM.x;vA=aM.y;vC=aC;vU=(vec2(mod(tile,4.),floor(tile/4.))+vec2(q.x+.5,.5-q.y))/4.;
  if(aP.w<0.)gl_Position=projectionMatrix*viewMatrix*vec4(aP.xyz-vec3(q.x,0.,-q.y)*aP.w,1.); // lies flat: ripples on water
@@ -61,11 +62,15 @@ export class Effects {
   buildPuff(o, mat) { const c = COL[mat]; for (let i = 0; i < this.n(8); i++) this.add({ x: o.x + rr(-2, 2), y: o.y + rr(0, .4), z: o.z + rr(-2, 2), vx: rr(-1, 1), vy: rr(.2, 1.4), vz: rr(-1, 1), tile: 1 + i % 3, size: .3, grow: 1.5, life: rr(.3, .6), col: c, a: .38, drag: 3 }); for (let i = 0; i < this.n(6); i++) this.add({ x: o.x + rr(-2, 2), y: o.y + rr(0, 3), z: o.z + rr(-2, 2), vy: rr(.5, 2), tile: SPR.sparkle, size: .12, life: .35, col: [.5, 1.3, 2.2], add: 1 }); }
   heal(p, shield) { for (let i = 0; i < this.n(3); i++) { const a = R() * 6.28; this.add({ x: p.x + Math.cos(a) * .4, y: p.y + rr(.1, .8), z: p.z + Math.sin(a) * .4, vy: rr(.8, 2), tile: SPR.sparkle, size: rr(.08, .18), life: rr(.4, .9), col: shield ? [.4, 1.1, 2.4] : [.5, 2, .6], add: 1 }); } }
   sparkle(x, y, z, col, n = 10) { for (let i = 0; i < this.n(n); i++) { const a = R() * 6.28; this.add({ x, y, z, vx: Math.cos(a) * rr(.4, 2), vy: rr(1, 4), vz: Math.sin(a) * rr(.4, 2), tile: SPR.sparkle, size: rr(.1, .24), life: rr(.4, 1), col, g: 4, add: 1 }); } }
+  /** a tall column of light: reboots, great moments */
+  beam(x, y, z) { for (let k = 0; k < 26; k++) this.add({ x: x + rr(-.5, .5), y: y + k * 1.5, z: z + rr(-.5, .5), vy: rr(8, 16), tile: SPR.dot, size: rr(1.2, 2.4), life: rr(.5, 1.5), col: [.4, 1.4, 2.4], add: 1, a: .8 }); this.add({ x, y: y + .2, z, tile: SPR.ring, flat: 1, size: 1, grow: 12, life: .9, col: [.5, 1.6, 2.6], add: 1, rot: 0 }); this.sparkle(x, y + 1, z, [.5, 1.6, 2.4], 40); this.flash(x, y + 3, z, 3, '#7fe0ff'); }
+  /** cloth and cord when a parachute is cut */
+  shred(x, y, z) { for (let i = 0; i < this.n(14); i++) this.add({ x: x + rr(-1.4, 1.4), y: y + rr(-.3, .3), z: z + rr(-1.4, 1.4), vx: rr(-3, 3), vy: rr(2, 7), vz: rr(-3, 3), tile: SPR.chip, size: rr(.08, .2), life: rr(.5, 1.1), col: [.95, .97, 1], a: 1, spin: rr(-9, 9), drag: 2 }); }
   smokeTrail(x, y, z, k = 1) { this.add({ x, y, z, vx: rr(-.3, .3), vy: rr(0, .5), vz: rr(-.3, .3), tile: 1 + (R() * 3 | 0), size: .3 * k, grow: 1.4 * k, life: rr(.5, 1), col: [.85, .85, .85], a: .45, drag: 1 }); this.add({ x, y, z, tile: SPR.fire, size: .32 * k, life: .1, col: [2.2, 1.2, .4], add: 1 }); }
   /** drifting leaves, snow, spray and dust around the viewer */
   ambient(dt, cam, world) {
-    this.ambT -= dt; if (this.ambT > 0 || !world.field) return; this.ambT = .12 / this.scale; const a = R() * 6.28, r = rr(4, 22), x = cam.x + Math.cos(a) * r, z = cam.z + Math.sin(a) * r, g = world.heightAt(x, z), s = world.surface(x, g, z);
-    if (s === 'snow') for (let i = 0; i < 3; i++) this.add({ x: x + rr(-6, 6), y: g + rr(3, 9), z: z + rr(-6, 6), vx: .8, vy: -1.2, vz: .3, tile: SPR.dot, size: rr(.03, .07), life: 4, col: [1, 1, 1], a: .9 }); else if (s === 'grass') this.add({ x, y: g + rr(2, 6), z, vx: rr(.4, 1.3), vy: rr(-.7, -.2), vz: rr(-.3, .6), tile: R() < .4 ? SPR.leaf : SPR.dot, size: R() < .4 ? .1 : .035, life: 4, col: R() < .5 ? [.55, .75, .2] : [.95, .9, .5], a: .8, spin: rr(-2, 2) }); else if (s === 'water') this.add({ x, y: .15, z, vy: .1, tile: SPR.glint, size: rr(.2, .5), life: .5, col: [1.6, 1.8, 2], add: 1, a: .7, rot: 0 });
+    if (world.winter) snowfall(this, dt, cam, world); this.ambT -= dt; if (this.ambT > 0 || !world.field) return; this.ambT = .12 / this.scale; const a = R() * 6.28, r = rr(4, 22), x = cam.x + Math.cos(a) * r, z = cam.z + Math.sin(a) * r, g = world.heightAt(x, z), s = world.surface(x, g, z);
+    if (world.winter) return; if (s === 'snow') for (let i = 0; i < 3; i++) this.add({ x: x + rr(-6, 6), y: g + rr(3, 9), z: z + rr(-6, 6), vx: .8, vy: -1.2, vz: .3, tile: SPR.dot, size: rr(.03, .07), life: 4, col: [1, 1, 1], a: .9 }); else if (s === 'grass') this.add({ x, y: g + rr(2, 6), z, vx: rr(.4, 1.3), vy: rr(-.7, -.2), vz: rr(-.3, .6), tile: R() < .4 ? SPR.leaf : SPR.dot, size: R() < .4 ? .1 : .035, life: 4, col: R() < .5 ? [.55, .75, .2] : [.95, .9, .5], a: .8, spin: rr(-2, 2) }); else if (s === 'water') this.add({ x, y: .15, z, vy: .1, tile: SPR.glint, size: rr(.2, .5), life: .5, col: [1.6, 1.8, 2], add: 1, a: .7, rot: 0 });
   }
   update(dt) {
     const P = this.p, { aP, aX, aC, aM } = this.buf; let n = 0; for (let i = 0; i < P.length; i++) {

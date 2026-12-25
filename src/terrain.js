@@ -85,7 +85,7 @@ export function terrainMaterial(F) {
         vec4 a=texture2D(uM,mu),b=texture2D(uM2,mu),a2=texture2D(uM,mf),b2=texture2D(uM2,mf);float h=hs(i*2.+up),h2=hs(i+31.7);vec3 wn=normalize(cross(dFdx(vW),dFdy(vW)));
         vec3 gr=grassCol(b.a,h),dirt=mix(vec3(.46,.27,.13),vec3(.55,.34,.17),h),sand=mix(vec3(.87,.71,.40),vec3(.94,.80,.50),h),rock=mix(vec3(.33,.33,.40),vec3(.46,.44,.49),h)*mix(vec3(1.12,1.,.88),vec3(1.),smoothstep(8.,40.,vW.y)),snow=vec3(.86,.92,.99)*(.95+.07*h);
         float ridge=step(.5,fract(vW.x*.42));vec3 field=mix(vec3(.72,.46,.10),vec3(.90,.64,.17),ridge)*(.94+.1*h);
-        gr=mix(gr,snow,uSnow);sand=mix(sand,snow*vec3(.98,.98,.97),uSnow*.8);field=mix(field,snow*mix(.9,1.,ridge),uSnow*.85);dirt=mix(dirt,mix(dirt,snow,.72),uSnow);
+        gr=mix(gr,snow,uSnow);sand=mix(sand,snow*vec3(.98,.98,.97),uSnow*.8);field=mix(field,snow*mix(.9,1.,ridge),uSnow*.85);dirt=mix(dirt,mix(dirt,snow,.86),uSnow);
         vec3 c=mix(gr,field,step(.5,b.g));c=mix(c,dirt,step(.5,a.r+(h2-.5)*.3));c=mix(c,sand,step(.46,a.g));c=mix(c,rock,step(.45,a.b+(h2-.5)*.25));if(uSnow>0.)c=mix(c,snow,step(.62,wn.y)*step(.45,a.b)*.9);c=mix(c,snow,step(.5,b.r-a.b*.35+(h2-.5)*.2));
         vec2 pv=abs(fract(vW.xz*.5)-.5);float joint=smoothstep(.47,.485,max(pv.x,pv.y));vec2 pc=floor(vW.xz*.5);c=mix(c,vec3(.55,.53,.50)*(.93+.12*hs(pc))*(1.-joint*.18),smoothstep(.46,.54,b2.b));c=mix(c,mix(vec3(.115,.125,.15),vec3(.135,.145,.17),h),smoothstep(.46,.54,a2.a));
         if(F_ICE>0.){float ic=b.r;}

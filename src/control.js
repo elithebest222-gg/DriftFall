@@ -1,0 +1,24 @@
+// Keyboard and mouse of the local player turned into the same `ctl` record and actions that bots and remote players use.
+import { audio } from './audio.js';
+import { save } from './save.js';
+
+const KINDS = ['wall', 'floor', 'ramp', 'roof'];
+export class Control {
+  constructor(g) { this.g = g; this.crouch = false; this.held = false; this.at = 0; }
+  update(dt) {
+    const g = this.g, p = g.player, i = g.input, c = p.ctl, r = g.rig, over = g.over || g.phase === 'over'; if (!over && !g.ui.modal) r.look(i.dx, i.dy, p.ads); if (!p.alive || g.ui.modal || over) { c.mx = c.mz = 0; c.fire = c.aim = c.sprint = c.fired = c.jump = c.use = c.used = false; if (!p.alive || over) { c.crouch = this.crouch = false; } return; }
+    const f = (i.down('fwd') ? 1 : 0) - (i.down('back') ? 1 : 0), q = (i.down('right') ? 1 : 0) - (i.down('left') ? 1 : 0), L = Math.hypot(f, q) || 1, s = Math.sin(r.yaw), k = Math.cos(r.yaw), frozen = g.phase === 'ready'; c.mx = frozen ? 0 : (f * s - q * k) / L; c.mz = frozen ? 0 : (f * k + q * s) / L; c.sprint = i.down('sprint'); c.walk = i.down('walk'); c.use = i.down('use') && !frozen; c.used = c.used || (i.hit('use') && !frozen);
+    // crouch: tap to toggle, hold to crouch while held
+    if (i.hit('crouch')) { this.at = g.time; this.crouch = !this.crouch; } if (!i.down('crouch') && this.crouch && (save.settings.holdCrouch || this.held)) this.crouch = false; this.held = i.down('crouch') && g.time - this.at > .28; if (i.hit('jump')) { c.jump = true; this.crouch = false; } if (c.sprint && f > 0 && !p.sliding && p.crouched && i.hit('sprint')) this.crouch = false; c.crouch = this.crouch;
+    const b = g.builder, free = !p.building && !b.ed && !frozen; c.fire = free && i.mouse[0]; c.fired = c.fired || (free && i.medge[0]); c.aim = free && i.mouse[2]; if (!p.building && i.hit('reload')) c.reload = true;
+    if ((p.mode === 'ground' || p.mode === 'swim') && !p.downed) {
+      for (let n = 0; n < 5; n++) if (i.hit('slot' + (n + 1))) { b.stop(); g.act(p, 'select', n); } if (i.hit('pickaxe')) { b.stop(); g.act(p, 'select', -1); }
+      if (i.wheel && !p.building) this.cycle(p, i.wheel > 0 ? 1 : -1); else if (i.wheel && !b.ed) b.start(KINDS[(KINDS.indexOf(b.kind) + (i.wheel > 0 ? 1 : 3)) % 4]); if (i.hit('drop') && p.inv.sel >= 0) g.act(p, 'drop', p.inv.sel); if (p.use && ((c.fired && p.use.t > .3) || (p.sprinting && c.jump))) g.act(p, 'stopuse');
+    }
+    if (!frozen) b.update(dt, i); p.yaw = r.yaw; p.pitch = r.pitch;
+  }
+  cycle(p, d) { const v = p.inv; for (let k = 1; k <= 6; k++) { const n = ((v.sel + 1 + d * k) % 6 + 6) % 6 - 1; if (n < 0 || v.slots[n]) { this.g.act(p, 'select', n); return; } } }
+  /** the glowing spot on whatever is being harvested */
+  weak(dt) { const g = this.g, w = g.player.weak; if (!w) return; w.t -= dt; if (w.t <= 0 || w.ref?.dead || g.player.inv.sel !== -1) { g.player.weak = null; return; } w.fx -= dt; if (w.fx < 0) { w.fx = .05; g.fx.add({ x: w.x, y: w.y, z: w.z, tile: 5, size: .34 + Math.sin(g.time * 14) * .05, life: .09, col: [.6, 1.7, 2.4], add: 1, rot: 0 }); g.fx.add({ x: w.x, y: w.y, z: w.z, tile: 13, size: .2, life: .09, col: [2, 2, 2], add: 1, rot: g.time * 4 }); } }
+}
+void audio;

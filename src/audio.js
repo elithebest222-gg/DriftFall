@@ -3,12 +3,14 @@ import { assetURL } from './assets.js';
 import { save } from './save.js';
 import { clamp } from './util.js';
 
-const FILES = 'step_grass0 step_grass1 step_grass2 step_grass3 step_concrete0 step_concrete1 step_concrete2 step_concrete3 step_wood0 step_wood1 step_wood2 step_wood3 step_snow0 step_snow1 step_snow2 step_snow3 casing1 casing2 casing3 reload_out reload_in reload_rack reload_shell hit_wood1 hit_wood2 hit_stone1 hit_stone2 hit_metal1 hit_metal2 hit_glass hit_soft hit_flesh1 hit_flesh2 land plank plank2 break_wood break_wood2 swing1 swing2 swing3 explode1 explode2 chest_open chest_hum pickup ammo equip cloth drink bandage heal ui_hover ui_click ui_back ui_open ui_error ui_buy edit_tick edit_done coins hitmark headshot elim shieldbreak shieldhit bus_horn glider splash swim dryfire bird1 bird2 gull shot_ar shot_burst shot_smg shot_pump shot_auto shot_sniper shot_pistol shot_launcher whiz sting_chest sting_level count storm_alert'.split(' ');
-const LOOPS = ['l_wind', 'l_ocean', 'l_forest', 'l_engine', 'l_storm', 'l_fire'], MUSIC = ['music_lobby', 'music_battle', 'music_victory', 'music_defeat'];
-const VOL = { ui_hover: .25, ui_click: .5, ui_back: .45, ui_open: .5, step_grass: .5, casing: .35, l_wind: .35, l_ocean: .5, l_forest: .4, hitmark: .55, whiz: .6, bird1: .35, bird2: .35, gull: .35, chest_hum: .5, swim: .6 };
+const FILES = 'step_grass0 step_grass1 step_grass2 step_grass3 step_concrete0 step_concrete1 step_concrete2 step_concrete3 step_wood0 step_wood1 step_wood2 step_wood3 step_snow0 step_snow1 step_snow2 step_snow3 casing1 casing2 casing3 reload_out reload_in reload_rack reload_shell hit_wood1 hit_wood2 hit_stone1 hit_stone2 hit_metal1 hit_metal2 hit_glass hit_soft hit_flesh1 hit_flesh2 land plank plank2 break_wood break_wood2 swing1 swing2 swing3 explode1 explode2 chest_open chest_hum pickup ammo equip cloth drink bandage heal ui_hover ui_click ui_back ui_open ui_error ui_buy edit_tick edit_done coins hitmark headshot elim shieldbreak shieldhit bus_horn glider splash swim dryfire bird1 bird2 gull shot_ar shot_burst shot_smg shot_pump shot_auto shot_sniper shot_pistol shot_launcher whiz step_dirt0 step_dirt1 step_dirt2 step_dirt3 step_sand0 step_sand1 step_sand2 step_sand3 step_metal0 step_metal1 step_metal2 step_metal3 place_stone place_metal break_stone break_metal knock card revive_done reboot_done chute_cut land_hard mate_down xp ui_play sting_chest sting_level count storm_alert'.split(' ');
+const LOOPS = ['l_wind', 'l_ocean', 'l_forest', 'l_engine', 'l_storm', 'l_fire'];
+/** looped where they happen: emote music, reviving, rebooting. fetched the first time they are heard */
+export const SOURCES = 'e_hey e_funk e_clap e_huh e_cheer e_snare e_tada e_hold e_disco e_beat e_chicken e_groan e_waltz e_robot e_guitar e_march e_conga e_jingle e_brr revive_loop reboot_loop'.split(' '), MUSIC = ['music_lobby', 'music_winter', 'music_battle', 'music_victory', 'music_defeat'];
+const VOL = { ui_hover: .25, ui_click: .5, ui_back: .45, ui_open: .5, step_grass: .5, step_dirt: .5, step_sand: .5, step_metal: .5, mate_down: .7, casing: .35, l_wind: .35, l_ocean: .5, l_forest: .4, hitmark: .55, whiz: .6, bird1: .35, bird2: .35, gull: .35, chest_hum: .5, swim: .6 };
 
 class AudioSystem {
-  constructor() { this.buf = {}; this.pending = {}; this.loops = {}; this.voices = 0; this.L = { x: 0, y: 0, z: 0, yaw: 0 }; this.music = null; this.want = null; this.last = {}; }
+  constructor() { this.buf = {}; this.pending = {}; this.loops = {}; this.voices = 0; this.L = { x: 0, y: 0, z: 0, yaw: 0 }; this.music = null; this.want = null; this.last = {}; this.src = new Map(); }
   /** must be called from a click/keypress */
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC(); this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.ratio.value = 5; this.master.attack.value = .003; this.out = c.createGain(); this.master.connect(this.out).connect(c.destination); this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(this.master); this.mus.connect(this.master); this.volumes();
@@ -31,10 +33,17 @@ class AudioSystem {
     const c = this.ctx; if (!c) return; let l = this.loops[n]; if (!l) { if (v < .01) return; const b = this.buf[n]; if (!b) { this.load(n); return; } const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.sfx); s.start(); l = this.loops[n] = { s, g }; } l.g.gain.setTargetAtTime(v * this.vol(n), c.currentTime, .25); l.s.playbackRate.setTargetAtTime(rate, c.currentTime, .2);
     if (v < .01) { const x = l; delete this.loops[n]; setTimeout(() => { try { x.s.stop(); x.g.disconnect(); } catch { /* already stopped */ } }, 1200); }
   }
+  /** keeps a small set of positioned loops playing: list = [{key, n, at, vol, once}]. anything not listed fades out */
+  sources(list) {
+    const c = this.ctx; if (!c) return; const now = c.currentTime, seen = new Set(); for (const o of list) {
+      seen.add(o.key); let v = this.src.get(o.key); if (v && v.n !== o.n) { this.fade(v); this.src.delete(o.key); v = null; } if (!v) { const b = this.buf[o.n]; if (!b) { this.load(o.n); continue; } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner?.() || c.createGain(); s.buffer = b; s.loop = !o.once; g.gain.value = 0; s.connect(g).connect(p).connect(this.sfx); s.start(); this.src.set(o.key, v = { n: o.n, s, g, p }); }
+      let k = 1, pan = 0; if (o.at) { const dx = o.at.x - this.L.x, dz = o.at.z - this.L.z, d = Math.hypot(dx, (o.at.y || 0) - this.L.y, dz), q = clamp(1 - d / 45); k = q * q * (4 / (4 + d * .1)); pan = clamp((-dx * Math.cos(this.L.yaw) + dz * Math.sin(this.L.yaw)) / Math.max(3, d), -.8, .8); } v.g.gain.setTargetAtTime((o.vol ?? 1) * k, now, .08); if (v.p.pan) v.p.pan.setTargetAtTime(pan, now, .08);
+    } for (const [k, v] of this.src) if (!seen.has(k)) { this.fade(v); this.src.delete(k); }
+  }
+  fade(v) { const c = this.ctx; v.g.gain.setTargetAtTime(0, c.currentTime, .09); setTimeout(() => { try { v.s.stop(); v.p.disconnect(); } catch { /* already stopped */ } }, 500); }
   silence() { for (const n in this.loops) this.loop(n, 0); }
   async playMusic(n, o = {}) {
     this.want = n; if (!this.ctx) return; const old = this.music; if (old?.n === n) return; this.music = null; if (old) { old.g.gain.setTargetAtTime(0, this.ctx.currentTime, .5); setTimeout(() => { try { old.s.stop(); old.g.disconnect(); } catch { /* already stopped */ } }, 2500); } if (!n) return; const b = await this.load(n); if (!b || this.want !== n || this.music) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = o.loop ?? true; g.gain.value = 0; g.gain.setTargetAtTime(o.vol ?? 1, this.ctx.currentTime, .5); s.connect(g).connect(this.mus); s.start(); this.music = { n, s, g };
   }
 }
 export const audio = new AudioSystem();
-void MUSIC;

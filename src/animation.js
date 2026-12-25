@@ -118,7 +118,7 @@ export class Character {
     this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt);
     // --- locomotion weights
     const v = s.speed, lo = {}; let stride = 1, back = false; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
-    if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
+    if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
     else {
       const c = this.crouchW, mv = clamp(v / .8), rw = smooth(1.6, 4.6, v), sw = smooth(5.9, 7.4, v) * (Math.abs(d) < 1.2 ? 1 : 0); lo.idle = (1 - mv) * (1 - c); lo.crouch = (1 - mv) * c; lo.crouchwalk = mv * c; lo.walk = mv * (1 - rw) * (1 - c); lo.run = mv * rw * (1 - sw) * (1 - c); lo.sprint = mv * sw * (1 - c);
       let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
@@ -143,7 +143,7 @@ export class Character {
     this.mixer.update(0);
     for (const b of this.order) (b.mixQ ??= new Q()).copy(b.quaternion); (this.mixP ??= new V()).copy(B.pelvis.position);
     // --- procedural pass in model space
-    this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead; const full = !emote;
+    this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     this.rec += this.recV * dt; this.recV += (-this.rec * 420 - this.recV * 26) * dt; this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
     const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item') && full && !s.glide && !s.skydive && !s.swim && !this.busy('up') ? 1 : 0), 16, dt);
     if (full && !s.skydive) {

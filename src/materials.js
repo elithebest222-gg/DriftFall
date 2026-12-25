@@ -39,7 +39,7 @@ export function detailMaterial(o = {}) {
         wq=modelMatrix*wq; if(vMat==3.){float ph=dot(wq.xz,vec2(.21,.17)),h=clamp(transformed.y*.18,0.,1.);float sw=h*(sin(uTime*1.3+ph)*.11+sin(uTime*2.9+ph*3.1)*.035);transformed.x+=sw;transformed.z+=sw*.6;wq.x+=sw;} vWp=wq.xyz; }
         #include <project_vertex>`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uFlash,uSnow;uniform vec3 uSunW;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;int lay;vec3 wN;${PATTERN}`)
-      .replace('#include <color_fragment>', `lay=int(vMat+.5);diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv);wN=normalize(cross(dFdx(vWp),dFdy(vWp)));${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.45,wN.y+(hs(floor(vWp.xz*.7))-.5)*.12)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.95,1.),sn*.96);}' : ''}`)
+      .replace('#include <color_fragment>', `lay=int(vMat+.5);diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv);wN=normalize(cross(dFdx(vWp),dFdy(vWp)));${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.34,wN.y+(hs(floor(vWp.xz*.7))-.5)*.16)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.95,1.),sn*.96);}' : ''}`)
       .replace('#include <emissivemap_fragment>', `if(lay==12)totalEmissiveRadiance+=vColor.rgb*1.25;
         if(lay==4||lay==13){vec3 V=normalize(cameraPosition-vWp),R=reflect(-V,wN);float g=lay==13?1.:.55;totalEmissiveRadiance+=g*(vec3(.16,.24,.32)*smoothstep(-.1,.9,R.y)*(.4+.6*vColor.rgb)+vec3(1.,.93,.8)*pow(max(dot(R,uSunW),0.),lay==13?48.:14.)*.55);}
         totalEmissiveRadiance+=uFlash*vec3(1.,.9,.8);`);

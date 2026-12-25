@@ -17,6 +17,8 @@ const ROADS = [
 const RIVERS = [{ w: 7, pts: [[-72, -30], [-60, 14], [-62, 60], [-84, 130], [-98, 226], [-128, 345]] }], LAKES = [{ x: -72, z: -62, r: 40 }];
 const BUNKERS = [{ i: 28, j: 52, L: 2, v: 0 }, { i: -57, j: -9, L: 2, v: 1 }, { i: 57, j: -16, L: 1, v: 2 }];
 
+const VANS = [[50, 62, .4], [118, 20, 1.6], [-150, 70, 1.5], [-196, 10, .2], [222, -62, 1.3], [-6, 212, .5], [-200, -14, 1.2], [160, 128, 2.2], [-30, -128, .9], [-160, 146, .3], [-104, -88, 2], [44, 130, 0], [140, -164, .8], [-64, -6, 1]];
+
 export function terrainSpec(near) {
   // a bridge is one straight span: the bend where the road meets the river becomes two bends on dry land
   for (const r of ROADS) if (r.br) {
@@ -155,6 +157,8 @@ export function buildIsland(W) {
   for (let k = 0, n = 0; k < 5000 && n < 620; k++) { const x = R.range(-320, 320), z = R.range(-300, 300), y = hts(x, z); if (y < 2.8 || y > 30 || !clear(x, z, .5) || !free(x, z) || F.slope(x, z) > .6) continue; const f = noise2(x * .03, z * .03, 21); if (R() > f * f * 1.6) continue; at(R.pick(['flowers', 'flowers', 'bush', 'flowerbush', 'plant']), x, z, R() * 6.28, { scale: R.range(.4, .75), sink: .04 }); n++; }
   // gardens and yards inside the pads
   const yard = [[-232, 20, -140, 104, 70, ['bush', 'flowerbush', 'flowers', 'oak', 'elm', 'plant']], [-200, 152, -148, 204, 40, ['pine', 'fir', 'fern', 'bush', 'pine']], [-252, -92, -172, -20, 22, ['bush', 'flowers', 'oak']], [140, 132, 208, 184, 26, ['plant', 'flowerbush', 'palm']], [-72, -172, -16, -132, 12, ['pine', 'fir', 'rock1']]]; for (const [x0, z0, x1, z1, n, L] of yard) for (let k = 0, c = 0; k < n * 6 && c < n; k++) { const x = R.range(x0, x1), z = R.range(z0, z1); if (!free(x, z) || F.get(3, x, z) > .1) continue; at(R.pick(L), x, z, R() * 6.28, { scale: R.range(.6, .95), sink: .05 }); c++; }
+  // reboot vans: one near every large place and a few on the open road, always on flat ground beside a street
+  W.vans = []; for (const [x, z, yaw] of VANS) { let q = null; for (let k = 0; k < 40 && !q; k++) { const a = k * 2.4, r = k * .55, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, y = hts(u, v); if (y < 1.4 || !free(u, v) || F.slope(u, v) > .16) continue; let hit = false; W.physics.query(u - 2.6, v - 2.6, u + 2.6, v + 2.6, c => { if (c.y1 > y + .3 && c.y0 < y + 3) hit = true; }); if (!hit) q = [u, v, y]; } if (!q) continue; const p = P.add('rebootvan', q[0], q[2] - .02, q[1], yaw, {}); p.van = { isVan: true, id: W.vans.length, x: q[0], y: q[2], z: q[1], yaw, cool: 0, user: null }; W.vans.push(p.van); }
   // supplies lying around away from buildings
   for (const p of PLACES) for (let k = 0; k < 3; k++) { const a = R() * 6.28, r = R() * p.r * .8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = hts(x, z); if (y > 1.2 && free(x, z)) spots.push({ x, y: y + .02, z, kind: 'floor', yaw: 0 }); } void rd; void blk; void inset;
 }

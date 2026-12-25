@@ -8,9 +8,16 @@ import { loadAssets } from './assets.js';
 import { audio } from './audio.js';
 import { CONSUMABLES, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
 import { Game } from './game.js';
+import { Character } from './animation.js';
+import { Effects } from './effects.js';
+import { CameraRig } from './camera.js';
+import { Control } from './control.js';
+import { Builder } from './builder.js';
+import { Show } from './view.js';
+import { Link } from './net/link.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
-import { save, persist } from './save.js';
+import { save, persist, winterOn } from './save.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
 
@@ -19,15 +26,15 @@ const PRESET = {
   low: { shadow: 0, shadowR: 36, range: .6, grass: 0, fx: .5, px: .8, bloom: false }, medium: { shadow: 1024, shadowR: 44, range: .8, grass: 7000, fx: .8, px: 1, bloom: false },
   high: { shadow: 2048, shadowR: 56, range: 1, grass: 14000, fx: 1, px: 1.5, bloom: true }, epic: { shadow: 4096, shadowR: 72, range: 1.3, grass: 24000, fx: 1.3, px: 2, bloom: true },
 };
-const TIPS = ['Harvest trees and crates for materials: no wood, no walls', 'Hit the glowing spot with your pickaxe for extra damage', 'Slide downhill to keep your speed', 'Right-click while editing resets a piece', 'Chests hum. Follow the sound', 'High ground wins fights', 'Shield first, then health', 'Knock out the lowest wall and the tower comes down'];
+const TIPS = ['Cut your parachute to drop faster, then open it again before you land', 'A knocked teammate can be revived by holding the interact key', 'Reboot vans bring back teammates whose card you carry', 'Downhill slides beat sprinting','Harvest trees and crates for materials: no wood, no walls', 'Hit the glowing spot with your pickaxe for extra damage', 'Slide downhill to keep your speed', 'Right-click while editing resets a piece', 'Chests hum. Follow the sound', 'High ground wins fights', 'Shield first, then health', 'Knock out the lowest wall and the tower comes down'];
 const $ = id => document.getElementById(id), frame = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 250); });
 
 class App {
   constructor() {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
-    this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.applyQuality(); this.resize();
+    this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.net = new Link(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.applyQuality(); this.resize();
     addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
-    addEventListener('beforeunload', e => { if (this.game && !this.game.over && this.input.enabled) e.preventDefault(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
+    addEventListener('beforeunload', e => { if (this.game && !this.game.over && this.input.enabled) e.preventDefault(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
   }
   // ---------------------------------------------------------------- picture
@@ -45,9 +52,20 @@ class App {
   draw() { this.renderer.info.reset(); if (this.quality.bloom && this.composer) this.composer.render(); else this.renderer.render(this.scene, this.cam); }
   drawInfo() { const i = this.renderer.info.render; return `${i.calls} calls · ${(i.triangles / 1e6).toFixed(2)} M tris · ${this.level}`; }
 
+  // ---------------------------------------------------------------- what a match needs from the page
+  makeFx() { return new Effects(this.scene, this.quality); }
+  makeChar(look) { return new Character(look); }
+  /** camera, controls and presentation for the player on this screen. called once the match knows who that is */
+  attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
+  /** drifting particles behind the menu */
+  lobbyFx(dt, world) { if (!world.winter) return; const f = this.lfx ??= this.makeFx(); f.ambient(dt, this.cam.position, world); f.update(dt); }
+  /** Winterfest was switched on or off: rebuild the island behind the menu */
+  async winterChanged() { if (!this.lobby || this.lobby.winter === winterOn()) return; this.busy = true; this.veil(winterOn() ? 'Letting it snow' : 'Melting the snow', 'The island is changing seasons'); await frame(); const tab = this.lobby.tab; this.lobby.dispose(); this.lobby = new Lobby(this); await this.warm(); this.lobby.go(tab); this.unveil(); this.busy = false; this.last = performance.now(); }
+  note(t) { if (this.game) this.ui.toast(t); }
+
   // ---------------------------------------------------------------- flow
   async boot() {
-    initThumbs(this.renderer); const n = await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); void n; await Promise.all(['600 20px Cond', '800 20px Cond', 'italic 800 20px Cond'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
+    initThumbs(this.renderer); const n = await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); void n; await Promise.all(['600 20px Cond', '800 20px Cond', 'italic 800 20px Cond'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
     for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true;
   }
   /** build shader programs before anything is shown */
@@ -56,13 +74,13 @@ class App {
   unveil() { this.cover?.remove(); this.cover = null; }
   /** must run inside a click: asks for the mouse and the full screen */
   capture() { this.input.lock(); const d = document.documentElement; if (save.settings.fullscreen !== false && !document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyN', 'ControlLeft', 'Tab']).catch(() => {}); this.input.lock(); }).catch(() => { /* the page may not allow it: play in the window */ }); }
-  async play(mode) {
-    if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode]; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
-    try { let world = null; if (this.lobby) { if (m.map === 'island') world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
+  async play(mode, make) {
+    if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && !make) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } this.lfx?.dispose(); this.lfx = null; if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {
-    if (this.busy) return; this.busy = true; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Back to the lobby', TIPS[Math.floor(Math.random() * TIPS.length)]); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.lobby = new Lobby(this); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
+    if (this.busy) return; this.game?.leaving?.(); this.busy = true; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Back to the lobby', TIPS[Math.floor(Math.random() * TIPS.length)]); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.lobby = new Lobby(this); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   tick(dt) { if (this.busy) return; if (this.game) { this.ui.keys(this.game, dt); if (this.game) { this.game.update(dt); this.input.end(); tickThumbs(1); } } else if (this.lobby) this.lobby.update(dt); }
   loop(t) { if (this.dead) return; requestAnimationFrame(q => this.loop(q)); const dt = Math.max(0, Math.min(.1, (t - this.last) / 1000)); this.last = t; if (this.manual) return; try { this.input.tick?.(dt); this.tick(dt); if (!this.busy) { this.adapt(dt); this.draw(); } } catch (e) { this.fail(e); } }

@@ -12,8 +12,8 @@ const bits = (...a) => a.reduce((m, b) => m & ~(1 << b), 511);
 const NAMES = { [bits(1, 4)]: 'Door', [bits(0, 3)]: 'Door', [bits(2, 5)]: 'Door', [bits(4)]: 'Window', [bits(3)]: 'Window', [bits(5)]: 'Window', [bits(3, 4, 5)]: 'Long window', [bits(6, 7, 8)]: 'Low wall', [bits(3, 4, 5, 6, 7, 8)]: 'Barrier', [bits(0, 1, 3, 4)]: 'Large opening', [bits(1, 2, 4, 5)]: 'Large opening', [bits(0, 1, 2, 3, 4, 5)]: 'Archway' };
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
-  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) { a.cancel(); a.building = true; a.refit(); a.sound('equip', .4); } }
-  stop() { if (this.ed) this.finishEdit(false); if (this.a.building) { this.a.building = false; this.a.refit(); } this.pv.hide(); this.slot = null; }
+  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
+  stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.slot = null; }
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */
   usable() { const m = this.a.inv.mats; if (this.a.inv.infinite || m[this.mat] >= BUILD_COST) return this.mat; return MATS.find(k => m[k] >= BUILD_COST) || null; }
@@ -30,7 +30,7 @@ export class Builder {
   }
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
-    if (!this.g.build(a, s, m)) return false; a.inv.spend(m, BUILD_COST); if (a.inv.mats[this.mat] < BUILD_COST && !a.inv.infinite) this.mat = m; if (!a.char.busy('up')) a.char.play('build', { half: 'up', speed: 2.2, fade: .05 }); return true;
+    if (!this.g.act(a, 'build', s.kind, s.i, s.L, s.j, s.ax ?? 0, s.dir ?? 0, m)) return false; if (a.inv.mats[this.mat] < BUILD_COST && !a.inv.infinite) this.mat = m; return true;
   }
   ray() { const a = this.a, r = this.g.rig, c = r.cam, d = r.dir(D), back = Math.max(0, (a.x - c.position.x) * d.x + (a.eye() - .2 - c.position.y) * d.y + (a.z - c.position.z) * d.z); return [c.position.x + d.x * back, c.position.y + d.y * back, c.position.z + d.z * back, d.x, d.y, d.z]; }
   /** the piece under the crosshair, or the closest own piece in front when the ray slips through an opening */
@@ -40,7 +40,7 @@ export class Builder {
   }
   beginEdit() {
     const g = this.g, a = this.a, p = this.target(); if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or roof to edit it'); return; } if (p.world && (!g.mode.creative || p.kind === 'ramp')) { g.ui.toast('Only player-built pieces can be edited'); return; } if (p.owner && p.owner.team !== a.team) { g.ui.toast('That piece belongs to an opponent'); return; }
-    this.back = a.building; if (!a.building) { a.cancel(); a.building = true; a.refit(); } this.ed = { p, mask: p.world ? FULL[p.kind] : p.mask, from: p.mask, paint: null, hover: -1 }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
+    this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); this.ed = { p, mask: p.world ? FULL[p.kind] : p.mask, from: p.mask, paint: null, hover: -1 }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
   }
   get editName() { const e = this.ed; return !e ? '' : e.mask === FULL[e.p.kind] ? 'Full piece' : e.p.kind === 'wall' ? NAMES[e.mask] || 'Custom opening' : { floor: 'Floor opening', ramp: 'Narrow ramp', roof: 'Open roof' }[e.p.kind]; }
   editTick(input) {
@@ -49,8 +49,8 @@ export class Builder {
     if (input.mouse[0] && n >= 0) { const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } this.pv.edit(p, S, e.mask, n);
   }
   finishEdit(apply) {
-    const e = this.ed, a = this.a; if (!e) return; this.ed = null; a.editing = null; this.pv.edit(null); if (apply && !e.p.dead && e.mask !== e.from) { if (this.g.edit(a, e.p, e.mask)) a.char.play('build', { half: 'up', speed: 1.8, fade: .05 }); } else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
-    if (!this.back && a.building) { a.building = false; a.refit(); }
+    const e = this.ed, a = this.a; if (!e) return; this.ed = null; a.editing = null; this.pv.edit(null); this.g.act(a, 'editing', false); if (apply && !e.p.dead && e.mask !== e.from) this.g.act(a, 'edit', e.p.key, e.mask); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
+    if (!this.back && a.building) this.g.act(a, 'mode', false);
   }
   dispose() { this.pv.dispose(); }
 }

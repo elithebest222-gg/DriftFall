@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildNature } from './models/nature.js';
 import { buildPieces } from './models/build.js';
+import { buildExtra } from './models/extra.js';
 
 export const geo = {};      // mesh name -> BufferGeometry (gear, world, furniture, nature)
 export const points = {};   // item name -> { muzzle: Vector3, ... }
@@ -10,8 +11,9 @@ export const pivots = {};   // mesh name -> node position for moving parts
 export const tex = {}, anims = {};
 // models used inside houses: Winterfest snow never settles on them
 const INDOOR = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|floorlamp|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|fireplace|standclock|teddy|shelf|gondola|pallet|bunker_lamp|ladder_hatch|arena|truss|gate|scoreboard|target|cell_|full_|skirt_|leg_)/;
-function finishModels() {
-  buildNature(geo); buildPieces(geo); for (const n in geo) { if (!INDOOR.test(n)) continue; const c = geo[n].attributes.color, k = .25 / 16; for (let i = 0; i < c.count; i++) { const a = c.getW(i), f = (a * 16 + .06) % 1; if ((f % .5) < .2) c.setW(i, a + k); } c.needsUpdate = true; }
+export function finishModels() {
+  buildNature(geo); buildPieces(geo); buildExtra(geo); pivots.i_card_Body = new THREE.Vector3(); points.c_gift = { hinge: new THREE.Vector3(0, .58, -.36) }; for (const n in geo) if (!geo[n].boundingBox) { geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); }
+  for (const n in geo) { if (!INDOOR.test(n)) continue; const c = geo[n].attributes.color, k = .25 / 16; for (let i = 0; i < c.count; i++) { const a = c.getW(i), f = (a * 16 + .06) % 1; if ((f % .5) < .2) c.setW(i, a + k); } c.needsUpdate = true; }
 }
 const base = new URL('../assets/', import.meta.url).href;
 export const assetURL = p => base + p;
@@ -38,7 +40,7 @@ async function animPack(sex) {
 }
 /** generated and loaded models share one layout: plain floats */
 function plain(g) { for (const n of ['position', 'normal', 'uv', 'color']) { const a = g.attributes[n]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) continue; const o = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) o[i * a.itemSize + k] = a.getComponent(i, k); g.setAttribute(n, new THREE.BufferAttribute(o, a.itemSize)); } return g; }
-function harvest(root) {
+export function harvest(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (o.isMesh) { plain(o.geometry); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); geo[o.name] = o.geometry; pivots[o.name] = o.position.clone(); }
