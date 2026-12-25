@@ -1,0 +1,35 @@
+// Third-person shoulder camera: collision, aim zoom, recoil, shake and the cinematic modes.
+import * as THREE from 'three';
+import { clamp, damp, lerp, wrap } from './util.js';
+import { save } from './save.js';
+
+const v = new THREE.Vector3();
+export class CameraRig {
+  constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = 0; this.dist = 3.3; this.side = .74; this.fov = save.settings.fov; this.py = 0; this.shake = 0; this.rx = 0; this.ry = 0; this.vx = 0; this.vy = 0; this.snap = true; this.d = 3.3; this.ads = 0; this.t = 0; this.crouch = 0; }
+  look(dx, dy, zoomed) { const s = .0022 * save.settings.sens * (zoomed ? save.settings.adsSens * clamp(this.cam.fov / 60, .22, 1) : 1); this.yaw = wrap(this.yaw - dx * s); this.pitch = clamp(this.pitch - dy * s * (save.settings.invert ? -1 : 1), -1.45, 1.42); }
+  recoil(up, side) { this.vy += up; this.vx += side; }
+  bump(k) { if (save.settings.shake) this.shake = Math.min(1.6, this.shake + k); }
+  dir(out) { const c = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
+  /** follow an actor. o: {ads 0/1, zoom, scope, building, glide, sprint, physics} */
+  follow(a, dt, o) {
+    this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.crouch = damp(this.crouch, a.crouched || a.sliding ? 1 : 0, 11, dt);
+    // recoil spring: part of the kick stays in the aim, the rest settles back
+    const ky = this.vy * Math.min(1, dt * 22), kx = this.vx * Math.min(1, dt * 22); this.vy -= ky; this.vx -= kx; this.pitch = clamp(this.pitch + ky, -1.45, 1.42); this.yaw = wrap(this.yaw + kx);
+    const want = o.glide ? 6.2 : o.building ? 4.0 : 3.25, tight = 1.75; this.dist = damp(this.dist, want, 6, dt); const dist = lerp(this.dist, tight, this.ads), side = lerp(o.glide ? 0 : .78, .56, this.ads), h = lerp(1.62, 1.12, this.crouch) + (o.glide ? .5 : 0);
+    this.py = this.snap || Math.abs(this.py - a.y) > 3 ? a.y : damp(this.py, a.y, a.grounded ? 16 : 40, dt); const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp, rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+    const hx = a.x, hy = this.py + h, hz = a.z, ph = o.physics, skip = c => c.ref?.isProp && !c.ref.big && c.x1 - c.x0 < .5; let sd = side; if (ph) { const r = ph.ray(hx, hy, hz, rx, 0, rz, side + .25, skip); if (r) sd = Math.max(0, r.t - .25); }
+    const ox = hx + rx * sd, oy = hy + .1, oz = hz + rz * sd; let d = dist; if (ph) { for (const [e, f] of [[0, 0], [.16, .1], [-.16, .1], [0, -.14]]) { const r = ph.ray(ox + rx * e, oy + f, oz + rz * e, -dx, -dy, -dz, dist + .25, skip); if (r) d = Math.min(d, Math.max(.35, r.t - .22)); } }
+    this.d = d < this.d || this.snap ? damp(this.d, d, 40, dt) : damp(this.d, d, 7, dt); if (this.snap) this.d = d; if (this.d > d + .5) this.d = d + .5; cam.position.set(ox - dx * this.d, oy - dy * this.d, oz - dz * this.d); this.near = this.d < .9;
+    if (o.scope && this.ads > .55) cam.position.set(hx + dx * .35, hy, hz + dz * .35);
+    if (ph) { const g = ph.height(cam.position.x, cam.position.z); if (a.y > g - 1 && cam.position.y < g + .25) cam.position.y = g + .25; }
+    const base = S.fov + (o.sprint ? 5 : 0) + (o.glide ? 6 : 0), f = lerp(base, Math.min(S.fov, o.zoom ?? 55), this.ads); this.fov = damp(this.fov, f, 14, dt); this.apply(dt, dx, dy, dz); this.snap = false;
+  }
+  apply(dt, dx, dy, dz) {
+    const cam = this.cam; this.shake = Math.max(0, this.shake - dt * (1.6 + this.shake * 2.2)); const k = this.shake * this.shake * .02, t = this.t * 38; v.copy(cam.position).add({ x: dx, y: dy, z: dz }); cam.up.set(0, 1, 0); cam.lookAt(v); if (k > 1e-5) { cam.rotateX(Math.sin(t) * k); cam.rotateY(Math.sin(t * 1.31 + 1) * k); cam.rotateZ(Math.sin(t * .83 + 2) * k * .8); }
+    if (Math.abs(cam.fov - this.fov) > .02) { cam.fov = this.fov; cam.updateProjectionMatrix(); } cam.yaw = this.yaw; cam.updateMatrixWorld();
+  }
+  /** orbit around a moving point (bus, eliminated view) */
+  orbit(x, y, z, dist, h, dt, ph) { this.t += dt; const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp; let d = dist; if (ph) { const r = ph.ray(x, y + h, z, -dx, -dy, -dz, dist, c => c.ref?.isProp && !c.ref.big); if (r) d = Math.max(.6, r.t - .3); } this.cam.position.set(x - dx * d, y + h - dy * d, z - dz * d); this.fov = damp(this.fov, save.settings.fov, 5, dt); this.snap = true; this.apply(dt, dx, dy, dz); }
+  /** fixed shot: from -> looks at */
+  shot(p, q, fov, dt) { this.t += dt; this.cam.position.set(...p); v.set(...q).sub(this.cam.position).normalize(); this.yaw = Math.atan2(v.x, v.z); this.pitch = Math.asin(clamp(v.y, -1, 1)); this.fov = fov; this.snap = true; this.apply(dt, v.x, v.y, v.z); }
+}

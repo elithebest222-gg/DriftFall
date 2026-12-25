@@ -1,0 +1,31 @@
+// Five item slots, ammo pools and building materials for one actor.
+import { AMMO, CONSUMABLES, MATERIALS, MAT_MAX, RARITY, WEAPONS } from './config.js';
+
+export const itemDef = it => it && (it.type === 'weapon' ? WEAPONS[it.id] : it.type === 'item' ? CONSUMABLES[it.id] : it.type === 'ammo' ? AMMO[it.id] : MATERIALS[it.id]);
+export const itemRarity = it => it.type === 'weapon' ? it.rarity || 0 : it.type === 'item' ? CONSUMABLES[it.id].rarity : 0;
+export const itemColor = it => it.type === 'ammo' ? AMMO[it.id].color : it.type === 'mat' ? MATERIALS[it.id].color : RARITY[itemRarity(it)].color;
+export const weaponStats = it => { const w = WEAPONS[it.id], r = RARITY[it.rarity || 0]; return { dmg: w.dmg * r.mul, reload: w.reload / (1 + (r.mul - 1) * .8) }; };
+
+export class Inventory {
+  constructor(infinite = false) { this.infinite = infinite; this.clear(); }
+  clear() { this.slots = [null, null, null, null, null]; this.sel = -1; this.ammo = { light: 0, medium: 0, heavy: 0, shells: 0, rockets: 0 }; this.mats = { wood: 0, stone: 0, metal: 0 }; this.last = 0; }
+  current() { return this.sel < 0 ? null : this.slots[this.sel]; }
+  select(i) { if (i >= 0 && !this.slots[i]) return false; if (i === this.sel) return false; if (this.sel >= 0) this.last = this.sel; this.sel = i; return true; }
+  cycle(d) { for (let k = 1; k <= 6; k++) { const i = ((this.sel + 1 + d * k) % 6 + 6) % 6 - 1; if (i < 0 || this.slots[i]) return this.select(i); } return false; }
+  free() { return this.slots.indexOf(null); }
+  /** adds as much as fits. returns {taken, swapped}: the number of units taken and an item that had to be put down */
+  add(it, swap) {
+    if (it.type === 'ammo') { const n = Math.min(it.n, AMMO[it.id].max - this.ammo[it.id]); this.ammo[it.id] += n; return { taken: n }; } if (it.type === 'mat') { const n = Math.min(it.n, MAT_MAX - this.mats[it.id]); this.mats[it.id] += n; return { taken: n }; }
+    if (it.type === 'item') { const c = CONSUMABLES[it.id]; let left = it.n; for (const s of this.slots) if (s?.type === 'item' && s.id === it.id && s.n < c.stack) { const n = Math.min(left, c.stack - s.n); s.n += n; left -= n; } if (left) { const f = this.free(); if (f >= 0) { this.slots[f] = { ...it, n: left }; left = 0; } } if (left < it.n) return { taken: it.n - left }; }
+    else { const f = this.free(); if (f >= 0) { this.slots[f] = { ...it }; return { taken: 1, slot: f }; } }
+    if (!swap || this.sel < 0) return { taken: 0 }; const old = this.slots[this.sel]; this.slots[this.sel] = { ...it }; return { taken: it.n || 1, swapped: old, slot: this.sel };
+  }
+  remove(i) { const it = this.slots[i]; this.slots[i] = null; if (this.sel === i) this.sel = -1; return it; }
+  use(i) { const it = this.slots[i]; if (!it || this.infinite) return; if (--it.n <= 0) this.remove(i); }
+  swap(a, b) { const s = this.slots; [s[a], s[b]] = [s[b], s[a]]; if (this.sel === a) this.sel = b; else if (this.sel === b) this.sel = a; if (this.sel >= 0 && !s[this.sel]) this.sel = -1; }
+  spend(mat, n) { if (this.infinite) return true; if (this.mats[mat] < n) return false; this.mats[mat] -= n; return true; }
+  reserve(id) { return this.infinite ? 999 : this.ammo[id]; }
+  takeAmmo(id, n) { if (this.infinite) return n; const k = Math.min(n, this.ammo[id]); this.ammo[id] -= k; return k; }
+  /** everything worth dropping when eliminated */
+  contents() { const o = this.slots.filter(Boolean); if (!this.infinite) { for (const k in this.ammo) if (this.ammo[k] > 0) o.push({ type: 'ammo', id: k, n: this.ammo[k] }); for (const k in this.mats) if (this.mats[k] > 0) o.push({ type: 'mat', id: k, n: this.mats[k] }); } return o; }
+}

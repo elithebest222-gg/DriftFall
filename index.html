@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DRIFTFALL Battle Royale</title>
+<meta name="claude:search" content="A playable third-person 3D battle royale game in the browser. Ride the Skyliner over a stylised island, skydive, loot chests, build and edit walls, floors, ramps and roofs, and outlast AI opponents as the storm closes. Solo, Duos, Squads, 1v1 Arena, Box Fight, Practice and Creative modes, with a lobby, locker and battle pass. Bright cartoon look, similar in genre to Fortnite. Needs a keyboard and mouse.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="DRIFTFALL: an original third-person battle royale with building, running entirely in the browser.">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="ui"></div>
+<div id="boot">
+  <div class="boot-art"></div>
+  <div class="boot-in">
+    <h1 class="logo">DRIFT<b>FALL</b></h1>
+    <p class="boot-tip" id="tip">Loading the island</p>
+    <div class="boot-bar"><i id="bar"></i></div>
+    <p class="boot-pct" id="pct">0%</p>
+    <div id="fatal" hidden></div>
+  </div>
+</div>
+<noscript>This game needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

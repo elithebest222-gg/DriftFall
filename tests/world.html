@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset=utf8><title>w</title><style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {loadAssets} from '../src/assets.js'; import {World} from '../src/world.js';
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.NeutralToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(r.domElement);
+const s=new THREE.Scene();await loadAssets();const q=JSON.parse(decodeURIComponent(location.hash.slice(1)||'{}'));let t=performance.now();const w=new World(r,s,q.kind||'island',{shadow:2048,shadowR:60,range:1,grass:14000});console.log('build ms',Math.round(performance.now()-t),'pieces',w.structures.pieces.size,'props',w.props.list.size,'cols',w.physics.count,'batch',w.batch.count,'leaf',w.foliage.count,'spots',JSON.stringify(w.spots.reduce((a,x)=>(a[x.kind]=(a[x.kind]||0)+1,a),{})));
+window.THREE=THREE;window.W=w;window.cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1800);
+window.shot=(x,y,z,tx,ty,tz,abs)=>{const g=abs?0:Math.max(0,w.heightAt(x,z)),h=abs?0:Math.max(0,w.heightAt(tx,tz));cam.position.set(x,y+g,z);cam.lookAt(tx,ty+h,tz);cam.yaw=Math.atan2(tx-x,tz-z);cam.updateMatrixWorld();const f=new THREE.Vector3(x,g,z);w.update(5,cam,f);const t=performance.now();r.render(s,cam);return [Math.round(performance.now()-t),r.info.render.calls,r.info.render.triangles]};
+document.title='ready';
+</script>
