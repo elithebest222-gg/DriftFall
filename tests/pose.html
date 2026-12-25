@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset=utf8><title>pose</title><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {loadAssets} from '../src/assets.js'; import {Character} from '../src/animation.js'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const q=JSON.parse(decodeURIComponent(location.hash.slice(1))); const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.NeutralToneMapping;r.shadowMap.enabled=true;document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color('#8fb4d8');s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.6;const sun=new THREE.DirectionalLight('#fff2dd',2.4);sun.position.set(4,8,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.bias=-.0005;s.add(sun);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:'#7a8a96'}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
+await loadAssets(); const cols=q.cols||q.items.length;
+q.items.forEach((it,i)=>{const c=new Character({outfit:it.o||'ranger',hair:it.hair||'default',back:it.back||'none',pickaxe:'default',glider:'canopy'});c.group.position.set((i%cols-(cols-1)/2)*(q.dx||1.5),0,-Math.floor(i/cols)*(q.dz||2.4));c.group.rotation.y=it.ry??q.ry??0;s.add(c.group);if(it.eq)c.equip(it.eq);if(it.glide)c.setGlider('canopy');Object.assign(c.s,it.s||{});if(it.play)c.play(it.play,{speed:0,from:it.at||0,to:1,hold:true,...(it.half?{half:it.half}:{})});
+ for(let k=0;k<30;k++)c.update(1/30);if(it.reload){c.startReload(1,c.hold.def);c.update(.0001);c.reload.t=it.reload;c.update(.0001)}if(it.ph!=null){c.phase=it.ph;c.s.speed||=0;c.update(.0001)}});
+const c=new THREE.PerspectiveCamera(q.fov||30,innerWidth/innerHeight,.05,300);c.position.set(...(q.cam||[0,1.4,8]));c.lookAt(...(q.at||[0,.95,0]));r.render(s,c);document.title='done';
+</script>

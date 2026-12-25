@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset=utf8><title>sim</title><style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+// headless match driver: real game code, stub UI, no page chrome
+import * as THREE from 'three'; import {loadAssets} from '../src/assets.js'; import {Game} from '../src/game.js'; import {Input} from '../src/input.js';
+const r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.NeutralToneMapping;r.shadowMap.enabled=true;document.body.append(r.domElement);
+const log=[];const ui=new Proxy({modal:false},{get:(t,k)=>k in t?t[k]:(...a)=>{if(!['frame','hit','piece','gain'].includes(k))log.push([k,...a].map(x=>x&&typeof x==='object'?(x.name||x.id||''):x).join(' '))},set:(t,k,v)=>(t[k]=v,true)});
+await loadAssets();const app={renderer:r,scene:new THREE.Scene(),cam:new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.08,2200),input:new Input(r.domElement),ui,quality:{shadow:1024,shadowR:46,range:.8,grass:9000,fx:1}};app.input.enabled=true;app.input.free=true;
+window.THREE=THREE;window.app=app;window.log=log;window.start=(m,o)=>{window.G?.dispose();window.G=new Game(app,m,o);return true};
+window.run=(sec,dt=1/30,f)=>{const n=Math.round(sec/dt),t=performance.now();for(let i=0;i<n;i++){f?.(G,i);G.update(dt);app.input.end()}return (performance.now()-t)/n};
+window.draw=()=>{r.render(app.scene,app.cam);return [r.info.render.calls,r.info.render.triangles]};document.title='ready';
+</script>
