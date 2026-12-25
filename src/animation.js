@@ -44,6 +44,8 @@ const HOLD = {
   pistol: { aim: [-.055, -.075, .47], ads: [-.045, -.03, .47], ready: [-.10, -.24, .33, -.5, .25, 0], run: [-.12, -.28, .27, -.7, .5, .1] },
 };
 
+/** the measured ground speed of a clip, corrected so that the planted foot stays where it is (tests/play.cjs move checks it). only forward running needs it: it fades to the side */
+export const GAIT = { run: .81, sprint: .955 };
 export class Character {
   /** look = { outfit, hair, back, pickaxe, glider } */
   constructor(look, o = {}) {
@@ -56,7 +58,7 @@ export class Character {
     this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
   }
   core() {
-    this.model.updateMatrixWorld(true); const inv = this.model.matrixWorld.clone().invert(), all = this.skeleton.bones; this.order = [];
+    this.model.updateMatrixWorld(true); const inv = this.model.matrixWorld.clone().invert(); this.order = [];
     // walk the hierarchy so parents always precede children; keep model-space rest transforms
     const visit = (o, par) => { if (o.isBone) { o.mq = new Q(); o.mp = new V(); o.par = par; this.order.push(o); par = o; } for (const c of o.children) visit(c, par); };
     visit(this.model, null); const top = this.order[0]; const pm = inv.clone().multiply(top.parent.matrixWorld); this.topQ = new Q(); this.topP = new V(); pm.decompose(this.topP, this.topQ, t1);
@@ -121,7 +123,7 @@ export class Character {
     if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
     else {
       const c = this.crouchW, mv = clamp(v / .8), rw = smooth(1.6, 4.6, v), sw = smooth(5.9, 7.4, v) * (Math.abs(d) < 1.2 ? 1 : 0); lo.idle = (1 - mv) * (1 - c); lo.crouch = (1 - mv) * c; lo.crouchwalk = mv * c; lo.walk = mv * (1 - rw) * (1 - c); lo.run = mv * rw * (1 - sw) * (1 - c); lo.sprint = mv * sw * (1 - c);
-      let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
+      const ahead = clamp(Math.cos(s.dir)); let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * lerp(1, GAIT[n] || 1, ahead) * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
     }
     // hips face the travel direction; past ~100 degrees run backwards instead
     let hip = 0, legs = 0; if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
@@ -202,7 +204,7 @@ export class Character {
       }
     } else { if (g.mag) { g.mag.position.copy(g.mag.userData.home); g.mag.rotation.z = 0; g.mag.visible = true; } const b = this.boltT; if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - (def.bolt ? .09 * smooth(.35, .5, b) * (1 - smooth(.62, .78, b)) : .045 * Math.max(0, 1 - b / .07)); if (g.pump) { const p = smooth(.32, .44, b) * (1 - smooth(.5, .66, b)); g.pump.position.z = g.pump.userData.home.z - .1 * p; k = p; if (p > 0) hl = _h.copy(gl).setZ(gl.z - .1 * p); } }
     _q.setFromEuler(_e.set(-(aimP + pitch + this.rec * .10 + rx), yaw + ry, roll + rz, 'YXZ')); _qa.setFromAxisAngle(X, -aimP);
-    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); g.root.position.copy(_g); g.root.quaternion.copy(_q); const gs = g.root;
+    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); g.root.position.copy(_g); g.root.quaternion.copy(_q);
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, w); this.hand(B.hand_r, 'r', _q, 'grip', w);
     const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, w); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', w);

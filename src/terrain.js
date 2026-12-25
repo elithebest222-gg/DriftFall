@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STOREY, WORLD, HALF } from './config.js';
 import { Lowpoly, col } from './lowpoly.js';
-import { clamp, lerp, smooth, fbm, noise2, rng } from './util.js';
+import { clamp, lerp, smooth, fbm, rng } from './util.js';
 import { U } from './materials.js';
 
 export const STEP = 2, N = WORLD / STEP + 1;                 // height samples every 2 m

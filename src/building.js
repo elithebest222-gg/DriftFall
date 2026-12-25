@@ -12,7 +12,7 @@ const T = TILE, H = STOREY, HP = Math.PI / 2, M4 = THREE.Matrix4, GAP = 2.3;    
 const EXTRA = { slope: 'floor', gable: 'wall', fill: 'wall', para: 'wall' };       // decorative island parts that hang on the same grid
 const ux = [0, 1, 0, -1], uz = [1, 0, -1, 0];
 export const edgeX = (i, L, j) => `x${i},${L},${j}`, edgeZ = (i, L, j) => `z${i},${L},${j}`, post = (i, L, j) => `y${i},${L},${j}`;
-const m = new M4(), m2 = new M4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+const m = new M4(), m2 = new M4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
 const T3 = (x, y, z, yaw = 0) => new M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(Y, yaw), new THREE.Vector3(1, 1, 1));
 
 /** local transforms of edit cells inside each piece */
