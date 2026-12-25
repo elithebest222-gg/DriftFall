@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { Character } from './animation.js';
-import { COSMETICS, COSMETIC_LABEL, EMOTES, FRIENDS, MODES, OUTFITS, PASS, QUESTS, RARITY, XP_PER_LEVEL } from './config.js';
+import { BODY, COSMETICS, COSMETIC_LABEL, EMOTES, FRIENDS, MODES, OUTFITS, PASS, QUESTS, RARITY, XP_PER_LEVEL } from './config.js';
 import { save, persist, level, owns, grant, questProgress, claimQuest, readyQuests, passReady, claimPass } from './save.js';
 import { img, rarityVars, tickThumbs } from './thumbs.js';
 import { settingsForm } from './settings.js';
@@ -25,7 +25,7 @@ export class Lobby {
     this.party(); this.draw(); audio.playMusic('music_lobby'); audio.silence(); this.update(0);
   }
   place(sx, sz) { const x = SPOT.x + this.r.x * sx + this.f.x * sz, z = SPOT.z + this.r.z * sx + this.f.z * sz; return [x, this.world.heightAt(x, z), z]; }
-  make(look, sx, sz) { const c = new Character(look), p = this.place(sx, sz); c.group.position.set(...p); c.sx = sx; c.sz = sz; c.group.rotation.y = this.face; c.s.ground = m => { const q = c.group.rotation.y, C = Math.cos(q), S = Math.sin(q); return this.world.heightAt(p[0] + m.x * C + m.z * S, p[2] - m.x * S + m.z * C) - p[1]; }; c.setLOD(0); this.scene.add(c.group); return c; }
+  make(look, sx, sz) { const c = new Character(look), p = this.place(sx, sz); c.group.position.set(...p); c.sx = sx; c.sz = sz; c.group.rotation.y = this.face; c.s.ground = m => { const q = c.group.rotation.y, C = Math.cos(q), S = Math.sin(q); return (this.world.heightAt(p[0] + (m.x * C + m.z * S) * BODY, p[2] + (m.z * C - m.x * S) * BODY) - p[1]) / BODY; }; c.setLOD(0); this.scene.add(c.group); return c; }
   party() { for (const m of this.mates) m.dispose(); this.mates = save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); if (!f) return null; const c = this.make({ outfit: f.outfit, hair: 'default', back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' }, ...ORDER[i]); c.friend = f; return c; }).filter(Boolean); }
   /** dress the hero, optionally with something that is only being looked at */
   dress(slot, id) {

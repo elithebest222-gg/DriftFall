@@ -11,18 +11,16 @@ const D = {
   car_sedan: [320, 'metal', 'b', 240], car_pickup: [320, 'metal', 'b', 240], car_van: [360, 'metal', 'b', 240], bridge: [1200, 'stone', 0, 700], pylon: [900, 'stone', 0, 600], dock: [600, 'wood', 0, 500], boat: [200, 'wood', 'b', 420], umbrella: [50, 'wood', [.07, 2.4], 220], sunbed: [50, 'wood', 'b', 140], tent: [80, 'wood', 'b', 200], campfire: [40, 'wood', 0, 120], tank: [600, 'metal', 'b', 500], pallet: [40, 'wood', 0, 110], shelf: [160, 'metal', 'b', 70], counter: [120, 'wood', 'b', 70], gondola: [110, 'metal', 'b', 70], bunker_lamp: [30, 'metal', 0, 60], ladder_hatch: [300, 'stone', 0, 100],
   truss: [1e9, 'metal', 0, 900], arena_tile: [1e9, 'metal', 0, 900], arena_pad: [1e9, 'metal', 0, 900], gate: [1e9, 'metal', 0, 900], target: [1, 'wood', 0, 300], hazard: [1e9, 'metal', 'b', 400], scoreboard: [1e9, 'metal', 'b', 500], rug: [30, 'wood', 0, 45], picture: [20, 'wood', 0, 45], monstera: [25, null, 0, 60], teddy: [15, null, 0, 45], hedge: [60, 'wood', 'b', 150], found: [1e9, 'stone', 0, 420],
 };
-const LEAFY = { oak: 1, elm: 1, maple: 1, pine: 1, fir: 1, dead: 0, bush: 2, flowerbush: 2, flowers: 2, fern: 2, plant: 2 };
-export const isTree = n => LEAFY[n] === 1 || n === 'dead' || n === 'palm';
+const TREES = new Set(['oak', 'elm', 'maple', 'pine', 'fir', 'dead', 'palm']);
+export const isTree = n => TREES.has(n);
 
 export class Props {
   constructor(world) { this.w = world; this.list = new Set(); this.wob = []; }
-  bounds(n) { return (geo[n] || need(n + '_t0')).boundingBox; }
+  bounds(n) { return (geo[n] || need(n + '_0')).boundingBox; }
   /** opts: scale, tint, host (floor piece that carries it), hp, solid:false */
   add(n, x, y, z, yaw = 0, o = {}) {
-    const d = D[n] || [90, 'wood', 'b', 60], k = o.scale ?? 1, sy = o.sy ?? k, p = { isProp: true, n, x, y, z, yaw, k, sy, hp: o.hp ?? d[0] * (isTree(n) ? 1 : 1), mat: d[1], inst: [], leaf: [], cols: [], big: d[3] >= 420 }; p.max = p.hp; const w = this.w, M = matrixAt(x, y, z, yaw, k, sy, k), range = o.range ?? d[3];
-    if (LEAFY[n] !== undefined) { const L = LEAFY[n]; if (L !== 2) p.inst.push(w.batch.add(n + '_t0', M, { range, lods: [0, 1, 2].map(q => `${n}_t${q}`) })); if (L) p.leaf.push(w.foliage.add(n + '_l0', M, { range, tint: o.tint, lods: [0, 1, 2].map(q => `${n}_l${q}`) })); }
-    else if (n[0] === 'r' && n.startsWith('rock')) p.inst.push(w.batch.add(n + '_t0', M, { range, tint: o.tint, lods: [0, 1, 2].map(q => `${n}_t${q}`) }));
-    else p.inst.push(w.batch.add(n, M, { range, tint: o.tint }));
+    const d = D[n] || [90, 'wood', 'b', 60], k = o.scale ?? 1, sy = o.sy ?? k, p = { isProp: true, n, x, y, z, yaw, k, sy, hp: o.hp ?? d[0], mat: d[1], inst: [], cols: [], big: d[3] >= 420 }; p.max = p.hp; const w = this.w, M = matrixAt(x, y, z, yaw, k, sy, k), range = o.range ?? d[3];
+    if (geo[n + '_0']) p.inst.push(w.batch.add(n + '_0', M, { range, tint: o.tint, lods: [0, 1, 2].map(q => `${n}_${q}`) })); else p.inst.push(w.batch.add(n, M, { range, tint: o.tint }));
     if (o.solid !== false) this.collide(p, d[2]); this.list.add(p); if (o.host) o.host.props.push(p); return p;
   }
   collide(p, kind) {
@@ -35,6 +33,6 @@ export class Props {
     if (kind === 'b') { const b = this.bounds(n), i = n.startsWith('fence') ? 0 : .03; box((b.min.x + b.max.x) / 2, (Math.max(0, b.min.y) + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 - i, (b.max.y - Math.max(0, b.min.y)) / 2, Math.max(.04, (b.max.z - b.min.z) / 2 - i)); }
   }
   damage(p, n, by, at) { if (p.dead) return false; p.hp -= n; if (p.hp > 0) { if (!this.wob.includes(p)) this.wob.push(p); p.wt = .3; this.w.onPieceHit?.(p, n, by, at); return false; } this.destroy(p, by); return true; }
-  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; for (const i of p.inst) this.w.batch.remove(i); for (const i of p.leaf) this.w.foliage.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.w.onPieceBreak?.(p, by, collapse); }
-  update(dt) { for (let i = this.wob.length - 1; i >= 0; i--) { const p = this.wob[i]; p.wt -= dt; const done = p.dead || p.wt <= 0; if (!p.dead) { const s = done ? 0 : Math.sin(p.wt * 60) * p.wt * .12, M = matrixAt(p.x + s, p.y, p.z + s * .6, p.yaw, p.k, p.sy, p.k); for (const q of p.inst) this.w.batch.set(q, M); for (const q of p.leaf) this.w.foliage.set(q, M); } if (done) this.wob.splice(i, 1); } }
+  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; for (const i of p.inst) this.w.batch.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.w.onPieceBreak?.(p, by, collapse); }
+  update(dt) { for (let i = this.wob.length - 1; i >= 0; i--) { const p = this.wob[i]; p.wt -= dt; const done = p.dead || p.wt <= 0; if (!p.dead) { const s = done ? 0 : Math.sin(p.wt * 60) * p.wt * .12, M = matrixAt(p.x + s, p.y, p.z + s * .6, p.yaw, p.k, p.sy, p.k); for (const q of p.inst) this.w.batch.set(q, M); } if (done) this.wob.splice(i, 1); } }
 }

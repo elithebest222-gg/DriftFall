@@ -1,10 +1,10 @@
 // Character rig: AnimationMixer clips split into lower/upper body layers, stride-matched locomotion,
 // and a procedural pass (hip turn, spine twist, aim, weapon IK, foot IK, finger poses).
 import * as THREE from 'three';
-import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
-import { outfits, anims, geo, points, pivots, tex } from './assets.js';
-import { detailMaterial, skinMaterial } from './materials.js';
-import { OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
+import { anims, geo, points, pivots } from './assets.js';
+import { detailMaterial } from './materials.js';
+import { LOOKS, makePerson } from './models/people.js';
+import { BODY, HAIRS, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -47,15 +47,8 @@ const HOLD = {
 export class Character {
   /** look = { outfit, hair, back, pickaxe, glider } */
   constructor(look, o = {}) {
-    const def = OUTFITS[look.outfit] || OUTFITS.ranger; this.look = look; this.sex = def.sex; this.pack = anims[def.sex];
-    this.group = new THREE.Group(); const src = outfits[look.outfit in OUTFITS ? look.outfit : 'ranger']; this.model = cloneRig(src); this.group.add(this.model);
-    this.bones = {}; const meshes = []; this.model.traverse(b => { if (b.isBone) this.bones[b.name] = b; if (b.isSkinnedMesh) meshes.push(b); });
-    const sk = meshes[0].skeleton, sphere = new THREE.Sphere(new V(0, 1, 0), 1.9); this.full = []; this.lodMesh = null; const hair = HAIRS[look.hair]?.color;
-    for (const m of meshes) {
-      const n = m.material.name; if (m.skeleton !== sk) { m.skeleton.dispose(); m.skeleton = sk; } m.boundingSphere = sphere; m.castShadow = true; m.receiveShadow = true;
-      m.material = n === 'Skin' ? mats(`skin${def.sex}${def.skin}`, () => skinMaterial(def.sex, def.skin)) : n === 'Eyes' ? mats('eye', () => new THREE.MeshStandardMaterial({ map: tex.eye, roughness: .18 })) : n === 'Hair' && hair ? mats('hair' + hair, () => hairMaterial(hair)) : gearMat();
-      if (n === 'LOD') { this.lodMesh = m; m.visible = false; } else this.full.push(m);
-    }
+    const id = look.outfit in LOOKS ? look.outfit : 'ranger', def = LOOKS[id], dye = HAIRS[look.hair]?.color || def.hair, P = makePerson(id, mats('person' + dye, () => detailMaterial({ tint: dye, side: THREE.DoubleSide })));
+    this.look = look; this.sex = def.sex; this.pack = anims[def.sex]; this.group = new THREE.Group(); this.group.scale.setScalar(BODY); this.model = P.model; this.group.add(this.model); this.bones = {}; for (const b of P.skeleton.bones) this.bones[b.name] = b; this.full = [P.mesh]; const sk = P.skeleton;
     this.skeleton = sk; this.core(); this.mixer = new THREE.AnimationMixer(this.model); this.act = { lo: {}, up: {} }; this.w = { lo: {}, up: {} };
     // state driven by the owner
     this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
@@ -114,7 +107,7 @@ export class Character {
   startReload(dur, def) { this.reload = { t: 0, dur, def }; }
 
   // ------------------------------------------------------------ per-frame
-  setLOD(l) { if (l === this.lod) return; this.lod = l; const far = l > 0; for (const m of this.full) m.visible = !far; if (this.lodMesh) this.lodMesh.visible = far; for (const m of [...this.full, this.lodMesh]) if (m) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  setLOD(l) { if (l === this.lod) return; this.lod = l; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
     for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }
@@ -245,9 +238,4 @@ function gripQuat(side, style) {
   const [f, p] = { rgrip: [[.12, -.42, .9], [1, 0, -.12]], lfore: [[-.72, .28, .64], [-.25, .95, -.1]], lwrap: [[-.55, -.15, .82], [-.8, .1, -.55]], lplan: [[.1, .1, 1], [0, 1, 0]], rbar: [[0, 1, .15], [0, 0, 1]], lbar: [[0, 1, .15], [0, 0, 1]] }[side + style];
   const F = new V(...f).normalize(), P = new V(...p); P.addScaledVector(F, -P.dot(F)).normalize(); const T0 = new V().crossVectors(f0, p0), T = new V().crossVectors(F, P);
   const a = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f0, p0, T0)), b = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, P, T)); return b.multiply(a.invert());
-}
-function hairMaterial(color) {
-  const m = detailMaterial({ tint: color }), base = m.onBeforeCompile;
-  m.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.)', 'float lum=dot(color.rgb,vec3(.3,.6,.1));vColor=vec4(uTint*clamp(.45+lum*2.2,.45,1.25),1.)'); };
-  m.customProgramCacheKey = () => 'hair'; return m;
 }

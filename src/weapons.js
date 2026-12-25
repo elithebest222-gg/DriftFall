@@ -10,7 +10,7 @@ import { clamp, damp, lerp } from './util.js';
 const V = THREE.Vector3, RAD = Math.PI / 180, _o = new V(), _d = new V(), _m = new V(), _h = new V(), _r = new V(), _u = new V();
 /** ray against an upright body: returns {t, head} or null */
 export function rayActor(a, ox, oy, oz, dx, dy, dz, max) {
-  const H = a.sliding ? 1.0 : a.crouched ? 1.32 : a.mode === 'swim' ? 1.75 : 1.8, r = .36, hr = .2, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19; let best = null;
+  const H = a.sliding ? .92 : a.crouched ? 1.2 : a.mode === 'swim' ? 1.6 : 1.68, r = .33, hr = .2, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19; let best = null;
   { const py = oy - hy, B = px * dx + py * dy + pz * dz, C = px * px + py * py + pz * pz - hr * hr, D = B * B - C; if (D > 0) { const t = -B - Math.sqrt(D); if (t > 0 && t < max) best = { t, head: true }; } }
   const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - r * r, D = B * B - A * C; if (A > 1e-8 && D > 0) { const t = Math.max(0, (-B - Math.sqrt(D)) / A), y = oy + dy * t; if (t < max && y > a.y && y < a.y + H - .36 && (!best || t < best.t - .25)) best = { t, head: false }; }
   return best;
@@ -26,7 +26,7 @@ export class Combat {
   }
   /** where the actor's crosshair line starts and points */
   aim(a, o, d) {
-    if (a.human && this.g.rig) { const c = this.g.rig, cam = c.cam; c.dir(d); const back = Math.max(0, (a.x - cam.position.x) * d.x + (a.z - cam.position.z) * d.z + (a.y + 1.4 - cam.position.y) * d.y); o.copy(cam.position).addScaledVector(d, back + .1); }
+    if (a.human && this.g.rig) { const c = this.g.rig, cam = c.cam; c.dir(d); const back = Math.max(0, (a.x - cam.position.x) * d.x + (a.z - cam.position.z) * d.z + (a.y + 1.26 - cam.position.y) * d.y); o.copy(cam.position).addScaledVector(d, back + .1); }
     else { const c = Math.cos(a.pitch); d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x, a.eye(), a.z); }
   }
   spread(a, w) { const v = Math.hypot(a.vx, a.vz); let s = w.scope && !a.ads ? w.hipSpread : w.spread; s += w.moveSpread * clamp(v / 7) + (a.grounded ? 0 : w.moveSpread * 1.3) + a.bloom; if (a.ads) s *= w.pellets ? .82 : .45; else if (a.crouched) s *= .75; return s; }

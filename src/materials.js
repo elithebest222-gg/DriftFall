@@ -1,73 +1,50 @@
-// Shared shaders. Every model stores its surface type in the vertex colour alpha: floor(a*16) = detail layer, +0.5 = tintable per instance.
+// Shared shaders. Every model stores its surface type in the vertex colour alpha: floor(a*16) = surface id, +.5 = takes the instance colour, +.25 = indoors (never snowed on).
 import * as THREE from 'three';
-import { tex } from './assets.js';
 
-export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) } };
+export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) }, snow: { value: 0 } };
 
-const COTANGENT = `
-vec3 bumpN(vec3 N, vec3 P, vec2 uv, vec3 m, float k){
-  vec3 q0=dFdx(P), q1=dFdy(P); vec2 s0=dFdx(uv), s1=dFdy(uv);
-  vec3 q1p=cross(q1,N), q0p=cross(N,q0); vec3 T=q1p*s0.x+q0p*s1.x, B=q1p*s0.y+q0p*s1.y;
-  float d=max(dot(T,T),dot(B,B)); float sc=d==0.?0.:inversesqrt(d);
-  m=m*2.-1.; m.xy*=k; return normalize(T*(m.x*sc)+B*(m.y*sc)+N*m.z);
+/** flat stripes, bricks, tiles and planks drawn from the surface id: detail without textures */
+const PATTERN = `
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float pat(int l,vec2 u){
+  if(l==6||l==14){float w=l==6?5.:3.2;float r=floor(u.y*w),f=fract(u.y*w),o=hs(vec2(r,3.));float e=fwidth(u.y*w);return mix(.9+.2*o,.97,smoothstep(.3,1.,e))*mix(1.,.72,(1.-smoothstep(.05,.05+e*1.5,f))*(1.-smoothstep(.2,.7,e)));}
+  if(l==7){vec2 q=u*vec2(2.1,4.6);float r=floor(q.y);q.x+=.5*mod(r,2.);vec2 f=fract(q),e=fwidth(q);float m=max(1.-smoothstep(.05,.05+e.x*1.5,f.x),1.-smoothstep(.09,.09+e.y*1.5,f.y));return mix(mix(.86+.26*hs(floor(q)),1.35,m),1.03,smoothstep(.25,.8,max(e.x,e.y)));}
+  if(l==9){vec2 q=u*vec2(1.7,2.6);float r=floor(q.y);q.x+=.5*mod(r,2.);vec2 f=fract(q);float e=fwidth(q.y);return mix((.88+.2*hs(floor(q)+7.))*mix(.7,1.,smoothstep(.04,.14+e,f.y)),.97,smoothstep(.3,.9,e));}
+  if(l==10){float f=fract(u.x*3.2),e=fwidth(u.x*3.2);return mix(f<.5?.88:1.08,.98,smoothstep(.3,.8,e));}
+  if(l==11){vec2 q=u*2.;float e=max(fwidth(q.x),fwidth(q.y));return mix(mod(floor(q.x)+floor(q.y),2.)<1.?.92:1.06,.99,smoothstep(.3,.8,e));}
+  if(l==8){vec2 q=u*.5;return .97+.06*hs(floor(q));}
+  return 1.;
 }`;
 
-/** Textured PBR material driven by vertex-colour surface ids. */
+/** Flat-shaded low-poly material for everything solid. o.snow: this model may carry snow during Winterfest. */
 export function detailMaterial(o = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
-  m.envMapIntensity = o.env ?? 1; m.userData.tint = { value: new THREE.Color(o.tint ?? '#ffffff') }; m.userData.flash = { value: 0 }; m.userData.grow = { value: 1 };
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
+  m.userData.tint = { value: new THREE.Color(o.tint ?? '#ffffff') }; m.userData.flash = { value: 0 }; const snow = !!o.snow;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDA: { value: tex.detA }, uDN: { value: tex.detN }, uTint: m.userData.tint, uFlash: m.userData.flash });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nflat varying float vMat;varying vec2 vDuv;').replace('#include <color_vertex>', `
-      { float a=color.a*16.0; vMat=floor(a+.25); float t=step(.4,fract(a+.25)); vec3 tc=uTint;
+    Object.assign(s.uniforms, { uTint: m.userData.tint, uFlash: m.userData.flash, uTime: U.time, uSnow: U.snow, uSunW: U.sunDir });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;uniform float uTime;\nflat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;').replace('#include <color_vertex>', `
+      { float a=color.a*16.0+.06; vMat=floor(a); float fr=fract(a),t=step(.4,fr); vIn=step(.2,mod(fr,.5)); vec3 tc=uTint;
       #ifdef USE_BATCHING_COLOR
         tc=getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
       #elif defined(USE_INSTANCING_COLOR)
         tc=instanceColor.rgb;
       #endif
-      vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.); vDuv=uv; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDA,uDN;uniform float uFlash;flat varying float vMat;varying vec2 vDuv;vec3 dtA;float lay;${COTANGENT}`)
-      .replace('#include <color_fragment>', `lay=floor(vMat+.5);dtA=texture(uDA,vec3(vDuv,lay)).rgb;diffuseColor.rgb*=vColor.rgb*dtA.r*2.05;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dtA.g;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=lay==4.?.82:lay==10.?.35:lay==13.?.3:0.;')
-      .replace('#include <normal_fragment_maps>', 'normal=bumpN(normal,-vViewPosition,vDuv,texture(uDN,vec3(vDuv,lay)).rgb,1.);')
-      .replace('#include <emissivemap_fragment>', 'if(lay==12.)totalEmissiveRadiance+=vColor.rgb*1.9;totalEmissiveRadiance+=uFlash*vec3(1.,.9,.8);');
-  };
-  m.customProgramCacheKey = () => 'detail'; return m;
-}
-export function skinMaterial(sex, tone) {
-  return new THREE.MeshStandardMaterial({ map: tex[`skin_${sex}_${tone}`], normalMap: tex[`skin_${sex}_n`], roughness: .58, vertexColors: true });
-}
-/** alpha-tested foliage with wind sway (vertex colour alpha = sway weight). */
-export function foliageMaterial() {
-  const m = new THREE.MeshStandardMaterial({ map: tex.foliage, alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .85 });
-  const vert = s => {
-    s.uniforms.uTime = U.time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-      .replace('#include <project_vertex>', `{ 
-        vec4 wp0=vec4(transformed,1.);
+      vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.); vDuv=uv; }`).replace('#include <project_vertex>', `{ vec4 wq=vec4(transformed,1.);
         #ifdef USE_BATCHING
-          wp0=batchingMatrix*wp0;
+          wq=batchingMatrix*wq;
         #endif
-        wp0=modelMatrix*wp0; float ph=dot(wp0.xz,vec2(.21,.17));
-        float sw=color.a*(sin(uTime*1.3+ph)*.16+sin(uTime*3.1+ph*3.7+transformed.y*2.)*.045);
-        transformed.x+=sw; transformed.z+=sw*.6; }
+        #ifdef USE_INSTANCING
+          wq=instanceMatrix*wq;
+        #endif
+        wq=modelMatrix*wq; if(vMat==3.){float ph=dot(wq.xz,vec2(.21,.17)),h=clamp(transformed.y*.18,0.,1.);float sw=h*(sin(uTime*1.3+ph)*.11+sin(uTime*2.9+ph*3.1)*.035);transformed.x+=sw;transformed.z+=sw*.6;wq.x+=sw;} vWp=wq.xyz; }
         #include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uFlash,uSnow;uniform vec3 uSunW;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;int lay;vec3 wN;${PATTERN}`)
+      .replace('#include <color_fragment>', `lay=int(vMat+.5);diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv);wN=normalize(cross(dFdx(vWp),dFdy(vWp)));${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.45,wN.y+(hs(floor(vWp.xz*.7))-.5)*.12)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.95,1.),sn*.96);}' : ''}`)
+      .replace('#include <emissivemap_fragment>', `if(lay==12)totalEmissiveRadiance+=vColor.rgb*1.25;
+        if(lay==4||lay==13){vec3 V=normalize(cameraPosition-vWp),R=reflect(-V,wN);float g=lay==13?1.:.55;totalEmissiveRadiance+=g*(vec3(.16,.24,.32)*smoothstep(-.1,.9,R.y)*(.4+.6*vColor.rgb)+vec3(1.,.93,.8)*pow(max(dot(R,uSunW),0.),lay==13?48.:14.)*.55);}
+        totalEmissiveRadiance+=uFlash*vec3(1.,.9,.8);`);
   };
-  m.onBeforeCompile = s => {
-    vert(s);
-    s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `vColor=vec4(color.rgb,1.);
-      #ifdef USE_BATCHING_COLOR
-        vColor.rgb*=getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
-      #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=vColor.rgb*1.15;')
-      // soft two-sided normals plus cheap light transmission
-      .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.10,.13,.05);');
-  };
-  m.customProgramCacheKey = () => 'foliage';
-  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.foliage, alphaTest: .42, side: THREE.DoubleSide });
-  m.userData.depth = d; return m;
+  m.customProgramCacheKey = () => 'lowpoly' + snow; return m;
 }
 /** blueprint look: glowing grid + soft fill, used for build previews and edit tiles. */
 export function ghostMaterial(color) {
@@ -81,4 +58,4 @@ export function ghostMaterial(color) {
       }`,
   });
 }
-export { COTANGENT };
+
