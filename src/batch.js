@@ -1,5 +1,5 @@
 // One BatchedMesh holds every static model that shares a material, so the whole island is a couple of draw calls.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { need } from './assets.js';
 
 const M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), CH = 40;

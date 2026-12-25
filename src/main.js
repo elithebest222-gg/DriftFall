@@ -1,9 +1,9 @@
 // Boot, renderer, quality, the frame loop and moving between lobby and matches.
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { EffectComposer } from '../vendor/three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/three/addons/postprocessing/OutputPass.js';
 import { loadAssets } from './assets.js';
 import { audio } from './audio.js';
 import { CONSUMABLES, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
@@ -35,7 +35,7 @@ class App {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
     this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.net = new Link(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.applyQuality(); this.resize();
     addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
-    addEventListener('beforeunload', e => { if (this.game && !this.game.over && this.input.enabled) e.preventDefault(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
+    addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => this.net.rooms?.stop(true)); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
   }
   // ---------------------------------------------------------------- picture
@@ -66,7 +66,7 @@ class App {
 
   // ---------------------------------------------------------------- flow
   async boot() {
-    initThumbs(this.renderer); const n = await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); void n; await Promise.all(['600 20px Cond', '800 20px Cond', 'italic 800 20px Cond'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
+    initThumbs(this.renderer); const n = await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); void n; await Promise.all(['600 20px Cond', '800 20px Cond', 'italic 800 20px Cond'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); if (!/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
     for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true;
   }
   /** build shader programs before anything is shown */
@@ -75,7 +75,7 @@ class App {
   unveil() { this.cover?.remove(); this.cover = null; }
   /** must run inside a click: asks for the mouse and the full screen */
   capture() { this.input.lock(); const d = document.documentElement; if (save.settings.fullscreen !== false && !document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyN', 'ControlLeft', 'Tab']).catch(() => {}); this.input.lock(); }).catch(() => { /* the page may not allow it: play in the window */ }); }
-  /** the server found a match (or lets this player back into one): m describes it, see server/match.mjs */
+  /** the server found a match (or lets this player back into one): m describes it, see src/net/match.js */
   async joinOnline(m) {
     while (this.busy) await new Promise(r => setTimeout(r, 60)); const g = this.game; if (g?.role === 'client' && g.id === m.id) { g.ready(); this.ui.offline(''); return; } const make = w => new NetGame(this, m, w); make.winter = m.winter; await this.play(m.mode, make); if (this.game?.id === m.id) this.game.ready();
   }

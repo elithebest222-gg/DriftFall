@@ -1,9 +1,14 @@
 // One online match. Runs the same Game the browser runs, without a picture, and is the only place where anything is decided:
 // clients send which keys they press, this file sends back what happened.
-import { loadModels, Ghost, Relay } from './ghost.mjs';
-
-const THREE = await import('three'), { Game } = await import('../src/game.js'), { Actor } = await import('../src/player.js'), { ACTS } = await import('../src/acts.js'), { audio } = await import('../src/audio.js');
-const { MODE, MODE_AT, FLAG, KEY, TASKS, packInv, packItem, packRef, openRef, q2, q3 } = await import('../src/net/wire.js'), { EMOTES } = await import('../src/config.js'), { clamp } = await import('../src/util.js');
+import * as THREE from '../../vendor/three/three.module.js';
+import { loadModels, Ghost, Relay } from './ghost.js';
+import { Game } from '../game.js';
+import { Actor } from '../player.js';
+import { ACTS } from '../acts.js';
+import { audio } from '../audio.js';
+import { MODE, MODE_AT, FLAG, KEY, TASKS, packInv, packItem, packRef, openRef, q2, q3 } from './wire.js';
+import { EMOTES } from '../config.js';
+import { clamp } from '../util.js';
 export { loadModels };
 
 export const TICK = 1 / 30, REWIND = .32, GRACE = 60;

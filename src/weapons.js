@@ -1,5 +1,5 @@
 // Shooting, melee, throwables, projectiles, explosions, reloading and healing for every actor.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { WEAPONS, CONSUMABLES, MATERIALS, RARITY } from './config.js';
 import { weaponStats } from './inventory.js';
 import { makeItem, gearMat } from './animation.js';

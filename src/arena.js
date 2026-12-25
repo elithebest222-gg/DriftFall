@@ -1,5 +1,5 @@
 // Compact maps: neon 1v1 cage, red/blue box-fight room and the practice range.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { TILE as T, STOREY as H } from './config.js';
 
 const HP = Math.PI / 2, NEON = ['#ff3fb4', '#7a5cff', '#29d3ff', '#3dffa8', '#ffe14a', '#ff7a3d'];

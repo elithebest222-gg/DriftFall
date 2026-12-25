@@ -1,5 +1,5 @@
 // Island height field: terraced so flat ground sits on the 3.2 m building levels, plus surface masks, water and sky.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { STOREY, WORLD, HALF } from './config.js';
 import { Lowpoly, col } from './lowpoly.js';
 import { clamp, lerp, smooth, fbm, rng } from './util.js';

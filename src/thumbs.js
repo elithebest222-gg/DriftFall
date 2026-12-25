@@ -1,5 +1,5 @@
 // Item icons are photographs of the real 3D models, taken once and cached.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { AMMO, BACKBLING, CONSUMABLES, GLIDERS, MATERIALS, PICKAXES, RARITY, WEAPONS } from './config.js';
 import { Character, makeItem } from './animation.js';
 

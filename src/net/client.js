@@ -1,13 +1,13 @@
 // The client end of an online match. The player's own body answers at once (prediction) and is corrected when the server disagrees;
 // everybody else is shown a moment in the past, between two known positions. Nothing in here can change health, items or rewards.
-import { Vector3 } from 'three';
+import { Vector3 } from '../../vendor/three/three.module.js';
 import { Game } from '../game.js';
 import { ACTS } from '../acts.js';
 import { AMMO, EMOTES, MATERIALS, WEAPONS } from '../config.js';
 import { audio } from '../audio.js';
 import { Bus } from '../bus.js';
 import { Storm } from '../storm.js';
-import { FX_CALLS, FLAG, KEY, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
+import { cleanLook, cleanResult, FX_CALLS, FLAG, KEY, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
 import { clamp, lerp, rng, wrap } from '../util.js';
 
 const AM = Object.keys(AMMO), MT = Object.keys(MATERIALS), now = () => performance.now() / 1000, sameItem = (a, b) => a && b && a.type === b.type && a.id === b.id && (a.rarity || 0) === (b.rarity || 0);
@@ -17,7 +17,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- setting the scene
   populate(o) {
     const I = this.init = o.init, S = this.world.structures; S.passive = true; this.link = this.app.net; this.seq = 0; this.acts = []; this.log = []; this.out = []; this.outT = 0; this.carry = 0; this.guess = new Map(); this.synced = false; this.off = null; this.offs = []; this.delay = .12; this.base = null; this.lateInv = null; this.lastSnap = now(); this.stat_ = { snaps: 0, fixes: 0, snapsBack: 0, reverts: 0, bytes: 0 };
-    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name, team, human: !!human, look, local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
+    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: !!human, look: cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
   }
   start() {
     this.ui.begin?.(this); const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
@@ -101,7 +101,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- messages
   net(m) {
     if (m.t === 's') { if (!this.synced) return; this.clock(m.T); this.stat_.snaps++; this.lastSnap = now(); if (m.e) for (const e of m.e) this.event(e); if (m.a) for (const r of m.a) this.record(r, m.T); if (m.i) { while (this.log.length && this.log[0].seq < m.n) this.log.shift(); this.takeInv(m.i, m.n); } this.settle(m.n, m.m); }
-    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(m.r); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
+    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(cleanResult(m.r)); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
   }
   /** the server's clock as seen from here: the quickest message of the last seconds is the best estimate */
   clock(T) { const o = T - now(), L = this.offs; L.push(o); if (L.length > 60) L.shift(); const best = Math.max(...L); this.off = best; let late = 0; for (const q of L) late = Math.max(late, best - q); this.delay += (clamp(.075 + late * .9, .1, .28) - this.delay) * .03; }

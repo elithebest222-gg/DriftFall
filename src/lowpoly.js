@@ -1,6 +1,6 @@
 // Small modelling kit: builds flat-shaded, vertex-coloured meshes from boxes, prisms, blobs and extrusions.
 // Vertex colour alpha keeps the surface type used by materials.js: (id + (tintable ? .5 : 0)) / 16.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { rng } from './util.js';
 
 export const MAT = { plain: 0, cloth: 1, leather: 2, leaf: 3, metal: 4, rubber: 5, planks: 6, brick: 7, concrete: 8, shingle: 9, corrugated: 10, tiles: 11, glow: 12, glass: 13, wood: 14, hex: 15 };

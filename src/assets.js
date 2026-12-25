@@ -1,6 +1,6 @@
 // Loads every model, texture and animation pack once and hands out shared geometry.
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { buildNature } from './models/nature.js';
 import { buildPieces } from './models/build.js';
 import { buildExtra } from './models/extra.js';

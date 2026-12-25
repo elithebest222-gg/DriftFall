@@ -1,5 +1,5 @@
 // The vocabulary shared by the server and the client of an online match: which calls may be relayed, how things are written down.
-import { WEAPONS, CONSUMABLES, AMMO, MATERIALS } from '../config.js';
+import { WEAPONS, CONSUMABLES, AMMO, MATERIALS, COSMETICS } from '../config.js';
 
 export const MODE = ['ground', 'swim', 'dive', 'glide', 'bus'];
 /** screen calls the server may trigger on a client. anything else is ignored on both ends */
@@ -11,9 +11,16 @@ export const KEY = { sprint: 1, crouch: 2, walk: 4, jump: 8, fire: 16, fired: 32
 export const TASKS = [null, 'box', 'card', 'revive', 'reboot'];
 export const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000, q4 = v => Math.round(v * 1e4) / 1e4;
 
+const PLAIN = { outfit: 'ranger', hair: 'default', back: 'none', pickaxe: 'default', glider: 'canopy' }, int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
+/** a look or name written by somebody else's machine: only things that exist, only harmless characters */
+export const cleanLook = l => Object.fromEntries(Object.entries(PLAIN).map(([s, d]) => [s, typeof l?.[s] === 'string' && Object.hasOwn(COSMETICS[s], l[s]) ? l[s] : d]));
+export const cleanName = n => String(n ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
+/** the end of a match as numbers, whatever was sent */
+export function cleanResult(r) { const T = r?.tally || {}, t = {}; for (const k of ['damage', 'shots', 'hits', 'headshots', 'builds', 'chests', 'revives', 'reboots', 'harvest', 'distance']) t[k] = +T[k] || 0; return { won: r?.won === true, place: int(r?.place, 1, 99), by: r?.by ? String(r.by).slice(0, 24) : null, byId: r?.byId, kills: int(r?.kills, 0, 99), tally: t, time: int(r?.time, 0, 36000), score: [int(r?.score?.[0], 0, 99), int(r?.score?.[1], 0, 99)], book: r?.book || null }; }
+
 export const packItem = it => !it ? 0 : it.type === 'weapon' ? ['w', it.id, it.rarity || 0, it.mag] : [it.type[0], it.id, it.n];
 const TYPE = { i: ['item', CONSUMABLES], a: ['ammo', AMMO], m: ['mat', MATERIALS] };
-export function openItem(v) { if (!v) return null; if (v[0] === 'w') return WEAPONS[v[1]] ? { type: 'weapon', id: v[1], rarity: v[2], mag: v[3] } : null; const t = TYPE[v[0]]; return t && t[1][v[1]] ? { type: t[0], id: v[1], n: v[2] } : null; }
+export function openItem(v) { if (!v) return null; if (v[0] === 'w') return WEAPONS[v[1]] ? { type: 'weapon', id: v[1], rarity: int(v[2], 0, 4), mag: int(v[3], 0, 999) } : null; const t = TYPE[v[0]]; return t && t[1][v[1]] ? { type: t[0], id: v[1], n: int(v[2], 0, 9999) } : null; }
 export const packInv = v => [v.sel, v.slots.map(packItem), Object.keys(AMMO).map(k => v.ammo[k]), Object.keys(MATERIALS).map(k => v.mats[k])];
 
 /** arguments of a relayed call: people, pieces and props become references, everything else plain rounded data */

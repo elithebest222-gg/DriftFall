@@ -1,5 +1,5 @@
 // Everything the local player sees and hears of a match: camera modes, visibility, emote and interaction sounds, vans, cards, ambience.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { EMOTES, WEAPONS } from './config.js';
 import { audio } from './audio.js';
 import { points } from './assets.js';

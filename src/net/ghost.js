@@ -1,16 +1,19 @@
 // Stand-ins for everything a server does not have: models, sound, particles and screens. They turn calls into events for the players who should notice.
-import './three.mjs';
-import { readFile } from 'node:fs/promises';
+import * as THREE from '../../vendor/three/three.module.js';
+import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
+import { harvest, finishModels } from '../assets.js';
+import { LOOKS } from '../models/people.js';
+import { pack, UI_CALLS, FX_CALLS } from './wire.js';
 
-const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { harvest, finishModels } = await import('../src/assets.js'), { LOOKS } = await import('../src/models/people.js');
-const { pack, UI_CALLS, FX_CALLS } = await import('../src/net/wire.js');
-const path = p => new URL('../assets/models/' + p, import.meta.url), clips = {};
+const clips = {}, NODE = !!globalThis.process?.versions?.node;
+/** a model file as an ArrayBuffer: from the disk on a server, over the network in a browser */
+async function file(n) { const u = new URL('../../assets/models/' + n, import.meta.url); if (NODE) { const b = await (await import('node:fs/promises')).readFile(u); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } const r = await fetch(u); if (!r.ok) throw new Error(`${n} could not be loaded (${r.status})`); return r.arrayBuffer(); }
 
 /** geometry (for collision sizes) and the length of every animation */
 let loading = null;
 export const loadModels = () => loading ??= (async () => {
-  const gl = new GLTFLoader(); for (const f of ['gear', 'world', 'furniture']) { const b = await readFile(path(f + '.glb')); harvest((await gl.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene); }
-  for (const s of ['m', 'f']) { const b = await readFile(path(`anim_${s}.bin`)), n = b.readUInt32LE(0), h = JSON.parse(b.toString('utf8', 4, 4 + n)); clips[s] = Object.fromEntries(h.clips.map(c => [c.name, c])); } finishModels();
+  const gl = new GLTFLoader(); for (const f of ['gear', 'world', 'furniture']) harvest((await gl.parseAsync(await file(f + '.glb'), '')).scene);
+  for (const s of ['m', 'f']) { const b = await file(`anim_${s}.bin`), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); clips[s] = Object.fromEntries(h.clips.map(c => [c.name, c])); } finishModels();
 })();
 
 /** has the same handles as Character. animations that others should see become events */

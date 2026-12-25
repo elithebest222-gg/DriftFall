@@ -1,5 +1,5 @@
 // The front end: your squad standing on the real island, with every menu around it.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { World } from './world.js';
 import { Character } from './animation.js';
 import { BODY, COLLECTIONS, COSMETICS, COSMETIC_LABEL, DIFFICULTY, EMOTES, EMOTE_CATS, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, TEAM_COLORS, WINTER, priceOf } from './config.js';

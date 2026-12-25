@@ -1,6 +1,6 @@
 // Profile rules shared by the browser and the server: experience, levels, coins with an audited ledger, challenges and unlocks.
 // Every function works on a plain profile object, so the same code runs against local storage and against the server's database.
-import { COSMETICS, MILESTONES, PASS, QUESTS, WINTER, priceOf } from './config.js';
+import { COINS, COSMETICS, MILESTONES, PASS, QUESTS, WINTER, priceOf } from './config.js';
 
 export const VERSION = 2;
 export const freshProfile = () => ({
@@ -47,6 +47,8 @@ const reward = (p, r, id, type) => { if (r.coins) transact(p, id, type, r.coins,
 export function claimPass(p) { if (!passReady(p)) return null; const k = p.passClaimed++; return reward(p, PASS[k], 'pass:' + k, 'battle pass'); }
 export function claimWinter(p) { const r = WINTER.track[p.winter.claimed]; if (!r || p.winter.stars < r.at) return null; const k = p.winter.claimed++; return reward(p, r, 'winter:' + k, 'event'); }
 
+/** what a finished match pays: [[type, amount, note]] */
+export const matchCoins = (m, kills, won, place) => m.practice || m.creative ? [] : [['eliminations', Math.min(COINS.max, kills * (m.goal ? COINS.round : COINS.elim)), `${kills} eliminations`], ['victory', won ? m.goal ? COINS.duel : COINS.win : 0, 'Victory'], ['placement', m.br && !won ? COINS.place[Math.min(4, Math.floor((place - 1) / 2))] || 0 : 0, `Finished #${place}`]];
 /**
  * Books a finished match once. m: {id, mode, br, place, won, kills, teams, xp: [[kind, count, amount]], stats, winter}
  * Returns what the reward screen shows, or null when this match was booked before.

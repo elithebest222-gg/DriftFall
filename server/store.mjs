@@ -4,9 +4,9 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from '
 import { join } from 'node:path';
 import * as P from '../src/progress.js';
 import { COSMETICS } from '../src/config.js';
+import { cleanName } from '../src/net/wire.js';
 
 const hash = t => createHash('sha256').update(t).digest('base64url');
-export const cleanName = n => String(n ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
 /** what a client may ask to change, with the shape of its arguments. everything else is refused */
 const ACTIONS = { buy: ['s', 's'], claimQuest: ['s'], claimMilestone: ['s'], claimPass: [], claimWinter: [] };
 export class Store {
