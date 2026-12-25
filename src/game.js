@@ -4,7 +4,7 @@
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
 import * as THREE from 'three';
-import { MODES, WEAPONS, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, COINS, WINTER, TEAM_COLORS } from './config.js';
+import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, COINS, WINTER, TEAM_COLORS } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -119,7 +119,7 @@ export class Game {
     const T = a.tally; this.stat(a, 'distance', T.distance); if (T.ice) this.stat(a, 'ice', T.ice); const rec = { id: `${this.id}:${a.uid}`, mode: m.id, br: !!m.br, place, won, kills, winter: this.winter && !!m.br, xp: [...a.xpLog.values()] }; a.result = { won, place, by: by ? by.name : null, byId: by?.id, kills, tally: { ...T, shots: a.stats.shots, hits: a.stats.hits }, time: Math.round(this.time), score: [...this.score] }; if (!m.practice && !m.creative || rec.xp.length) { a.result.book = this.server ? this.app.book(a, rec, c) : bookMatch(save, rec, c); if (!this.server) persist(); } this.to(a).result(a.result); return a.result;
   }
   /** what happens on this screen when the local player's match ends */
-  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const dance = () => { if (p.alive && !p.downed && !p.emote && !p.startEmote(pick(p.emotes.filter(e => !['foldarms', 'shrug'].includes(e))) || 'hype') && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
+  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const dance = () => { if (p.alive && !p.downed && !p.emote && !p.startEmote(pick(p.emotes.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || 'groove') && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
   /** the local player walks away before the end */
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; const L = this.mode.br ? this.teamsLeft().size : 2; this.quiet = true; const ui = this.ui; this.ui = NOBODY; p.local = true; this.result(p, false, Math.max(1, L)); this.ui = ui; }
   respawns(dt) {
