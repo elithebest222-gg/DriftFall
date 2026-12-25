@@ -1,10 +1,10 @@
 // Character rig: AnimationMixer clips split into lower/upper body layers, stride-matched locomotion,
 // and a procedural pass (hip turn, spine twist, aim, weapon IK, foot IK, finger poses).
 import * as THREE from 'three';
-import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
-import { outfits, anims, geo, points, pivots, tex } from './assets.js';
-import { detailMaterial, skinMaterial } from './materials.js';
-import { OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
+import { anims, geo, points, pivots } from './assets.js';
+import { detailMaterial } from './materials.js';
+import { LOOKS, makePerson } from './models/people.js';
+import { BODY, HAIRS, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -44,18 +44,13 @@ const HOLD = {
   pistol: { aim: [-.055, -.075, .47], ads: [-.045, -.03, .47], ready: [-.10, -.24, .33, -.5, .25, 0], run: [-.12, -.28, .27, -.7, .5, .1] },
 };
 
+/** the measured ground speed of a clip, corrected so that the planted foot stays where it is (tests/play.cjs move checks it). only forward running needs it: it fades to the side */
+export const GAIT = { run: .81, sprint: .955 };
 export class Character {
   /** look = { outfit, hair, back, pickaxe, glider } */
   constructor(look, o = {}) {
-    const def = OUTFITS[look.outfit] || OUTFITS.ranger; this.look = look; this.sex = def.sex; this.pack = anims[def.sex];
-    this.group = new THREE.Group(); const src = outfits[look.outfit in OUTFITS ? look.outfit : 'ranger']; this.model = cloneRig(src); this.group.add(this.model);
-    this.bones = {}; const meshes = []; this.model.traverse(b => { if (b.isBone) this.bones[b.name] = b; if (b.isSkinnedMesh) meshes.push(b); });
-    const sk = meshes[0].skeleton, sphere = new THREE.Sphere(new V(0, 1, 0), 1.9); this.full = []; this.lodMesh = null; const hair = HAIRS[look.hair]?.color;
-    for (const m of meshes) {
-      const n = m.material.name; if (m.skeleton !== sk) { m.skeleton.dispose(); m.skeleton = sk; } m.boundingSphere = sphere; m.castShadow = true; m.receiveShadow = true;
-      m.material = n === 'Skin' ? mats(`skin${def.sex}${def.skin}`, () => skinMaterial(def.sex, def.skin)) : n === 'Eyes' ? mats('eye', () => new THREE.MeshStandardMaterial({ map: tex.eye, roughness: .18 })) : n === 'Hair' && hair ? mats('hair' + hair, () => hairMaterial(hair)) : gearMat();
-      if (n === 'LOD') { this.lodMesh = m; m.visible = false; } else this.full.push(m);
-    }
+    const id = look.outfit in LOOKS ? look.outfit : 'ranger', def = LOOKS[id], dye = HAIRS[look.hair]?.color || def.hair, P = makePerson(id, mats('person' + dye, () => detailMaterial({ tint: dye, side: THREE.DoubleSide })));
+    this.look = look; this.sex = def.sex; this.pack = anims[def.sex]; this.group = new THREE.Group(); this.group.scale.setScalar(BODY); this.model = P.model; this.group.add(this.model); this.bones = {}; for (const b of P.skeleton.bones) this.bones[b.name] = b; this.full = [P.mesh]; const sk = P.skeleton;
     this.skeleton = sk; this.core(); this.mixer = new THREE.AnimationMixer(this.model); this.act = { lo: {}, up: {} }; this.w = { lo: {}, up: {} };
     // state driven by the owner
     this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
@@ -63,7 +58,7 @@ export class Character {
     this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
   }
   core() {
-    this.model.updateMatrixWorld(true); const inv = this.model.matrixWorld.clone().invert(), all = this.skeleton.bones; this.order = [];
+    this.model.updateMatrixWorld(true); const inv = this.model.matrixWorld.clone().invert(); this.order = [];
     // walk the hierarchy so parents always precede children; keep model-space rest transforms
     const visit = (o, par) => { if (o.isBone) { o.mq = new Q(); o.mp = new V(); o.par = par; this.order.push(o); par = o; } for (const c of o.children) visit(c, par); };
     visit(this.model, null); const top = this.order[0]; const pm = inv.clone().multiply(top.parent.matrixWorld); this.topQ = new Q(); this.topP = new V(); pm.decompose(this.topP, this.topQ, t1);
@@ -114,7 +109,7 @@ export class Character {
   startReload(dur, def) { this.reload = { t: 0, dur, def }; }
 
   // ------------------------------------------------------------ per-frame
-  setLOD(l) { if (l === this.lod) return; this.lod = l; const far = l > 0; for (const m of this.full) m.visible = !far; if (this.lodMesh) this.lodMesh.visible = far; for (const m of [...this.full, this.lodMesh]) if (m) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  setLOD(l) { if (l === this.lod) return; this.lod = l; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
     for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }
@@ -125,10 +120,10 @@ export class Character {
     this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt);
     // --- locomotion weights
     const v = s.speed, lo = {}; let stride = 1, back = false; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
-    if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
+    if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
     else {
       const c = this.crouchW, mv = clamp(v / .8), rw = smooth(1.6, 4.6, v), sw = smooth(5.9, 7.4, v) * (Math.abs(d) < 1.2 ? 1 : 0); lo.idle = (1 - mv) * (1 - c); lo.crouch = (1 - mv) * c; lo.crouchwalk = mv * c; lo.walk = mv * (1 - rw) * (1 - c); lo.run = mv * rw * (1 - sw) * (1 - c); lo.sprint = mv * sw * (1 - c);
-      let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
+      const ahead = clamp(Math.cos(s.dir)); let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * lerp(1, GAIT[n] || 1, ahead) * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
     }
     // hips face the travel direction; past ~100 degrees run backwards instead
     let hip = 0, legs = 0; if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
@@ -150,7 +145,7 @@ export class Character {
     this.mixer.update(0);
     for (const b of this.order) (b.mixQ ??= new Q()).copy(b.quaternion); (this.mixP ??= new V()).copy(B.pelvis.position);
     // --- procedural pass in model space
-    this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead; const full = !emote;
+    this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     this.rec += this.recV * dt; this.recV += (-this.rec * 420 - this.recV * 26) * dt; this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
     const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item') && full && !s.glide && !s.skydive && !s.swim && !this.busy('up') ? 1 : 0), 16, dt);
     if (full && !s.skydive) {
@@ -209,7 +204,7 @@ export class Character {
       }
     } else { if (g.mag) { g.mag.position.copy(g.mag.userData.home); g.mag.rotation.z = 0; g.mag.visible = true; } const b = this.boltT; if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - (def.bolt ? .09 * smooth(.35, .5, b) * (1 - smooth(.62, .78, b)) : .045 * Math.max(0, 1 - b / .07)); if (g.pump) { const p = smooth(.32, .44, b) * (1 - smooth(.5, .66, b)); g.pump.position.z = g.pump.userData.home.z - .1 * p; k = p; if (p > 0) hl = _h.copy(gl).setZ(gl.z - .1 * p); } }
     _q.setFromEuler(_e.set(-(aimP + pitch + this.rec * .10 + rx), yaw + ry, roll + rz, 'YXZ')); _qa.setFromAxisAngle(X, -aimP);
-    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); g.root.position.copy(_g); g.root.quaternion.copy(_q); const gs = g.root;
+    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); g.root.position.copy(_g); g.root.quaternion.copy(_q);
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, w); this.hand(B.hand_r, 'r', _q, 'grip', w);
     const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, w); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', w);
@@ -245,9 +240,4 @@ function gripQuat(side, style) {
   const [f, p] = { rgrip: [[.12, -.42, .9], [1, 0, -.12]], lfore: [[-.72, .28, .64], [-.25, .95, -.1]], lwrap: [[-.55, -.15, .82], [-.8, .1, -.55]], lplan: [[.1, .1, 1], [0, 1, 0]], rbar: [[0, 1, .15], [0, 0, 1]], lbar: [[0, 1, .15], [0, 0, 1]] }[side + style];
   const F = new V(...f).normalize(), P = new V(...p); P.addScaledVector(F, -P.dot(F)).normalize(); const T0 = new V().crossVectors(f0, p0), T = new V().crossVectors(F, P);
   const a = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f0, p0, T0)), b = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, P, T)); return b.multiply(a.invert());
-}
-function hairMaterial(color) {
-  const m = detailMaterial({ tint: color }), base = m.onBeforeCompile;
-  m.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.)', 'float lum=dot(color.rgb,vec3(.3,.6,.1));vColor=vec4(uTint*clamp(.45+lum*2.2,.45,1.25),1.)'); };
-  m.customProgramCacheKey = () => 'hair'; return m;
 }

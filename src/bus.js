@@ -1,7 +1,6 @@
 // The Skyliner: flies a straight line over the island and lets everyone jump.
 import * as THREE from 'three';
 import { makeItem } from './animation.js';
-import { audio } from './audio.js';
 
 export class Bus {
   constructor(game, R) {
@@ -13,11 +12,11 @@ export class Bus {
   along(x, z) { return (x - this.x0) * this.dx + (z - this.z0) * this.dz; }
   place(dt) { this.t += dt; const p = this.at(this.s); this.x = p.x; this.z = p.z; this.m.position.set(p.x, this.y + Math.sin(this.t * 1.1) * .5, p.z); this.m.rotation.set(Math.sin(this.t * .7) * .015, this.yaw, Math.sin(this.t * .9) * .025); this.parts.propl && (this.parts.propl.rotation.z += dt * 26); this.parts.propr && (this.parts.propr.rotation.z -= dt * 26); }
   update(dt) {
-    this.s += this.v * dt; this.place(dt); const g = this.g; if (!this.open && this.frac > .13) { this.open = true; audio.play('bus_horn', { vol: .8, fixed: true }); g.ui?.banner('Doors open', 'Press jump to leave the Skyliner', 'info'); }
-    for (const a of g.actors) if (a.mode === 'bus') { a.x = this.x; a.y = this.y; a.z = this.z; if (this.open && (a.ctl.jump || this.frac > .87)) this.eject(a); a.ctl.jump = false; } if (this.frac >= 1.05) { this.done = true; }
+    this.s += this.v * dt; this.place(dt); const g = this.g; if (!this.open && this.frac > .13) { this.open = true; if (g.auth) g.all.doors(); }
+    for (const a of g.actors) if (a.mode === 'bus') { a.x = this.x; a.y = this.y; a.z = this.z; if (this.open && g.auth && (a.ctl.jump || this.frac > .87)) this.eject(a); a.ctl.jump = false; } if (this.frac >= 1.05) { this.done = true; }
     if (g.player?.mode === 'bus' && Math.random() < .3) g.fx.add({ x: this.x + (Math.random() - .5) * 6, y: this.y + 1 + Math.random() * 6, z: this.z - this.dz * 5, vx: -this.dx * 8, vz: -this.dz * 8, tile: 1 + (Math.random() * 3 | 0), size: .6, grow: 1.6, life: .8, col: [1, 1, 1], a: .16 });
   }
-  eject(a) { a.mode = 'dive'; a.y = this.y - 1.2; const s = Math.random() < .5 ? 1 : -1; a.x = this.x - this.dx * 5.5 + this.dz * s * 1.5; a.z = this.z - this.dz * 5.5 - this.dx * s * 1.5; a.vx = this.dx * 14; a.vz = this.dz * 14; a.vy = -4; a.yaw = a.footYaw = this.yaw; a.char.group.visible = true; a.sound('cloth', 1); this.g.onJumped?.(a); }
+  eject(a) { a.mode = 'dive'; a.jumpLock = a.clock + .45; a.y = this.y - 1.2; const s = Math.random() < .5 ? 1 : -1; a.x = this.x - this.dx * 5.5 + this.dz * s * 1.5; a.z = this.z - this.dz * 5.5 - this.dx * s * 1.5; a.vx = this.dx * 14; a.vz = this.dz * 14; a.vy = -4; a.yaw = a.footYaw = this.yaw; a.char.group.visible = true; a.sound('cloth', 1); this.g.onJumped?.(a); }
   dispose() { this.m.removeFromParent(); }
 }
 void THREE;

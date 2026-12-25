@@ -1,5 +1,7 @@
 // Shared constants and data tables. No game logic lives here.
 export const TILE = 4, STOREY = 3.2, WORLD = 800, HALF = WORLD / 2;
+/** people are drawn and simulated at this scale: a wall is twice as tall as a person */
+export const BODY = .9;
 export const SLOT_KEYS = ['1', '2', '3', '4', '5'];
 
 export const RARITY = [
@@ -46,15 +48,34 @@ export const MATERIALS = {
 export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
+// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | winter (Winterfest track)
+export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', winter: 'Winterfest' };
 export const OUTFITS = {
-  ranger: { name: 'Trailblazer', sex: 'm', skin: 'dark', rarity: 0, price: 0, desc: 'Scouts the island before the Skyliner even lands.' },
-  nova: { name: 'Nova', sex: 'f', skin: 'dark', rarity: 0, price: 0, desc: 'Test pilot. Always lands on her feet.' },
-  frost: { name: 'Frostbite', sex: 'm', skin: 'light', rarity: 1, price: 500, desc: 'Parka up. The peaks get cold.' },
-  blaze: { name: 'Blaze', sex: 'f', skin: 'light', rarity: 2, price: 800, desc: 'First in, last out.' },
-  pixel: { name: 'Pixel', sex: 'f', skin: 'light', rarity: 2, price: 800, desc: 'High score or bust.' },
-  onyx: { name: 'Onyx', sex: 'f', skin: 'dark', rarity: 3, price: 1200, desc: 'Moves like a shadow at noon.' },
-  brine: { name: 'Captain Brine', sex: 'm', skin: 'light', rarity: 3, price: 1200, desc: 'Knows every cove on the coast.' },
-  ironclad: { name: 'Ironclad', sex: 'm', skin: 'dark', rarity: 4, price: 1600, desc: 'Forged in the foundry. Sworn to the circle.' },
+  ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
+  nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
+  scout: { name: 'Compass', sex: 'f', set: 'island', rarity: 0, how: ['free'], desc: 'Never lost. Sometimes early.' },
+  skater: { name: 'Kickflip', sex: 'm', set: 'court', rarity: 1, how: ['shop', 400], desc: 'Every ramp is a good ramp.' },
+  striker: { name: 'Striker', sex: 'f', set: 'court', rarity: 1, how: ['shop', 400], desc: 'Extra time is her favourite time.' },
+  hoops: { name: 'Rebound', sex: 'm', set: 'court', rarity: 1, how: ['level', 4], desc: 'Second chances are his whole game.' },
+  blaze: { name: 'Blaze', sex: 'f', set: 'crew', rarity: 2, how: ['shop', 800], desc: 'First in, last out.' },
+  sentry: { name: 'Sentry', sex: 'm', set: 'crew', rarity: 2, how: ['shop', 800], desc: 'Has read the plan. Wrote the plan.' },
+  pixel: { name: 'Pixel', sex: 'f', set: 'neon', rarity: 2, how: ['pass'], desc: 'High score or bust.' },
+  volt: { name: 'Voltage', sex: 'f', set: 'neon', rarity: 3, how: ['shop', 1200], desc: 'Runs on city lights.' },
+  onyx: { name: 'Onyx', sex: 'f', set: 'neon', rarity: 3, how: ['shop', 1200], desc: 'Moves like a shadow at noon.' },
+  brine: { name: 'Captain Brine', sex: 'm', set: 'island', rarity: 3, how: ['shop', 1200], desc: 'Knows every cove on the coast.' },
+  robot: { name: 'Circuit', sex: 'm', set: 'neon', rarity: 3, how: ['level', 12], desc: 'Built for warehouse work. Had other ideas.' },
+  astro: { name: 'Stardust', sex: 'f', set: 'neon', rarity: 4, how: ['level', 25], desc: 'Took the long way down.' },
+  cactus: { name: 'Prickles', sex: 'm', set: 'odd', rarity: 2, how: ['stat', 'chests', 40, 'Open 40 chests'], desc: 'Free hugs. Terms apply.' },
+  toast: { name: 'Sir Toast', sex: 'm', set: 'odd', rarity: 3, how: ['stat', 'elims', 50, 'Eliminate 50 opponents'], desc: 'Golden brown and battle ready.' },
+  duck: { name: 'Quackers', sex: 'm', set: 'odd', rarity: 2, how: ['stat', 'places', 12, 'Discover 12 named places'], desc: 'Floats through life, and through lakes.' },
+  ironclad: { name: 'Ironclad', sex: 'm', set: 'crew', rarity: 4, how: ['pass'], desc: 'Forged in the foundry. Sworn to the circle.' },
+  frost: { name: 'Frostbite', sex: 'm', set: 'winter', rarity: 1, how: ['pass'], desc: 'Parka up. The peaks get cold.' },
+  summit: { name: 'Summit', sex: 'f', set: 'winter', rarity: 2, how: ['winter'], desc: 'Climbs first, asks about the weather later.' },
+  flurry: { name: 'Flurry', sex: 'f', set: 'winter', rarity: 1, how: ['winter'], desc: 'Six layers. Still faster than you.' },
+  jingle: { name: 'Jingle', sex: 'f', set: 'winter', rarity: 2, how: ['winter'], desc: 'You will hear her coming.' },
+  snapjack: { name: 'Snapjack', sex: 'm', set: 'winter', rarity: 3, how: ['winter'], desc: 'Fresh from the oven and out of patience.' },
+  dasher: { name: 'Dasher', sex: 'm', set: 'winter', rarity: 3, how: ['winter'], desc: 'Lights the way through a blizzard.' },
+  glacia: { name: 'Glacia', sex: 'f', set: 'winter', rarity: 4, how: ['winter'], desc: 'Where she walks, lakes hold still.' },
 };
 export const HAIRS = {
   default: { name: 'Outfit Style', color: null, rarity: 0, price: 0 }, midnight: { name: 'Midnight', color: '#23263a', rarity: 0, price: 0 }, copper: { name: 'Copper', color: '#c05a22', rarity: 1, price: 150 },
@@ -70,35 +91,80 @@ export const PICKAXES = {
 export const GLIDERS = {
   canopy: { name: 'Regatta Canopy', model: 'g_canopy', rarity: 0, price: 0 }, wing: { name: 'Delta Wing', model: 'g_wing', rarity: 2, price: 500 }, manta: { name: 'Sky Manta', model: 'g_manta', rarity: 4, price: 1200 },
 };
+// loop: repeats until cancelled. move: legs keep walking while the upper body performs. snd: emote sound, looped with the dance
+export const EMOTE_CATS = { dance: 'Dances', funny: 'Funny', celebrate: 'Celebration', victory: 'Victory', idle: 'Idle', social: 'Social' };
 export const EMOTES = {
-  wave: { name: 'Big Wave', clip: 'wave', icon: '👋', rarity: 0, price: 0 }, groove: { name: 'Easy Groove', clip: 'groove', icon: '🕺', rarity: 0, price: 0 }, hype: { name: 'Hype Hop', clip: 'hype', icon: '🙌', rarity: 1, price: 200 },
-  disco: { name: 'Point Taken', clip: 'disco', icon: '🪩', rarity: 2, price: 500 }, pump: { name: 'Pump It', clip: 'pump', icon: '💪', rarity: 2, price: 500 }, robot: { name: 'Tin Shuffle', clip: 'robot', icon: '🤖', rarity: 3, price: 800 },
+  wave: { name: 'Big Wave', clip: 'wave', cat: 'social', icon: '👋', rarity: 0, price: 0, snd: 'e_hey' }, groove: { name: 'Easy Groove', clip: 'groove', cat: 'dance', icon: '🕺', loop: true, rarity: 0, price: 0, snd: 'e_funk' }, clap: { name: 'Round of Applause', clip: 'clap', cat: 'celebrate', icon: '👏', loop: true, rarity: 0, price: 0, snd: 'e_clap' },
+  shrug: { name: 'Who Knows', clip: 'shrug', cat: 'social', icon: '🤷', rarity: 0, price: 0, snd: 'e_huh' }, foldarms: { name: 'Unimpressed', clip: 'foldarms', cat: 'idle', icon: '😒', loop: true, snd: 'e_huh', say: true, rarity: 0, price: 0 },
+  hype: { name: 'Hype Hop', clip: 'hype', cat: 'celebrate', icon: '🙌', loop: true, rarity: 1, price: 200, snd: 'e_cheer' }, fistpump: { name: 'Got It', clip: 'fistpump', cat: 'celebrate', icon: '✊', loop: true, rarity: 1, price: 200, snd: 'e_cheer' }, salute: { name: 'Reporting In', clip: 'salute', cat: 'social', icon: '🫡', rarity: 1, price: 150, snd: 'e_snare' },
+  point: { name: 'That Way', clip: 'point', cat: 'social', icon: '👉', rarity: 1, price: 150, snd: 'e_hey' }, bow: { name: 'Curtain Call', clip: 'bow', cat: 'victory', icon: '🎭', rarity: 1, price: 250, snd: 'e_tada' }, stretch: { name: 'Warm Up', clip: 'stretch', cat: 'idle', icon: '🧘', loop: true, snd: 'e_groan', say: true, rarity: 1, price: 150 },
+  phone: { name: 'On Hold', clip: 'phone', cat: 'idle', icon: '📞', loop: true, rarity: 1, price: 200, snd: 'e_hold' }, shuffle: { name: 'Side Street', clip: 'shuffle', cat: 'dance', icon: '👟', loop: true, rarity: 2, price: 500, snd: 'e_funk' }, disco: { name: 'Point Taken', clip: 'disco', cat: 'dance', icon: '🪩', loop: true, rarity: 2, price: 500, snd: 'e_disco' },
+  pump: { name: 'Pump It', clip: 'pump', cat: 'dance', icon: '💪', loop: true, rarity: 2, price: 500, snd: 'e_beat' }, windmill: { name: 'Windmill', clip: 'windmill', cat: 'dance', icon: '🌀', loop: true, rarity: 2, price: 500, snd: 'e_beat' }, chicken: { name: 'Coop Strut', clip: 'chicken', cat: 'funny', icon: '🐔', loop: true, rarity: 2, price: 500, snd: 'e_chicken' },
+  zombie: { name: 'Before Coffee', clip: 'zombie', cat: 'funny', icon: '🧟', loop: true, rarity: 2, price: 400, snd: 'e_groan' }, twirl: { name: 'Pirouette', clip: 'twirl', cat: 'funny', icon: '🩰', loop: true, rarity: 2, price: 500, snd: 'e_waltz' }, wavearms: { name: 'Slipstream', clip: 'wavearms', cat: 'dance', icon: '🌊', loop: true, rarity: 3, price: 800, snd: 'e_disco' },
+  robot: { name: 'Tin Shuffle', clip: 'robot', cat: 'dance', icon: '🤖', loop: true, rarity: 3, price: 800, snd: 'e_robot' }, airguitar: { name: 'Power Chord', clip: 'airguitar', cat: 'victory', icon: '🎸', loop: true, rarity: 3, price: 800, snd: 'e_guitar' }, parade: { name: 'Drum Major', clip: 'parade', cat: 'victory', icon: '🥁', loop: true, move: true, rarity: 3, price: 800, snd: 'e_march' },
+  conga: { name: 'Conga Line', clip: 'conga', cat: 'funny', icon: '🥂', loop: true, move: true, rarity: 3, price: 800, snd: 'e_conga' }, champion: { name: 'Champion', clip: 'champion', cat: 'victory', icon: '🏆', loop: true, rarity: 4, price: 0, how: ['stat', 'wins', 3, 'Win 3 matches'], snd: 'e_cheer' },
+  snowball: { name: 'Snow Juggler', clip: 'snowball', cat: 'funny', icon: '❄️', loop: true, rarity: 2, price: 0, how: ['winter'], snd: 'e_jingle' }, shiver: { name: 'Brrr', clip: 'shiver', cat: 'idle', icon: '🥶', loop: true, rarity: 1, price: 0, how: ['winter'], snd: 'e_brr' }, jinglestep: { name: 'Jingle Step', clip: 'jinglestep', cat: 'dance', icon: '🔔', loop: true, rarity: 3, price: 0, how: ['winter'], snd: 'e_jingle' },
 };
 export const COSMETICS = { outfit: OUTFITS, hair: HAIRS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES };
-export const COSMETIC_LABEL = { outfit: 'Outfits', hair: 'Hairstyles', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes' };
+export const COSMETIC_LABEL = { outfit: 'Characters', hair: 'Hairstyles', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes' };
+
+/** what a thing costs in the shop, or null when it is earned another way */
+export const priceOf = (slot, id) => { const c = COSMETICS[slot][id]; return c.how ? c.how[0] === 'shop' ? c.how[1] : null : c.price; };
+export const CURRENCY = 'Drift Coins';
 
 // battle pass: one reward per level
 export const PASS = [
   { coins: 100 }, { item: ['emote', 'hype'] }, { coins: 100 }, { item: ['hair', 'copper'] }, { item: ['back', 'shield'] }, { coins: 150 }, { item: ['outfit', 'frost'] }, { item: ['hair', 'aqua'] }, { item: ['glider', 'wing'] }, { coins: 200 },
   { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'pump'] }, { item: ['outfit', 'pixel'] }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['hair', 'violet'] }, { item: ['emote', 'robot'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { item: ['outfit', 'ironclad'] },
+  { coins: 200 }, { item: ['emote', 'airguitar'] }, { coins: 200 }, { item: ['back', 'wings'] }, { item: ['glider', 'manta'] },
 ];
-export const XP_PER_LEVEL = 1000;
 
+// ---------------------------------------------------------------- experience: [xp, label shown in the match]
+export const XP = {
+  chest: [100, 'Chest searched'], ammo: [25, 'Ammo box opened'], elim: [250, 'Elimination'], knock: [50, 'Opponent knocked'], revive: [200, 'Teammate revived'], reboot: [300, 'Teammate rebooted'], card: [50, 'Reboot card collected'], win: [500, 'Match victory'], circle: [60, 'Storm circle survived'],
+  place: [75, 'New place discovered'], land: [25, 'Landed'], collect: [5, 'Item collected'], rare: [40, 'Rare find'], build: [2, 'Building'], heads: [20, 'Headshot'], round: [50, 'Round won'], target: [4, 'Target hit'], top: [150, 'Top ten finish'], quest: [0, 'Challenge complete'], snowman: [50, 'Snowman found'],
+};
+export const COINS = { elim: 12, win: 120, place: [40, 25, 15, 10, 5], round: 6, duel: 30, max: 400 };
+
+// repeatable challenges, milestones that pay once, and the winter event
 export const QUESTS = [
   { id: 'elims', text: 'Eliminate opponents', stat: 'elims', goal: 10, xp: 1500, coins: 100 }, { id: 'chests', text: 'Open chests', stat: 'chests', goal: 12, xp: 1000, coins: 75 }, { id: 'builds', text: 'Build structures', stat: 'builds', goal: 100, xp: 1200, coins: 75 },
+  { id: 'edits', text: 'Edit your builds', stat: 'edits', goal: 20, xp: 800, coins: 60 }, { id: 'revives', text: 'Revive teammates', stat: 'revives', goal: 3, xp: 1200, coins: 100 }, { id: 'reboots', text: 'Reboot a teammate', stat: 'reboots', goal: 1, xp: 1500, coins: 120 },
   { id: 'harvest', text: 'Harvest materials', stat: 'harvest', goal: 1500, xp: 1000, coins: 75 }, { id: 'heads', text: 'Land headshots', stat: 'headshots', goal: 15, xp: 1200, coins: 100 }, { id: 'top10', text: 'Finish in the top 10', stat: 'top10', goal: 3, xp: 1500, coins: 100 },
-  { id: 'win', text: 'Win a match', stat: 'wins', goal: 1, xp: 3000, coins: 300 }, { id: 'dist', text: 'Travel on foot (m)', stat: 'distance', goal: 5000, xp: 800, coins: 50 }, { id: 'range', text: 'Break practice targets', stat: 'targets', goal: 30, xp: 600, coins: 50 },
+  { id: 'places', text: 'Discover named places', stat: 'places', goal: 5, xp: 900, coins: 60 }, { id: 'win', text: 'Win a match', stat: 'wins', goal: 1, xp: 3000, coins: 300 }, { id: 'dist', text: 'Travel on foot (m)', stat: 'distance', goal: 5000, xp: 800, coins: 50 }, { id: 'range', text: 'Break practice targets', stat: 'targets', goal: 30, xp: 600, coins: 50 },
 ];
+export const MILESTONES = [
+  { id: 'm_elim25', text: 'Eliminate 25 opponents', stat: 'elims', goal: 25, coins: 150 }, { id: 'm_elim100', text: 'Eliminate 100 opponents', stat: 'elims', goal: 100, coins: 400 }, { id: 'm_win1', text: 'Win your first match', stat: 'wins', goal: 1, coins: 200 }, { id: 'm_win10', text: 'Win 10 matches', stat: 'wins', goal: 10, coins: 800 },
+  { id: 'm_chest100', text: 'Open 100 chests', stat: 'chests', goal: 100, coins: 300 }, { id: 'm_play10', text: 'Play 10 matches', stat: 'matches', goal: 10, coins: 150 }, { id: 'm_play50', text: 'Play 50 matches', stat: 'matches', goal: 50, coins: 500 }, { id: 'm_rev10', text: 'Revive 10 teammates', stat: 'revives', goal: 10, coins: 250 },
+];
+/** Winterfest runs from 1 December to 15 January, and can be switched by hand on the event screen */
+export const WINTER = {
+  id: 'winterfest', name: 'Winterfest', from: [12, 1], to: [1, 15], xpBoost: 1.25,
+  quests: [
+    { id: 'w_snowmen', text: 'Find snowmen', stat: 'snowmen', goal: 5, xp: 800, coins: 60, stars: 2 }, { id: 'w_gifts', text: 'Open gift chests', stat: 'gifts', goal: 15, xp: 1000, coins: 80, stars: 3 }, { id: 'w_ice', text: 'Cross frozen water (m)', stat: 'ice', goal: 400, xp: 700, coins: 50, stars: 2 },
+    { id: 'w_elims', text: 'Winter eliminations', stat: 'welims', goal: 12, xp: 1200, coins: 100, stars: 3 }, { id: 'w_play', text: 'Play Winterfest matches', stat: 'wmatches', goal: 5, xp: 1000, coins: 80, stars: 3 }, { id: 'w_dance', text: 'Dance at the great tree', stat: 'treedance', goal: 1, xp: 600, coins: 50, stars: 2 }, { id: 'w_top', text: 'Reach the top ten', stat: 'wtop', goal: 2, xp: 1200, coins: 100, stars: 3 },
+  ],
+  // event progress: stars needed -> reward
+  track: [{ at: 2, item: ['emote', 'shiver'] }, { at: 4, item: ['outfit', 'flurry'] }, { at: 6, coins: 200 }, { at: 7, item: ['outfit', 'snapjack'] }, { at: 8, item: ['outfit', 'jingle'] }, { at: 10, item: ['emote', 'snowball'] }, { at: 12, item: ['outfit', 'summit'] }, { at: 14, item: ['pickaxe', 'ice'] }, { at: 15, item: ['outfit', 'dasher'] }, { at: 16, item: ['emote', 'jinglestep'] }, { at: 18, item: ['outfit', 'glacia'] }],
+};
+
+export const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
 
 export const MODES = {
-  solo: { name: 'Solo', sub: '30 players · last one standing', map: 'island', team: 1, players: 30, br: true },
-  duos: { name: 'Duos', sub: '30 players · you and an AI teammate', map: 'island', team: 2, players: 30, br: true },
-  squads: { name: 'Squads', sub: '32 players · you and three AI teammates', map: 'island', team: 4, players: 32, br: true },
-  arena: { name: '1v1 Arena', sub: 'Neon cage · first to 5 · build fast', map: 'arena', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
-  boxfight: { name: 'Box Fight', sub: 'Tight box · first to 5', map: 'box', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
+  solo: { name: 'Solo', sub: '30 players, last one standing', map: 'island', team: 1, players: 30, br: true, online: true },
+  duos: { name: 'Duos', sub: '15 teams of two, revives and reboots', map: 'island', team: 2, players: 30, br: true, online: true },
+  trios: { name: 'Trios', sub: '10 teams of three, revives and reboots', map: 'island', team: 3, players: 30, br: true, online: true },
+  squads: { name: 'Squads', sub: '8 teams of four, revives and reboots', map: 'island', team: 4, players: 32, br: true, online: true },
+  arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
+  boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
   practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 1, players: 5, infinite: true, respawn: 2, practice: true },
   creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 1, players: 1, infinite: true, respawn: 1.5, creative: true },
 };
+/** knocked and rebooted: every number in one place */
+export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
+/** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */
+export const fallDamage = v => v <= 17.5 ? 0 : Math.round((v - 17.5) * 8.7);
 
 export const BOT_NAMES = ['Juniper', 'Tango', 'Mossy', 'Quill', 'Bramble', 'Ziggy', 'Pepper', 'Nimbus', 'Rook', 'Sable', 'Waffle', 'Comet', 'Domino', 'Fizz', 'Gadget', 'Hazel', 'Indigo', 'Jinx', 'Koda', 'Lark', 'Maple', 'Noodle', 'Onion', 'Pogo', 'Quartz', 'Rumble', 'Sprout', 'Toffee', 'Umber', 'Velcro', 'Widget', 'Yonder', 'Zephyr', 'Biscuit', 'Cinder', 'Dapple', 'Ember', 'Fennel'];
 export const FRIENDS = [

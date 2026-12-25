@@ -1,0 +1,29 @@
+// The vocabulary shared by the server and the client of an online match: which calls may be relayed, how things are written down.
+import { WEAPONS, CONSUMABLES, AMMO, MATERIALS } from '../config.js';
+
+export const MODE = ['ground', 'swim', 'dive', 'glide', 'bus'];
+/** screen calls the server may trigger on a client. anything else is ignored on both ends */
+export const UI_CALLS = new Set(['count', 'tick', 'depart', 'doors', 'storm', 'music', 'quake', 'banner', 'toast', 'deny', 'feed', 'hit', 'hurt', 'elim', 'knocked', 'mate', 'out', 'back', 'place', 'xp', 'piece', 'gain', 'picked', 'healed', 'landed', 'jumped', 'target']);
+/** effects that matter to everybody nearby -> how far they are worth sending */
+export const FX_CALLS = { land: 45, splash: 70, shred: 90, body: 140, shieldPop: 140, elim: 160, impact: 60, hole: 45, heal: 45, sparkle: 45, buildPuff: 80, explosion: 330, beam: 260 };
+export const FLAG = { alive: 1, downed: 2, grounded: 4, crouched: 8, sliding: 16, sprinting: 32, ads: 64, aim: 128, building: 256, drink: 512, wrap: 1024 }, MODE_AT = 11;
+export const KEY = { sprint: 1, crouch: 2, walk: 4, jump: 8, fire: 16, fired: 32, aim: 64, reload: 128, use: 256, used: 512 };
+export const TASKS = [null, 'box', 'card', 'revive', 'reboot'];
+export const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000, q4 = v => Math.round(v * 1e4) / 1e4;
+
+export const packItem = it => !it ? 0 : it.type === 'weapon' ? ['w', it.id, it.rarity || 0, it.mag] : [it.type[0], it.id, it.n];
+const TYPE = { i: ['item', CONSUMABLES], a: ['ammo', AMMO], m: ['mat', MATERIALS] };
+export function openItem(v) { if (!v) return null; if (v[0] === 'w') return WEAPONS[v[1]] ? { type: 'weapon', id: v[1], rarity: v[2], mag: v[3] } : null; const t = TYPE[v[0]]; return t && t[1][v[1]] ? { type: t[0], id: v[1], n: v[2] } : null; }
+export const packInv = v => [v.sel, v.slots.map(packItem), Object.keys(AMMO).map(k => v.ammo[k]), Object.keys(MATERIALS).map(k => v.mats[k])];
+
+/** arguments of a relayed call: people, pieces and props become references, everything else plain rounded data */
+export function pack(v, deep = 0) {
+  if (v === null || v === undefined) return null; if (typeof v === 'number') return Number.isFinite(v) ? q3(v) : 0; if (typeof v !== 'object') return typeof v === 'function' ? null : v; if (v.ctl) return { $a: v.id }; if (v.isPiece) return { $p: v.key }; if (v.isProp) return { $o: v.id }; if (Array.isArray(v)) return v.map(x => pack(x, deep + 1));
+  if ('x' in v && 'z' in v) { const o = { x: q2(v.x), y: q2(v.y || 0), z: q2(v.z) }; if (v.ref) o.ref = pack(v.ref); return o; } const o = {}; if (deep < 3) for (const k in v) o[k] = pack(v[k], deep + 1); return o;
+}
+export function unpack(v, g) {
+  if (v === null || typeof v !== 'object') return v; if (Array.isArray(v)) return v.map(x => unpack(x, g)); if (v.$a !== undefined) return g.byId.get(v.$a) || null; if (v.$p !== undefined) return g.world.structures.pieces.get(v.$p) || null; if (v.$o !== undefined) return g.world.props.byId.get(v.$o) || null; const o = {}; for (const k in v) o[k] = unpack(v[k], g); return o;
+}
+/** what a player is pointing at while holding the interact key */
+export const packRef = f => !f ? 0 : f.isBox ? 'b' + f.id : f.isCard ? 'c' + f.id : f.isVan ? 'v' + f.id : f.ctl ? 'a' + f.id : f.it ? 'i' + f.id : 0;
+export function openRef(s, g) { if (typeof s !== 'string' || s.length > 12) return null; const n = +s.slice(1); switch (s[0]) { case 'b': return g.loot.boxes[n] || null; case 'c': for (const c of g.team.cards) if (c.id === n) return c; return null; case 'v': return g.world.vans[n] || null; case 'a': return g.byId.get(n) || null; case 'i': return g.loot.byId.get(n) || null; default: return null; } }

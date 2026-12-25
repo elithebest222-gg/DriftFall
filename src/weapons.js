@@ -5,12 +5,12 @@ import { weaponStats } from './inventory.js';
 import { makeItem, gearMat } from './animation.js';
 import { geo } from './assets.js';
 import { audio } from './audio.js';
-import { clamp, damp, lerp } from './util.js';
+import { clamp, damp, lerp, rng } from './util.js';
 
 const V = THREE.Vector3, RAD = Math.PI / 180, _o = new V(), _d = new V(), _m = new V(), _h = new V(), _r = new V(), _u = new V();
 /** ray against an upright body: returns {t, head} or null */
 export function rayActor(a, ox, oy, oz, dx, dy, dz, max) {
-  const H = a.sliding ? 1.0 : a.crouched ? 1.32 : a.mode === 'swim' ? 1.75 : 1.8, r = .36, hr = .2, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19; let best = null;
+  const H = a.downed ? .85 : a.sliding ? .92 : a.crouched ? 1.2 : a.mode === 'swim' ? 1.6 : 1.68, r = .33, hr = .2, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19; let best = null;
   { const py = oy - hy, B = px * dx + py * dy + pz * dz, C = px * px + py * py + pz * pz - hr * hr, D = B * B - C; if (D > 0) { const t = -B - Math.sqrt(D); if (t > 0 && t < max) best = { t, head: true }; } }
   const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - r * r, D = B * B - A * C; if (A > 1e-8 && D > 0) { const t = Math.max(0, (-B - Math.sqrt(D)) / A), y = oy + dy * t; if (t < max && y > a.y && y < a.y + H - .36 && (!best || t < best.t - .25)) best = { t, head: false }; }
   return best;
@@ -20,20 +20,22 @@ export class Combat {
   constructor(game) { this.g = game; this.shots = []; this.noise = []; }
   /** nearest thing along a ray: world collider, terrain or actor */
   trace(ox, oy, oz, dx, dy, dz, max, who, skip) {
-    const h = this.g.world.physics.ray(ox, oy, oz, dx, dy, dz, max, skip); let t = h ? h.t : max, act = null, head = false;
-    for (const a of this.g.actors) { if (a === who || !a.alive || a.mode === 'bus' || !a.char.group.parent) continue; const q = (a.x - ox) * dx + (a.y + 1 - oy) * dy + (a.z - oz) * dz; if (q < -1 || q > t + 1.5) continue; const r = rayActor(a, ox, oy, oz, dx, dy, dz, t); if (r && r.t < t) { t = r.t; act = a; head = r.head; } }
+    const h = this.g.world.physics.ray(ox, oy, oz, dx, dy, dz, max, skip); let t = h ? h.t : max, act = null, head = false; const back = who?.rewind;   // online shots are checked against what the shooter saw
+    for (const a of this.g.actors) { if (a === who || !a.alive || a.mode === 'bus' || !a.char.group.parent) continue; const q = (a.x - ox) * dx + (a.y + 1 - oy) * dy + (a.z - oz) * dz; if (q < -4 || q > t + 4) continue; const r = rayActor(back ? a.past(back) : a, ox, oy, oz, dx, dy, dz, t); if (r && r.t < t) { t = r.t; act = a; head = r.head; } }
     if (!h && !act) return null; return { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, act, head, nx: act ? -dx : h.nx, ny: act ? -dy : h.ny, nz: act ? -dz : h.nz, col: act ? null : h.col, terrain: !act && h.terrain };
   }
   /** where the actor's crosshair line starts and points */
   aim(a, o, d) {
-    if (a.human && this.g.rig) { const c = this.g.rig, cam = c.cam; c.dir(d); const back = Math.max(0, (a.x - cam.position.x) * d.x + (a.z - cam.position.z) * d.z + (a.y + 1.4 - cam.position.y) * d.y); o.copy(cam.position).addScaledVector(d, back + .1); }
+    if (a.aimAt) { // online: the camera position travels with the input. it may only be a shoulder's width away from the body
+      const c = Math.cos(a.pitch), p = a.aimAt; let x = p[0] - a.x, z = p[2] - a.z; const q = Math.hypot(x, z); if (q > 1.5) { x *= 1.5 / q; z *= 1.5 / q; } d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x + x, a.y + clamp(p[1] - a.y, .1, 2.6), a.z + z); }
+    else if (a.local && this.g.rig) { const c = this.g.rig, cam = c.cam; c.dir(d); const back = Math.max(0, (a.x - cam.position.x) * d.x + (a.z - cam.position.z) * d.z + (a.y + 1.26 - cam.position.y) * d.y); o.copy(cam.position).addScaledVector(d, back + .1); }
     else { const c = Math.cos(a.pitch); d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x, a.eye(), a.z); }
   }
   spread(a, w) { const v = Math.hypot(a.vx, a.vz); let s = w.scope && !a.ads ? w.hipSpread : w.spread; s += w.moveSpread * clamp(v / 7) + (a.grounded ? 0 : w.moveSpread * 1.3) + a.bloom; if (a.ads) s *= w.pellets ? .82 : .45; else if (a.crouched) s *= .75; return s; }
 
   update(a, dt) {
     const c = a.ctl, g = this.g; a.cool -= dt; a.bloom = damp(a.bloom, 0, 5.5, dt); a.equipT = Math.max(0, a.equipT - dt); const it = a.inv.current(), w = it?.type === 'weapon' ? WEAPONS[it.id] : null;
-    if (!a.alive || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide') { a.ads = false; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
+    if (!a.alive || a.downed || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide' || (a.task && a.task.kind !== 'box')) { a.ads = false; a.swingHit = null; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
     if (a.building || a.emote) { a.ads = false; return; } a.ads = !!w && c.aim && !a.sliding && !a.reloadT && a.equipT < .1 && a.mode === 'ground';
     if (a.use) { this.useTick(a, dt); return; }
     if (!it) { if (c.fire && a.cool <= 0 && a.mode !== 'swim') { a.cool = .56; a.char.play('chop', { half: 'up', speed: a.char.meta('chop').dur / .54, fade: .07 }); a.swingHit = .23; a.sound('swing' + (1 + Math.random() * 3 | 0), .55); } return; }
@@ -48,67 +50,71 @@ export class Combat {
   startReload(a, it, w) { if (a.reloadT > 0 || it.mag >= w.mag || a.inv.reserve(w.ammo) <= 0) return; const d = weaponStats(it).reload; a.reloadT = d; a.reloadS = { dur: d, in: false }; a.char.startReload(d, w); a.ads = false; a.sound(w.perShell ? 'cloth' : 'reload_out', .7); }
   finishReload(a, it, w) { a.reloadT = 0; const n = w.perShell ? 1 : w.mag - it.mag; it.mag += a.inv.takeAmmo(w.ammo, n); if (w.perShell && it.mag < w.mag && a.inv.reserve(w.ammo) > 0 && !a.ctl.fire) this.startReload(a, it, w); else a.sound('reload_rack', .7); a.char.boltT = .3; }
 
+  /** spread is seeded, so an online client draws the same pellets the server counts */
   fire(a, it, w) {
-    const g = this.g, st = weaponStats(it); it.mag--; a.lastShot = g.time; a.stats.shots++; this.aim(a, _o, _d); const s = this.spread(a, w) * RAD; a.bloom = Math.min(3, a.bloom + w.bloom); a.char.kick(w.pellets ? 1.7 : w.scope ? 1.8 : w.hold === 'launcher' ? 1.6 : .8);
+    const g = this.g, st = weaponStats(it), rnd = rng((a.id * 7919 + (a.seq || a.stats.shots) * 104729) >>> 0); it.mag--; a.inv.touch(); a.lastShot = a.clock; a.shotAt = g.time; a.stats.shots++; this.aim(a, _o, _d); const s = this.spread(a, w) * RAD; a.bloom = Math.min(3, a.bloom + w.bloom); a.char.kick(w.pellets ? 1.7 : w.scope ? 1.8 : w.hold === 'launcher' ? 1.6 : .8);
     if (!a.char.group.visible || !a.char.gun || !a.char.muzzle(_m)) _m.set(a.x + Math.sin(a.yaw) * .7, a.eye() - .12, a.z + Math.cos(a.yaw) * .7); const mx = _m.x, my = _m.y, mz = _m.z;
-    if (a.human) { const k = a.ads ? .75 : a.crouched ? .8 : 1; g.rig?.recoil(w.kick[0] * RAD * k, (Math.random() - .5) * 2 * w.kick[1] * RAD * k); g.rig?.bump(w.shake * .34); }
-    a.sound(w.snd, a.human ? .8 : 1.5, { echo: true, range: w.scope ? 320 : 210, rate: 1 }); this.noise.push({ x: a.x, y: a.y, z: a.z, team: a.team, who: a, t: g.time, r: w.scope ? 130 : 85 }); if (this.noise.length > 24) this.noise.shift();
-    const near = g.near(a.x, a.z) < 150; if (near) { g.fx.muzzle({ x: mx, y: my, z: mz }, _d.x, _d.y, _d.z, w.pellets || w.scope ? 1.35 : w.hold === 'launcher' ? 1.7 : 1); if (a.char.eject(_h) && !w.projectile) { const e = Math.cos(a.yaw), f = Math.sin(a.yaw); g.fx.add({ x: _h.x, y: _h.y, z: _h.z, vx: -e * 2.2, vy: 2.4, vz: f * 2.2, tile: 4, size: .035, ax: [0, .07, 0], life: .55, col: w.pellets ? [1.2, .25, .15] : [1.5, 1.1, .4], g: 12, solid: true }); if (a.human) setTimeout(() => audio.play('casing' + (1 + Math.random() * 3 | 0), { vol: .4 }), 380); } }
+    if (a.local) { const k = a.ads ? .75 : a.crouched ? .8 : 1; g.rig?.recoil(w.kick[0] * RAD * k, (Math.random() - .5) * 2 * w.kick[1] * RAD * k); g.rig?.bump(w.shake * .34); }
+    if (!g.server) a.sound(w.snd, a.local ? .8 : 1.5, { echo: true, range: w.scope ? 320 : 210, rate: 1 }); this.noise.push({ x: a.x, y: a.y, z: a.z, team: a.team, who: a, t: g.time, r: w.scope ? 130 : 85 }); if (this.noise.length > 24) this.noise.shift();
+    const near = !g.server && g.near(a.x, a.z) < 150; if (near) { g.fx.muzzle({ x: mx, y: my, z: mz }, _d.x, _d.y, _d.z, w.pellets || w.scope ? 1.35 : w.hold === 'launcher' ? 1.7 : 1); if (a.char.eject(_h) && !w.projectile) { const e = Math.cos(a.yaw), f = Math.sin(a.yaw); g.fx.add({ x: _h.x, y: _h.y, z: _h.z, vx: -e * 2.2, vy: 2.4, vz: f * 2.2, tile: 4, size: .035, ax: [0, .07, 0], life: .55, col: w.pellets ? [1.2, .25, .15] : [1.5, 1.1, .4], g: 12, solid: true }); if (a.local) setTimeout(() => audio.play('casing' + (1 + Math.random() * 3 | 0), { vol: .4 }), 380); } }
     _r.set(-_d.z, 0, _d.x).normalize(); _u.crossVectors(_d, _r).normalize(); const dx = _d.x, dy = _d.y, dz = _d.z, ox = _o.x, oy = _o.y, oz = _o.z;
-    if (w.projectile) { const h = this.trace(ox, oy, oz, dx, dy, dz, 400, a), q = Math.random() * 6.28, e = Math.sqrt(Math.random()) * s, tx = ox + dx * (h ? h.t : 300), ty = oy + dy * (h ? h.t : 300), tz = oz + dz * (h ? h.t : 300); _h.set(tx - mx, ty - my, tz - mz).normalize().addScaledVector(_r, Math.cos(q) * Math.tan(e)).addScaledVector(_u, Math.sin(q) * Math.tan(e)).normalize(); this.launch(a, it, w, st, mx, my, mz, _h); return; }
-    const total = new Map(), n = w.pellets || 1; for (let i = 0; i < n; i++) {
-      const q = w.pellets ? i / n * 6.283 * 2.4 + Math.random() * .4 : Math.random() * 6.283, e = (w.pellets ? Math.sqrt((i + .3) / n) : Math.sqrt(Math.random())) * Math.tan(s), X = dx + _r.x * Math.cos(q) * e + _u.x * Math.sin(q) * e, Y = dy + _u.y * Math.sin(q) * e, Z = dz + _r.z * Math.cos(q) * e + _u.z * Math.sin(q) * e, L = Math.hypot(X, Y, Z), ux = X / L, uy = Y / L, uz = Z / L; let h = this.trace(ox, oy, oz, ux, uy, uz, w.range, a);
+    if (w.projectile) { if (!g.auth) return; const h = this.trace(ox, oy, oz, dx, dy, dz, 400, a), q = rnd() * 6.28, e = Math.sqrt(rnd()) * s, tx = ox + dx * (h ? h.t : 300), ty = oy + dy * (h ? h.t : 300), tz = oz + dz * (h ? h.t : 300); _h.set(tx - mx, ty - my, tz - mz).normalize().addScaledVector(_r, Math.cos(q) * Math.tan(e)).addScaledVector(_u, Math.sin(q) * Math.tan(e)).normalize(); this.launch(a, it, w, st, mx, my, mz, _h); return; }
+    const total = new Map(), n = w.pellets || 1, ends = g.server ? [] : null; for (let i = 0; i < n; i++) {
+      const q = w.pellets ? i / n * 6.283 * 2.4 + rnd() * .4 : rnd() * 6.283, e = (w.pellets ? Math.sqrt((i + .3) / n) : Math.sqrt(rnd())) * Math.tan(s), X = dx + _r.x * Math.cos(q) * e + _u.x * Math.sin(q) * e, Y = dy + _u.y * Math.sin(q) * e, Z = dz + _r.z * Math.cos(q) * e + _u.z * Math.sin(q) * e, L = Math.hypot(X, Y, Z), ux = X / L, uy = Y / L, uz = Z / L; let h = this.trace(ox, oy, oz, ux, uy, uz, w.range, a);
       const ex = h ? h.x : ox + ux * w.range, ey = h ? h.y : oy + uy * w.range, ez = h ? h.z : oz + uz * w.range;
       // the shoulder camera can see past cover the gun cannot: re-check from the body
       if (a.human) { const bx = a.x, by = a.eye(), bz = a.z, qx = ex - bx, qy = ey - by, qz = ez - bz, D = Math.hypot(qx, qy, qz); if (D > .6) { const b = this.trace(bx, by, bz, qx / D, qy / D, qz / D, D - .15, a); if (b && b.t < D - .4) h = b; } }
-      if (near && (!w.pellets || i % 2 === 0)) g.fx.tracer({ x: mx, y: my, z: mz }, h || { x: ex, y: ey, z: ez }, { w: w.pellets ? .035 : .055 }); if (!h) continue;
+      if (near && (!w.pellets || i % 2 === 0)) g.fx.tracer({ x: mx, y: my, z: mz }, h || { x: ex, y: ey, z: ez }, { w: w.pellets ? .035 : .055 }); if (ends) ends.push(h ? h.x : ex, h ? h.y : ey, h ? h.z : ez, h ? h.act ? 9 : 1 : 0); if (!h) continue;
       const fall = w.falloff ? lerp(1, w.falloff[2], clamp((h.t - w.falloff[0]) / (w.falloff[1] - w.falloff[0]))) : 1; if (h.act) { const d = st.dmg * fall * (h.head ? w.head : 1), T = total.get(h.act) || { d: 0, head: false, h }; T.d += d; T.head ||= h.head; total.set(h.act, T); } else this.hitWorld(a, h, w.struct * (w.pellets ? 1 : RARITY[it.rarity || 0].mul), near && (i < 4), -ux, -uy, -uz);
     }
     for (const [v, T] of total) { a.stats.hits++; g.hurt(v, T.d, a, { head: T.head, at: T.h, weapon: w.name }); }
-    if (!a.human) this.whiz(a, dx, dy, dz);
+    if (ends) g.app.shot(a, it, ends); else if (!a.local) this.whiz(a, dx, dy, dz);
   }
   whiz(a, dx, dy, dz) { const p = this.g.player; if (!p?.alive || p.team === a.team) return; const X = p.x - a.x, Y = p.y + 1.5 - a.eye(), Z = p.z - a.z, t = X * dx + Y * dy + Z * dz; if (t < 4) return; const d = Math.hypot(X - dx * t, Y - dy * t, Z - dz * t); if (d < 2.4) audio.play('whiz', { vol: .7 * (1 - d / 2.6), gap: .08 }); }
   hitWorld(a, h, dmg, show = true) {
     const ref = h.col?.ref, surf = ref ? ref.mat || 'soft' : h.terrain ? this.g.world.surface(h.x, h.y, h.z) : h.col?.mat || 'stone', g = this.g; if (show) { g.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, surf); if (surf !== 'water' && surf !== 'soft') g.fx.hole(h, { x: h.nx, y: h.ny, z: h.nz }, ref, .15); const m = MATERIALS[surf]; audio.play(m ? m.hit[Math.random() * 2 | 0] : surf === 'grass' || surf === 'soft' || surf === 'dirt' || surf === 'sand' || surf === 'snow' ? 'hit_soft' : 'hit_stone1', { at: h, vol: .5, range: 45, gap: .03 }); }
     if (ref) this.damageRef(a, ref, dmg, h); return surf;
   }
-  damageRef(a, ref, n, at) { const g = this.g; if (ref.target) { if (g.world.hitTarget(ref)) g.onTarget?.(a, ref, at); return; } if (ref.isPiece) { if (ref.max < 1e8) g.world.structures.damage(ref, n, a, at); } else if (ref.isProp) { if (ref.hp < 1e8) g.world.props.damage(ref, n, a, at); } }
+  damageRef(a, ref, n, at) { const g = this.g; if (!g.auth) return; if (ref.target) { if (g.world.hitTarget(ref)) g.onTarget?.(a, ref, at); return; } if (ref.isPiece) { if (ref.max < 1e8) g.world.structures.damage(ref, n, a, at); } else if (ref.isProp) { if (ref.hp < 1e8) g.world.props.damage(ref, n, a, at); } }
   /** pickaxe connects */
   swing(a) {
     const g = this.g; this.aim(a, _o, _d); let h = this.trace(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, 2.9, a, c => c.ref?.isProp && c.ref.n === 'rug'); if (!h) { const ex = a.x, ey = a.y + .7, ez = a.z, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); h = this.trace(ex, ey, ez, fx, -.08, fz, 2.1, a); } if (!h || Math.hypot(h.x - a.x, h.y - a.y - 1.2, h.z - a.z) > 3.1) return;
-    if (a.human) g.rig?.bump(.32); if (h.act) { g.hurt(h.act, 20, a, { at: h, weapon: 'Pickaxe' }); return; }
+    if (a.local) g.rig?.bump(.32); if (h.act) { g.hurt(h.act, 20, a, { at: h, weapon: 'Pickaxe' }); if (!g.auth) audio.play('hit_flesh1', { at: h, vol: .6 }); return; }
     const ref = h.col?.ref, crit = ref && g.isWeak?.(a, h), surf = this.hitWorld(a, h, 0, true); if (!ref) return; const hp = ref.hp, n = crit ? 100 : 50, m = MATERIALS[ref.mat] ? ref.mat : null, own = ref.isPiece && !ref.world && ref.owner && ref.owner.team === a.team; if (hp > 1e8) return; if (crit) { audio.play('edit_tick', { vol: .9 }); }
     if (m && !own) { const got = Math.round((ref.isProp ? 7 : 5) + Math.random() * 3) * (crit ? 1.6 : 1) | 0; g.harvest(a, m, got, h); } this.damageRef(a, ref, n, h); void surf;
   }
-  startUse(a, it) { const c = CONSUMABLES[it.id]; if ((c.heal && a.hp >= (c.cap || 100)) || (c.shield && a.sh >= (c.cap || 100))) { if (a.human) this.g.ui?.toast(c.shield ? 'Shield is already full enough' : 'Health is already full enough'); return; } a.use = { t: 0, dur: c.time, it, c, pose: c.shield ? 'drink' : 'wrap' }; a.sound(c.snd, .8); a.cool = .2; }
+  startUse(a, it) { const c = CONSUMABLES[it.id]; if ((c.heal && a.hp >= (c.cap || 100)) || (c.shield && a.sh >= (c.cap || 100))) { if (a.local) this.g.ui?.toast(c.shield ? 'Shield is already full enough' : 'Health is already full enough'); return; } a.use = { t: 0, dur: c.time, it, c, pose: c.shield ? 'drink' : 'wrap' }; a.sound(c.snd, .8); a.cool = .2; }
   useTick(a, dt) {
-    const u = a.use, c = u.c; u.t += dt; u.fx = (u.fx || 0) - dt; if (u.fx < 0) { u.fx = .12; this.g.fx.heal(a, !!c.shield); } u.snd = (u.snd || 0) + dt; if (u.snd > 1.5 && c.time - u.t > .8) { u.snd = 0; a.sound(c.snd, .7); } if (a.inv.current() !== u.it || a.ctl.jumpCancel) { a.use = null; return; } if (u.t < u.dur) return;
+    const u = a.use, c = u.c; u.t += dt; u.fx = (u.fx || 0) - dt; if (u.fx < 0) { u.fx = .12; this.g.fx.heal(a, !!c.shield); } u.snd = (u.snd || 0) + dt; if (u.snd > 1.5 && c.time - u.t > .8) { u.snd = 0; a.sound(c.snd, .7); } if (a.inv.current() !== u.it || a.ctl.jumpCancel) { a.use = null; return; } if (u.t < u.dur) return; if (!this.g.auth) { a.use = null; a.sound('heal', .8); a.cool = .25; return; }
     if (c.heal) a.hp = Math.min(c.cap || 100, a.hp + c.heal); if (c.shield) a.sh = Math.min(c.cap || 100, a.sh + c.shield); a.inv.use(a.inv.sel); a.use = null; a.sound('heal', .8); a.cool = .25; if (!a.inv.current()) a.refit(); this.g.onHealed?.(a);
   }
-  throwIt(a, it) { const c = CONSUMABLES[it.id]; a.cool = .9; a.char.play('throw', { half: 'up', speed: 1.7, fade: .06 }); a.sound('swing1', .6); this.queue(.22, () => { if (!a.alive) return; this.aim(a, _o, _d); const m = makeItem('i_grenade', 0), v = 19; m.root.position.set(a.x + Math.sin(a.yaw) * .4 - Math.cos(a.yaw) * .3, a.y + 1.65, a.z + Math.cos(a.yaw) * .4 + Math.sin(a.yaw) * .3); this.g.scene.add(m.root); this.shots.push({ kind: 'grenade', a, m: m.root, p: m.root.position, v: new V(_d.x * v + a.vx * .4, _d.y * v + 3.6, _d.z * v + a.vz * .4), t: 0, life: 2.6, c }); a.inv.use(a.inv.sel); if (!a.inv.current()) a.refit(); }); }
+  throwIt(a, it) { const c = CONSUMABLES[it.id]; a.cool = .9; a.char.play('throw', { half: 'up', speed: 1.7, fade: .06 }); a.sound('swing1', .6); if (!this.g.auth) return; this.queue(.22, () => { if (!a.alive || a.downed) return; this.aim(a, _o, _d); const m = makeItem('i_grenade', 0), v = 19; m.root.position.set(a.x + Math.sin(a.yaw) * .4 - Math.cos(a.yaw) * .3, a.y + 1.65, a.z + Math.cos(a.yaw) * .4 + Math.sin(a.yaw) * .3); this.g.scene.add(m.root); this.shots.push({ kind: 'grenade', a, m: m.root, p: m.root.position, v: new V(_d.x * v + a.vx * .4, _d.y * v + 3.6, _d.z * v + a.vz * .4), t: 0, life: 2.6, c }); this.g.app.projectile?.(this.shots[this.shots.length - 1]); a.inv.use(a.inv.sel); if (!a.inv.current()) a.refit(); }); }
   queue(t, f) { this.shots.push({ kind: 'timer', t: 0, life: t, f }); }
+  rocket(x, y, z, d) { const m = new THREE.Group(), b = new THREE.Mesh(geo.w_launcher_Mag, gearMat()); b.castShadow = true; geo.w_launcher_Mag.boundingBox.getCenter(b.position).negate(); m.add(b); m.position.set(x, y, z); m.lookAt(x + d.x, y + d.y, z + d.z); this.g.scene.add(m); return m; }
+  /** online: something another machine launched. it flies and bounces here, but only the server lets it hurt */
+  show(kind, a, id, x, y, z, vx, vy, vz, life) { const v = new V(vx, vy, vz); let m = null; if (kind === 'grenade') { m = makeItem('i_grenade', 0).root; m.position.set(x, y, z); this.g.scene.add(m); } else if (kind === 'rocket') m = this.rocket(x, y, z, v); this.shots.push({ kind, a, w: WEAPONS[id], c: CONSUMABLES.grenade, dmg: 0, m, p: m ? m.position : new V(x, y, z), v, t: 0, life, from: [x, y, z] }); }
   launch(a, it, w, st, x, y, z, d) {
-    let m = null; if (w.projectile === 'rocket') { m = new THREE.Group(); const b = new THREE.Mesh(geo.w_launcher_Mag, gearMat()); b.castShadow = true; geo.w_launcher_Mag.boundingBox.getCenter(b.position).negate(); m.add(b); m.position.set(x, y, z); m.lookAt(x + d.x, y + d.y, z + d.z); this.g.scene.add(m); }
-    this.shots.push({ kind: w.projectile, a, w, dmg: st.dmg, m, p: m ? m.position : new V(x, y, z), v: d.clone().multiplyScalar(w.speed), t: 0, life: 6, from: [x, y, z] });
+    const m = w.projectile === 'rocket' ? this.rocket(x, y, z, d) : null;
+    this.shots.push({ kind: w.projectile, a, w, dmg: st.dmg, m, p: m ? m.position : new V(x, y, z), v: d.clone().multiplyScalar(w.speed), t: 0, life: 6, from: [x, y, z] }); this.g.app.projectile?.(this.shots[this.shots.length - 1]);
   }
   tick(dt) {
     const g = this.g; for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i]; s.t += dt; if (s.kind === 'timer') { if (s.t >= s.life) { this.shots.splice(i, 1); s.f(); } continue; } let done = s.t > s.life;
       if (s.kind === 'grenade') {
-        s.v.y -= 20 * dt; const L = s.v.length() * dt; if (L > 1e-4) { const u = _d.copy(s.v).normalize(), h = g.world.physics.ray(s.p.x, s.p.y, s.p.z, u.x, u.y, u.z, L + .1); if (h) { _h.set(h.nx, h.ny, h.nz); s.p.set(h.x, h.y, h.z).addScaledVector(_h, .11); s.v.addScaledVector(_h, -1.5 * s.v.dot(_h)).multiplyScalar(.52); if (s.v.lengthSq() > 4) audio.play('hit_metal1', { at: s.p, vol: .4 }); } else s.p.addScaledVector(s.v, dt); } s.m.rotation.x += dt * 9; s.m.rotation.z += dt * 5; if ((s.fx = (s.fx || 0) - dt) < 0) { s.fx = .05; g.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, tile: 0, size: .12, life: .22, col: [2, .5, .2], add: 1 }); }
-        if (done) this.explode(s.p, s.c.splash, s.c.dmg, s.c.struct, s.a, 'Grenade');
+        s.v.y -= 20 * dt; const L = s.v.length() * dt; if (L > 1e-4) { const u = _d.copy(s.v).normalize(), h = g.world.physics.ray(s.p.x, s.p.y, s.p.z, u.x, u.y, u.z, L + .1); if (h) { _h.set(h.nx, h.ny, h.nz); s.p.set(h.x, h.y, h.z).addScaledVector(_h, .11); s.v.addScaledVector(_h, -1.5 * s.v.dot(_h)).multiplyScalar(.52); if (s.v.lengthSq() > 4 && !g.server) audio.play('hit_metal1', { at: s.p, vol: .4 }); } else s.p.addScaledVector(s.v, dt); } s.m.rotation.x += dt * 9; s.m.rotation.z += dt * 5; if (!g.server && (s.fx = (s.fx || 0) - dt) < 0) { s.fx = .05; g.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, tile: 0, size: .12, life: .22, col: [2, .5, .2], add: 1 }); }
+        if (done && g.auth) this.explode(s.p, s.c.splash, s.c.dmg, s.c.struct, s.a, 'Grenade');
       } else {
         s.v.y -= (s.w.gravity || 0) * dt; const L = s.v.length() * dt, u = _d.copy(s.v).normalize(), h = this.trace(s.p.x, s.p.y, s.p.z, u.x, u.y, u.z, L, s.a);
-        if (s.kind === 'bullet') { if (g.near(s.p.x, s.p.z) < 260) g.fx.tracer({ x: s.p.x, y: s.p.y, z: s.p.z }, h || { x: s.p.x + u.x * L, y: s.p.y + u.y * L, z: s.p.z + u.z * L }, { w: .09, col: [2.6, 2.4, 2] }); } else if ((s.fx = (s.fx || 0) - dt) < 0) { s.fx = .016; g.fx.smokeTrail(s.p.x - u.x * .4, s.p.y - u.y * .4, s.p.z - u.z * .4); }
-        if (h) { done = true; s.p.set(h.x, h.y, h.z); if (s.kind === 'rocket') this.explode(s.p.addScaledVector(u, -.15), s.w.splash, s.dmg, s.w.struct, s.a, s.w.name); else if (h.act) { s.a.stats.hits++; g.hurt(h.act, s.dmg * (h.head ? s.w.head : 1), s.a, { head: h.head, at: h, weapon: s.w.name }); } else this.hitWorld(s.a, h, s.w.struct, true); } else s.p.addScaledVector(s.v, dt);
+        if (s.kind === 'bullet') { if (!g.server && g.near(s.p.x, s.p.z) < 260) g.fx.tracer({ x: s.p.x, y: s.p.y, z: s.p.z }, h || { x: s.p.x + u.x * L, y: s.p.y + u.y * L, z: s.p.z + u.z * L }, { w: .09, col: [2.6, 2.4, 2] }); } else if (!g.server && (s.fx = (s.fx || 0) - dt) < 0) { s.fx = .016; g.fx.smokeTrail(s.p.x - u.x * .4, s.p.y - u.y * .4, s.p.z - u.z * .4); }
+        if (h && !g.auth) { done = true; if (s.kind === 'bullet' && !h.act) this.hitWorld(s.a, h, 0, true); } else if (h) { done = true; s.p.set(h.x, h.y, h.z); if (s.kind === 'rocket') this.explode(s.p.addScaledVector(u, -.15), s.w.splash, s.dmg, s.w.struct, s.a, s.w.name); else if (h.act) { s.a.stats.hits++; g.hurt(h.act, s.dmg * (h.head ? s.w.head : 1), s.a, { head: h.head, at: h, weapon: s.w.name }); } else this.hitWorld(s.a, h, s.w.struct, !g.server); } else s.p.addScaledVector(s.v, dt);
       }
       if (done) { s.m?.removeFromParent(); this.shots.splice(i, 1); }
     }
   }
   explode(p, r, dmg, struct, by, weapon) {
-    const g = this.g, w = g.world; g.fx.explosion(p, r / 4.2); audio.play('explode' + (1 + Math.random() * 2 | 0), { at: p, vol: 1.4, range: 260, echo: true }); const d0 = g.near(p.x, p.z); if (d0 < 40) g.rig?.bump(1.5 * (1 - d0 / 40)); this.noise.push({ x: p.x, y: p.y, z: p.z, team: by?.team, who: by, t: g.time, r: 90 });
-    for (const a of g.actors) { if (!a.alive || a.mode === 'bus' || (a !== by && by && a.team === by.team)) continue; const dx = a.x - p.x, dy = a.y + .9 - p.y, dz = a.z - p.z, d = Math.hypot(dx, dy, dz); if (d > r + .4) continue; if (!w.physics.clear(p.x, p.y + .25, p.z, a.x, a.y + 1, a.z, c => c.ref?.isProp)) continue; const k = clamp(1.15 - d / (r + .4)); g.hurt(a, dmg * k * (a === by ? .5 : 1), by, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon }); a.vx += dx / (d + .3) * 7 * k; a.vz += dz / (d + .3) * 7 * k; if (a.alive) { a.vy = Math.max(a.vy, 5 * k); a.grounded = false; } }
-    const hit = new Set(); w.physics.query(p.x - r, p.z - r, p.x + r, p.z + r, c => { if (!c.ref || c.y0 > p.y + r || c.y1 < p.y - r) return; const cx = clamp(p.x, c.x0, c.x1), cy = clamp(p.y, c.y0, c.y1), cz = clamp(p.z, c.z0, c.z1); if (Math.hypot(cx - p.x, cy - p.y, cz - p.z) < r * .8) hit.add(c.ref); }); for (const q of hit) this.damageRef(by, q, struct, p);
+    const g = this.g, w = g.world, was = g.src; g.src = null; g.fx.explosion(p, r / 4.2); audio.play('explode' + (1 + Math.random() * 2 | 0), { at: p, vol: 1.4, range: 260, echo: true }); g.all.quake?.(p.x, p.z, 1.5); this.noise.push({ x: p.x, y: p.y, z: p.z, team: by?.team, who: by, t: g.time, r: 90 });
+    for (const a of g.actors) { if (!a.alive || a.mode === 'bus' || (a !== by && by && a.team === by.team)) continue; const dx = a.x - p.x, dy = a.y + .9 - p.y, dz = a.z - p.z, d = Math.hypot(dx, dy, dz); if (d > r + .4) continue; if (a.downed && a.safeT > g.time) continue; if (!w.physics.clear(p.x, p.y + .25, p.z, a.x, a.y + 1, a.z, c => c.ref?.isProp)) continue; const k = clamp(1.15 - d / (r + .4)); g.hurt(a, dmg * k * (a === by ? .5 : 1), by, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon }); a.vx += dx / (d + .3) * 7 * k; a.vz += dz / (d + .3) * 7 * k; if (a.alive) { a.vy = Math.max(a.vy, 5 * k); a.grounded = false; } }
+    const hit = new Set(); w.physics.query(p.x - r, p.z - r, p.x + r, p.z + r, c => { if (!c.ref || c.y0 > p.y + r || c.y1 < p.y - r) return; const cx = clamp(p.x, c.x0, c.x1), cy = clamp(p.y, c.y0, c.y1), cz = clamp(p.z, c.z0, c.z1); if (Math.hypot(cx - p.x, cy - p.y, cz - p.z) < r * .8) hit.add(c.ref); }); for (const q of hit) this.damageRef(by, q, struct, p); g.src = was;
   }
   dispose() { for (const s of this.shots) s.m?.removeFromParent(); this.shots = []; }
 }

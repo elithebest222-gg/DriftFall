@@ -2,17 +2,17 @@
 // placement validation, edits, support/collapse, damage and colliders.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { geo, need } from './assets.js';
+import { need } from './assets.js';
 import { ghostMaterial } from './materials.js';
 import { TILE, STOREY, MATERIALS, BUILD_COST } from './config.js';
 import { clamp } from './util.js';
 
 export const KINDS = ['wall', 'floor', 'ramp', 'roof'];
-const T = TILE, H = STOREY, HP = Math.PI / 2, M4 = THREE.Matrix4;
+const T = TILE, H = STOREY, HP = Math.PI / 2, M4 = THREE.Matrix4, GAP = 2.3;      // skirts and posts reach this far down to the ground
 const EXTRA = { slope: 'floor', gable: 'wall', fill: 'wall', para: 'wall' };       // decorative island parts that hang on the same grid
 const ux = [0, 1, 0, -1], uz = [1, 0, -1, 0];
 export const edgeX = (i, L, j) => `x${i},${L},${j}`, edgeZ = (i, L, j) => `z${i},${L},${j}`, post = (i, L, j) => `y${i},${L},${j}`;
-const m = new M4(), m2 = new M4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+const m = new M4(), m2 = new M4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
 const T3 = (x, y, z, yaw = 0) => new M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(Y, yaw), new THREE.Vector3(1, 1, 1));
 
 /** local transforms of edit cells inside each piece */
@@ -26,12 +26,8 @@ export const OPEN = { wall: [], win: [[-.85, .85, .95, 2.35]], win2: [[-1.55, -.
 const solid = {}; for (const k in OPEN) { // greedy vertical strips
   const R = OPEN[k], xs = [...new Set([-2, 2, ...R.flatMap(r => [r[0], r[1]])])].sort((a, b) => a - b), out = []; for (let a = 0; a + 1 < xs.length; a++) { const mid = (xs[a] + xs[a + 1]) / 2, h = R.filter(r => r[0] <= mid && r[1] >= mid).sort((u, v) => u[2] - v[2]); let y = 0; for (const r of h) { if (r[2] > y) out.push([xs[a], xs[a + 1], y, r[2]]); y = r[3]; } if (y < H) out.push([xs[a], xs[a + 1], y, H]); } solid[k] = out;
 }
-export function prepareBuildGeometry() {
-  for (const mt of ['wood', 'stone', 'metal']) for (const k of KINDS) { const n = `full_${mt}_${k}`; if (!geo[n]) { geo[n] = mergeGeometries(CELLS[k].map(t => need(`cell_${mt}_${k}`).clone().applyMatrix4(t))); geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); } }
-}
-
 export class Structures {
-  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; }
+  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; this.passive = false; }   // passive: an online client, the server decides what falls
   static key(kind, i, L, j, ax = 0) { return kind === 'wall' ? `w${ax}:${i},${L},${j}` : kind === 'floor' ? `f:${i},${L},${j}` : `v:${i},${L},${j}`; }
   get(kind, i, L, j, ax) { return this.pieces.get(Structures.key(kind, i, L, j, ax)); }
   edgeIds(a) {
@@ -40,17 +36,36 @@ export class Structures {
   }
   /** world position of a piece origin */
   origin(a, out = {}) { out.y = a.L * H; if (a.kind === 'wall' || EXTRA[a.kind] === 'wall') { if (a.ax === 0) { out.x = a.i * T + T / 2; out.z = a.j * T; out.yaw = a.flip ? Math.PI : 0; } else { out.x = a.i * T; out.z = a.j * T + T / 2; out.yaw = a.flip ? -HP : HP; } } else { out.x = a.i * T + T / 2; out.z = a.j * T + T / 2; out.yaw = a.kind === 'ramp' ? a.dir * HP : a.kind === 'slope' ? (a.dir + 2) * HP : 0; } if (a.dy) out.y += a.dy; return out; }
-  grounded(a) {
-    if (a.anchor) return true; if (EXTRA[a.kind]) return false; const h = this.w.heightAt, y = a.L * H + .3, x = a.i * T, z = a.j * T; let pts;
-    if (a.kind === 'wall') pts = a.ax === 0 ? [[x + .2, z], [x + 2, z], [x + 3.8, z]] : [[x, z + .2], [x, z + 2], [x, z + 3.8]]; else pts = [[x + .2, z + .2], [x + 3.8, z + .2], [x + 2, z + 2], [x + .2, z + 3.8], [x + 3.8, z + 3.8]];
-    return pts.some(([u, v]) => { const g = h(u, v); return g >= y - .75 && g < y + H + .5; });
-  }
+  /** terrain samples along the foot of a piece */
+  feet(a) { const x = a.i * T, z = a.j * T; return a.kind === 'wall' ? (a.ax === 0 ? [[x + .2, z], [x + 2, z], [x + 3.8, z]] : [[x, z + .2], [x, z + 2], [x, z + 3.8]]) : a.kind === 'ramp' ? [[[x + .3, z + .2], [x + 3.7, z + .2]], [[x + .2, z + .3], [x + .2, z + 3.7]], [[x + .3, z + 3.8], [x + 3.7, z + 3.8]], [[x + 3.8, z + .3], [x + 3.8, z + 3.7]]][a.dir] : [[x + .2, z + .2], [x + 3.8, z + .2], [x + 2, z + 2], [x + .2, z + 3.8], [x + 3.8, z + 3.8]]; }
+  /** touches the terrain: buried in it, or close enough for its skirt or posts to reach down */
+  grounded(a) { if (a.anchor) return true; if (EXTRA[a.kind]) return false; const h = this.w.heightAt, y = a.L * H; return this.feet(a).some(([u, v]) => { const g = h(u, v); return g >= y - GAP && g < y + H + .5; }); }
   supported(a) { return this.grounded(a) || this.edgeIds(a).some(e => this.edges.get(e)?.size); }
-  /** why a piece cannot go somewhere, or null when it can */
-  refuse(a) {
+  /** how far the foot of a piece has to be extended to meet the ground (0 = not needed) */
+  drop(a) { if (a.world || a.L > 12) return 0; if (a.kind === 'wall' && this.get('wall', a.i, a.L - 1, a.j, a.ax)) return 0; const h = this.w.heightAt, y = a.L * H; let d = 0; for (const [u, v] of this.feet(a)) { const g = y - h(u, v); if (g > GAP + .6) return 0; d = Math.max(d, g); } return d > .06 ? d + .1 : 0; }
+  /** why a piece cannot go somewhere, or null when it can. by = the actor who wants to build it */
+  refuse(a, by) {
     if (Math.abs(a.i * T) > 396 || Math.abs(a.j * T) > 396 || a.L < -2 || a.L > this.w.maxLevel) return 'Out of bounds';
     if (this.pieces.has(Structures.key(a.kind, a.i, a.L, a.j, a.ax))) return 'Space is taken'; if (this.w.buildable && !this.w.buildable(a)) return 'Out of bounds';
-    const o = this.origin(a), g = this.w.heightAt(o.x, o.z); if (g > a.L * H + H - .35) return 'Underground'; if (!this.supported(a)) return 'Needs support'; return null;
+    const o = this.origin(a), h = this.w.heightAt, y = o.y, mid = h(o.x, o.z); if (a.kind === 'wall' ? Math.min(...this.feet(a).map(([u, v]) => h(u, v))) > y + 1.35 : mid > y + { floor: .4, ramp: H / 2 + .3, roof: 1.1 }[a.kind]) return 'Underground';
+    if (!this.supported(a)) return 'Needs support'; if (this.blocker(a, o)) return 'Blocked'; return this.shove(a, by, true);
+  }
+  /** something solid that must not be built through: vans and other permanent props */
+  blocker(a, o) { let hit = null; const e = a.kind === 'wall' ? .12 : 1.7, hx = a.kind === 'wall' ? (a.ax ? .12 : 1.8) : e, hz = a.kind === 'wall' ? (a.ax ? 1.8 : .12) : e; this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { if (c.ref?.solid && c.y1 > o.y + .3 && c.y0 < o.y + H - .3) hit = c.ref; }); return hit; }
+  /** moves people out of the way of a new piece. test = only say whether that is possible */
+  shove(a, by, test) {
+    const ph = this.w.physics, y0 = a.L * H, moves = []; for (const u of this.w.actors || []) {
+      if (!u.alive || u.mode === 'bus' || u.mode === 'dive' || u.mode === 'glide') continue; const r = u.r + .02;
+      if (a.kind === 'wall') {
+        if (u.y > y0 + H - .1 || u.y + u.h < y0) continue; const p = a.ax ? a.i * T : a.j * T, q = a.ax ? u.x - p : u.z - p, along = a.ax ? u.z - a.j * T : u.x - a.i * T; if (Math.abs(q) >= r + .1 || along < -r || along > T + r) continue;
+        const s = q >= 0 ? 1 : -1, d = p + s * (r + .11), nx = a.ax ? d : u.x, nz = a.ax ? u.z : d, t = { x: nx, y: u.y, z: nz, r: u.r, h: u.h }; if (ph.resolve(t, .55) && Math.hypot(t.x - nx, t.z - nz) > .06) return 'Someone is in the way'; moves.push([u, nx, u.y, nz]);
+      } else {
+        const x0 = a.i * T, z0 = a.j * T; if (u.x < x0 - r * .5 || u.x > x0 + T + r * .5 || u.z < z0 - r * .5 || u.z > z0 + T + r * .5) continue; const cx = clamp(u.x, x0, x0 + T), cz = clamp(u.z, z0, z0 + T); let top;
+        if (a.kind === 'floor') top = y0 + .08; else if (a.kind === 'ramp') { const f = [cz - z0, cx - x0, z0 + T - cz, x0 + T - cx][a.dir]; top = y0 + H * f / T; } else top = y0 + 1.6 * (1 - Math.max(Math.abs(cx - x0 - 2), Math.abs(cz - z0 - 2)) / 2);
+        if (u.y >= top - .02 || u.y + u.h <= top - .16) continue; if (top - u.y > (a.kind === 'floor' ? 1 : 3.3) || ph.ceiling(u.x, u.z, Math.max(u.y + .9, top - .2)) < top + u.h) return 'Someone is in the way'; moves.push([u, u.x, top + .02, u.z]);
+      }
+    }
+    if (test) return null; for (const [u, x, y, z] of moves) { if (y > u.y) { u.vy = Math.max(0, u.vy); u.grounded = true; } u.x = x; u.y = y; u.z = z; } return moves;
   }
   insert(a) {
     const ex = EXTRA[a.kind]; a.key = ex ? `${a.kind}:${a.ax ?? 0}:${a.i},${a.L},${a.j}` : Structures.key(a.kind, a.i, a.L, a.j, a.ax); if (this.pieces.has(a.key)) return null;
@@ -59,14 +74,17 @@ export class Structures {
   /** part of the island. o = { geom, tint, hp, mat, flip, open, w (stairs half width) } */
   world(kind, i, L, j, o) { return this.insert({ kind, i, L, j, ax: o.ax ?? 0, dir: o.dir ?? 0, mask: FULL[kind] ?? 1, max: o.hp ?? 220, hp: o.hp ?? 220, mat: o.mat ?? 'wood', world: true, ...o }); }
   place(kind, i, L, j, ax, dir, mat, owner) {
-    const a = { kind, i, L, j, ax, dir, mat, owner, mask: FULL[kind], max: MATERIALS[mat].hp, hp: MATERIALS[mat].start }; if (this.refuse(a)) return null; const r = this.insert(a); if (!r) return null; a.t = 0; this.anim.push(a); this.liftActors(a); this.w.navDirty?.(i, j); return a;
+    const a = { kind, i, L, j, ax, dir, mat, owner, mask: FULL[kind], max: MATERIALS[mat].hp, hp: MATERIALS[mat].start }; if (this.refuse(a, owner)) return null; this.shove(a, owner); this.clearProps(a); const r = this.insert(a); if (!r) return null; a.t = 0; this.anim.push(a); this.w.navDirty?.(i, j); return a;
   }
-  /** anyone standing where a ramp or floor appears is moved on top of it */
-  liftActors(a) {
-    for (const c of a.cols) for (const u of this.w.actors || []) if (u.alive && u.x > c.x0 - u.r && u.x < c.x1 + u.r && u.z > c.z0 - u.r && u.z < c.z1 + u.r && a.kind !== 'wall') { const h = c.t === 0 ? c.y1 : this.w.physics.surf(c, u.x, u.z, u.r); if (h !== null && h > u.y && h < u.y + (a.kind === 'floor' ? .6 : 2.6) && this.w.physics.ceiling(u.x, u.z, h + .1) > h + 1.7) { u.y = h + .02; u.vy = Math.max(0, u.vy); u.grounded = true; } }
+  /** online: the server says this piece exists. the client may have placed it already on its own */
+  put(d) {
+    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; old.mask = d.mask; old.dir = d.dir; old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; }
+    const a = this.insert({ ...d, max: MATERIALS[d.mat].hp }); if (a && d.hp < a.max) { a.t = d.t ?? 0; this.anim.push(a); } return a;
   }
+  /** small things standing where a piece goes are knocked over instead of poking through it */
+  clearProps(a) { if (this.passive) return; const o = this.origin(a), wall = a.kind === 'wall', hx = wall && a.ax ? .2 : 1.9, hz = wall && !a.ax ? .2 : 1.9, hit = new Set(); this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { const p = c.ref; if (p?.isProp && !p.dead && p.max <= 420 && !p.target && c.y1 > o.y + .15 && c.y0 < o.y + (a.kind === 'floor' ? .4 : H)) hit.add(p); }); for (const p of hit) this.w.props.destroy(p, null, true); }
   rebuild(a) {
-    const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.cols = []; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
+    const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
     if (a.world && !a.edited) {
       if (a.geom) for (const g of [a.geom].flat()) a.inst.push(B.add(g, m, { tint: a.tint })); const c = Math.cos(o.yaw), n = Math.sin(o.yaw);
       if (k === 'wall') for (const [x0, x1, y0, y1] of solid[a.open || 'wall']) { const u = (x0 + x1) / 2; a.cols.push(ph.box(o.x + u * c, o.y + (y0 + y1) / 2, o.z - u * n, (x1 - x0) / 2, (y1 - y0) / 2, .1, o.yaw, a, a.mat)); }
@@ -77,6 +95,7 @@ export class Structures {
       else if (k === 'fill') a.cols.push(ph.box(o.x, o.y + 1.2, o.z, 2, 1.2, .1, o.yaw, a, a.mat)); else if (k === 'para') a.cols.push(ph.box(o.x, o.y + .42, o.z, 2, .42, .14, o.yaw, a, a.mat));
       return;
     }
+    if (!a.world) { const d = this.drop(a); if (d) { a.foot.push(B.add(k === 'wall' ? `skirt_${a.mat}` : `leg_${a.mat}`, m2.compose(p, q, s.set(1, d, 1)), {})); s.set(1, 1, 1); if (k === 'wall') a.cols.push(ph.box(o.x, o.y - d / 2, o.z, 2, d / 2, .08, o.yaw, a, a.mat)); } }
     const full = a.mask === FULL[k]; if (full) a.inst.push(B.add(`full_${a.mat}_${k}`, m, {})); else CELLS[k].forEach((t, n) => { if (a.mask >> n & 1) a.inst.push(B.add(`cell_${a.mat}_${k}`, m2.multiplyMatrices(m, t), {})); });
     if (k === 'wall') { const c = Math.cos(o.yaw), n = Math.sin(o.yaw); if (full) a.cols.push(ph.box(o.x, o.y + H / 2, o.z, 2, H / 2, .1, o.yaw, a, a.mat)); else for (let b = 0; b < 9; b++) if (a.mask >> b & 1) { const u = (b % 3 - 1) * T / 3; a.cols.push(ph.box(o.x + u * c, o.y + (Math.floor(b / 3) + .5) * H / 3, o.z - u * n, T / 6, H / 6, .1, o.yaw, a, a.mat)); } }
     else if (k === 'floor') { if (full) a.cols.push(ph.box(o.x, o.y, o.z, 2, .08, 2, 0, a, a.mat)); else [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([x, z], b) => { if (a.mask >> b & 1) a.cols.push(ph.box(o.x + x, o.y, o.z + z, 1, .08, 1, 0, a, a.mat)); }); }
@@ -90,7 +109,7 @@ export class Structures {
     this.destroy(a, by); return true;
   }
   destroy(a, by, collapse) {
-    if (a.dead) return; a.dead = true; this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } for (const pr of a.props) this.w.props.destroy(pr, null, true); this.w.navDirty?.(a.i, a.j);
+    if (a.dead) return; a.dead = true; this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const id of a.foot || []) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.foot = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } this.w.navDirty?.(a.i, a.j); if (this.passive) return; for (const pr of a.props) this.w.props.destroy(pr, null, true);
     const safe = new Set(); for (const n of near) if (!n.dead && !n.doomed) this.check(n, safe);
   }
   /** flood through touching pieces; if nothing reaches the ground the whole group falls */
@@ -108,18 +127,27 @@ export class Structures {
       if (!busy) this.anim.splice(k, 1);
     }
   }
-  /** where a builder's aim puts the selected piece; tries the natural slot first, then sensible neighbours */
+  /**
+   * Where a builder's aim puts the selected piece. Walls go on the edge of the tile you stand in, on the side you face, always tall enough to cover you.
+   * Floors, ramps and roofs go to the tile in front; look up or down to pick another storey. When the natural slot is taken the next one is offered,
+   * marked "extra" so that holding the button does not run away with your materials.
+   */
   aim(kind, u, yaw, pitch, turn = 0) {
-    const sx = Math.sin(yaw), cz = Math.cos(yaw), face = (Math.round(yaw / HP) % 4 + 4) % 4, fx = ux[face], fz = uz[face], y = u.y, up = pitch > .42, down = pitch < -.62, cand = [];
-    const tile = (d) => [Math.floor((u.x + sx * d) / T), Math.floor((u.z + cz * d) / T)], push = (o) => cand.push({ kind, ax: 0, dir: 0, ...o });
+    const face = (Math.round(yaw / HP) % 4 + 4) % 4, side = (face + turn) % 4, y = u.y, on = u.on, up = pitch > .4, down = pitch < -.6, cand = [], sx = Math.sin(yaw), cz = Math.cos(yaw), by = u.by;
+    const ci = Math.floor(u.x / T), cj = Math.floor(u.z / T), tile = d => [Math.floor((u.x + sx * d) / T), Math.floor((u.z + cz * d) / T)], push = (o, extra) => { if (!cand.some(c => c.i === o.i && c.j === o.j && c.L === o.L && (c.ax ?? 0) === (o.ax ?? 0))) cand.push({ kind, ax: 0, dir: 0, ...o, extra: !!extra }); };
     if (kind === 'wall') {
-      const L = Math.floor((y + .75) / H), Ls = up ? [L + 1, L] : down && !u.onTerrain ? [L - 1, L] : [L, L + 1]; for (const d of [2.5, 1.2, 4.2]) { const px = u.x + sx * d, pz = u.z + cz * d, ax = (face + turn) & 1 ? 1 : 0; const c = ax === 0 ? { i: Math.floor(px / T), j: Math.round(pz / T), ax } : { i: Math.round(px / T), j: Math.floor(pz / T), ax }; if (ax === (face & 1) && ((ax === 0 ? (c.j * T - u.z) * fz : (c.i * T - u.x) * fx) < .05)) continue; for (const l of Ls) push({ ...c, L: l }); }
+      const edge = (i, j) => side === 0 ? { i, j: j + 1, ax: 0 } : side === 1 ? { i: i + 1, j, ax: 1 } : side === 2 ? { i, j, ax: 0 } : { i, j, ax: 1 }, slope = on?.kind === 'ramp' && !on.dead;
+      let L = u.onTerrain ? Math.floor((y + 2.0) / H) : slope ? (on.dir === side ? on.L + 1 : Math.floor((y + 1.3) / H)) : Math.floor((y + .6) / H); if (up) L++; push({ ...edge(ci, cj), L });
+      if (pitch > .1) push({ ...edge(ci, cj), L: L + 1 }, true); push({ ...edge(ci + ux[side], cj + uz[side]), L }, true); push({ ...edge(ci, cj), L: L + 1 }, true);
     } else if (kind === 'floor') {
-      const L = Math.round((y + .1) / H), a = tile(down ? .6 : 2.6), b = tile(3.8), c = tile(0); for (const l of up ? [L + 1, L] : [L, Math.ceil((y - .2) / H)]) for (const [i, j] of [a, b, c]) push({ i, j, L: l });
+      const slope = on?.kind === 'ramp' && !on.dead, L = slope ? (on.dir === face ? on.L + 1 : on.dir === (face + 2) % 4 ? on.L : Math.round(y / H)) : Math.round((y - .25) / H + (u.onTerrain ? .25 : 0)), [i, j] = down ? [ci, cj] : slope ? [on.i + ux[face], on.j + uz[face]] : tile(2.6);
+      if (up) { push({ i: ci, j: cj, L: L + 1 }); push({ i, j, L: L + 1 }, true); } else { push({ i, j, L }); if (!down) push({ i: ci, j: cj, L }, true); push({ i: i + (down ? 0 : ux[face]), j: j + (down ? 0 : uz[face]), L }, true); push({ i, j, L: L + 1 }, true); }
     } else if (kind === 'ramp') {
-      const dir = (face + turn) % 4, L = Math.floor((y + 1.25) / H), [i, j] = tile(2.5), [ci, cj] = tile(0); if (down && !u.onTerrain) push({ i, j, L: L - 1, dir: (dir + 2) % 4 }); push({ i, j, L, dir }); push({ i: ci + fx, j: cj + fz, L, dir }); push({ i: ci + fx, j: cj + fz, L: L + 1, dir }); push({ i: ci, j: cj, L, dir });
-    } else { const L = Math.floor((y + .75) / H), [i, j] = tile(up ? 1.2 : 2.6), [ci, cj] = tile(0); for (const l of up ? [L + 1, L] : [L, L + 1]) { push({ i, j, L: l }); push({ i: ci, j: cj, L: l }); } }
-    let first = null; for (const c of cand) { const r = this.refuse(c); if (!r) return { ...c, ok: true }; first ??= { ...c, ok: false, reason: r }; if (first.reason === 'Space is taken' && r !== 'Space is taken') first = { ...c, ok: false, reason: r }; } return first;
+      const slope = on?.kind === 'ramp' && !on.dead; if (slope && side === on.dir) { push({ i: on.i + ux[side], j: on.j + uz[side], L: on.L + 1, dir: side }); push({ i: on.i + ux[side] * 2, j: on.j + uz[side] * 2, L: on.L + 2, dir: side }, true); }
+      else if (slope && side === (on.dir + 2) % 4) push({ i: on.i + ux[side], j: on.j + uz[side], L: on.L - 1, dir: on.dir });
+      const L = u.onTerrain ? Math.floor((y + .6) / H) : Math.round((y - .1) / H), [i, j] = tile(2.5); if (down && !u.onTerrain) push({ i: ci + ux[side], j: cj + uz[side], L: L - 1, dir: (side + 2) % 4 }); if (up) push({ i: ci, j: cj, L: L + 1, dir: side }); push({ i, j, L, dir: side }); push({ i: ci + ux[side], j: cj + uz[side], L, dir: side }); push({ i, j, L: L + 1, dir: side }, true); push({ i: ci + ux[side] * 2, j: cj + uz[side] * 2, L, dir: side }, true);
+    } else { const L = u.onTerrain ? Math.floor((y + .7) / H) : Math.round((y - .1) / H), [i, j] = tile(2.6); if (up) { push({ i: ci, j: cj, L: L + 1 }); push({ i, j, L: L + 1 }, true); } else { push({ i, j, L }); push({ i, j, L: L + 1 }, true); push({ i: ci, j: cj, L: L + 1 }, true); } }
+    let first = null; for (const c of cand) { const r = this.refuse(c, by); if (!r) return { ...c, ok: true }; first ??= { ...c, ok: false, reason: r }; if (first.reason === 'Space is taken' && r !== 'Space is taken') first = { ...c, ok: false, reason: r }; } return first;
   }
   dispose() { this.pieces.clear(); this.edges.clear(); this.anim = []; this.falling = []; }
 }
@@ -127,11 +155,11 @@ export class Structures {
 /** translucent blueprint shown while building, plus the blue/white edit tiles */
 export class BuildPreview {
   constructor(scene) {
-    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#38b6ff'); this.bad = ghostMaterial('#ff4d5a'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
+    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#2dff6a'); this.bad = ghostMaterial('#ff3344'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
     this.on = new THREE.MeshBasicMaterial({ color: '#19b2ff', transparent: true, opacity: .86, depthWrite: false, side: THREE.DoubleSide }); this.off = new THREE.MeshBasicMaterial({ color: '#f2f6fa', transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }); this.hot = new THREE.MeshBasicMaterial({ color: '#8fe0ff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.rim = new THREE.MeshBasicMaterial({ color: '#0b6fc4', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
     this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
   }
-  show(slot, S) { if (!slot) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`full_metal_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
+  show(slot, S) { if (!slot) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
   hide() { this.mesh.visible = false; }
   /** editing overlay */
   edit(a, S, mask, hover) {
@@ -150,9 +178,9 @@ function tileShapes(kind) {
   return out;
 }
 /** which edit tile a ray hits, or -1 */
-export function pickTile(a, S, ox, oy, oz, dx, dy, dz) {
+export function pickTile(a, S, ox, oy, oz, dx, dy, dz, dist) {
   const o = S.origin(a), c = Math.cos(-o.yaw), n = Math.sin(-o.yaw), px = ox - o.x, pz = oz - o.z, lx = px * c + pz * n, lz = -px * n + pz * c, ly = oy - o.y, ex = dx * c + dz * n, ez = -dx * n + dz * c;
-  if (a.kind === 'wall') { const t = -lz / ez; if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t + 2, y = ly + dy * t; if (x < 0 || x >= T || y < 0 || y >= H) return -1; return Math.floor(y / (H / 3)) * 3 + Math.floor(x / (T / 3)); }
-  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .8 : 0, t = (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = lz + ez * t; if (Math.abs(x) > 2 || Math.abs(z) > 2) return -1; if (a.kind === 'ramp') return x >= 0 ? 0 : 1; return x >= 0 ? (z >= 0 ? 0 : 3) : (z >= 0 ? 1 : 2);
+  if (a.kind === 'wall') { const t = -lz / ez; if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t + 2, y = ly + dy * t; if (x < 0 || x >= T || y < 0 || y >= H) return -1; if (dist) return t; return Math.floor(y / (H / 3)) * 3 + Math.floor(x / (T / 3)); }
+  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .8 : 0, t = (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = lz + ez * t; if (Math.abs(x) > 2 || Math.abs(z) > 2) return -1; if (dist) return t; if (a.kind === 'ramp') return x >= 0 ? 0 : 1; return x >= 0 ? (z >= 0 ? 0 : 3) : (z >= 0 ? 1 : 2);
 }
 export { BUILD_COST };

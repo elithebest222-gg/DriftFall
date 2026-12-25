@@ -1,0 +1,39 @@
+// Stand-ins for everything a server does not have: models, sound, particles and screens. They turn calls into events for the players who should notice.
+import './three.mjs';
+import { readFile } from 'node:fs/promises';
+
+const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { harvest, finishModels } = await import('../src/assets.js'), { LOOKS } = await import('../src/models/people.js');
+const { pack, UI_CALLS, FX_CALLS } = await import('../src/net/wire.js');
+const path = p => new URL('../assets/models/' + p, import.meta.url), clips = {};
+
+/** geometry (for collision sizes) and the length of every animation */
+let loading = null;
+export const loadModels = () => loading ??= (async () => {
+  const gl = new GLTFLoader(); for (const f of ['gear', 'world', 'furniture']) { const b = await readFile(path(f + '.glb')); harvest((await gl.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene); }
+  for (const s of ['m', 'f']) { const b = await readFile(path(`anim_${s}.bin`)), n = b.readUInt32LE(0), h = JSON.parse(b.toString('utf8', 4, 4 + n)); clips[s] = Object.fromEntries(h.clips.map(c => [c.name, c])); } finishModels();
+})();
+
+/** has the same handles as Character. animations that others should see become events */
+export class Ghost {
+  constructor(look, actor, relay) { this.a = actor; this.relay = relay; this.pack = clips[LOOKS[look.outfit]?.sex || 'm']; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.s = {}; this.one = { lo: null, up: null }; this.phase = 0; this.hip = 0; this.lod = 0; this.gun = null; this.hold = null; this.boltT = 0; this.reload = null; }
+  meta(n) { return this.pack[n]; }
+  play(n, o = {}) { const m = this.meta(n), one = { name: n, loop: !!o.loop }; if (!m) throw new Error('No animation ' + n); for (const h of o.half ? [o.half] : ['lo', 'up']) this.one[h] = one; if (n !== 'death') this.relay.add(['c', this.a.id, n, pack(o)], this.a, 130); return one; }
+  stop(half) { for (const h of half ? [half] : ['lo', 'up']) if (this.one[h]) { this.one[h] = null; this.relay.add(['x', this.a.id, half || 0], this.a, 130); } }
+  busy(h = 'up') { return !!this.one[h]; }
+  equip(w) { this.hold = w; this.one.up = null; this.reload = null; } setGlider() {} kick() {} setLOD() {} update() {} muzzle() { return null; } eject() { return null; }
+  startReload(d) { this.relay.add(['r', this.a.id, Math.round(d * 100) / 100, this.a.inv.current()?.id], this.a, 90); }
+  dispose() { this.group.removeFromParent(); }
+}
+
+const nothing = () => {};
+/** collects what happened during a tick. each entry: who caused it (and predicted it), for whom, where and how far it carries */
+export class Relay {
+  constructor() { this.list = []; this.g = null; this.hp = new Map(); this.fx = new Proxy({ scale: 1 }, { get: (t, n) => n in FX_CALLS ? (...a) => this.effect(n, a) : n in t ? t[n] : nothing }); this.all = this.screen(null); }
+  /** at = {x, z}, range in metres. without them everybody gets it */
+  add(data, at, range, to) { this.list.push({ s: JSON.stringify(data), src: this.g?.src || null, at: at ? { x: at.x, z: at.z } : null, r: range, to: to || null }); }
+  state(data) { this.list.push({ s: JSON.stringify(data), src: null, at: null, r: 0, to: null }); }
+  effect(n, a) { let at = a[0]; if (typeof at === 'number') at = n === 'splash' ? { x: a[0], z: a[1] } : { x: a[0], z: a[2] }; this.add(['f', n, ...a.map(v => pack(v))], at, FX_CALLS[n]); }
+  sound(n, o = {}) { if (!o.at || o.fixed) return; const at = o.at, d = ['a', n, Math.round(at.x * 10) / 10, Math.round((at.y || 0) * 10) / 10, Math.round(at.z * 10) / 10, Math.round((o.vol ?? 1) * 100) / 100, o.range ?? 60]; if (o.echo || o.gap || o.rate) d.push(o.rate || 0, o.echo ? 1 : 0, o.gap || 0); this.add(d, at, o.range ?? 60); }
+  /** the interface of one player, or of everyone */
+  screen(a) { const calls = {}; return new Proxy({}, { get: (_, n) => n === 'result' ? r => this.onResult?.(a, r) : !UI_CALLS.has(n) ? nothing : calls[n] ??= (...v) => this.list.push({ s: JSON.stringify(['u', n, ...v.map(x => pack(x))]), src: null, at: null, r: 0, to: a }) }); }
+}

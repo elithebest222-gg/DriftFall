@@ -1,24 +1,25 @@
 // Loads every model, texture and animation pack once and hands out shared geometry.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OUTFITS } from './config.js';
+import { buildNature } from './models/nature.js';
+import { buildPieces } from './models/build.js';
+import { buildExtra } from './models/extra.js';
 
 export const geo = {};      // mesh name -> BufferGeometry (gear, world, furniture, nature)
 export const points = {};   // item name -> { muzzle: Vector3, ... }
 export const pivots = {};   // mesh name -> node position for moving parts
-export const tex = {}, anims = {}, outfits = {};
+export const tex = {}, anims = {};
+// models used inside houses: Winterfest snow never settles on them
+const INDOOR = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|floorlamp|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|fireplace|standclock|teddy|shelf|gondola|pallet|bunker_lamp|ladder_hatch|arena|truss|gate|scoreboard|target|cell_|full_|skirt_|leg_)/;
+export function finishModels() {
+  buildNature(geo); buildPieces(geo); buildExtra(geo); pivots.i_card_Body = new THREE.Vector3(); points.c_gift = { hinge: new THREE.Vector3(0, .58, -.36) }; for (const n in geo) if (!geo[n].boundingBox) { geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); }
+  for (const n in geo) { if (!INDOOR.test(n)) continue; const c = geo[n].attributes.color, k = .25 / 16; for (let i = 0; i < c.count; i++) { const a = c.getW(i), f = (a * 16 + .06) % 1; if ((f % .5) < .2) c.setW(i, a + k); } c.needsUpdate = true; }
+}
 const base = new URL('../assets/', import.meta.url).href;
 export const assetURL = p => base + p;
 
 function image(url) {
   return new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load image ' + url)); i.src = url; });
-}
-async function strip(name, layers, srgb) {
-  const im = await image(base + 'textures/' + name), n = im.width, c = document.createElement('canvas'); c.width = n; c.height = im.height;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-  const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, n, n * layers).data.buffer), n, n, layers);
-  t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t;
 }
 async function map(name, srgb, repeat) {
   const t = new THREE.Texture(await image(base + 'textures/' + name)); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;
@@ -37,26 +38,25 @@ async function animPack(sex) {
   clips.sprint.speed = 9.55;                                            // measured from the planted foot: keeps sprinting feet from skating
   return { bones: h.bones, clips };
 }
-function harvest(root) {
+/** generated and loaded models share one layout: plain floats */
+function plain(g) { for (const n of ['position', 'normal', 'uv', 'color']) { const a = g.attributes[n]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) continue; const o = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) o[i * a.itemSize + k] = a.getComponent(i, k); g.setAttribute(n, new THREE.BufferAttribute(o, a.itemSize)); } return g; }
+export function harvest(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
-    if (o.isMesh) { o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); geo[o.name] = o.geometry; pivots[o.name] = o.position.clone(); }
+    if (o.isMesh) { plain(o.geometry); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); geo[o.name] = o.geometry; pivots[o.name] = o.position.clone(); }
     const k = o.name.indexOf('@'); if (k > 0) (points[o.name.slice(0, k)] ??= {})[o.name.slice(k + 1)] = o.position.clone();
   });
 }
 export async function loadAssets(progress) {
   const gl = new GLTFLoader(), jobs = [];
   const add = (label, f) => jobs.push([label, f]);
-  for (const f of ['gear', 'world', 'furniture', 'nature']) add(f, async () => harvest((await gl.loadAsync(`${base}models/${f}.glb`)).scene));
-  for (const id in OUTFITS) add(id, async () => { outfits[id] = (await gl.loadAsync(`${base}models/char_${id}.glb`)).scene; });
+  for (const f of ['gear', 'world', 'furniture']) add(f, async () => harvest((await gl.loadAsync(`${base}models/${f}.glb`)).scene));
   for (const s of ['m', 'f']) add('animations', async () => { anims[s] = await animPack(s); });
-  add('surfaces', async () => { tex.detA = await strip('detail_a.webp', 16); tex.detN = await strip('detail_n.webp', 16); tex.gndA = await strip('ground_a.webp', 6, true); tex.gndN = await strip('ground_n.webp', 6); });
-  add('skins', async () => { for (const s of ['m', 'f']) { tex[`skin_${s}_n`] = await map(`skin_${s}_n.webp`); for (const k of ['dark', 'light']) tex[`skin_${s}_${k}`] = await map(`skin_${s}_${k}.webp`, true); } tex.eye = await map('eye.webp', true); });
-  add('foliage', async () => { tex.foliage = await map('foliage.png', true); tex.particles = await map('particles.png', true); });
+  add('effects', async () => { tex.particles = await map('particles.png', true); });
   let done = 0; progress?.(0, jobs.length);
   await Promise.all(jobs.map(async ([label, f]) => {
     for (let k = 0; ; k++) try { await f(); break; } catch (e) { if (k >= 2) throw new Error(`Loading ${label} failed: ${e.message}`); await new Promise(r => setTimeout(r, 400 * (k + 1))); }
     progress?.(++done, jobs.length, label);
-  }));
+  })); finishModels();
 }
 export const need = name => { const g = geo[name]; if (!g) throw new Error('Missing model ' + name); return g; };

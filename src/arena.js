@@ -13,7 +13,7 @@ export function buildArena(W, kind) {
     for (let y = 0; y < h; y++) for (let k = -n; k < n; k++) for (let s = 0; s < 4; s++) { const u = k * T + 2, v = y * T + 2, red = s === 0 ? k < 0 : s === 2 ? k < 0 : s === 3, x = s & 1 ? (s === 1 ? R : -R) : u, z = s & 1 ? u : (s === 0 ? R : -R); W.panel(x, v, z, s, red ? '#f0484f' : '#3f86ff'); }
     P.add('scoreboard', 0, 7.2, R - .5, Math.PI, { solid: false, tint: '#ffd23f', scale: 1.2 }); P.add('scoreboard', 0, 7.2, -R + .5, 0, { solid: false, tint: '#ffd23f', scale: 1.2 });
   } else {
-    let c = 0; for (let y = 0; y <= h; y += 3) for (let s = 0; s < 4; s++) for (let k = -n; k < n; k++) { const u = k * T + 2, tint = NEON[(s + y / 3 + Math.floor((k + n) / 5)) % NEON.length], o = { solid: false, tint }; if (s & 1) P.add('truss', s === 1 ? R + .5 : -R - .5, y * 2.2 + .5, u, HP, o); else P.add('truss', u, y * 2.2 + .5, s === 0 ? R + .5 : -R - .5, 0, o); c++; }
+    for (let y = 0; y <= h; y += 3) for (let s = 0; s < 4; s++) for (let k = -n; k < n; k++) { const u = k * T + 2, tint = NEON[(s + y / 3 + Math.floor((k + n) / 5)) % NEON.length], o = { solid: false, tint }; if (s & 1) P.add('truss', s === 1 ? R + .5 : -R - .5, y * 2.2 + .5, u, HP, o); else P.add('truss', u, y * 2.2 + .5, s === 0 ? R + .5 : -R - .5, 0, o); }
     for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let y = 0; y < 5; y++) W.truss(x * (R + .5), y * 4 + 2, z * (R + .5), NEON[y % 6]);
     P.add('gate', 0, 0, R - 1, 0, { tint: '#ff4fb8' }); P.add('gate', 0, 0, -R + 1, 0, { tint: '#35d6ff' }); for (const s of [-1, 1]) P.add('scoreboard', s * (R - .2), 9, 0, -s * HP, { solid: false, tint: '#7dffce', scale: 1.7 });
   }

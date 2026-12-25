@@ -9,6 +9,11 @@ from mathutils.kdtree import KDTree
 MAT = dict(plain=0, cloth=1, leather=2, knit=3, metal=4, rubber=5, planks=6, brick=7, concrete=8, shingle=9,
            corrugated=10, tiles=11, glow=12, glass=13, wood=14, hex=15)
 
+# Low-poly look: no rounded edges, few sides on round things. DETAILED=1 brings the old rounded models back.
+LOW = os.environ.get('DETAILED') != '1'
+def bev(b): return (b if b >= .03 else 0) if LOW else b
+def sides(n, most=8): return min(n, most) if LOW else n
+
 def lin(h):
     h = h.lstrip('#'); c = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
     return tuple(x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c)
@@ -256,20 +261,22 @@ def rbox(size, color, bevel=.006, seg=2, loc=(0, 0, 0), rot=(0, 0, 0), taper=Non
     for v in bm.verts:
         v.co = Vector((v.co.x*size[0], v.co.y*size[1], v.co.z*size[2]))
         if taper and v.co.z > 0: v.co.x *= taper[0]; v.co.y *= taper[1]
-    if bevel: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(size)*.45), segments=seg, profile=.6, affect='EDGES')
+    bevel = bev(bevel)
+    if bevel: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(size)*.45), segments=1 if LOW else seg, profile=.6, affect='EDGES')
     paint(bm, color); return xf(bm, loc, rot)
 
 def cyl(r, h, color, seg=20, r2=None, bevel=.004, loc=(0, 0, 0), rot=(0, 0, 0)):
     """axis = local Z, centred"""
+    seg = sides(seg, 6 if r < .02 else 8 if r < .6 else 10); bevel = bev(bevel)
     bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
     if bevel:
         ed = [e for e in bm.edges if len(e.link_faces) == 2 and any(len(f.verts) > 4 for f in e.link_faces)]
-        bmesh.ops.bevel(bm, geom=ed, offset=bevel, segments=2, profile=.6, affect='EDGES')
+        bmesh.ops.bevel(bm, geom=ed, offset=bevel, segments=1 if LOW else 2, profile=.6, affect='EDGES')
     paint(bm, color); return xf(bm, loc, rot)
 
 def lathe(profile, color, seg=28, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), arc=2*math.pi):
     """profile = [(r,z),...] revolved about Z; color rgba or f(center)"""
-    bm = bmesh.new(); rings = []
+    bm = bmesh.new(); rings = []; seg = sides(seg, 10)
     full = abs(arc-2*math.pi) < 1e-6; n = seg if full else seg+1
     for r, z in profile:
         if r < 1e-6: rings.append([bm.verts.new((0, 0, z))]*n)
@@ -284,6 +291,7 @@ def lathe(profile, color, seg=28, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1),
 
 def tube(path, r, color, seg=10, caps=True, flat=1.0, up=None, closed=False):
     """sweep an (optionally flattened) ellipse along points; r scalar or list"""
+    seg = sides(seg, 5)
     bm = bmesh.new(); P = [Vector(p) for p in path]; n = len(P); rings = []
     u = Vector(up) if up else None
     for i, p in enumerate(P):
@@ -300,6 +308,7 @@ def tube(path, r, color, seg=10, caps=True, flat=1.0, up=None, closed=False):
 
 def extrude2d(pts, depth, color, bevel=.004, seg=2, axis='x'):
     """extrude polygon pts (a,b) by depth, centred. axis x: polygon lies in YZ (a=y,b=z)"""
+    bevel = bev(bevel); seg = 1 if LOW else seg
     bm = bmesh.new()
     vs = [bm.verts.new((-depth/2, a, b)) for a, b in pts]; f = bm.faces.new(vs)
     r = bmesh.ops.extrude_face_region(bm, geom=[f])

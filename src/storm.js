@@ -1,7 +1,6 @@
 // The closing circle: phases, damage, the wall itself and what the map needs to draw it.
 import * as THREE from 'three';
 import { U } from './materials.js';
-import { audio } from './audio.js';
 import { clamp, lerp } from './util.js';
 
 export const PHASES = [{ wait: 70, shrink: 55, r: 205, dmg: 1 }, { wait: 45, shrink: 45, r: 122, dmg: 2 }, { wait: 38, shrink: 36, r: 68, dmg: 5 }, { wait: 28, shrink: 30, r: 34, dmg: 8 }, { wait: 22, shrink: 25, r: 13, dmg: 10 }, { wait: 14, shrink: 26, r: 0, dmg: 12 }];
@@ -18,18 +17,22 @@ export class Storm {
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false; game.scene.add(this.mesh); this.advance();
   }
   advance() {
-    this.phase++; const p = PHASES[this.phase]; if (!p) { this.state = 'done'; return; } this.state = 'wait'; this.t = p.wait; this.from = { x: this.x, z: this.z, r: this.r }; const f = this.g.world.heightAt; let best = null;
+    this.phase++; this.g.onCircle?.(this.phase); const p = PHASES[this.phase]; if (!p) { this.state = 'done'; return; } this.state = 'wait'; this.t = p.wait; this.from = { x: this.x, z: this.z, r: this.r }; const f = this.g.world.heightAt; let best = null;
     for (let k = 0; k < 60; k++) { const a = this.R() * 6.283, d = Math.sqrt(this.R()) * Math.max(0, Math.min(this.r - p.r, this.phase ? 1e9 : 150)), x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, h = f(x, z); if (h > 2.5 && h < 26 && Math.hypot(x, z) < 290) { best = { x, z }; break; } } this.next = { ...(best || { x: this.x, z: this.z }), r: p.r };
   }
   /** negative inside the circle */
   outside(x, z) { return Math.hypot(x - this.x, z - this.z) - this.r; }
   update(dt) {
+    if (!this.g.auth) { if (this.state !== 'done') { this.t = Math.max(0, this.t - dt); if (this.state === 'shrink') { const u = clamp(1 - this.t / PHASES[this.phase].shrink), a = this.from, b = this.next; this.x = lerp(a.x, b.x, u); this.z = lerp(a.z, b.z, u); this.r = lerp(a.r, b.r, u); } } else this.r = 0; this.draw(); return; }   // online the server announces every step
     if (this.state === 'done') { this.r = 0; } else {
-      const p = PHASES[this.phase]; this.t -= dt; if (this.state === 'wait') { if (this.t <= 0) { this.state = 'shrink'; this.t = p.shrink; this.dmg = p.dmg; audio.play('storm_alert', { vol: .8, fixed: true }); this.g.ui?.banner('The storm is moving', p.r ? 'Get inside the white circle' : 'Final circle closing', 'storm'); } }
-      else { const u = clamp(1 - this.t / p.shrink), a = this.from, b = this.next; this.x = lerp(a.x, b.x, u); this.z = lerp(a.z, b.z, u); this.r = lerp(a.r, b.r, u); if (this.t <= 0) { this.x = b.x; this.z = b.z; this.r = b.r; this.advance(); if (this.state === 'wait') this.g.ui?.banner(this.next.r ? 'Next safe zone marked' : 'Last safe zone', `${PHASES[this.phase].wait} seconds until the storm moves`, 'storm'); } }
+      const p = PHASES[this.phase]; this.t -= dt; if (this.state === 'wait') { if (this.t <= 0) { this.state = 'shrink'; this.t = p.shrink; this.dmg = p.dmg; this.g.all.storm('move', p.r); } }
+      else { const u = clamp(1 - this.t / p.shrink), a = this.from, b = this.next; this.x = lerp(a.x, b.x, u); this.z = lerp(a.z, b.z, u); this.r = lerp(a.r, b.r, u); if (this.t <= 0) { this.x = b.x; this.z = b.z; this.r = b.r; this.advance(); if (this.state === 'wait') this.g.all.storm('mark', this.next.r, PHASES[this.phase].wait); } }
     }
-    this.mesh.visible = this.r < 425; this.mesh.position.set(this.x, -12, this.z); const r = Math.max(.01, this.r); this.mesh.scale.set(r, 190, r); this.mat.uniforms.R.value = r;
+    this.draw(); if (!this.g.auth) return;
     this.tick += dt; if (this.tick >= 1) { this.tick -= 1; for (const a of this.g.actors) if (a.alive && a.mode !== 'bus' && !a.dummy && this.outside(a.x, a.z) > 0) this.g.hurt(a, this.dmg, null, { storm: true }); }
   }
+  draw() { this.mesh.visible = this.r < 425; this.mesh.position.set(this.x, -12, this.z); const r = Math.max(.01, this.r); this.mesh.scale.set(r, 190, r); this.mat.uniforms.R.value = r; }
+  /** everything another machine needs to continue from here */
+  pack() { const { x, z, r, phase, t, state, next, from } = this; return { x, z, r, phase, t, state, next, from }; }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mat.dispose(); }
 }

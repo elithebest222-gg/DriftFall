@@ -1,5 +1,5 @@
 """Retarget Quaternius UAL1/UAL2 (CC0) clips onto our character skeletons offline and add original emotes.
-usage: build_anims.py UAL1.glb UAL2.glb char_male.glb char_female.glb out_dir
+usage: build_anims.py UAL1.glb UAL2.glb src/models/rigs.js out_dir
 Writes anim_m.bin / anim_f.bin: u32 header length, JSON header, then int16 quaternions [clip][frame][bone][xyzw] and f32 pelvis positions."""
 import json, struct, sys, numpy as np
 FPS = 30
@@ -47,13 +47,18 @@ class Rig:
             if c['target']['path'] == 'rotation': B = np.where((A*B).sum(1, keepdims=True) < 0, -B, B); q[:, k] = nz(A*(1-f)+B*f)
             elif c['target']['path'] == 'translation': t[:, k] = A*(1-f)+B*f
         return T, q, t
+class RestRig(Rig):
+    """our own skeleton, read from src/models/rigs.js"""
+    def __init__(s, path, sex):
+        src = open(path).read(); d = json.loads(src[src.index('{'):src.rindex('}')+1])[sex]; s.bones = s.names = [r[0] for r in d]; s.par = [r[1] for r in d]
+        s.t = np.array([r[2:5] for r in d], float); s.q = np.array([r[5:9] for r in d], float); s.wq, s.wp = s.fk(s.q[None], s.t[None]); s.wq = s.wq[0]; s.wp = s.wp[0]
 CLIPS = {1: dict(Idle_Loop='idle', Walk_Loop='walk', Jog_Fwd_Loop='run', Sprint_Loop='sprint', Crouch_Idle_Loop='crouch', Crouch_Fwd_Loop='crouchwalk', Jump_Start='jump', Jump_Loop='fall', Jump_Land='land', Roll='roll', Dance_Loop='groove', Death01='death',
-                 Hit_Chest='hit', Hit_Head='hithead', Interact='interact', Idle_Talking_Loop='talk', Swim_Fwd_Loop='swim', Swim_Idle_Loop='swimidle', Pistol_Idle_Loop='pistolidle', Pistol_Reload='reload', Sword_Attack='swing2', Sitting_Idle_Loop='sit', Driving_Loop='drive', Spell_Simple_Shoot='spell'),
-         2: dict(Slide_Start='slidestart', Slide_Loop='slide', Slide_Exit='slideexit', TreeChopping_Loop='chop', Chest_Open='chestopen', Consume='consume', OverhandThrow='throw', NinjaJump_Start='djump', NinjaJump_Idle_Loop='dfall', NinjaJump_Land='dland', Idle_FoldArms_Loop='foldarms', Yes='yes', LayToIdle='getup', Hit_Knockback='knock')}
+                 Hit_Chest='hit', Hit_Head='hithead', Interact='interact', Idle_Talking_Loop='talk', Swim_Fwd_Loop='swim', Swim_Idle_Loop='swimidle', Pistol_Idle_Loop='pistolidle', Pistol_Reload='reload', Sword_Attack='swing2', Sitting_Idle_Loop='sit', Driving_Loop='drive', Spell_Simple_Shoot='spell', Fixing_Kneeling='revive', PickUp_Table='pickup'),
+         2: dict(Slide_Start='slidestart', Slide_Loop='slide', Slide_Exit='slideexit', TreeChopping_Loop='chop', Chest_Open='chestopen', Consume='consume', OverhandThrow='throw', NinjaJump_Start='djump', NinjaJump_Idle_Loop='dfall', NinjaJump_Land='dland', Idle_FoldArms_Loop='foldarms', Yes='yes', LayToIdle='getup', Hit_Knockback='knock', Zombie_Idle_Loop='zombie', Idle_TalkingPhone_Loop='phone')}
 def main():
     U = {1: Rig(sys.argv[1]), 2: Rig(sys.argv[2])}
-    for sex, path in (('m', sys.argv[3]), ('f', sys.argv[4])):
-        T = Rig(path); hdr = dict(fps=FPS, bones=T.bones, clips=[]); Q = []; P = []; ip = T.bones.index('pelvis'); off = 0
+    for sex in 'mf':
+        T = RestRig(sys.argv[3], sex); hdr = dict(fps=FPS, bones=T.bones, clips=[]); Q = []; P = []; ip = T.bones.index('pelvis'); off = 0
         rootq = T.wq[T.par[ip]]; rootp = T.wp[T.par[ip]]
         def emit(name, W, pel, loop, dur, meta=None):
             """W world rotations, pel world pelvis position -> local tracks"""
@@ -78,7 +83,7 @@ def main():
                 tt[:, ip] = qr(np.broadcast_to(qc(rootq), (len(q), 4)), pel-rootp); _, Y = T.fk(L, tt)
                 # ground the clip: lowest toe/heel over the clip touches rest height
                 fl = [T.bones.index(b) for b in ('ball_l', 'ball_r')]; rest = T.wp[fl[0]][1]
-                if name in ('idle', 'walk', 'run', 'sprint', 'crouch', 'crouchwalk', 'groove', 'talk', 'foldarms', 'chop', 'chestopen', 'consume', 'throw', 'interact', 'land', 'slide', 'yes'):
+                if name in ('idle', 'walk', 'run', 'sprint', 'crouch', 'crouchwalk', 'groove', 'talk', 'foldarms', 'chop', 'chestopen', 'consume', 'throw', 'interact', 'land', 'slide', 'yes', 'revive', 'pickup', 'zombie', 'phone'):
                     lo = np.percentile(Y[:, fl, 1].min(1), 10); pel[:, 1] += rest-lo; Y[:, :, 1] += rest-lo
                 if name in ('walk', 'run', 'sprint', 'crouchwalk'):
                     v = []                                                                  # natural ground speed = toe speed while planted
@@ -90,8 +95,10 @@ def main():
         # ------- original emotes authored on top of the idle pose (world-space bone offsets, legs solved with IK)
         d0, WI, PI = store['idle']; B = {b: k for k, b in enumerate(T.bones)}; kids = {k: [c for c, p in enumerate(T.par) if p == k] for k in range(len(T.par))}
         def sub(k): return [k]+[x for c in kids[k] for x in sub(c)]
-        def emote(name, dur, fn, bob=None):
-            n = int(dur*FPS)+1; t = np.linspace(0, 1, n); W = np.repeat(WI[:1], n, 0).copy(); pel = np.repeat(PI[:1], n, 0).copy(); base = W[0].copy()
+        def emote(name, dur, fn, bob=None, feet=None, ik=True, loop=True, meta=None, base='idle'):
+            """fn(a, t): [(bone, axis, degrees)], bob: pelvis (dx, dy, dz, jump), feet: per foot (x, y, z, pitch) offsets, a = 0..2pi, t = 0..1"""
+            WI, PI = store[base][1:]
+            n = int(dur*FPS)+1; t = np.linspace(0, 1, n); W = np.repeat(WI[:1], n, 0).copy(); pel = np.repeat(PI[:1], n, 0).copy(); base_ = W[0].copy()
             X0 = pos(W[:1], pel[:1])[0]
             for bone, axis, ang in fn(t*2*np.pi, t):
                 r = ax(axis, np.radians(np.broadcast_to(ang, t.shape))); 
@@ -99,8 +106,9 @@ def main():
             jump = np.zeros(n)
             if bob is not None:
                 dx, dy, dz, jump = [np.broadcast_to(np.asarray(v, float), t.shape) for v in bob(t*2*np.pi, t)]; pel += np.stack([dx, dy+jump, dz], 1)
-            for s_ in 'lr':                                                                # keep feet planted (two-bone IK)
-                h, k, f = B['thigh_'+s_], B['calf_'+s_], B['foot_'+s_]; X = pos(W, pel); goal = np.repeat(X0[f][None], n, 0).copy(); goal[:, 1] += jump; H = X[:, h]
+            for s_ in 'lr' if ik else '':                                                  # keep feet planted (two-bone IK)
+                h, k, f = B['thigh_'+s_], B['calf_'+s_], B['foot_'+s_]; X = pos(W, pel); goal = np.repeat(X0[f][None], n, 0).copy(); goal[:, 1] += jump; H = X[:, h]; ft = [np.broadcast_to(np.asarray(v, float), t.shape) for v in feet(t*2*np.pi, t)[s_]] if feet else None
+                if ft: goal += np.stack(ft[:3], 1)
                 l1 = np.linalg.norm(X0[k]-X0[h]); l2 = np.linalg.norm(X0[f]-X0[k]); d = goal-H; D = np.clip(np.linalg.norm(d, axis=1), .1, (l1+l2)*.9995); u = d/np.linalg.norm(d, axis=1, keepdims=True)
                 ca = (l1*l1+D*D-l2*l2)/(2*l1*D); fw = np.array([0, 0, 1.])+np.array([.25 if s_ == 'l' else -.25, 0, 0]); w = fw-u*(u@fw)[:, None]; w /= np.linalg.norm(w, axis=1, keepdims=True)
                 K = H+u*(ca*l1)[:, None]+w*(np.sqrt(np.clip(1-ca*ca, 0, 1))*l1)[:, None]
@@ -109,8 +117,10 @@ def main():
                     q = between(b, a)
                     for z in sub(bone): W[:, z] = qm(q, W[:, z])
                 fr = W[:, f]; 
-                for z in sub(f): W[:, z] = qm(qm(np.broadcast_to(base[f], fr.shape), qc(fr)), W[:, z])
-            W[-1] = W[0]; pel[-1] = pel[0]; emit(name, nz(W), pel, True, dur)
+                pit = ax((1, 0, 0), np.radians(ft[3])) if ft else None
+                for z in sub(f): W[:, z] = qm(qm(np.broadcast_to(base_[f], fr.shape) if pit is None else qm(pit, np.broadcast_to(base_[f], fr.shape)), qc(fr)), W[:, z])
+            if loop: W[-1] = W[0]; pel[-1] = pel[0]
+            emit(name, nz(W), pel, loop, dur, meta)
         def pos(W, pel):
             X = np.zeros((len(W), len(T.par), 3))
             for k, p in enumerate(T.par): X[:, k] = pel if k == ip else (T.wp[k] if p < 0 else X[:, p]+qr(W[:, p], T.t[k]))
@@ -124,6 +134,38 @@ def main():
         emote('robot', 2.4, lambda a, t: [('spine_02', Y_, 28*step(a)), ('Head', Y_, -36*step(a+.7)), ('upperarm_r', X_, -45-45*step(a)), ('lowerarm_r', X_, -48+42*step(2*a)), ('upperarm_l', X_, -45+45*step(a)), ('lowerarm_l', X_, -48-42*step(2*a)), ('upperarm_l', Z_, 14), ('upperarm_r', Z_, -14)], lambda a, t: (.05*step(a), -.04-.02*np.abs(step(2*a)), 0, 0))
         emote('disco', 1.2, lambda a, t: [('pelvis', Y_, 14*s(a)), ('spine_01', Z_, -10*s(a)), ('spine_02', Y_, -16*s(a)), ('upperarm_r', X_, -70-65*s(a)), ('upperarm_r', Z_, -30-22*s(a)), ('upperarm_l', X_, -18+14*s(a)), ('lowerarm_l', X_, -70), ('lowerarm_l', Y_, -40), ('Head', Y_, 18*s(a)), ('Head', X_, -8*s(a))], lambda a, t: (.07*s(a), -.045+.03*c(2*a), 0, 0))
         emote('pump', .9, lambda a, t: [('spine_01', X_, 14+8*s(a)), ('upperarm_r', X_, -80-22*s(a)), ('upperarm_l', X_, -80-22*s(a+np.pi)), ('lowerarm_r', X_, -70+30*s(a)), ('lowerarm_l', X_, -70+30*s(a+np.pi)), ('upperarm_l', Z_, 18), ('upperarm_r', Z_, -18), ('spine_03', Y_, 12*s(a)), ('Head', X_, -12)], lambda a, t: (.03*s(a), -.09+.035*c(2*a), 0, 0))
+
+        UL, UR, LL, LR, HD, P0, S1, S2, S3 = 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'Head', 'pelvis', 'spine_01', 'spine_02', 'spine_03'; both = lambda ax_, l, r=None: [(UL, ax_, l), (UR, ax_, -l if r is None else r)]
+        ss = lambda a_, b_, t: (lambda x: x*x*(3-2*x))(np.clip((t-a_)/(b_-a_), 0, 1)); hill = lambda t, a_, b_, c_, d_: ss(a_, b_, t)*(1-ss(c_, d_, t))
+        # ---- gameplay
+        quad = lambda a, amp: [(P0, X_, 74+2*s(2*a)), (P0, Z_, 5*amp*s(a)), ('thigh_l', X_, -70+26*amp*s(a)), ('thigh_r', X_, -70-26*amp*s(a)), ('calf_l', X_, 84), ('calf_r', X_, 84), (UL, X_, -70-24*amp*s(a)), (UR, X_, -70+24*amp*s(a)), (LL, X_, -12), (LR, X_, -12), (HD, X_, -50-3*s(a))]
+        emote('crawl', 1.1, lambda a, t: quad(a, 1.), lambda a, t: (.02*s(a), -.47+.012*c(2*a), 0, 0), ik=False, meta=dict(speed=.85, steps=[0, .5])); emote('downed', 2.6, lambda a, t: quad(a*0, 0)+[(S2, X_, 4*s(a)), (HD, X_, 16+5*s(a)), (S1, Z_, 3*s(a))], lambda a, t: (0, -.475+.01*s(a), 0, 0), ik=False)
+        emote('build', .5, lambda a, t: [(S2, Y_, -16*hill(t, 0, .3, .4, 1)), (UR, X_, -92*hill(t, 0, .28, .5, 1)), (LR, X_, -46*hill(t, 0, .2, .35, .7)+24*hill(t, .3, .45, .55, .9)), (UR, Z_, 14*hill(t, 0, .3, .5, 1)), (HD, X_, 3)], loop=False)
+        emote('trace', 1.2, lambda a, t: [(UR, X_, -76+10*s(a)), (UR, Z_, 10*c(a)), (LR, X_, -14), (UL, X_, -30), (LL, X_, -62), (LL, Y_, -30)])
+        emote('cardpick', .8, lambda a, t: [(S1, X_, 38*hill(t, 0, .35, .5, 1)), (UR, X_, -62*hill(t, 0, .35, .5, 1)), (HD, X_, 12*hill(t, 0, .3, .5, 1))], lambda a, t: (0, -.26*hill(t, 0, .4, .5, 1), 0, 0), loop=False)
+        emote('reboot', 1.0, lambda a, t: [(S1, X_, 10), (UL, X_, -74+4*s(2*a)), (UR, X_, -74-4*s(2*a)), (LL, X_, -16-9*s(3*a)), (LR, X_, -16+9*s(3*a)), (HD, X_, 10)], lambda a, t: (0, -.05, 0, 0))
+        emote('champion', 2.4, lambda a, t: [(UR, Z_, -128-8*s(2*a)), (LR, Z_, -40+10*s(2*a)), (UL, Z_, 128-8*s(2*a)), (LL, Z_, 40-10*s(2*a)), (S2, X_, -12+3*s(a)), (HD, X_, -14), (S1, Y_, 10*s(a))], lambda a, t: (0, -.03+.02*c(4*a), 0, .1*np.clip(s(2*a), 0, 1)))
+        # ---- dances
+        emote('shuffle', 1.0, lambda a, t: [(P0, Y_, 16*s(a)), (S2, Y_, -22*s(a)), (UL, X_, -40+34*s(a)), (UR, X_, -40-34*s(a)), (LL, X_, -74), (LR, X_, -74), (UL, Z_, 14), (UR, Z_, -14), (HD, X_, 6*c(2*a))], lambda a, t: (.05*s(a), -.07+.03*c(2*a), 0, 0), feet=lambda a, t: dict(l=(.10*np.clip(s(a), 0, 1), .10*np.clip(s(a), 0, 1), .10*c(a), 0), r=(-.10*np.clip(-s(a), 0, 1), .10*np.clip(-s(a), 0, 1), -.10*c(a), 0)))
+        emote('windmill', 1.4, lambda a, t: [(S1, Z_, 12*s(a)), (UR, Z_, -t*360), (UL, Z_, t*360+180), (P0, Y_, 10*s(2*a)), (HD, Z_, -10*s(a))], lambda a, t: (.06*s(a), -.05+.03*c(2*a), 0, 0))
+        emote('twirl', 1.8, lambda a, t: [(P0, Y_, 360*ss(.25, .85, t)), (UL, Z_, 82*hill(t, .1, .35, .7, 1)), (UR, Z_, -82*hill(t, .1, .35, .7, 1)), (S2, X_, -6), (HD, X_, -6*hill(t, .1, .3, .7, 1))], lambda a, t: (0, -.10*hill(t, 0, .2, .25, .4)-.08*hill(t, .8, .9, .92, 1), 0, .12*hill(t, .25, .45, .6, .85)), ik=False)
+        emote('jinglestep', 1.2, lambda a, t: [(UL, Z_, 78+10*s(2*a)), (UR, Z_, -78+10*s(2*a)), (LL, Z_, 88), (LR, Z_, -88), (S2, Z_, 9*s(a)), (HD, Z_, -9*s(a)), (P0, Y_, 14*s(a))], lambda a, t: (.03*s(a), -.05+.05*np.abs(s(a)), 0, .05*np.abs(s(a))), feet=lambda a, t: dict(l=(0, .24*np.clip(s(a), 0, 1), .22*np.clip(s(a), 0, 1), -18*np.clip(s(a), 0, 1)), r=(0, .24*np.clip(-s(a), 0, 1), .22*np.clip(-s(a), 0, 1), -18*np.clip(-s(a), 0, 1))))
+        emote('wavearms', 1.6, lambda a, t: [(UL, Z_, 84+22*s(a)), (LL, Z_, 26*s(a-1.)), ('hand_l', Z_, 30*s(a-1.8)), (UR, Z_, -84+22*s(a-3.4)), (LR, Z_, 26*s(a-2.6)), ('hand_r', Z_, 30*s(a-1.9)), (S2, Z_, 6*s(a-2.)), (HD, Y_, 20*s(a))], lambda a, t: (.04*s(a), -.04+.02*c(2*a), 0, 0))
+        # ---- funny, celebration, social, idle
+        emote('chicken', .8, lambda a, t: [(S1, X_, 26), (UL, Z_, 58+24*s(2*a)), (UR, Z_, -58-24*s(2*a)), (LL, Z_, -112), (LR, Z_, 112), (HD, X_, -24+16*s(2*a))], lambda a, t: (0, -.13+.04*c(2*a), .03*s(2*a), 0), feet=lambda a, t: dict(l=(.03, .14*np.clip(s(a), 0, 1), 0, 12*np.clip(s(a), 0, 1)), r=(-.03, .14*np.clip(-s(a), 0, 1), 0, 12*np.clip(-s(a), 0, 1))))
+        emote('airguitar', 1.0, lambda a, t: [(S1, X_, -8+6*c(2*a)), (S2, Y_, 14), (UL, X_, -52), (UL, Z_, 34+4*s(a)), (LL, X_, -66), (UR, X_, -22), (UR, Z_, -14), (LR, X_, -58+16*s(4*a)), (LR, Y_, 46), (HD, X_, 14*c(2*a)-6)], lambda a, t: (.02*s(a), -.12+.02*c(2*a), 0, 0), feet=lambda a, t: dict(l=(.12, 0, .08, 0), r=(-.12, 0, -.06, 0)))
+        emote('snowball', 1.6, lambda a, t: [(UR, X_, -52-12*np.abs(s(a))), (LR, X_, -58+12*np.abs(s(a))), (UL, X_, -52-12*np.abs(c(a))), (LL, X_, -58+12*np.abs(c(a))), (UL, Z_, 8), (UR, Z_, -8), (HD, X_, -16), (HD, Z_, 8*s(a))], lambda a, t: (.03*s(a), -.03, 0, 0))
+        emote('shiver', .5, lambda a, t: [(S1, X_, 10), (UL, X_, -50), (UR, X_, -46), (UL, Z_, -14+2*s(2*a)), (UR, Z_, 14+2*s(2*a)), (LL, Y_, -72), (LR, Y_, 72), (LL, X_, -50), (LR, X_, -56), (HD, Y_, 3*s(2*a)), (HD, X_, 10), (S2, Z_, 1.6*s(2*a))], lambda a, t: (.006*s(2*a), -.06, 0, 0))
+        emote('clap', .7, lambda a, t: [(UL, X_, -62), (UR, X_, -62), (UL, Z_, 10+13*c(a)), (UR, Z_, -10-13*c(a)), (LL, Y_, -38), (LR, Y_, 38), (LL, X_, -22), (LR, X_, -22), (HD, X_, -4+3*c(a))], lambda a, t: (0, -.015+.012*c(a), 0, 0))
+        emote('fistpump', .9, lambda a, t: [(UR, Z_, -148+10*c(a)), (LR, Z_, 24-34*(c(a)+1)/2), (UL, X_, -24), (LL, X_, -72), (S2, Y_, -12+5*s(a)), (S1, X_, 5*c(a)), (HD, X_, -12)], lambda a, t: (0, -.05*(c(a)+1)/2, 0, .12*np.clip(-c(a), 0, 1)))
+        emote('bow', 2.4, lambda a, t: [(S1, X_, 46*hill(t, .1, .35, .6, .85)), (HD, X_, 14*hill(t, .15, .4, .6, .85)), (UR, X_, -46*hill(t, .1, .35, .6, .85)), (LR, Y_, 70*hill(t, .1, .35, .6, .85)), (LR, X_, -40*hill(t, .1, .35, .6, .85)), (UL, Z_, 58*hill(t, .1, .35, .6, .85)), (UL, X_, 28*hill(t, .1, .35, .6, .85))], lambda a, t: (0, -.03*hill(t, .1, .35, .6, .85), -.05*hill(t, .1, .35, .6, .85), 0), loop=False)
+        emote('salute', 1.6, lambda a, t: [(UR, Z_, -72*hill(t, .05, .22, .75, .95)), (UR, X_, -22*hill(t, .05, .22, .75, .95)), (LR, Z_, -128*hill(t, .05, .24, .75, .95)), (S2, X_, -5), (HD, X_, -3)], loop=False)
+        emote('point', 1.8, lambda a, t: [(UR, X_, -86*hill(t, .08, .25, .75, .95)), (LR, X_, 4), (S2, Y_, 14*hill(t, .08, .25, .75, .95)), (UL, Z_, 34*hill(t, .08, .25, .75, .95)), (LL, Z_, -78*hill(t, .08, .25, .75, .95)), (HD, X_, -4)], loop=False)
+        emote('shrug', 1.6, lambda a, t: [('clavicle_l', Z_, 16*hill(t, .1, .3, .6, .9)), ('clavicle_r', Z_, -16*hill(t, .1, .3, .6, .9)), (UL, Z_, 22*hill(t, .1, .3, .6, .9)), (UR, Z_, -22*hill(t, .1, .3, .6, .9)), (LL, Z_, 62*hill(t, .1, .3, .6, .9)), (LR, Z_, -62*hill(t, .1, .3, .6, .9)), (LL, X_, -44*hill(t, .1, .3, .6, .9)), (LR, X_, -44*hill(t, .1, .3, .6, .9)), (HD, Z_, 12*hill(t, .1, .3, .6, .9))], loop=False)
+        emote('stretch', 3.2, lambda a, t: [(UL, Z_, 158*hill(t, .05, .3, .7, .95)), (UR, Z_, -158*hill(t, .05, .3, .7, .95)), (S1, Z_, 12*s(a)*hill(t, .2, .35, .7, .9)), (S2, X_, -10*hill(t, .1, .3, .7, .9)), (HD, X_, -12*hill(t, .1, .3, .7, .9))])
+        # ---- travelling emotes: only the upper half plays, the legs keep walking
+        emote('parade', 1.0, lambda a, t: [(UR, X_, -96+18*s(2*a)), (LR, X_, -30), (UL, X_, 26*s(a)), (S2, X_, -8), (HD, X_, -6), (S2, Y_, 6*s(a))])
+        emote('conga', 1.2, lambda a, t: [(UL, X_, -72), (UR, X_, -72), (UL, Z_, 8+6*s(a)), (UR, Z_, -8+6*s(a)), (LL, X_, -10), (LR, X_, -10), (S1, Z_, 13*s(a)), (HD, Z_, -13*s(a)), (S2, Y_, 10*s(2*a))])
         q = np.concatenate(Q); p = np.concatenate(P); js = json.dumps(hdr).encode(); js += b' '*((4-len(js) % 4) % 4); qb = q.tobytes(); hd = struct.pack('<I', len(js))
-        open(f'{sys.argv[5]}/anim_{sex}.bin', 'wb').write(hd+js+qb+b'\0'*((4-len(qb) % 4) % 4)+p.tobytes()); print(sex, q.shape, [(c['name'], c['dur'], c.get('speed')) for c in hdr['clips']])
+        open(f'{sys.argv[4]}/anim_{sex}.bin', 'wb').write(hd+js+qb+b'\0'*((4-len(qb) % 4) % 4)+p.tobytes()); print(sex, q.shape, [(c['name'], c['dur'], c.get('speed')) for c in hdr['clips']])
 main()

@@ -17,6 +17,8 @@ const ROADS = [
 const RIVERS = [{ w: 7, pts: [[-72, -30], [-60, 14], [-62, 60], [-84, 130], [-98, 226], [-128, 345]] }], LAKES = [{ x: -72, z: -62, r: 40 }];
 const BUNKERS = [{ i: 28, j: 52, L: 2, v: 0 }, { i: -57, j: -9, L: 2, v: 1 }, { i: 57, j: -16, L: 1, v: 2 }];
 
+const VANS = [[50, 62, .4], [118, 20, 1.6], [-150, 70, 1.5], [-196, 10, .2], [222, -62, 1.3], [-6, 212, .5], [-200, -14, 1.2], [160, 128, 2.2], [-30, -128, .9], [-160, 146, .3], [-104, -88, 2], [44, 130, 0], [140, -164, .8], [-64, -6, 1]];
+
 export function terrainSpec(near) {
   // a bridge is one straight span: the bend where the road meets the river becomes two bends on dry land
   for (const r of ROADS) if (r.br) {
@@ -43,7 +45,7 @@ export function buildIsland(W) {
   function building(i0, j0, w, d, L0, floors, o = {}) {
     const style = o.style || 'house', type = o.type || 'house', front = o.front ?? 0, tint = o.tint ?? (style === 'house' ? R.pick(PAINT) : style === 'brick' ? R.pick(BRICK) : style === 'conc' ? R.pick(CONC) : style === 'metal' ? R.pick(['#c9d2da', '#9fb8c4', '#d8b27a']) : '#cc4a3c');
     const hp = { house: 210, brick: 330, conc: 330, metal: 390, barn: 210 }[style], mat = { house: 'wood', brick: 'stone', conc: 'stone', metal: 'metal', barn: 'wood' }[style], floorG = { house: 'floor_wood', brick: 'floor_wood', conc: 'floor_tile', metal: 'floor_conc', barn: 'floor_wood' }[style], i1 = i0 + w, j1 = j0 + d, zA = d >= w;                     // stairs run along the long side
-    const stairs = [], taken = new Set(), K = (f, i, j) => `${f}|${i}|${j}`; const a0 = o.stairs ?? 1;
+    const stairs = [], taken = new Set(), K = (f, i, j) => `${f}|${i}|${j}`;
     // two neighbouring stair columns, alternating direction, against the wall opposite the entrance
     if (floors > 1 || o.roofAccess) {
       const c = zA ? (front === 1 ? i0 : front === 3 ? i1 - 2 : i0) : (front === 0 ? j0 : front === 2 ? j1 - 2 : j0), mid = zA ? j0 + clamp(Math.floor(d / 2), 1, d - 2) : i0 + clamp(Math.floor(w / 2), 1, w - 2);
@@ -106,11 +108,13 @@ export function buildIsland(W) {
   for (const x of [50, 98]) for (const z of [-26, 14]) { at('traffic', x - 7, z - 7, 0); at('traffic', x + 7, z + 7, Math.PI); at('hydrant', x + 7.6, z - 7.6); }
   for (const [x, z, y] of [[46, -45, 0], [54.4, -2, Math.PI], [46, 34, 0], [94, -48, 0], [102.4, -6, Math.PI], [94, 30, 0], [24, -30.3, HP], [72, -21.5, -HP], [120, -30.3, HP], [28, 18.4, -HP], [78, 9.8, HP], [126, 18.4, -HP]]) car(x, z, y + R.range(-.05, .05));
   // central plaza (block 1,1)
-  for (const [x, z] of [[62, -14], [86, -14], [62, 2], [86, 2]]) at('oak', x, z, R() * 6, { scale: .95 }); for (const [x, z, y] of [[74, -14, 0], [74, 3, Math.PI], [64, -6, HP], [84, -6, -HP]]) at('bench', x, z, y, { range: 160 }); for (const [x, z] of [[68, -14], [80, -14], [68, 3], [80, 3]]) at('hedge', x, z, 0, { range: 200 }); at('sign_arrow', 74, -6, .4, { scale: 1.6 }); spots.push({ x: 74, y: hts(74, -2) + .02, z: -2, kind: 'chest', yaw: 0 });
+  for (const [x, z] of [[62, -14], [86, -14], [62, 2], [86, 2]]) at('oak', x, z, R() * 6, { scale: .95 }); for (const [x, z, y] of [[74, -14, 0], [74, 3, Math.PI], [64, -6, HP], [84, -6, -HP]]) at('bench', x, z, y, { range: 160 }); for (const [x, z] of [[68, -14], [80, -14], [68, 3], [80, 3]]) at('hedge', x, z, 0, { range: 200 });  spots.push({ x: 74, y: hts(74, -2) + .02, z: -2, kind: 'chest', yaw: 0 });
   // ============================================================ Clover Hollow
   const V = [[-57, 6, 4, 4, 2, 1], [-57, 13, 3, 4, 2, 1], [-57, 20, 4, 4, 1, 1], [-50, 21, 4, 3, 2, 2], [-43, 21, 4, 4, 2, 2], [-40, 14, 4, 4, 2, 3], [-40, 7, 4, 4, 1, 3], [-48, 7, 4, 4, 2, 0]]; for (const [i, j, w, d, fl, fr] of V) { building(i, j, w, d, 2, fl, { style: 'house', type: 'house', front: fr }); at('mailbox', (i + w / 2) * T + UX[fr] * (w * 2 + 3) + UZ[fr] * 2.4, (j + d / 2) * T + UZ[fr] * (d * 2 + 3) + UX[fr] * 2.4, fr * HP, { range: 110 }); }
   building(-50, 14, 5, 3, 2, 1, { style: 'brick', type: 'diner', front: 0, shopfront: true, roof: 'flat' }); for (const [x, z] of [[-208, 46], [-206, 78], [-170, 50], [-152, 50]]) at(R.pick(['swing', 'slide', 'picnic']), x, z, R() * 6, { range: 140 }); for (const [x, z, y] of [[-181, 36, 0], [-196, 90, HP], [-166, 72, .1]]) car(x, z, y);
   fence('fence_wood', -230, 22, -190, 22); fence('fence_wood', -182, 22, -142, 22); fence('fence_wood', -230, 22, -230, 102); fence('fence_wood', -142, 22, -142, 54); fence('fence_wood', -142, 70, -142, 102); for (const [x, z] of [[-190, 40], [-190, 80], [-160, 66], [-212, 66]]) at('lamp', x, z, R.int(0, 3) * HP);
+  // landmarks that can be recognised from far away
+  if (!W.winter) at('fountain', 74, -6); at('giantduck', -74, -60, 2.2, { y: -.45, scale: 1.7 }); at('billboard', 59, 121.5, -2.4); at('billboard', 197, -58, -2.2);
   // ============================================================ Rustworks
   building(48, -32, 7, 5, 1, 2, { style: 'metal', type: 'store', front: 0, garage: true, roof: 'flat', roofAccess: true }); building(58, -32, 8, 4, 1, 1, { style: 'metal', type: 'store', front: 0, garage: true, roof: 'flat' }); building(48, -20, 5, 5, 1, 2, { style: 'brick', type: 'office', front: 1, roof: 'flat', roofAccess: true }); building(60, -20, 6, 5, 1, 1, { style: 'metal', type: 'store', front: 3, garage: true, roof: 'flat' });
   for (const [x, z] of [[262, -106], [262, -98]]) at('smokestack', x, z); for (const [x, z] of [[222, -102], [229, -102]]) at('tank', x, z); [[222, -86, 0], [226, -86, 0], [222, -78, 0], [236, -72, HP], [236, -69, HP], [212, -92, HP]].forEach(([x, z, y], k) => at('container', x, z, y, { tint: ['#d8553c', '#2f86c4', '#e0a32e', '#3f9f6a', '#d8553c', '#7a62b8'][k] })); at('container', 224, -86, 0, { y: hts(224, -86) + 2.62, tint: '#e8e3d6' }); fence('fence_chain', 188, -132, 224, -132); fence('fence_chain', 232, -132, 272, -132); fence('fence_chain', 272, -132, 272, -48); fence('fence_chain', 188, -48, 272, -48, 5); for (let k = 0; k < 9; k++) at(R.pick(['barrel', 'crate', 'pallet']), R.range(212, 236), R.range(-64, -52), R() * 6); car(208, -66, .4);
@@ -155,6 +159,8 @@ export function buildIsland(W) {
   for (let k = 0, n = 0; k < 5000 && n < 620; k++) { const x = R.range(-320, 320), z = R.range(-300, 300), y = hts(x, z); if (y < 2.8 || y > 30 || !clear(x, z, .5) || !free(x, z) || F.slope(x, z) > .6) continue; const f = noise2(x * .03, z * .03, 21); if (R() > f * f * 1.6) continue; at(R.pick(['flowers', 'flowers', 'bush', 'flowerbush', 'plant']), x, z, R() * 6.28, { scale: R.range(.4, .75), sink: .04 }); n++; }
   // gardens and yards inside the pads
   const yard = [[-232, 20, -140, 104, 70, ['bush', 'flowerbush', 'flowers', 'oak', 'elm', 'plant']], [-200, 152, -148, 204, 40, ['pine', 'fir', 'fern', 'bush', 'pine']], [-252, -92, -172, -20, 22, ['bush', 'flowers', 'oak']], [140, 132, 208, 184, 26, ['plant', 'flowerbush', 'palm']], [-72, -172, -16, -132, 12, ['pine', 'fir', 'rock1']]]; for (const [x0, z0, x1, z1, n, L] of yard) for (let k = 0, c = 0; k < n * 6 && c < n; k++) { const x = R.range(x0, x1), z = R.range(z0, z1); if (!free(x, z) || F.get(3, x, z) > .1) continue; at(R.pick(L), x, z, R() * 6.28, { scale: R.range(.6, .95), sink: .05 }); c++; }
+  // reboot vans: one near every large place and a few on the open road, always on flat ground beside a street
+  W.vans = []; for (const [x, z, yaw] of VANS) { let q = null; for (let k = 0; k < 40 && !q; k++) { const a = k * 2.4, r = k * .55, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, y = hts(u, v); if (y < 1.4 || !free(u, v) || F.slope(u, v) > .16) continue; let hit = false; W.physics.query(u - 2.6, v - 2.6, u + 2.6, v + 2.6, c => { if (c.y1 > y + .3 && c.y0 < y + 3) hit = true; }); if (!hit) q = [u, v, y]; } if (!q) continue; const p = P.add('rebootvan', q[0], q[2] - .02, q[1], yaw, {}); p.van = { isVan: true, id: W.vans.length, x: q[0], y: q[2], z: q[1], yaw, cool: 0, user: null }; W.vans.push(p.van); }
   // supplies lying around away from buildings
   for (const p of PLACES) for (let k = 0; k < 3; k++) { const a = R() * 6.28, r = R() * p.r * .8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = hts(x, z); if (y > 1.2 && free(x, z)) spots.push({ x, y: y + .02, z, kind: 'floor', yaw: 0 }); } void rd; void blk; void inset;
 }

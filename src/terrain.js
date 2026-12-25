@@ -1,9 +1,9 @@
 // Island height field: terraced so flat ground sits on the 3.2 m building levels, plus surface masks, water and sky.
 import * as THREE from 'three';
 import { STOREY, WORLD, HALF } from './config.js';
-import { clamp, lerp, smooth, fbm, noise2 } from './util.js';
-import { tex } from './assets.js';
-import { U, COTANGENT } from './materials.js';
+import { Lowpoly, col } from './lowpoly.js';
+import { clamp, lerp, smooth, fbm, rng } from './util.js';
+import { U } from './materials.js';
 
 export const STEP = 2, N = WORLD / STEP + 1;                 // height samples every 2 m
 const id = (i, j) => j * N + i;
@@ -71,26 +71,27 @@ export function shapeIsland(F, pads, paths, rivers, lakes, seed = 5) {
 function maskTexture(d) { const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 export function heightTexture(F) { const t = new THREE.DataTexture(F.h, N, N, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 
+/** shared by the ground and the grass blades so both always match */
+export const GRASS_GLSL = `vec3 grassCol(float tone,float h){vec3 c=mix(vec3(.135,.43,.062),vec3(.36,.60,.075),smoothstep(.34,.68,tone));return c*(.93+.14*h);}`;
+/** one flat colour per terrain triangle; roads and paving keep clean edges */
 export function terrainMaterial(F) {
-  F.maskTex = maskTexture(F.mask); F.mask2Tex = maskTexture(F.mask2);
-  const m = new THREE.MeshStandardMaterial({ roughness: .95 });
+  F.maskTex = maskTexture(F.mask); F.mask2Tex = maskTexture(F.mask2); const m = new THREE.MeshLambertMaterial({ flatShading: true }), k = STEP.toFixed(1);
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uA: { value: tex.gndA }, uN: { value: tex.gndN }, uM: { value: F.maskTex }, uM2: { value: F.mask2Tex } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vWN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uA,uN;uniform sampler2D uM,uM2;varying vec3 vW;varying vec3 vWN;${COTANGENT}
-      vec3 gN;float gR;vec3 lay(float l,vec2 u){vec3 a=texture(uA,vec3(u,l),3.2*smoothstep(22.,90.,length(vViewPosition))).rgb,b=texture(uA,vec3(mat2(.79,.61,-.61,.79)*u*.23+.37,l)).rgb;float fr=1.-.75*smoothstep(25.,110.,length(vViewPosition));return a*mix(vec3(1.),b/max(dot(b,vec3(.333)),.05)*(.55+dot(b,vec3(.333))*1.1),.35*fr);}`)
+    Object.assign(s.uniforms, { uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uSnow: { value: F.winter ? 1 : 0 } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uM,uM2;uniform float uSnow;varying vec3 vW;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}${GRASS_GLSL}`)
       .replace('#include <color_fragment>', `
-        vec2 mu=(vW.xz+${HALF.toFixed(1)}+${(STEP / 2).toFixed(1)})/${(N * STEP).toFixed(1)};vec4 a=texture2D(uM,mu),b=texture2D(uM2,mu);vec2 u=vW.xz*.24;float far=smoothstep(30.,140.,length(vViewPosition));
-        vec3 g=lay(0.,u*1.35);float tn=b.a;g*=mix(vec3(.66,.80,.56),vec3(.98,.90,.55),smoothstep(.36,.66,tn));g=mix(g,vec3(dot(g,vec3(.35,.5,.15)))*vec3(1.05,1.42,.42),far*.35);
-        float ridge=smoothstep(.0,.35,sin(vW.x*2.1)*.5+.5);g=mix(g,mix(vec3(.72,.52,.16),vec3(.93,.76,.30),ridge)*(.7+.5*g.g),b.g);
-        vec3 d=lay(1.,u);d=mix(d,vec3(dot(d,vec3(.4,.45,.15))),.32)*1.05;vec3 sa=lay(2.,u*.8),st=lay(5.,u);vec2 ru=abs(vWN.x)>abs(vWN.z)?vW.zy:vW.xy;vec3 rk=mix(lay(3.,ru*.17),lay(3.,u*.5),smoothstep(.62,.85,vWN.y));rk*=mix(vec3(1.05,.93,.80),vec3(1.),smoothstep(8.,40.,vW.y));vec3 sn=lay(4.,u*.6);
-        vec3 c=mix(g,d,smoothstep(.25,.7,a.r+(g.g-.4)*.5));c=mix(c,sa,smoothstep(.3,.62,a.g));c=mix(c,rk,smoothstep(.35,.62,a.b+(d.r-.4)*.25));c=mix(c,sn,smoothstep(.35,.65,b.r-a.b*.45));
-        vec2 pv=abs(fract(vW.xz*.5)-.5);float joint=smoothstep(.485,.5,max(pv.x,pv.y));c=mix(c,vec3(.50,.48,.44)*(.86+st.g*.5)*(1.-joint*.35),smoothstep(.4,.6,b.b));c=mix(c,st*vec3(1.02,1.03,1.08),smoothstep(.42,.58,a.a));
-        float wet=smoothstep(1.1,.1,vW.y);c*=mix(1.,.62,wet);diffuseColor.rgb=c;gR=mix(.95,.45,wet*smoothstep(-.4,.4,vW.y));float l=a.a>.5?5.:b.r>.5?4.:a.b>.5?3.:a.g>.45?2.:a.r>.5?1.:0.;gN=texture(uN,vec3(l==3.?ru*.17:u*(l==0.?1.35:1.),l)).rgb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
-      .replace('#include <normal_fragment_maps>', 'normal=bumpN(normal,-vViewPosition,vW.xz*.24,gN,.55*(1.-far*.8));');
+        vec2 g=(vW.xz+${HALF.toFixed(1)})/${k},i=floor(g),f=g-i;float up=step(1.,f.x+f.y);vec2 ce=i+mix(vec2(.333),vec2(.667),up);vec2 mu=(ce+.5)/${N.toFixed(1)},mf=(g+.5)/${N.toFixed(1)};
+        vec4 a=texture2D(uM,mu),b=texture2D(uM2,mu),a2=texture2D(uM,mf),b2=texture2D(uM2,mf);float h=hs(i*2.+up),h2=hs(i+31.7);vec3 wn=normalize(cross(dFdx(vW),dFdy(vW)));
+        vec3 gr=grassCol(b.a,h),dirt=mix(vec3(.46,.27,.13),vec3(.55,.34,.17),h),sand=mix(vec3(.87,.71,.40),vec3(.94,.80,.50),h),rock=mix(vec3(.33,.33,.40),vec3(.46,.44,.49),h)*mix(vec3(1.12,1.,.88),vec3(1.),smoothstep(8.,40.,vW.y)),snow=vec3(.86,.92,.99)*(.95+.07*h);
+        float ridge=step(.5,fract(vW.x*.42));vec3 field=mix(vec3(.72,.46,.10),vec3(.90,.64,.17),ridge)*(.94+.1*h);
+        gr=mix(gr,snow,uSnow);sand=mix(sand,snow*vec3(.98,.98,.97),uSnow*.8);field=mix(field,snow*mix(.9,1.,ridge),uSnow*.85);dirt=mix(dirt,mix(dirt,snow,.86),uSnow);
+        vec3 c=mix(gr,field,step(.5,b.g));c=mix(c,dirt,step(.5,a.r+(h2-.5)*.3));c=mix(c,sand,step(.46,a.g));c=mix(c,rock,step(.45,a.b+(h2-.5)*.25));if(uSnow>0.)c=mix(c,snow,step(.62,wn.y)*step(.45,a.b)*.9);c=mix(c,snow,step(.5,b.r-a.b*.35+(h2-.5)*.2));
+        vec2 pv=abs(fract(vW.xz*.5)-.5);float joint=smoothstep(.47,.485,max(pv.x,pv.y));vec2 pc=floor(vW.xz*.5);c=mix(c,vec3(.55,.53,.50)*(.93+.12*hs(pc))*(1.-joint*.18),smoothstep(.46,.54,b2.b));c=mix(c,mix(vec3(.115,.125,.15),vec3(.135,.145,.17),h),smoothstep(.46,.54,a2.a));
+        if(F_ICE>0.){float ic=b.r;}
+        c*=mix(1.,.72,smoothstep(.7,.05,vW.y)*(1.-uSnow*.8));diffuseColor.rgb=c;`.replace('if(F_ICE>0.){float ic=b.r;}', F.winter ? 'if(vW.y<.06&&vW.y>-.3&&a.g<.4){vec2 q=floor(vW.xz*.35+vec2(floor(vW.z*.35)*.5,0.));c=mix(vec3(.42,.70,.88),vec3(.66,.86,.97),hs(q+up));}' : ''));
   };
-  return m;
+  m.customProgramCacheKey = () => 'ground' + !!F.winter; return m;
 }
 /** chunked terrain with three LODs and skirts */
 export class TerrainMesh {
@@ -115,24 +116,31 @@ export class TerrainMesh {
 }
 
 const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
+/** faceted sea: every triangle of a drifting grid tilts on its own and catches the sky */
 export function makeWater(F) {
   const g = new THREE.PlaneGeometry(2600, 2600, 1, 1).rotateX(-Math.PI / 2), ht = heightTexture(F);
   const m = new THREE.ShaderMaterial({
-    transparent: true, uniforms: { t: U.time, hT: { value: ht }, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, fogC: { value: new THREE.Color() }, fogD: { value: 0 } },
+    transparent: true, uniforms: { t: U.time, hT: { value: ht }, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, cold: { value: F.winter ? 1 : 0 } },
     vertexShader: 'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader: `uniform sampler2D hT;uniform float t,fogD;uniform vec3 sun,top,hor,fogC;varying vec3 p;${NOISE}
+    fragmentShader: `uniform sampler2D hT;uniform float t,fogD,cold;uniform vec3 sun,top,hor,fogC;varying vec3 p;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};if(u.x<0.||u.y<0.||u.x>${(N - 1).toFixed(1)}||u.y>${(N - 1).toFixed(1)})return -14.;vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,min(k+ivec2(1,0),${N - 1}),0).r,c=texelFetch(hT,min(k+ivec2(0,1),${N - 1}),0).r,d=texelFetch(hT,min(k+ivec2(1,1),${N - 1}),0).r;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
-      vec2 wv(vec2 q){float e=.15;float a=ns(q+t*.6)+.5*ns(q*2.3-t*.8),b=ns(q+vec2(e,0)+t*.6)+.5*ns((q+vec2(e,0))*2.3-t*.8),c=ns(q+vec2(0,e)+t*.6)+.5*ns((q+vec2(0,e))*2.3-t*.8);return vec2(a-b,a-c)/e;}
-      void main(){vec3 V=normalize(cameraPosition-p);float dist=length(cameraPosition-p),dep=p.y-hh(p.xz),k=1./(1.+dist*.02);vec2 w=(wv(p.xz*.35)*.6+wv(p.xz*1.3)*.25)*k;vec3 N=normalize(vec3(w.x*.35,1.,w.y*.35));
-        float d=1.-exp(-max(dep,0.)*.42);vec3 col=mix(vec3(.10,.62,.66),vec3(.012,.17,.42),d);float fr=.03+.97*pow(1.-max(dot(N,V),0.),5.);vec3 R=reflect(-V,N);R.y=abs(R.y);vec3 sky=mix(hor,top,pow(R.y,.55));col=mix(col,sky,fr*.75);
-        float sp=pow(max(dot(R,sun),0.),420.)*3.+pow(max(dot(R,sun),0.),60.)*.18;col+=vec3(1.,.95,.8)*sp;
-        float nz=ns(p.xz*1.7+vec2(t*.25,-t*.2))*.6+ns(p.xz*4.1-t*.3)*.4,edge=dep*1.35-sin(t*.9+ns(p.xz*.15)*6.)*.22;float foam=smoothstep(.62,.25,edge)*smoothstep(.25,.6,nz+.18)+smoothstep(.06,.0,abs(edge-1.0-.4*nz))*.35*step(edge,1.6);foam+=smoothstep(.80,.9,ns(p.xz*.12+t*.05)*ns(p.xz*.9-t*.15)*1.6)*.35*k;
-        col=mix(col,vec3(1.),clamp(foam,0.,1.)*.88);float al=mix(.42,.96,d)+fr*.3;al=max(al,clamp(foam,0.,1.));float f=1.-exp(-fogD*fogD*dist*dist);col=mix(col,fogC,f);gl_FragColor=vec4(col,clamp(al,0.,1.)*smoothstep(-.02,.05,dep));
+      float wh(vec2 q){return sin(t*1.1+h2(q)*6.283)+.5*sin(t*.7+q.x*.9+q.y*.5);}
+      void main(){vec3 V=normalize(cameraPosition-p);float dist=length(cameraPosition-p),S=dist<260.?3.2:9.6;vec2 g=p.xz/S;g.x+=g.y*.5;vec2 i=floor(g),f=g-i;float up=step(1.,f.x+f.y);vec2 A=up>.5?i+1.:i,B=i+vec2(1.,0.),C=i+vec2(0.,1.);float ha=wh(A),hb=wh(B),hc=wh(C),s=up>.5?-1.:1.;vec2 gr=vec2((hb-ha)*s,(hc-ha)*s)*.055;vec3 N=normalize(vec3(-gr.x,1.,-gr.y+gr.x*.5));
+        vec2 ce=(A+B+C)/3.;ce.x-=ce.y*.5;ce*=S;float dep=p.y-hh(p.xz),dc=p.y-hh(ce),d=1.-exp(-max(dc,0.)*.36);vec3 col=mix(mix(vec3(.10,.66,.68),vec3(.35,.70,.80),cold),mix(vec3(.015,.24,.52),vec3(.05,.26,.46),cold),floor(d*5.+.5)/5.);
+        vec3 R=reflect(-V,N);R.y=abs(R.y);float fr=.04+.96*pow(1.-max(dot(N,V),0.),4.);col=mix(col,mix(hor,top,pow(R.y,.6)),fr*.62);col*=.93+.14*h2(i*2.+up);col+=vec3(1.,.95,.8)*pow(max(dot(R,sun),0.),90.)*.9;
+        float edge=dep*1.3-sin(t*.9+h2(i)*6.)*.12;float foam=1.-step(.34,edge);col=mix(col,vec3(1.),foam*.85);float al=max(mix(.55,.97,d),foam);float fo=1.-exp(-fogD*fogD*dist*dist);col=mix(col,fogC,fo);gl_FragColor=vec4(col,clamp(al,0.,1.)*smoothstep(-.02,.03,dep));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
   const o = new THREE.Mesh(g, m); o.renderOrder = 2; o.frustumCulled = false; o.userData.dispose = () => { g.dispose(); m.dispose(); ht.dispose(); }; o.userData.heightTex = ht; return o;
+}
+/** drifting low-poly clouds, one draw call */
+export function makeClouds(n = 20) {
+  const l = new Lowpoly(77), k = (x, y) => col(y > .1 ? '#ffffff' : '#d3e4f7'); l.blob(0, 0, 0, 1, k, { detail: 1, sy: .5, flat: -.35, bump: .1 }); l.blob(1.05, -.02, .2, .72, k, { detail: 1, sy: .5, flat: -.35, bump: .1 }); l.blob(-1.0, -.04, -.15, .78, k, { detail: 1, sy: .46, flat: -.35, bump: .1 }); l.blob(.2, .3, -.2, .62, k, { detail: 1, sy: .6, bump: .1 });
+  const m = new THREE.InstancedMesh(l.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false, emissive: '#8fb4dd', emissiveIntensity: .42 }), n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), R = rng(12), at = [];
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * .4, r = R.range(230, 720); at.push([Math.cos(a) * r, R.range(170, 260), Math.sin(a) * r, R.range(22, 58), R() * 6.283]); }
+  m.frustumCulled = false; m.userData.move = (t, cx, cz) => { at.forEach(([x, y, z, s, a], i) => { const u = ((x + t * 2.2 - cx * .25 + 800) % 1600 + 1600) % 1600 - 800; m.setMatrixAt(i, M.compose(new THREE.Vector3(u + cx, y, z + cz * .75), q.setFromAxisAngle(Y, a), new THREE.Vector3(s, s, s))); }); m.instanceMatrix.needsUpdate = true; }; m.userData.move(0, 0, 0); return m;
 }
 export function makeSky(kind = 'day') {
   const m = new THREE.ShaderMaterial({
@@ -146,10 +154,8 @@ export function makeSky(kind = 'day') {
       for(int i=0;i<2;i++){vec2 q=u*(60.+float(i)*70.),k=floor(q);float r=h2(k);vec2 o=fract(q)-.5-(vec2(h2(k+3.),h2(k+7.))-.5)*.7;float tw=.6+.4*sin(t*2.+r*50.);c+=step(.93,r)*smoothstep(.10,.0,length(o))*tw*vec3(.9,.95,1.2)*1.6;}gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      }` : `uniform float t;uniform vec3 sun,top,hor;varying vec3 d;${NOISE}
-      float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.;a*=.5;}return s;}
-      void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.52));c=mix(c,vec3(1.,.97,.9),pow(1.-y,10.)*.35);float s=max(dot(v,sun),0.);c+=vec3(1.,.82,.5)*pow(s,7.)*.16+vec3(1.,.95,.8)*(smoothstep(.9994,.9997,s)*6.+pow(s,260.)*.8);
-      if(v.y>.01){vec2 u=v.xz/(v.y+.14);vec2 p=u*1.25+t*.004;float n=fb(p),den=smoothstep(.50,.72,n+.05*fb(p*4.));float l=fb(p+sun.xz*.16);vec3 cl=mix(vec3(1.),vec3(.70,.79,.92),smoothstep(.0,.32,l-n+.16));c=mix(c,cl*1.04+vec3(1.,.8,.5)*pow(s,10.)*.25,den*smoothstep(.01,.16,v.y)*.94);float ci=smoothstep(.5,.9,fb(vec2(u.x*.5,u.y*2.4)+9.-t*.002));c=mix(c,vec3(1.),ci*.22*smoothstep(.05,.3,v.y));}
+      }` : `uniform float t;uniform vec3 sun,top,hor;varying vec3 d;
+      void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.6));c=mix(c,vec3(1.,.96,.86),pow(1.-y,9.)*.42);float s=max(dot(v,sun),0.);c+=vec3(1.,.82,.5)*pow(s,8.)*.18+vec3(1.,.95,.78)*smoothstep(.9988,.9991,s)*2.2+vec3(1.,.9,.6)*smoothstep(.9965,.9968,s)*.14;
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
