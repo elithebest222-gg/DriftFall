@@ -16,13 +16,13 @@ const TREES = new Set(['oak', 'elm', 'maple', 'pine', 'fir', 'dead', 'palm']);
 export const isTree = n => TREES.has(n);
 
 export class Props {
-  constructor(world) { this.w = world; this.list = new Set(); this.wob = []; }
+  constructor(world) { this.w = world; this.list = new Set(); this.wob = []; this.byId = new Map(); this.next = 1; }   // both ends of an online match build the same island, so the ids agree
   bounds(n) { return (geo[n] || need(n + '_0')).boundingBox; }
   /** opts: scale, tint, host (floor piece that carries it), hp, solid:false */
   add(n, x, y, z, yaw = 0, o = {}) {
     const d = D[n] || [90, 'wood', 'b', 60], k = o.scale ?? 1, sy = o.sy ?? k, p = { isProp: true, n, x, y, z, yaw, k, sy, hp: o.hp ?? d[0], mat: d[1], inst: [], cols: [], big: d[3] >= 420 }; if (d[0] > 1e8) p.solid = o.solid !== false && !!d[2]; p.max = p.hp; const w = this.w, M = matrixAt(x, y, z, yaw, k, sy, k), range = o.range ?? d[3];
     if (geo[n + '_0']) p.inst.push(w.batch.add(n + '_0', M, { range, tint: o.tint, lods: [0, 1, 2].map(q => `${n}_${q}`) })); else p.inst.push(w.batch.add(n, M, { range, tint: o.tint }));
-    if (o.solid !== false) this.collide(p, d[2]); this.list.add(p); if (o.host) o.host.props.push(p); return p;
+    if (o.solid !== false) this.collide(p, d[2]); p.id = this.next++; this.byId.set(p.id, p); this.list.add(p); if (o.host) o.host.props.push(p); return p;
   }
   collide(p, kind) {
     const ph = this.w.physics, { n, x, y, z, yaw, k, sy } = p, mt = p.mat || 'soft', c = Math.cos(yaw), s = Math.sin(yaw), box = (u, v, t, a, b, e) => p.cols.push(ph.box(x + (u * c + t * s) * k, y + v * sy, z + (-u * s + t * c) * k, a * k, b * sy, e * k, yaw, p, mt));
@@ -35,6 +35,6 @@ export class Props {
     if (kind === 'b') { const b = this.bounds(n), i = n.startsWith('fence') ? 0 : .03; box((b.min.x + b.max.x) / 2, (Math.max(0, b.min.y) + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 - i, (b.max.y - Math.max(0, b.min.y)) / 2, Math.max(.04, (b.max.z - b.min.z) / 2 - i)); }
   }
   damage(p, n, by, at) { if (p.dead) return false; p.hp -= n; if (p.hp > 0) { if (!this.wob.includes(p)) this.wob.push(p); p.wt = .3; this.w.onPieceHit?.(p, n, by, at); return false; } this.destroy(p, by); return true; }
-  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; for (const i of p.inst) this.w.batch.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.w.onPieceBreak?.(p, by, collapse); }
+  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; for (const i of p.inst) this.w.batch.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.byId.delete(p.id); this.w.onPieceBreak?.(p, by, collapse); }
   update(dt) { for (let i = this.wob.length - 1; i >= 0; i--) { const p = this.wob[i]; p.wt -= dt; const done = p.dead || p.wt <= 0; if (!p.dead) { const s = done ? 0 : Math.sin(p.wt * 60) * p.wt * .12, M = matrixAt(p.x + s, p.y, p.z + s * .6, p.yaw, p.k, p.sy, p.k); for (const q of p.inst) this.w.batch.set(q, M); } if (done) this.wob.splice(i, 1); } }
 }

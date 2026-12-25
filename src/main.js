@@ -15,6 +15,7 @@ import { Control } from './control.js';
 import { Builder } from './builder.js';
 import { Show } from './view.js';
 import { Link } from './net/link.js';
+import { NetGame } from './net/client.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
 import { save, persist, winterOn } from './save.js';
@@ -74,9 +75,18 @@ class App {
   unveil() { this.cover?.remove(); this.cover = null; }
   /** must run inside a click: asks for the mouse and the full screen */
   capture() { this.input.lock(); const d = document.documentElement; if (save.settings.fullscreen !== false && !document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyN', 'ControlLeft', 'Tab']).catch(() => {}); this.input.lock(); }).catch(() => { /* the page may not allow it: play in the window */ }); }
+  /** the server found a match (or lets this player back into one): m describes it, see server/match.mjs */
+  async joinOnline(m) {
+    while (this.busy) await new Promise(r => setTimeout(r, 60)); const g = this.game; if (g?.role === 'client' && g.id === m.id) { g.ready(); this.ui.offline(''); return; } const make = w => new NetGame(this, m, w); make.winter = m.winter; await this.play(m.mode, make); if (this.game?.id === m.id) this.game.ready();
+  }
+  /** the connection dropped (true: trying again) or is settled again */
+  netDown(retrying) { if (this.game?.role !== 'client') return; if (this.net.ready) { this.ui.offline(''); if (this.net.matchId !== this.game.id && !this.game.over) { this.note('The match went on without you'); this.leave(); } } else if (retrying) this.ui.offline('Connection lost. Trying to reconnect'); else if (!this.game.over) { this.leave(); } }
+  /** one more match in the same mode: online matches go back through the queue */
+  async again(mode) { const on = this.game?.role === 'client'; if (!on) { this.play(mode); return; } await this.leave(); if (this.net.ready) this.net.go(mode); }
+  reconnect() { this.net.stop(); this.net.start(); }
   async play(mode, make) {
     if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
-    try { let world = null; if (this.lobby) { if (m.map === 'island' && !make) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } this.lfx?.dispose(); this.lfx = null; if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && (!make || make.winter === this.lobby.winter)) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } this.lfx?.dispose(); this.lfx = null; if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {

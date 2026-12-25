@@ -36,17 +36,22 @@ export class Teamplay {
     }
     return g.loot.focus(a, dx, dz);
   }
+  /** a remote player says what they are using: only things that really are within reach and allowed count */
+  reach(a, f) {
+    if (!f || f.gone || f.opened) return false; const k = this.kind(f), d = Math.hypot(f.x - a.x, f.z - a.z), y = f.y - a.y; if (k === 'take') return !(f.lock > 0) && f.it.type !== 'ammo' && f.it.type !== 'mat' && d < 2.9 && y < 2.3 && y > -1.7; if (k === 'box') return d < 2.8 && y < 2.3 && y > -1.7;
+    if (!this.on || Math.abs(y) > 2) return false; if (k === 'revive') return f !== a && f.team === a.team && f.alive && f.downed && !f.reviver && d < K.reach + .5; if (k === 'card') return f.team === a.team && d < 2.5; return !(f.cool > 0) && !f.user && d < 4.5 && this.held(a).length > 0;
+  }
   held(a) { return this.mates(a).filter(m => !m.alive && m.card === 'held' && !m.gone); }
   kind(f) { return f.isBox ? 'box' : f.isCard ? 'card' : f.isVan ? 'reboot' : f.downed !== undefined ? 'revive' : 'take'; }
   valid(a, t) { const f = t.ref, far = Math.hypot(f.x - a.x, f.z - a.z) > (t.kind === 'reboot' ? 4.6 : 3.2); if (far || Math.hypot(a.x - t.x, a.z - t.z) > .55 || !a.grounded) return false; if (t.kind === 'box') return !f.opened; if (t.kind === 'card') return !f.gone; if (t.kind === 'revive') return f.alive && f.downed && a.lastHurt <= t.at; return a.lastHurt <= t.at && this.held(a).length > 0 && !(f.cool > 0); }
   interact(a, dt) {
     const g = this.g, c = a.ctl; if (!a.alive || a.downed || a.mode !== 'ground' || g.phase === 'ready' || g.phase === 'over') { this.stop(a); a.focus = null; return; }
     if (a.task) { const t = a.task; if (t.kind !== 'box' && Math.hypot(c.mx, c.mz) > .1) t.walk = (t.walk || 0) + dt; if (!c.use || t.walk > .16 || !this.valid(a, t)) { this.stop(a, c.use); return; } t.t += dt; if (t.t >= t.dur) { a.task = null; a.useLock = true; if (g.auth) this.done(a, t); else if (t.kind !== 'box') a.char.stop(); a.focus = null; a.focusT = .12; } return; }
-    if (!c.use) a.useLock = false; if (a.bot) { a.focus = a.wants && !a.wants.gone && !a.wants.opened ? a.wants : null; } else { a.focusT = (a.focusT || 0) - dt; if (a.focusT <= 0) { a.focusT = .06; a.focus = this.focus(a); } } const f = a.focus; if (!f || f.gone || f.opened) { a.focus = null; return; }
-    const kind = this.kind(f); if (kind === 'take') { if (c.used && g.auth) { if (!g.loot.take(a, f, true)) g.to(a).deny(a.inv.sel < 0 ? 'Inventory full: select a slot to swap' : 'No room for that'); a.focus = null; a.focusT = 0; } else if (c.used) a.focus = null; return; }
+    if (!c.use) a.useLock = false; if (a.bot) { a.focus = a.wants && !a.wants.gone && !a.wants.opened ? a.wants : null; } else if (a.pick !== undefined) a.focus = this.reach(a, a.pick) ? a.pick : null; else { a.focusT = (a.focusT || 0) - dt; if (a.focusT <= 0) { a.focusT = .06; a.focus = this.focus(a); } } const f = a.focus; if (!f || f.gone || f.opened) { a.focus = null; return; }
+    const kind = this.kind(f); if (kind === 'take') { if (c.used && g.auth) { const was = g.src; g.src = null; if (!g.loot.take(a, f, true)) g.to(a).deny(a.inv.sel < 0 ? 'Inventory full: select a slot to swap' : 'No room for that'); g.src = was; a.focus = null; a.focusT = 0; } else if (c.used) a.focus = null; return; }
     if (c.use && !a.useLock && a.grounded) { if (kind !== 'box') { a.cancel(); if (a.building) { a.building = false; a.refit(); } if (g.builder?.a === a) g.builder.stop(); } a.task = { kind, ref: f, t: 0, dur: HOLD[kind], x: a.x, z: a.z, at: g.time }; if (kind === 'revive') f.reviver = a; if (kind === 'reboot') f.user = a; const [n, o] = ANIM[kind]; a.char.play(n, o); if (kind === 'revive') g.to(f).mate(a, 'reviving'); }
   }
-  stop(a, broken) { const t = a.task; if (!t) return; a.task = null; a.useLock = true; if (t.kind === 'revive' && t.ref.reviver === a) t.ref.reviver = null; if (t.kind === 'reboot' && t.ref.user === a) t.ref.user = null; a.char.stop(); if (broken && t.kind !== 'box') this.g.to(a).deny('Interrupted'); }
+  stop(a, broken) { const t = a.task; if (!t) return; a.task = null; a.useLock = true; if (t.kind === 'revive' && t.ref.reviver === a) t.ref.reviver = null; if (t.kind === 'reboot' && t.ref.user === a) t.ref.user = null; a.char.stop(); if (broken && t.kind !== 'box' && this.g.auth) this.g.to(a).deny('Interrupted'); }
   done(a, t) {
     const g = this.g, f = t.ref, was = g.src; g.src = null;
     if (t.kind === 'box') g.loot.openBox(f, a);

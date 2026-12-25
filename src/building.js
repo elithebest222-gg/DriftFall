@@ -27,7 +27,7 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
   const R = OPEN[k], xs = [...new Set([-2, 2, ...R.flatMap(r => [r[0], r[1]])])].sort((a, b) => a - b), out = []; for (let a = 0; a + 1 < xs.length; a++) { const mid = (xs[a] + xs[a + 1]) / 2, h = R.filter(r => r[0] <= mid && r[1] >= mid).sort((u, v) => u[2] - v[2]); let y = 0; for (const r of h) { if (r[2] > y) out.push([xs[a], xs[a + 1], y, r[2]]); y = r[3]; } if (y < H) out.push([xs[a], xs[a + 1], y, H]); } solid[k] = out;
 }
 export class Structures {
-  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; }
+  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; this.passive = false; }   // passive: an online client, the server decides what falls
   static key(kind, i, L, j, ax = 0) { return kind === 'wall' ? `w${ax}:${i},${L},${j}` : kind === 'floor' ? `f:${i},${L},${j}` : `v:${i},${L},${j}`; }
   get(kind, i, L, j, ax) { return this.pieces.get(Structures.key(kind, i, L, j, ax)); }
   edgeIds(a) {
@@ -76,8 +76,13 @@ export class Structures {
   place(kind, i, L, j, ax, dir, mat, owner) {
     const a = { kind, i, L, j, ax, dir, mat, owner, mask: FULL[kind], max: MATERIALS[mat].hp, hp: MATERIALS[mat].start }; if (this.refuse(a, owner)) return null; this.shove(a, owner); this.clearProps(a); const r = this.insert(a); if (!r) return null; a.t = 0; this.anim.push(a); this.w.navDirty?.(i, j); return a;
   }
+  /** online: the server says this piece exists. the client may have placed it already on its own */
+  put(d) {
+    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; old.mask = d.mask; old.dir = d.dir; old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; }
+    const a = this.insert({ ...d, max: MATERIALS[d.mat].hp }); if (a && d.hp < a.max) { a.t = d.t ?? 0; this.anim.push(a); } return a;
+  }
   /** small things standing where a piece goes are knocked over instead of poking through it */
-  clearProps(a) { const o = this.origin(a), wall = a.kind === 'wall', hx = wall && a.ax ? .2 : 1.9, hz = wall && !a.ax ? .2 : 1.9, hit = new Set(); this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { const p = c.ref; if (p?.isProp && !p.dead && p.max <= 420 && !p.target && c.y1 > o.y + .15 && c.y0 < o.y + (a.kind === 'floor' ? .4 : H)) hit.add(p); }); for (const p of hit) this.w.props.destroy(p, null, true); }
+  clearProps(a) { if (this.passive) return; const o = this.origin(a), wall = a.kind === 'wall', hx = wall && a.ax ? .2 : 1.9, hz = wall && !a.ax ? .2 : 1.9, hit = new Set(); this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { const p = c.ref; if (p?.isProp && !p.dead && p.max <= 420 && !p.target && c.y1 > o.y + .15 && c.y0 < o.y + (a.kind === 'floor' ? .4 : H)) hit.add(p); }); for (const p of hit) this.w.props.destroy(p, null, true); }
   rebuild(a) {
     const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
     if (a.world && !a.edited) {
@@ -104,7 +109,7 @@ export class Structures {
     this.destroy(a, by); return true;
   }
   destroy(a, by, collapse) {
-    if (a.dead) return; a.dead = true; this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const id of a.foot || []) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.foot = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } for (const pr of a.props) this.w.props.destroy(pr, null, true); this.w.navDirty?.(a.i, a.j);
+    if (a.dead) return; a.dead = true; this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const id of a.foot || []) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.foot = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } this.w.navDirty?.(a.i, a.j); if (this.passive) return; for (const pr of a.props) this.w.props.destroy(pr, null, true);
     const safe = new Set(); for (const n of near) if (!n.dead && !n.doomed) this.check(n, safe);
   }
   /** flood through touching pieces; if nothing reaches the ground the whole group falls */

@@ -36,14 +36,14 @@ export class Link {
   // ---------------------------------------------------------------- messages
   got(m) {
     switch (m.t) {
-      case 'welcome': this.uid = m.uid; this.tok = m.token; try { localStorage.setItem('driftfall.token.' + this.url, m.token); } catch { /* storage blocked: the account lasts for this visit */ } this.state = 'on'; this.tries = 0; this.players = m.players; useProfile(m.profile); this.sync(); this.app.netDown?.(false); this.changed(); break;
+      case 'welcome': this.uid = m.uid; this.tok = m.token; try { localStorage.setItem('driftfall.token.' + this.url, m.token); } catch { /* storage blocked: the account lasts for this visit */ } this.state = 'on'; this.tries = 0; this.players = m.players; this.matchId = m.match; useProfile(m.profile); this.sync(); this.app.netDown?.(false); this.changed(); break;
       case 'profile': useProfile(m.profile); persist(); this.changed(); break;
       case 'did': { const f = this.calls.get(m.id); this.calls.delete(m.id); if (m.profile) useProfile(m.profile); f?.(m.r); break; }
       case 'party': this.party = m.party ? { ...m.party, members: m.party.members.map(p => ({ ...p, me: p.uid === this.uid })) } : null; this.changed(); break;
       case 'queue': this.queue = m.queue; this.changed(); break;
       case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) this.changed(); } break; }
       case 'note': this.error = m.text; this.app.note?.(m.text); this.changed(); break;
-      case 'match': this.queue = null; this.app.joinOnline(m); break;
+      case 'match': this.queue = null; this.matchId = m.id; this.app.joinOnline(m); break;
       default: this.app.game?.net?.(m);
     }
   }

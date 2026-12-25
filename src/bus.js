@@ -16,7 +16,7 @@ export class Bus {
     for (const a of g.actors) if (a.mode === 'bus') { a.x = this.x; a.y = this.y; a.z = this.z; if (this.open && g.auth && (a.ctl.jump || this.frac > .87)) this.eject(a); a.ctl.jump = false; } if (this.frac >= 1.05) { this.done = true; }
     if (g.player?.mode === 'bus' && Math.random() < .3) g.fx.add({ x: this.x + (Math.random() - .5) * 6, y: this.y + 1 + Math.random() * 6, z: this.z - this.dz * 5, vx: -this.dx * 8, vz: -this.dz * 8, tile: 1 + (Math.random() * 3 | 0), size: .6, grow: 1.6, life: .8, col: [1, 1, 1], a: .16 });
   }
-  eject(a) { a.mode = 'dive'; a.y = this.y - 1.2; const s = Math.random() < .5 ? 1 : -1; a.x = this.x - this.dx * 5.5 + this.dz * s * 1.5; a.z = this.z - this.dz * 5.5 - this.dx * s * 1.5; a.vx = this.dx * 14; a.vz = this.dz * 14; a.vy = -4; a.yaw = a.footYaw = this.yaw; a.char.group.visible = true; a.sound('cloth', 1); this.g.onJumped?.(a); }
+  eject(a) { a.mode = 'dive'; a.jumpLock = a.clock + .45; a.y = this.y - 1.2; const s = Math.random() < .5 ? 1 : -1; a.x = this.x - this.dx * 5.5 + this.dz * s * 1.5; a.z = this.z - this.dz * 5.5 - this.dx * s * 1.5; a.vx = this.dx * 14; a.vz = this.dz * 14; a.vy = -4; a.yaw = a.footYaw = this.yaw; a.char.group.visible = true; a.sound('cloth', 1); this.g.onJumped?.(a); }
   dispose() { this.m.removeFromParent(); }
 }
 void THREE;

@@ -26,7 +26,8 @@ export class Combat {
   }
   /** where the actor's crosshair line starts and points */
   aim(a, o, d) {
-    if (a.aimFrom) { const c = Math.cos(a.pitch); d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x + a.aimFrom[0], a.y + a.aimFrom[1], a.z + a.aimFrom[2]); }
+    if (a.aimAt) { // online: the camera position travels with the input. it may only be a shoulder's width away from the body
+      const c = Math.cos(a.pitch), p = a.aimAt; let x = p[0] - a.x, z = p[2] - a.z; const q = Math.hypot(x, z); if (q > 1.5) { x *= 1.5 / q; z *= 1.5 / q; } d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x + x, a.y + clamp(p[1] - a.y, .1, 2.6), a.z + z); }
     else if (a.local && this.g.rig) { const c = this.g.rig, cam = c.cam; c.dir(d); const back = Math.max(0, (a.x - cam.position.x) * d.x + (a.z - cam.position.z) * d.z + (a.y + 1.26 - cam.position.y) * d.y); o.copy(cam.position).addScaledVector(d, back + .1); }
     else { const c = Math.cos(a.pitch); d.set(Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c); o.set(a.x, a.eye(), a.z); }
   }
@@ -51,11 +52,11 @@ export class Combat {
 
   /** spread is seeded, so an online client draws the same pellets the server counts */
   fire(a, it, w) {
-    const g = this.g, st = weaponStats(it), rnd = rng((a.id * 7919 + (a.seq || a.stats.shots) * 104729) >>> 0); it.mag--; a.inv.touch(); a.lastShot = g.time; a.stats.shots++; this.aim(a, _o, _d); const s = this.spread(a, w) * RAD; a.bloom = Math.min(3, a.bloom + w.bloom); a.char.kick(w.pellets ? 1.7 : w.scope ? 1.8 : w.hold === 'launcher' ? 1.6 : .8);
+    const g = this.g, st = weaponStats(it), rnd = rng((a.id * 7919 + (a.seq || a.stats.shots) * 104729) >>> 0); it.mag--; a.inv.touch(); a.lastShot = a.clock; a.shotAt = g.time; a.stats.shots++; this.aim(a, _o, _d); const s = this.spread(a, w) * RAD; a.bloom = Math.min(3, a.bloom + w.bloom); a.char.kick(w.pellets ? 1.7 : w.scope ? 1.8 : w.hold === 'launcher' ? 1.6 : .8);
     if (!a.char.group.visible || !a.char.gun || !a.char.muzzle(_m)) _m.set(a.x + Math.sin(a.yaw) * .7, a.eye() - .12, a.z + Math.cos(a.yaw) * .7); const mx = _m.x, my = _m.y, mz = _m.z;
     if (a.local) { const k = a.ads ? .75 : a.crouched ? .8 : 1; g.rig?.recoil(w.kick[0] * RAD * k, (Math.random() - .5) * 2 * w.kick[1] * RAD * k); g.rig?.bump(w.shake * .34); }
     if (!g.server) a.sound(w.snd, a.local ? .8 : 1.5, { echo: true, range: w.scope ? 320 : 210, rate: 1 }); this.noise.push({ x: a.x, y: a.y, z: a.z, team: a.team, who: a, t: g.time, r: w.scope ? 130 : 85 }); if (this.noise.length > 24) this.noise.shift();
-    const near = g.near(a.x, a.z) < 150; if (near) { g.fx.muzzle({ x: mx, y: my, z: mz }, _d.x, _d.y, _d.z, w.pellets || w.scope ? 1.35 : w.hold === 'launcher' ? 1.7 : 1); if (a.char.eject(_h) && !w.projectile) { const e = Math.cos(a.yaw), f = Math.sin(a.yaw); g.fx.add({ x: _h.x, y: _h.y, z: _h.z, vx: -e * 2.2, vy: 2.4, vz: f * 2.2, tile: 4, size: .035, ax: [0, .07, 0], life: .55, col: w.pellets ? [1.2, .25, .15] : [1.5, 1.1, .4], g: 12, solid: true }); if (a.local) setTimeout(() => audio.play('casing' + (1 + Math.random() * 3 | 0), { vol: .4 }), 380); } }
+    const near = !g.server && g.near(a.x, a.z) < 150; if (near) { g.fx.muzzle({ x: mx, y: my, z: mz }, _d.x, _d.y, _d.z, w.pellets || w.scope ? 1.35 : w.hold === 'launcher' ? 1.7 : 1); if (a.char.eject(_h) && !w.projectile) { const e = Math.cos(a.yaw), f = Math.sin(a.yaw); g.fx.add({ x: _h.x, y: _h.y, z: _h.z, vx: -e * 2.2, vy: 2.4, vz: f * 2.2, tile: 4, size: .035, ax: [0, .07, 0], life: .55, col: w.pellets ? [1.2, .25, .15] : [1.5, 1.1, .4], g: 12, solid: true }); if (a.local) setTimeout(() => audio.play('casing' + (1 + Math.random() * 3 | 0), { vol: .4 }), 380); } }
     _r.set(-_d.z, 0, _d.x).normalize(); _u.crossVectors(_d, _r).normalize(); const dx = _d.x, dy = _d.y, dz = _d.z, ox = _o.x, oy = _o.y, oz = _o.z;
     if (w.projectile) { if (!g.auth) return; const h = this.trace(ox, oy, oz, dx, dy, dz, 400, a), q = rnd() * 6.28, e = Math.sqrt(rnd()) * s, tx = ox + dx * (h ? h.t : 300), ty = oy + dy * (h ? h.t : 300), tz = oz + dz * (h ? h.t : 300); _h.set(tx - mx, ty - my, tz - mz).normalize().addScaledVector(_r, Math.cos(q) * Math.tan(e)).addScaledVector(_u, Math.sin(q) * Math.tan(e)).normalize(); this.launch(a, it, w, st, mx, my, mz, _h); return; }
     const total = new Map(), n = w.pellets || 1, ends = g.server ? [] : null; for (let i = 0; i < n; i++) {
@@ -89,8 +90,11 @@ export class Combat {
   }
   throwIt(a, it) { const c = CONSUMABLES[it.id]; a.cool = .9; a.char.play('throw', { half: 'up', speed: 1.7, fade: .06 }); a.sound('swing1', .6); if (!this.g.auth) return; this.queue(.22, () => { if (!a.alive || a.downed) return; this.aim(a, _o, _d); const m = makeItem('i_grenade', 0), v = 19; m.root.position.set(a.x + Math.sin(a.yaw) * .4 - Math.cos(a.yaw) * .3, a.y + 1.65, a.z + Math.cos(a.yaw) * .4 + Math.sin(a.yaw) * .3); this.g.scene.add(m.root); this.shots.push({ kind: 'grenade', a, m: m.root, p: m.root.position, v: new V(_d.x * v + a.vx * .4, _d.y * v + 3.6, _d.z * v + a.vz * .4), t: 0, life: 2.6, c }); this.g.app.projectile?.(this.shots[this.shots.length - 1]); a.inv.use(a.inv.sel); if (!a.inv.current()) a.refit(); }); }
   queue(t, f) { this.shots.push({ kind: 'timer', t: 0, life: t, f }); }
+  rocket(x, y, z, d) { const m = new THREE.Group(), b = new THREE.Mesh(geo.w_launcher_Mag, gearMat()); b.castShadow = true; geo.w_launcher_Mag.boundingBox.getCenter(b.position).negate(); m.add(b); m.position.set(x, y, z); m.lookAt(x + d.x, y + d.y, z + d.z); this.g.scene.add(m); return m; }
+  /** online: something another machine launched. it flies and bounces here, but only the server lets it hurt */
+  show(kind, a, id, x, y, z, vx, vy, vz, life) { const v = new V(vx, vy, vz); let m = null; if (kind === 'grenade') { m = makeItem('i_grenade', 0).root; m.position.set(x, y, z); this.g.scene.add(m); } else if (kind === 'rocket') m = this.rocket(x, y, z, v); this.shots.push({ kind, a, w: WEAPONS[id], c: CONSUMABLES.grenade, dmg: 0, m, p: m ? m.position : new V(x, y, z), v, t: 0, life, from: [x, y, z] }); }
   launch(a, it, w, st, x, y, z, d) {
-    let m = null; if (w.projectile === 'rocket') { m = new THREE.Group(); const b = new THREE.Mesh(geo.w_launcher_Mag, gearMat()); b.castShadow = true; geo.w_launcher_Mag.boundingBox.getCenter(b.position).negate(); m.add(b); m.position.set(x, y, z); m.lookAt(x + d.x, y + d.y, z + d.z); this.g.scene.add(m); }
+    const m = w.projectile === 'rocket' ? this.rocket(x, y, z, d) : null;
     this.shots.push({ kind: w.projectile, a, w, dmg: st.dmg, m, p: m ? m.position : new V(x, y, z), v: d.clone().multiplyScalar(w.speed), t: 0, life: 6, from: [x, y, z] }); this.g.app.projectile?.(this.shots[this.shots.length - 1]);
   }
   tick(dt) {
@@ -102,7 +106,7 @@ export class Combat {
       } else {
         s.v.y -= (s.w.gravity || 0) * dt; const L = s.v.length() * dt, u = _d.copy(s.v).normalize(), h = this.trace(s.p.x, s.p.y, s.p.z, u.x, u.y, u.z, L, s.a);
         if (s.kind === 'bullet') { if (!g.server && g.near(s.p.x, s.p.z) < 260) g.fx.tracer({ x: s.p.x, y: s.p.y, z: s.p.z }, h || { x: s.p.x + u.x * L, y: s.p.y + u.y * L, z: s.p.z + u.z * L }, { w: .09, col: [2.6, 2.4, 2] }); } else if (!g.server && (s.fx = (s.fx || 0) - dt) < 0) { s.fx = .016; g.fx.smokeTrail(s.p.x - u.x * .4, s.p.y - u.y * .4, s.p.z - u.z * .4); }
-        if (h && !g.auth) { done = true; if (s.kind === 'bullet' && !h.act) this.hitWorld(s.a, h, 0, true); } else if (h) { done = true; s.p.set(h.x, h.y, h.z); if (s.kind === 'rocket') this.explode(s.p.addScaledVector(u, -.15), s.w.splash, s.dmg, s.w.struct, s.a, s.w.name); else if (h.act) { s.a.stats.hits++; g.hurt(h.act, s.dmg * (h.head ? s.w.head : 1), s.a, { head: h.head, at: h, weapon: s.w.name }); } else this.hitWorld(s.a, h, s.w.struct, true); } else s.p.addScaledVector(s.v, dt);
+        if (h && !g.auth) { done = true; if (s.kind === 'bullet' && !h.act) this.hitWorld(s.a, h, 0, true); } else if (h) { done = true; s.p.set(h.x, h.y, h.z); if (s.kind === 'rocket') this.explode(s.p.addScaledVector(u, -.15), s.w.splash, s.dmg, s.w.struct, s.a, s.w.name); else if (h.act) { s.a.stats.hits++; g.hurt(h.act, s.dmg * (h.head ? s.w.head : 1), s.a, { head: h.head, at: h, weapon: s.w.name }); } else this.hitWorld(s.a, h, s.w.struct, !g.server); } else s.p.addScaledVector(s.v, dt);
       }
       if (done) { s.m?.removeFromParent(); this.shots.splice(i, 1); }
     }

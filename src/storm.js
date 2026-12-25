@@ -23,6 +23,7 @@ export class Storm {
   /** negative inside the circle */
   outside(x, z) { return Math.hypot(x - this.x, z - this.z) - this.r; }
   update(dt) {
+    if (!this.g.auth) { if (this.state !== 'done') { this.t = Math.max(0, this.t - dt); if (this.state === 'shrink') { const u = clamp(1 - this.t / PHASES[this.phase].shrink), a = this.from, b = this.next; this.x = lerp(a.x, b.x, u); this.z = lerp(a.z, b.z, u); this.r = lerp(a.r, b.r, u); } } else this.r = 0; this.draw(); return; }   // online the server announces every step
     if (this.state === 'done') { this.r = 0; } else {
       const p = PHASES[this.phase]; this.t -= dt; if (this.state === 'wait') { if (this.t <= 0) { this.state = 'shrink'; this.t = p.shrink; this.dmg = p.dmg; this.g.all.storm('move', p.r); } }
       else { const u = clamp(1 - this.t / p.shrink), a = this.from, b = this.next; this.x = lerp(a.x, b.x, u); this.z = lerp(a.z, b.z, u); this.r = lerp(a.r, b.r, u); if (this.t <= 0) { this.x = b.x; this.z = b.z; this.r = b.r; this.advance(); if (this.state === 'wait') this.g.all.storm('mark', this.next.r, PHASES[this.phase].wait); } }
@@ -31,5 +32,7 @@ export class Storm {
     this.tick += dt; if (this.tick >= 1) { this.tick -= 1; for (const a of this.g.actors) if (a.alive && a.mode !== 'bus' && !a.dummy && this.outside(a.x, a.z) > 0) this.g.hurt(a, this.dmg, null, { storm: true }); }
   }
   draw() { this.mesh.visible = this.r < 425; this.mesh.position.set(this.x, -12, this.z); const r = Math.max(.01, this.r); this.mesh.scale.set(r, 190, r); this.mat.uniforms.R.value = r; }
+  /** everything another machine needs to continue from here */
+  pack() { const { x, z, r, phase, t, state, next, from } = this; return { x, z, r, phase, t, state, next, from }; }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mat.dispose(); }
 }
