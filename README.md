@@ -214,7 +214,7 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
 | `server/` | Web server, accounts, match threads |
-| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song |
+| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe |
 
 ## Tests
 

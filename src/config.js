@@ -53,9 +53,9 @@ export const CONSUMABLES = {
 };
 
 export const MATERIALS = {
-  wood: { name: 'Wood', model: 'm_wood', hp: 150, start: 70, grow: 3.5, color: '#d9944a', icon: '🪵', hit: ['hit_wood1', 'hit_wood2'] },
-  stone: { name: 'Stone', model: 'm_stone', hp: 300, start: 85, grow: 9, color: '#c2b6a5', icon: '🧱', hit: ['hit_stone1', 'hit_stone2'] },
-  metal: { name: 'Metal', model: 'm_metal', hp: 450, start: 95, grow: 16, color: '#8ea9c6', icon: '🔩', hit: ['hit_metal1', 'hit_metal2'] },
+  wood: { name: 'Wood', model: 'm_wood', hp: 150, start: 70, grow: 3.5, color: '#d9944a', icon: '🪵', hit: ['hit_wood1', 'hit_wood2'], pick: ['pick_wood1', 'pick_wood2', 'pick_wood3'] },
+  stone: { name: 'Stone', model: 'm_stone', hp: 300, start: 85, grow: 9, color: '#c2b6a5', icon: '🧱', hit: ['hit_stone1', 'hit_stone2'], pick: ['pick_stone1', 'pick_stone2', 'pick_stone3'] },
+  metal: { name: 'Metal', model: 'm_metal', hp: 450, start: 95, grow: 16, color: '#8ea9c6', icon: '🔩', hit: ['hit_metal1', 'hit_metal2'], pick: ['pick_metal1', 'pick_metal2'] },
 };
 export const MAT_MAX = 500, BUILD_COST = 10;
 

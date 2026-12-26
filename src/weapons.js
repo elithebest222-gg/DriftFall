@@ -8,6 +8,7 @@ import { audio } from './audio.js';
 import { clamp, damp, lerp, rng } from './util.js';
 
 const FLYER = { rocket: 'w_launcher_Mag', bolt: 'w_bow_Mag' };   // projectiles that can be seen flying, made of the part of the gun they leave
+const SOFT = new Set(['grass', 'soft', 'dirt', 'sand', 'snow', 'water']);   // surfaces that only give a dull sound when hit
 const V = THREE.Vector3, RAD = Math.PI / 180, _o = new V(), _d = new V(), _m = new V(), _h = new V(), _r = new V(), _u = new V();
 /** ray against an upright body: returns {t, head} or null */
 export function rayActor(a, ox, oy, oz, dx, dy, dz, max) {
@@ -42,7 +43,7 @@ export class Combat {
     if (!a.alive || a.downed || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide' || (a.task && a.task.kind !== 'box')) { a.ads = false; a.swingHit = null; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
     if (a.building || a.emote) { a.ads = false; return; } a.ads = !!w && c.aim && !a.sliding && !a.reloadT && a.equipT < .1 && a.mode === 'ground';
     if (a.use) { this.useTick(a, dt); return; }
-    if (!it) { if (c.fire && a.cool <= 0 && a.mode !== 'swim') { a.cool = .56; a.char.play('chop', { half: 'up', speed: a.char.meta('chop').dur / .54, fade: .07 }); a.swingHit = .23; a.sound('swing' + (1 + Math.random() * 3 | 0), .55); } return; }
+    if (!it) { if (c.fire && a.cool <= 0 && a.mode !== 'swim') { a.cool = .56; a.char.play('chop', { half: 'up', speed: a.char.meta('chop').dur / .54, fade: .07 }); a.swingHit = .23; a.sound('swing' + (1 + Math.random() * 3 | 0), .17); } return; }
     if (it.type === 'item') { if (c.fired && a.cool <= 0) CONSUMABLES[it.id].throwable ? this.throwIt(a, it) : this.startUse(a, it); return; }
     // weapons
     if (a.reloadT > 0) { a.reloadT -= dt; if (w.perShell && c.fired && it.mag > 0) { a.reloadT = 0; a.char.reload = null; } else { const st = a.reloadS; if (!st.in && a.reloadT < st.dur * .42) { st.in = true; a.sound(w.perShell ? 'reload_shell' : 'reload_in', .7); } if (a.reloadT <= 0) this.finishReload(a, it, w); return; } }
@@ -94,16 +95,18 @@ export class Combat {
     if (!v.alive || v.downed) return; if (w.burn && v.mode !== 'swim') { if (!(v.burnT > 0)) v.burnN = .5; v.burnT = w.burn; v.burnBy = a; v.burnW = w.name; } if (w.chill) v.chillT = w.chill;
   }
   whiz(a, dx, dy, dz) { const p = this.g.player; if (!p?.alive || p.team === a.team) return; const X = p.x - a.x, Y = p.y + 1.5 - a.eye(), Z = p.z - a.z, t = X * dx + Y * dy + Z * dz; if (t < 4) return; const d = Math.hypot(X - dx * t, Y - dy * t, Z - dz * t); if (d < 2.4) audio.play('whiz', { vol: .7 * (1 - d / 2.6), gap: .08 }); }
-  hitWorld(a, h, dmg, show = true) {
-    const ref = h.col?.ref, surf = ref ? ref.mat || 'soft' : h.terrain ? this.g.world.surface(h.x, h.y, h.z) : h.col?.mat || 'stone', g = this.g; if (show) { g.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, surf); if (surf !== 'water' && surf !== 'soft') g.fx.hole(h, { x: h.nx, y: h.ny, z: h.nz }, ref, .15); const m = MATERIALS[surf]; audio.play(m ? m.hit[Math.random() * 2 | 0] : surf === 'grass' || surf === 'soft' || surf === 'dirt' || surf === 'sand' || surf === 'snow' ? 'hit_soft' : 'hit_stone1', { at: h, vol: .5, range: 45, gap: .03 }); }
+  hitWorld(a, h, dmg, show = true, pick = false) {
+    const ref = h.col?.ref, surf = ref ? ref.mat || 'soft' : h.terrain ? this.g.world.surface(h.x, h.y, h.z) : h.col?.mat || 'stone', g = this.g; if (show) { g.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, surf); if (surf !== 'water' && surf !== 'soft') g.fx.hole(h, { x: h.nx, y: h.ny, z: h.nz }, ref, .15); const m = MATERIALS[surf]; if (pick) this.knock(surf, h); else audio.play(m ? m.hit[Math.random() * 2 | 0] : SOFT.has(surf) ? 'hit_soft' : 'hit_stone1', { at: h, vol: .5, range: 45, gap: .03 }); }
     if (ref) this.damageRef(a, ref, dmg, h); return surf;
   }
   damageRef(a, ref, n, at) { const g = this.g; if (!g.auth) return; if (ref.target) { if (g.world.hitTarget(ref)) { g.app.targetDown?.(g.world.targets.indexOf(ref)); g.onTarget?.(a, ref, at); } return; } if (ref.isPiece) { if (ref.max < 1e8) g.world.structures.damage(ref, n, a, at); } else if (ref.isProp) { if (ref.hp < 1e8) g.world.props.damage(ref, n, a, at); } }
+  /** the pickaxe on wood, stone, metal or something soft. never the same take twice in a row */
+  knock(surf, at) { const l = MATERIALS[surf]?.pick || (SOFT.has(surf) ? ['pick_soft1', 'pick_soft2'] : MATERIALS.stone.pick); let i = Math.random() * l.length | 0; if (l[i] === this.knocked) i = (i + 1) % l.length; this.knocked = l[i]; audio.play(l[i], { at, vol: .8, range: 45, gap: .03 }); }
   /** pickaxe connects */
   swing(a) {
     const g = this.g; this.aim(a, _o, _d); let h = this.trace(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, 2.9, a, c => c.ref?.isProp && c.ref.n === 'rug'); if (!h || h.terrain) { const ex = a.x, ey = a.y + .7, ez = a.z, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); h = this.trace(ex, ey, ez, fx, -.08, fz, 2.1, a) || h; } if (!h || Math.hypot(h.x - a.x, h.y - a.y - 1.2, h.z - a.z) > 3.1) return;
     if (a.local) g.rig?.bump(.32); if (h.act) { g.hurt(h.act, 20, a, { at: h, weapon: 'Pickaxe' }); if (!g.auth) audio.play('hit_flesh1', { at: h, vol: .6 }); return; }
-    const ref = h.col?.ref, crit = ref && g.isWeak?.(a, h), surf = this.hitWorld(a, h, 0, true); if (!ref) return; const hp = ref.hp, n = crit ? 100 : 50, m = MATERIALS[ref.mat] ? ref.mat : null, own = ref.isPiece && !ref.world && ref.owner && ref.owner.team === a.team; if (hp > 1e8) return; if (crit) { audio.play('edit_tick', { vol: .9 }); }
+    const ref = h.col?.ref, crit = ref && g.isWeak?.(a, h), surf = this.hitWorld(a, h, 0, true, true); if (!ref) return; const hp = ref.hp, n = crit ? 100 : 50, m = MATERIALS[ref.mat] ? ref.mat : null, own = ref.isPiece && !ref.world && ref.owner && ref.owner.team === a.team; if (hp > 1e8) return; if (crit) audio.play('pick_weak', { vol: .45 });
     if (m && !own) { const got = Math.round((ref.isProp ? 7 : 5) + Math.random() * 3) * (crit ? 1.6 : 1) | 0; g.harvest(a, m, got, h); } this.damageRef(a, ref, n, h); void surf;
   }
   startUse(a, it) { const c = CONSUMABLES[it.id]; if ((c.heal && a.hp >= (c.cap || 100)) || (c.shield && a.sh >= (c.cap || 100))) { if (a.local) this.g.ui?.toast(c.shield ? 'Shield is already full enough' : 'Health is already full enough'); return; } a.use = { t: 0, dur: c.time, it, c, pose: c.shield ? 'drink' : 'wrap' }; a.sound(c.snd, .8); a.cool = .2; }
