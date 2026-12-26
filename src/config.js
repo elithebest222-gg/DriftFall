@@ -61,7 +61,7 @@ export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
 // how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js)
-export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
+export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
 export const OUTFITS = {
   ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
   nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
@@ -88,6 +88,17 @@ export const OUTFITS = {
   snapjack: { name: 'Snapjack', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Fresh from the oven and out of patience.' },
   dasher: { name: 'Dasher', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Lights the way through a blizzard.' },
   glacia: { name: 'Glacia', sex: 'f', set: 'winter', rarity: 4, how: ['season'], desc: 'Where she walks, lakes hold still.' },
+  // the sweats: slim and sporty. two are free, of the others two are in the shop every night
+  crisp: { name: 'Crisp', sex: 'f', set: 'sweat', rarity: 0, how: ['free'], desc: 'White tee, black joggers, no small talk.' },
+  lowkey: { name: 'Lowkey', sex: 'm', set: 'sweat', rarity: 0, how: ['free'], desc: 'You will not notice him. Then it is too late.' },
+  clutch: { name: 'Clutch', sex: 'f', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'One against four is her favourite number.' },
+  ninety: { name: 'Ninety', sex: 'm', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'Up is the only direction he knows.' },
+  offside: { name: 'Offside', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Always one step behind your defence.' },
+  fullsend: { name: 'Full Send', sex: 'm', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Thinks about it afterwards.' },
+  scrim: { name: 'Scrim Queen', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Warm-up starts at noon. Bring snacks.' },
+  prefire: { name: 'Prefire', sex: 'm', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Knew you would be behind that wall.' },
+  nodelay: { name: 'No Delay', sex: 'f', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Already edited, already gone.' },
+  finals: { name: 'Grand Finals', sex: 'm', set: 'sweat', rarity: 4, how: ['shop', 1500], desc: 'Wears the medal to bed.' },
   // the night market: characters that take turns in the item shop
   racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
   chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
