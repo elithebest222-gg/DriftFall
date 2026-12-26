@@ -110,7 +110,8 @@ How it works depends on where the game runs:
 The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank and challenges belong to that account. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
 
 - **Without any setup** accounts are kept in the browser they were made in. A save code (Account, **Save code**) carries the progress to another computer.
-- **On every computer:** the page needs a free place to store them. [ACCOUNTS.md](ACCOUNTS.md) explains the setup in six steps; at the end you enter two values in `login.json`.
+- **On every computer:** the page needs a free place to store them. [ACCOUNTS.md](ACCOUNTS.md) explains the setup in six steps; at the end you enter the values of your Firebase project in `login.json`. The ones in this repository belong to the page of this repository. Whoever copies the game replaces them with their own, or empties them.
+- Creating accounts and logging in uses the official Firebase SDK in `vendor/firebase`. It is only loaded when somebody uses an account.
 
 There is no e-mail address in an account, so a forgotten password cannot be reset.
 

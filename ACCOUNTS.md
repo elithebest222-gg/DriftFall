@@ -8,7 +8,7 @@ Players can make an account with a name and a password. It keeps coins, level, i
 | On another computer | with a save code (Account, **Save code**) | log in with the same name and password |
 | After clearing the browser data | gone, unless there is a save code | still there |
 
-GitHub Pages only hands out files and cannot store anything for players. For accounts that work everywhere, the game uses [Firebase](https://firebase.google.com), a service by Google. The free plan (Spark) needs no credit card. When its daily limit is reached, saving pauses until the next day and nothing is charged; the game goes on and keeps everything in the browser until then.
+GitHub Pages only hands out files and cannot store anything for players. For accounts that work everywhere, the game uses [Firebase](https://firebase.google.com), a service by Google. The free plan (Spark) needs no credit card. Creating accounts and logging in is done by Google's official Firebase SDK, which comes with the game (`vendor/firebase`) and is only loaded when somebody uses an account. When its daily limit is reached, saving pauses until the next day and nothing is charged; the game goes on and keeps everything in the browser until then.
 
 ## Setup, about ten minutes, once
 
@@ -28,7 +28,7 @@ You need a Google account. Names of buttons in the Firebase console change from 
 }
 ```
 
-You can also replace the whole file with the block from the Firebase page; the game finds the two values in it. After a minute or two, reload the game. The account window then says that progress is saved online.
+You can also replace the whole file with the block from the Firebase page, `<script>` lines included; the game finds the values in it. The lines about Analytics are ignored: the game does not track its players. After a minute or two, reload the game. The account window then says that progress is saved online.
 
 **The `apiKey` is not a password.** It only tells Google which project is meant, and Google says it may be in public code: [about Firebase API keys](https://firebase.google.com/docs/projects/api-keys). GitHub may still send you an alert about it. What protects the players are their passwords and the rules of step 4. Never put a *service account* or *private key* file from Firebase into this repository.
 
@@ -39,9 +39,11 @@ The account window says what is missing:
 | Message | What to do |
 |---|---|
 | Email/Password is not switched on / Authentication has not been started | Step 2 |
-| The Firestore database has not been created | Step 3 |
+| The Firestore database has not been created, or does not let the game in yet | Step 3, then step 4 |
 | The rules from firestore.rules are not published | Step 4 |
 | The apiKey or projectId in login.json is not right | Steps 5 and 6 |
+
+Until steps 3 and 4 are done, people can already create an account and log in, but their progress stays on their computer. It goes online by itself as soon as the database is there.
 
 ## Good to know
 
