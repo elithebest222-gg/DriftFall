@@ -1,8 +1,18 @@
 # DRIFTFALL
 
-A low-poly, third-person battle royale with building. It runs in the browser on Three.js and WebGL 2, with no build step and nothing to install besides Node. People play together online through the match server in this repository; the same game also plays offline against bots.
+A low-poly, third-person battle royale with building. It runs in the browser on Three.js and WebGL 2, with no build step. Play online with other people straight from GitHub Pages, run the match server in this repository for a stricter setup, or play offline against bots.
 
-## Start
+## Put it on GitHub Pages
+
+1. In the repository open **Settings**, then **Pages**.
+2. Under **Build and deployment** choose **Deploy from a branch**, then `main` and `/ (root)`, and press **Save**.
+3. After a minute or two the game is at `https://<owner>.github.io/<repository>/`.
+
+Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as it is.
+
+**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks a mode and presses **Play**. Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
+
+## Start it on your computer
 
 You need [Node.js](https://nodejs.org) 20.6 or newer (developed and tested on 22). There is no `npm install`.
 
@@ -10,11 +20,7 @@ You need [Node.js](https://nodejs.org) 20.6 or newer (developed and tested on 22
 npm start
 ```
 
-Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse. The page connects to the server by itself; the menu shows **Online** above the Play button.
-
-**Play with friends in the same network:** they open `http://<your computer's address>:8080`. One person clicks **Create a party** and reads out the code, the others enter it under **Friend's code**. The leader presses Play. People who queue for the same mode within 15 seconds land in the same match, and bots take the empty places.
-
-**Offline:** click **Go offline**, or open the page from any static web server (`python3 -m http.server 8080`). Everything except playing with other people works.
+Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse. The page finds the match server by itself, and friends in the same network open `http://<your computer's address>:8080`. The button at the bottom left of the menu shows the connection: **Online: server**, **Online: direct** (no server, players connect to each other) or **Offline**. The gear at the top right has **Go offline**.
 
 ## Controls
 
@@ -45,9 +51,31 @@ All keys can be changed in Settings.
 
 In team modes a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert.
 
+## The menu
+
+The tabs are at the top: Home, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes and Profile. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+
+## Two ways to play online
+
+| | GitHub Pages or any static host | Your own server |
+|---|---|---|
+| Needs | nothing | a machine that runs Node or Docker |
+| Who runs the match | the browser of one player | the server |
+| People in a match | up to 12, bots fill the rest | up to 32 |
+| If the host leaves | the match ends for everybody | nothing happens |
+| Cheating | the hosting player could change their own copy of the game | clients cannot decide anything |
+| Coins and levels | stored in each browser | stored on the server |
+
+What to know about the first way:
+
+- The browsers find each other through [PeerJS](https://peerjs.com), a free public service this project does not control. After that they talk directly (WebRTC). If that service is down, the game says so and stays playable offline. To use your own broker, add `<meta name="driftfall-broker" content="wss://your.host/peerjs">` to `index.html`.
+- As in a video call, the computers in a match can see each other's internet address.
+- Some school, company and mobile networks block direct connections. Those players cannot join and see a message.
+- The hosting player should have a reasonably fast computer and keep the tab open and in front.
+
 ## Put the server on the internet
 
-Any machine or service that runs Node or a Docker container and allows WebSockets will do. Static hosts such as GitHub Pages can show the page but cannot run matches.
+Any machine or service that runs Node or a Docker container and allows WebSockets will do.
 
 ```bash
 docker build -t driftfall .
@@ -68,13 +96,13 @@ docker run -p 8080:8080 -v driftfall-data:/data driftfall
 - Use HTTPS in front of it (a reverse proxy or your host's own). The page then switches to `wss://` by itself. The proxy must pass WebSocket upgrades for `/ws`.
 - Run one instance. Parties, queues and accounts live in that process and in `DATA_DIR`, not in a shared database.
 - `GET /health` answers with the number of players and matches.
-- A page hosted somewhere else can join your server: enter its address in Settings, under Game server.
+- A page hosted somewhere else can join your server: enter its address in Settings, Network, Game server.
 
-## How online play works
+## How the matches work
 
-The server runs the same game code as the browser, 30 times a second, and is the only one that decides anything that matters. Browsers send key states and camera direction, never results. Damage, eliminations, building, edits, loot, revives, coins and XP come from the server; purchases and rewards are checked there and every coin movement is in the account's ledger once. Your own movement and building are predicted so they feel immediate and are corrected if the server disagrees. Shots are judged by what the shooter saw, up to 0.32 seconds back. After a lost connection the page reconnects into the same match for up to a minute.
+The host (a server thread, or a worker in one player's browser) runs the same code either way. The server runs the same game code as the browser, 30 times a second, and is the only one that decides anything that matters. Browsers send key states and camera direction, never results. Damage, eliminations, building, edits, loot, revives, coins and XP come from the server; purchases and rewards are checked there and every coin movement is in the account's ledger once. Your own movement and building are predicted so they feel immediate and are corrected if the server disagrees. Shots are judged by what the shooter saw, up to 0.32 seconds back. After a lost connection the page reconnects into the same match for up to a minute.
 
-Accounts are anonymous: the browser keeps a random token and the server stores only its hash. There is no password and no way to recover an account whose browser data was cleared.
+Accounts on a server are anonymous: the browser keeps a random token and the server stores only its hash. There is no password and no way to recover an account whose browser data was cleared.
 
 ## Code
 
@@ -90,9 +118,12 @@ Accounts are anonymous: the browser keeps a random token and the server stores o
 | `src/progress.js`, `config.js` | Accounts, XP, coins, quests, rewards; all numbers and content |
 | `src/world.js`, `terrain.js`, `island.js`, `winter.js`, `props.js`, `batch.js` | The island, Winterfest and rendering |
 | `src/models/` | Low-poly characters, trees and props, generated in code |
-| `src/lobby.js`, `ui.js`, `sheets.js`, `mapview.js`, `settings.js` | Menu, HUD, results, map, settings |
-| `src/net/` | Online client: connection, prediction, smoothing, message format |
-| `server/` | Web server, accounts, parties, matchmaking, match threads |
+| `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
+| `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
+| `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
+| `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
+| `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
+| `server/` | Web server, accounts, match threads |
 | `tools/` | Blender and Python scripts that made the files in `assets/` |
 
 ## Tests
@@ -105,7 +136,7 @@ npm test
 |---|---|
 | `npm run test:physics` | Collision tests in Node |
 | `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, building, loot, team play, air, Winterfest, bots |
-| `npm run test:online` | Server and clients with simulated delay, the real server over sockets, then two real browsers in one match |
+| `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.
 

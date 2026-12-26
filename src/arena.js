@@ -5,7 +5,7 @@ import { TILE as T, STOREY as H } from './config.js';
 const HP = Math.PI / 2, NEON = ['#ff3fb4', '#7a5cff', '#29d3ff', '#3dffa8', '#ffe14a', '#ff7a3d'];
 export function buildArena(W, kind) {
   const P = W.props, ph = W.physics, box = kind === 'box', n = box ? 4 : 7, R = n * T, h = box ? 6 : 9; W.bounds = R; W.maxLevel = box ? 5 : 8;
-  for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) P.add('arena_tile', i * T + 2, -.02, j * T + 2, 0, { tint: box ? (i + j) & 1 ? '#c3cad6' : '#eef1f7' : (i + j) & 1 ? '#5d6fe0' : '#7385f2', solid: false });
+  for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) P.add(box ? 'arena_tile' : 'arena_grid', i * T + 2, box ? -.02 : 0, j * T + 2, 0, { tint: box ? (i + j) & 1 ? '#c3cad6' : '#eef1f7' : (i * 7 + j * 3) & 3 ? '#5458b4' : '#4f53aa', solid: false });
   ph.box(0, -1, 0, R + 4, 1, R + 4, 0, null, 'metal'); W.buildable = a => { const x0 = a.i * T, z0 = a.j * T; return a.L >= 0 && (a.kind === 'wall' ? (a.ax === 0 ? x0 >= -R && x0 < R && Math.abs(z0) < R : z0 >= -R && z0 < R && Math.abs(x0) < R) : x0 >= -R && x0 < R && z0 >= -R && z0 < R); };
   for (const [x, z, a, b] of [[0, R + .5, R + 1, .5], [0, -R - .5, R + 1, .5], [R + .5, 0, .5, R + 1], [-R - .5, 0, .5, R + 1]]) ph.box(x, 40, z, a, 40, b, 0, null, 'metal');
   if (box) {
@@ -13,8 +13,9 @@ export function buildArena(W, kind) {
     for (let y = 0; y < h; y++) for (let k = -n; k < n; k++) for (let s = 0; s < 4; s++) { const u = k * T + 2, v = y * T + 2, red = s === 0 ? k < 0 : s === 2 ? k < 0 : s === 3, x = s & 1 ? (s === 1 ? R : -R) : u, z = s & 1 ? u : (s === 0 ? R : -R); W.panel(x, v, z, s, red ? '#f0484f' : '#3f86ff'); }
     P.add('scoreboard', 0, 7.2, R - .5, Math.PI, { solid: false, tint: '#ffd23f', scale: 1.2 }); P.add('scoreboard', 0, 7.2, -R + .5, 0, { solid: false, tint: '#ffd23f', scale: 1.2 });
   } else {
-    for (let y = 0; y <= h; y += 3) for (let s = 0; s < 4; s++) for (let k = -n; k < n; k++) { const u = k * T + 2, tint = NEON[(s + y / 3 + Math.floor((k + n) / 5)) % NEON.length], o = { solid: false, tint }; if (s & 1) P.add('truss', s === 1 ? R + .5 : -R - .5, y * 2.2 + .5, u, HP, o); else P.add('truss', u, y * 2.2 + .5, s === 0 ? R + .5 : -R - .5, 0, o); }
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let y = 0; y < 5; y++) W.truss(x * (R + .5), y * 4 + 2, z * (R + .5), NEON[y % 6]);
+    // steel frame, with one glowing line at the foot so the border is easy to see
+    for (let y = 0; y <= h; y += 3) for (let s = 0; s < 4; s++) for (let k = -n; k < n; k++) { const u = k * T + 2, tint = y ? y === 3 ? '#8f8ca6' : '#a5a2b8' : NEON[(s * 2 + Math.floor((k + n) / 7)) % 4], o = { solid: false, tint }; if (s & 1) P.add('truss', s === 1 ? R + .5 : -R - .5, y * 2.2 + .5, u, HP, o); else P.add('truss', u, y * 2.2 + .5, s === 0 ? R + .5 : -R - .5, 0, o); }
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let y = 0; y < 5; y++) W.truss(x * (R + .5), y * 4 + 2, z * (R + .5), '#8f8ca6');
     P.add('gate', 0, 0, R - 1, 0, { tint: '#ff4fb8' }); P.add('gate', 0, 0, -R + 1, 0, { tint: '#35d6ff' }); for (const s of [-1, 1]) P.add('scoreboard', s * (R - .2), 9, 0, -s * HP, { solid: false, tint: '#7dffce', scale: 1.7 });
   }
   W.starts = [[0, 0, -R + 4.5, 0], [0, 0, R - 4.5, Math.PI]]; W.places = [];
@@ -27,8 +28,8 @@ function scoreboards(W, at) {
   for (const [x, y, z, yaw, k] of at) { const m = new THREE.Mesh(geo, mat), d = .245 * k; m.scale.setScalar(k); m.position.set(x + Math.sin(yaw) * d, y + 1.2 * k, z + Math.cos(yaw) * d); m.rotation.y = yaw; W.root.add(m); }
   W.showScore = (names, score, goal) => {
     g.fillStyle = '#0c1122'; g.fillRect(0, 0, 1120, 400); g.textAlign = 'center'; g.textBaseline = 'middle';
-    [['#2f6fea', 290], ['#e0343f', 830]].forEach(([col, x], i) => { g.fillStyle = col; g.fillRect(x - 250, 28, 500, 92); g.fillStyle = '#fff'; g.font = 'italic 800 66px Cond, sans-serif'; g.fillText(names[i], x, 78, 470); g.font = 'italic 800 230px Cond, sans-serif'; g.fillText(score[i], x, 248); });
-    g.fillStyle = '#ffd84a'; g.font = '600 42px Cond, sans-serif'; g.fillText(`First to ${goal}`, 560, 366); tex.needsUpdate = true;
+    [['#2f6fea', 290], ['#e0343f', 830]].forEach(([col, x], i) => { g.fillStyle = col; g.fillRect(x - 250, 28, 500, 92); g.fillStyle = '#fff'; g.font = 'italic 800 66px Mont, sans-serif'; g.fillText(names[i], x, 78, 470); g.font = 'italic 800 230px Mont, sans-serif'; g.fillText(score[i], x, 248); });
+    g.fillStyle = '#ffd84a'; g.font = '600 42px Mont, sans-serif'; g.fillText(`First to ${goal}`, 560, 366); tex.needsUpdate = true;
   };
 }
 export function buildRange(W) {

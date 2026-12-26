@@ -12,6 +12,8 @@ const snowCap = (l, x, y, z, w, h, d) => l.box(x, y, z, w, h, d, col('#f4f9ff', 
 export function buildExtra(geo) {
   const put = (n, seed, fn) => { geo[n] = model(seed, l => fn(kit(l))); };
   const red = col('#e23b4e'), white = col('#f7fafc'), gold = col('#ffc63a', MAT.metal), dark = col('#273043'), steel = col('#8c9ab0', MAT.metal), glass = col('#9fdcff', MAT.glass), cyan = col('#4fe3ff', MAT.glow), wood = col('#8a5a34', MAT.wood), green = col('#2f8f4a', MAT.leaf), pine = col('#2a7a52', MAT.leaf), warm = col('#ffd76a', MAT.glow), ice = col('#a9ddf5', MAT.glass), snow = col('#f4f9ff');
+  // ---- arena floor: a dark slab with worn grid lines every two metres
+  put('arena_grid', 4100, l => { const a = col('#ffffff', MAT.plain, true), ln = col('#1a1c4a'), R = i => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; l.quad([-2, 0, 2], [2, 0, 2], [2, 0, -2], [-2, 0, -2], a); for (const u of [-1, 1]) for (let i = 0; i < 8; i++) { const w = .018 + R(i + u * 9) * .03, z0 = -2 + i * .5, z1 = z0 + .5 - (R(i * 3 + u) > .8 ? .12 : 0); l.quad([u - w, .006, z1], [u + w, .006, z1], [u + w, .006, z0], [u - w, .006, z0], ln); l.quad([z0, .005, u + w], [z1, .005, u + w], [z1, .005, u - w], [z0, .005, u - w], ln); } });
   // ---- reboot van: boxy camper with an open side hatch, a raised aerial and a big antenna dish
   put('rebootvan', 4101, l => {
     const body = col('#2f6be0'), trim = col('#ffd447'), cream = col('#f3ead6'); l.box(0, .78, 0, 2.1, .5, 4.7, dark); l.box(0, 1.55, -.35, 2.1, 1.15, 3.9, body); l.box(0, 1.5, -.35, 2.14, .22, 3.92, trim); l.box(0, 2.3, -.35, 2.0, .5, 3.7, cream); l.box(0, 1.35, 1.95, 2.04, .75, .85, body); l.box(0, 2.0, 1.6, 1.86, .62, .2, glass);
