@@ -1,0 +1,53 @@
+# Accounts
+
+Players can make an account with a name and a password. It keeps coins, level, items, rank, challenges and the look of the character.
+
+| | Straight away | After the setup below |
+|---|---|---|
+| Where the progress is | in the player's browser | online |
+| On another computer | with a save code (Account, **Save code**) | log in with the same name and password |
+| After clearing the browser data | gone, unless there is a save code | still there |
+
+GitHub Pages only hands out files and cannot store anything for players. For accounts that work everywhere, the game uses [Firebase](https://firebase.google.com), a service by Google. The free plan (Spark) needs no credit card. When its daily limit is reached, saving pauses until the next day and nothing is charged; the game goes on and keeps everything in the browser until then.
+
+## Setup, about ten minutes, once
+
+You need a Google account. Names of buttons in the Firebase console change from time to time; look for the closest match.
+
+1. **Project.** Open [console.firebase.google.com](https://console.firebase.google.com) and create a project. Any name is fine. Google Analytics is not needed.
+2. **Logging in.** In the menu on the left, open **Security > Authentication**, press **Get started**, choose the tab **Sign-in method**, then **Email/Password**. Switch on the first switch only and press **Save**.
+3. **Place for the progress.** Open **Databases & Storage > Firestore** and press **Create database**. Choose the Standard edition, leave the database ID as `(default)`, pick a location near your players, and start in **production mode**.
+4. **Who may read what.** In Firestore, open the tab **Rules**. Delete what is there, paste everything from [`firestore.rules`](firestore.rules) and press **Publish**. These rules make sure that players can only reach their own progress.
+5. **Your page.** Go to the overview of the project and press the web icon `</>`. Give it any nickname and press **Register app**. The page now shows a block that starts with `const firebaseConfig = {`.
+6. **Tell the game.** Open [`login.json`](login.json) here on GitHub, press the pencil and enter the two values between the quotes. Then press **Commit changes**.
+
+```json
+{
+  "apiKey": "AIzaSy...",
+  "projectId": "your-project-1a2b3"
+}
+```
+
+You can also replace the whole file with the block from the Firebase page; the game finds the two values in it. After a minute or two, reload the game. The account window then says that progress is saved online.
+
+**The `apiKey` is not a password.** It only tells Google which project is meant, and Google says it may be in public code: [about Firebase API keys](https://firebase.google.com/docs/projects/api-keys). GitHub may still send you an alert about it. What protects the players are their passwords and the rules of step 4. Never put a *service account* or *private key* file from Firebase into this repository.
+
+## If something does not work
+
+The account window says what is missing:
+
+| Message | What to do |
+|---|---|
+| Email/Password is not switched on / Authentication has not been started | Step 2 |
+| The Firestore database has not been created | Step 3 |
+| The rules from firestore.rules are not published | Step 4 |
+| The apiKey or projectId in login.json is not right | Steps 5 and 6 |
+
+## Good to know
+
+- **Forgotten passwords cannot be reset.** The game never asks for an e-mail address, so that children can play without giving one. The way back is a save code. You can delete an account in the Firebase console, but you cannot see or restore a password.
+- Accounts that were made in a browser before the setup get a button **Save it online**.
+- Playing without a connection, or on two computers at once, is fine. Both parts are added up, and nothing is counted twice.
+- Players can delete their account and everything in it: Account, **Delete account**.
+- What is stored: the name, the progress, and the password in a form that only Google's login service can check. Settings and keys stay in the browser. If you run a page for other people, tell them that; in some countries you have to.
+- Matches run in the players' browsers, so somebody who knows how can change their own progress. They cannot reach anybody else's. With [your own game server](README.md#put-the-server-on-the-internet) the server decides about coins and levels; it keeps its own progress for each browser, separate from these accounts.

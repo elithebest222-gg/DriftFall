@@ -60,6 +60,15 @@ The switch **Normal / Ranked** stands under the mode in the menu and on the page
 
 The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
+## Accounts
+
+The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank and challenges belong to that account. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
+
+- **Without any setup** accounts are kept in the browser they were made in. A save code (Account, **Save code**) carries the progress to another computer.
+- **On every computer:** the page needs a free place to store them. [ACCOUNTS.md](ACCOUNTS.md) explains the setup in six steps; at the end you enter two values in `login.json`.
+
+There is no e-mail address in an account, so a forgotten password cannot be reset.
+
 ## Weapons
 
 There are 19. Fourteen come in every colour from grey to gold; five exist only as legendary ones:
@@ -140,7 +149,7 @@ In Duos, Trios and Squads a hit that would eliminate you knocks you down first. 
 
 ## The menu
 
-The tabs are at the top: Home, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes and Profile. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+The tabs are at the top: Home, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
 ## Two ways to play online
 
@@ -151,7 +160,7 @@ The tabs are at the top: Home, Battle pass, Quests, Reward road, Locker, Shop. T
 | People in a match | up to 12, bots fill the rest | up to 32 |
 | If the host leaves | the match ends for everybody | nothing happens |
 | Cheating | the hosting player could change their own copy of the game | clients cannot decide anything |
-| Coins and levels | stored in each browser | stored on the server |
+| Coins and levels | in the player's account, or in the browser without one | stored on the server |
 
 What to know about the first way:
 
@@ -189,7 +198,7 @@ docker run -p 8080:8080 -v driftfall-data:/data driftfall
 
 The host (a server thread, or a worker in one player's browser) runs the same code either way. The server runs the same game code as the browser, 30 times a second, and is the only one that decides anything that matters. Browsers send key states and camera direction, never results. Damage, eliminations, building, edits, loot, revives, coins and XP come from the server; purchases and rewards are checked there and every coin movement is in the account's ledger once. Your own movement and building are predicted so they feel immediate and are corrected if the server disagrees. Shots are judged by what the shooter saw, up to 0.32 seconds back. After a lost connection the page reconnects into the same match for up to a minute.
 
-Accounts on a server are anonymous: the browser keeps a random token and the server stores only its hash. There is no password and no way to recover an account whose browser data was cleared.
+Your own server keeps its own progress for each browser, separate from the accounts of the page. That is anonymous: the browser keeps a random token and the server stores only its hash. There is no password and no way to recover an account whose browser data was cleared.
 
 ## Code
 
@@ -202,7 +211,9 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/building.js`, `builder.js` | Pieces, support, preview, editing |
 | `src/teamplay.js`, `storm.js`, `bus.js` | Knock, revive, reboot; storm; bus |
 | `src/ai.js`, `nav.js` | Bots and path finding |
-| `src/progress.js`, `config.js` | Accounts, XP, coins, quests, rewards; all numbers and content |
+| `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
+| `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
+| `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
 | `src/world.js`, `terrain.js`, `island.js`, `props.js`, `batch.js` | The island and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
@@ -226,6 +237,7 @@ npm test
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop and the ranks, in Node |
 | `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, loot, team play, air, every season, bots |
+| `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.

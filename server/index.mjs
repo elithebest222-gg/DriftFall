@@ -23,7 +23,7 @@ const hub = new Hub({ store, thread, wait: WAIT, limit: LIMIT, season: () => { r
 
 // ================================================================ the page itself
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
-const PUBLIC = /^(index\.html|seasons\.json|LICENSE[^/]*|CREDITS\.md|(css|src|assets|vendor)\/.+)$/, SQUEEZE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.glb', '.bin', '.md', '.txt']), cache = new Map();
+const PUBLIC = /^(index\.html|seasons\.json|login\.json|LICENSE[^/]*|CREDITS\.md|(css|src|assets|vendor)\/.+)$/, SQUEEZE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.glb', '.bin', '.md', '.txt']), cache = new Map();
 async function page(req, res) {
   const deny = (c, t) => { res.writeHead(c, { 'content-type': 'text/plain; charset=utf-8' }); res.end(t); }; if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405, 'Only GET'); let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return deny(400, 'Bad address'); }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify({ ok: true, players: hub.online.size, matches: hub.matches.size })); return; }
