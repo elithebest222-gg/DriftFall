@@ -8,7 +8,7 @@ import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, 
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
-import { Loot, weaponItem, useItem } from './loot.js';
+import { Loot, weaponItem, useItem, rarityOf } from './loot.js';
 import { Storm } from './storm.js';
 import { Bus } from './bus.js';
 import { Bot } from './ai.js';
@@ -62,7 +62,7 @@ export class Game {
   kit(a) { const v = a.inv; v.clear(); [weaponItem('pump', 3), weaponItem('ar', 4), weaponItem('smg', 2), weaponItem('sniper', 3), useItem('mini', 6)].forEach((it, i) => { v.slots[i] = it; }); v.mats = { wood: 500, stone: 500, metal: 500 }; for (const k in AMMO) v.ammo[k] = AMMO[k].max; }
   start() {
     const m = this.mode, w = this.world, ui = this.ui; ui.begin?.(this);
-    if (m.br) { this.loot.stock(w.spots); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); this.phase = 'count'; this.count = 6.5; audio.playMusic(null); }
+    if (m.br) { this.loot.stock(w.spots, m.lives ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
     else if (m.versus) { this.phase = 'round'; this.board(); this.round(true); ui.intro(m); audio.playMusic('music_battle', { vol: .55 }); }
     else { this.phase = 'play'; this.seats(); for (const a of this.actors) this.enter(a); this.loot.stock(w.spots); if (m.practice) this.rack(); audio.playMusic(null); ui.intro(m); }
   }
@@ -73,6 +73,17 @@ export class Game {
   }
   /** back into the fight: at the own starting place, with a full kit */
   enter(a) { a.spawn(...a.home); if (a.dummy) return; this.kit(a); a.sh = 100; a.select(1); if (a.local) { this.view = a; const r = this.rig; if (r) { r.yaw = a.home[3]; r.pitch = 0; r.snap = true; } } else if (a.bot) { a.bot.ay = a.home[3]; a.bot.foe = null; a.bot.goal = null; } }
+  // ---------------------------------------------------------------- Reload: whoever is out comes back while the squad stands
+  /** are there still respawns? they end when the storm marks circle number `lives` */
+  get respawning() { return !!this.mode.lives && !!this.storm && this.storm.phase < this.mode.lives - 1; }
+  /** seconds until somebody is back, 0 for everybody who is not on the way */
+  backIn(a) { return !a.alive && a.backAt ? Math.max(0, a.backAt - this.time) : 0; }
+  /** back into the match: on a parachute close to a squad mate who is not in a fight, inside the circle, with something to fight with */
+  comeback(a) {
+    const S = this.storm, mates = this.actors.filter(b => b.team === a.team && b !== a && b.alive && b.mode !== 'bus'); if (!mates.length) return false; const score = b => (this.time - b.lastHurt < 6 ? 60 : 0) + (b.mode === 'swim' ? 80 : 0) + Math.max(0, S.outside(b.x, b.z) + 12) - (b.human ? 25 : 0) - (this.time - b.lastShot < 5 ? 0 : 10), m = mates.sort((p, q) => score(p) - score(q))[0], q = Math.random() * 6.28, r = 9 + Math.random() * 7; let x = m.x + Math.sin(q) * r, z = m.z + Math.cos(q) * r;
+    { const d = Math.hypot(x - S.x, z - S.z), most = Math.max(0, S.r - 14); if (d > most) { x = S.x + (x - S.x) / d * most; z = S.z + (z - S.z) / d * most; } } for (let k = 0; k < 40 && this.world.heightAt(x, z) < 1; k++) { const d = Math.hypot(x - S.next.x, z - S.next.z) || 1; x -= (x - S.next.x) / d * 6; z -= (z - S.next.z) / d * 6; }   /* never into the sea */ const y = Math.max(m.mode === 'ground' ? m.y : 0, this.world.heightAt(x, z)) + 36, yaw = Math.atan2(m.x - x, m.z - z), v = a.inv; v.clear();
+    const gun = pick(['ar', 'smg', 'burst']); v.slots[0] = weaponItem(gun, rarityOf(gun, 1)); v.slots[1] = useItem('mini', 2); v.ammo[WEAPONS[gun].ammo] = WEAPONS[gun].mag * 3; v.mats.wood = 100; v.sel = 0; v.touch(); a.spawn(x, y, z, yaw, 'glide'); a.char.setGlider(a.look.glider || 'canopy'); a.sh = 50; a.safeT = this.time + 3; a.backAt = 0; a.lives = (a.lives || 0) + 1; if (a.bot) { a.bot.foe = null; a.bot.goal = null; a.bot.ay = yaw; a.bot.drop = { x, z }; } this.to(a).back(m.name, Math.hypot(m.x - x, m.z - z) < 40 ? 1 : 2); for (const b of mates) this.to(b).mate(a, 'rebooted'); return true;
+  }
   /** Red vs Blue: the place in the own fort that is furthest from everybody else */
   spot(a) { let best = null, bd = -1; for (const s of this.world.homes[a.team]) { let d = 99; for (const b of this.actors) if (b !== a && b.alive) d = Math.min(d, Math.hypot(b.x - s[0], b.z - s[2])); if (d > bd) { bd = d; best = s; } } return best; }
   /** two rows in the practice range: one of each, the legendary ones in the back */
@@ -116,7 +127,7 @@ export class Game {
   seasonal(a, kind, n = 1) { const s = seasonStat(this.season, kind); if (s) this.stat(a, s, n); }
   tally(a, k, n = 1) { if (a?.tally) a.tally[k] = (a.tally[k] || 0) + n; }
   award(a, kind, n = 1) {
-    if (!this.auth || !a?.human || this.mode.creative || a.result) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (this.mode.goal && kind === 'elim') v = 60; if (this.season) v = Math.round(v * this.season.xpBoost); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
+    if (!this.auth || !a?.human || this.mode.creative || a.result) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (kind === 'elim') v = this.mode.goal ? 60 * k : this.mode.lives ? 150 * k : v; if (this.season) v = Math.round(v * this.season.xpBoost); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
   }
 
   // ================================================================ damage and elimination
@@ -129,7 +140,7 @@ export class Game {
   }
   eliminate(v, by, why, o = {}) {
     if (!this.auth || !v.alive) return; const was = this.src; this.src = null; v.hp = 0; v.die(); const m = this.mode; this.fx.elim(v); audio.play('elim', { at: v, vol: .8, range: 90 }); if (by && by !== v) by.kills++; if (!v.dummy) this.all.feed(by === v ? null : by, v, why || (by === v ? 'was their own worst enemy' : null), { weapon: o.weapon, head: !!o.head }); const list = m.infinite ? [] : v.inv.contents(); if (list.length) this.loot.spill(list, v); v.inv.slots.fill(null); v.inv.sel = -1; v.inv.touch();
-    if (by?.human && v !== by && !v.dummy) { this.award(by, 'elim'); this.stat(by, 'elims'); this.seasonal(by, 'elims'); this.to(by).elim(v, by.kills); if (m.br && !by.downed) by.sh = Math.min(100, by.sh + 15); }
+    if (by?.human && v !== by && !v.dummy) { this.award(by, 'elim'); this.stat(by, 'elims'); this.seasonal(by, 'elims'); this.to(by).elim(v, by.kills); if (m.br && !by.downed && !m.siphon) by.sh = Math.min(100, by.sh + 15); } if (m.siphon && by?.alive && by !== v && by.team !== v.team) { const n = Math.min(m.siphon, 100 - by.hp); by.hp += n; by.sh = Math.min(100, by.sh + m.siphon - n); }
     if (v.dummy) v.back = 2.6; else if (m.versus) this.fell(v); else if (m.br) this.afterElim(v, by); else if (v.human) v.back = m.respawn; this.src = was;
   }
   /** versus: somebody is out. in rounds the last one of a side costs the point, in Red vs Blue everybody does and comes back */
@@ -146,8 +157,8 @@ export class Game {
   }
   teamsLeft() { return new Set(this.actors.filter(a => a.alive).map(a => a.team)); }
   afterElim(v, by) {
-    const left = this.teamsLeft(); if (!left.has(v.team)) { v.placed = left.size + 1; for (const a of this.actors) if (a.team === v.team && a.human && !a.result) this.result(a, false, left.size + 1, by); } else { this.team.dropCard(v); if (v.human) this.to(v).out(); }
-    if (left.size === 1 && this.phase !== 'over') { const w = this.actors.find(a => a.alive); this.finish(w.team, w); } else if (left.size === 10 && !this.ten) { this.ten = true; this.all.music('music_battle', .5); }
+    const left = this.teamsLeft(); if (!left.has(v.team)) { v.placed = left.size + 1; for (const a of this.actors) if (a.team === v.team && a.human && !a.result) this.result(a, false, left.size + 1, by); for (const a of this.actors) if (a.team === v.team) { a.back = undefined; a.backAt = 0; } } else { this.team.dropCard(v); if (this.respawning && !v.gone) { v.back = this.mode.respawn; v.backAt = this.time + v.back; } if (v.human) this.to(v).out(v.back || 0); }
+    if (left.size === 1 && this.phase !== 'over') { const w = this.actors.find(a => a.alive); this.finish(w.team, w); } else if (left.size === (this.mode.lives ? 2 : 10) && !this.ten) { this.ten = true; this.all.music('music_battle', .5); }
   }
   /** one side won the match */
   finish(team, by = null) { if (this.phase === 'over') return; for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === team) this.result(a, true, 1, null); else this.result(a, false, 2, by); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['hype', 'champion', 'fistpump']))); this.phase = 'over'; this.winner = team; }
@@ -163,7 +174,7 @@ export class Game {
   /** the local player walks away before the end */
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; this.quiet = true; const ui = this.ui; this.ui = NOBODY; this.result(p, false, this.lastPlace); this.ui = ui; }
   respawns(dt) {
-    const m = this.mode; if (this.phase === 'point') { this.count -= dt; if (this.count <= 0) this.round(false); return; } if (this.phase !== 'over') for (const a of this.actors) if (!a.alive && !a.gone && a.back !== undefined) { a.back -= dt; if (a.back <= 0) { a.back = undefined; if (m.versus) a.home = this.spot(a); this.enter(a); if (m.versus) a.safeT = this.time + 1.5; } } if (m.practice && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; for (const id in WEAPONS) if (![...this.loot.items].some(e => e.rack === id)) this.restock(id); }
+    const m = this.mode; if (this.phase === 'point') { this.count -= dt; if (this.count <= 0) this.round(false); return; } if (this.phase !== 'over') for (const a of this.actors) if (!a.alive && !a.gone && a.back !== undefined) { a.back -= dt; if (a.back <= 0) { a.back = undefined; if (m.lives) { if (!this.comeback(a)) a.back = .5; continue; } if (m.versus) a.home = this.spot(a); this.enter(a); if (m.versus) a.safeT = this.time + 1.5; } } if (m.practice && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; for (const id in WEAPONS) if (![...this.loot.items].some(e => e.rack === id)) this.restock(id); }
   }
 
   // ================================================================ building and harvesting
@@ -171,7 +182,7 @@ export class Game {
   editFx(p) { audio.play('edit_done', { at: { x: p.o.x, y: p.o.y + 1, z: p.o.z }, vol: .8, range: 40 }); this.fx.buildPuff(p.o, p.mat); }
   isWeak(a, h) { const w = a.weak; return a.human && w && w.t > 0 && w.ref === h.col.ref && Math.hypot(h.x - w.x, h.y - w.y, h.z - w.z) < .5; }
   harvest(a, mat, n, h) {
-    if (!this.auth) return; a.inv.add({ type: 'mat', id: mat, n }); if (!a.human) return; this.tally(a, 'harvest', n); this.stat(a, 'harvest', n); const r = h.col.ref, t = Math.random() * 6.28, q = .32; a.weak = { ref: r, t: 5, fx: 0, x: h.x + (-h.nz) * Math.cos(t) * q + h.nx * .06, y: Math.max(a.y + .5, Math.min(a.y + 1.7, h.y + Math.sin(t) * q)), z: h.z + h.nx * Math.cos(t) * q + h.nz * .06 }; this.to(a).gain(mat, n, a.weak);
+    if (!this.auth) return; n = Math.round(n * (this.mode.harvest || 1)); a.inv.add({ type: 'mat', id: mat, n }); if (!a.human) return; this.tally(a, 'harvest', n); this.stat(a, 'harvest', n); const r = h.col.ref, t = Math.random() * 6.28, q = .32; a.weak = { ref: r, t: 5, fx: 0, x: h.x + (-h.nz) * Math.cos(t) * q + h.nx * .06, y: Math.max(a.y + .5, Math.min(a.y + 1.7, h.y + Math.sin(t) * q)), z: h.z + h.nx * Math.cos(t) * q + h.nz * .06 }; this.to(a).gain(mat, n, a.weak);
   }
   pieceHit(p, n, by) { if (by?.human) this.to(by).piece(p); if (this.server) this.app.pieceHp(p); }
   pieceBroke(p, by, collapse) {
@@ -188,7 +199,7 @@ export class Game {
   onHealed(a) { this.to(a).healed(); }
   onLanded(a) { this.to(a).landed(this.world.placeAt(a.x, a.z)?.name || null); if (this.mode.br && !a.landedOnce) { a.landedOnce = true; this.award(a, 'land'); } }
   onJumped(a) { this.to(a).jumped(a.yaw); }
-  onCircle(k) { if (k > 0) for (const a of this.actors) if (a.human && a.alive) this.award(a, 'circle'); }
+  onCircle(k) { if (this.mode.lives && k === this.mode.lives - 1) { this.all.music('music_battle', .5); this.ten = true; } if (k > 0) for (const a of this.actors) if (a.human && a.alive) this.award(a, 'circle'); }
   onEmote(a) { const L = this.world.landmark; if (a.human && L && Math.hypot(a.x - L.x, a.z - L.z) < 14) this.seasonal(a, 'dance'); }
   aliveCount() { let n = 0; for (const a of this.actors) if (a.alive && !a.dummy) n++; return n; }
   dispose() { this.quiet = true; this.quit(); audio.silence(); this.combat.dispose(); this.loot.dispose(); this.team.dispose(); this.builder?.dispose(); this.fx.dispose(); this.storm?.dispose(); this.bus?.dispose(); this.show?.dispose(); for (const a of this.actors) a.dispose(); this.world.dispose(); this.actors.length = 0; this.bots.length = 0; }

@@ -9,12 +9,12 @@ import { badge } from './badges.js';
 import { LAST, PAY, ROMAN, STEP, TIERS, TOP, rankAt } from './ranks.js';
 import { clamp } from './util.js';
 
-export const VERSION = '3.4.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
+export const VERSION = '3.5.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
 const TABS = [['play', 'Home', 'home'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', hair: 'hair', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile' };
 /** modes that share a card on the home screen: the arrows step through them */
-export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
+export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
 /** the plain mode behind a ranked one, and the one a card stands for right now */
-export const baseOf = m => MODES[m]?.base || m, withRank = (m, on = save.settings.ranked) => { const b = baseOf(m); return on && MODES[b]?.br ? 'r_' + b : b; };
+export const baseOf = m => MODES[m]?.base || m, withRank = (m, on = save.settings.ranked) => { const b = baseOf(m); return on && MODES['r_' + b] ? 'r_' + b : b; };
 /** does Play go through the network? practice and creative only do with somebody else in the party */
 export const withOthers = L => { const N = L.app.net, m = MODES[save.mode]; return !!(N.ready && m?.online && (!m.friends || N.party?.members.length > 1)); };
 const seats = m => m.br ? `1-${m.players}` : m.versus ? m.team > 1 ? `${m.team}v${m.team}` : '1v1, 2v2' : '1-4';
@@ -27,7 +27,7 @@ const shot = m => `style="background-image:url(${new URL(`../assets/ui/${baseOf(
 // ---------------------------------------------------------------- ranked
 const into = r => r.top ? `${n0(r.into)} points` : `${r.into} / ${STEP}`;
 /** Normal or Ranked: the two ways to play battle royale */
-const queues = (mode = save.mode, lock = '') => { const on = !!MODES[mode]?.ranked || (!MODES[mode]?.br && save.settings.ranked); return `<div class="seg" role="group" aria-label="Normal or ranked"><button class="${on ? '' : 'on'}" data-ranked="0"${lock} aria-pressed="${!on}">Normal</button><button class="${on ? 'on' : ''}" data-ranked="1"${lock} aria-pressed="${on}">${ICON.cup}Ranked</button></div>`; };
+const queues = (mode = save.mode, lock = '') => { const on = !!MODES[mode]?.ranked || (!MODES['r_' + mode] && save.settings.ranked); return `<div class="seg" role="group" aria-label="Normal or ranked"><button class="${on ? '' : 'on'}" data-ranked="0"${lock} aria-pressed="${!on}">Normal</button><button class="${on ? 'on' : ''}" data-ranked="1"${lock} aria-pressed="${on}">${ICON.cup}Ranked</button></div>`; };
 const rankTag = () => { const r = rankAt(save.rank.p); return `<button class="rk" data-a="ranks" title="All ranks">${badge(r.k)}<span><b>${r.name}</b>${bar(r.top ? 1 : r.into / STEP)}<small>${into(r)}</small></span></button>`; };
 /** every rank with its badge, lowest on the left, and how the points work */
 export function ranksHTML() {
@@ -56,7 +56,7 @@ const acctChip = L => { const A = L.app.accounts, me = A.me, [t, k] = A.status; 
 const PAGES = {
   // -------------------------------------------------------------- home
   play(L) {
-    const N = L.app.net, q = levelInfo(save.xp), P = N.party, lead = !P || P.leader === N.uid, on = !lead && Object.hasOwn(MODES, P.mode) ? P.mode : save.mode, m = MODES[on] || MODES.solo, [kind, list] = kindOf(on), lock = lead ? '' : ' disabled', best = save.best[on], O = offers().top, sub = m.br ? m.team > 1 ? `Teams of ${m.team}` : 'Free for all' : m.sub.split(',')[0], many = N.ready && P?.members.length > 1, colour = (i, side) => many && m.versus ? SIDES[side ? 1 : 0].color : TEAM_COLORS[i], mine = P?.members.find(x => x.me)?.side;
+    const N = L.app.net, q = levelInfo(save.xp), P = N.party, lead = !P || P.leader === N.uid, on = !lead && Object.hasOwn(MODES, P.mode) ? P.mode : save.mode, m = MODES[on] || MODES.solo, [kind, list] = kindOf(on), lock = lead ? '' : ' disabled', best = save.best[on], O = offers().top, sub = m.lives ? `Back in ${m.respawn} seconds` : m.br ? m.team > 1 ? `Teams of ${m.team}` : 'Free for all' : m.sub.split(',')[0], many = N.ready && P?.members.length > 1, colour = (i, side) => many && m.versus ? SIDES[side ? 1 : 0].color : TEAM_COLORS[i], mine = P?.members.find(x => x.me)?.side;
     const state = N.queue ? ['go', 'finding players'] : P?.members.length > 1 && !lead ? ['', 'waiting for the leader'] : ['go', P?.members.length > 1 ? 'party leader' : 'ready'];
     const tag = (at, name, col, st, crown) => `<div class="namep" data-at="${at}"><i style="--t:${col}">${crown ? ICON.crown : ''}${ICON.shield}</i><b>${esc(name)}</b><small class="${st[0]}">${st[1]}</small></div>`;
     return `<button class="me" data-tab="profile" aria-label="Profile"><span class="av">${img('outfit', save.look.outfit)}</span><b>${esc(nick(L))}</b><span class="xpb"><i>${q.level}</i><em>Level ${q.level}</em><small>${n0(q.into)} / ${n0(q.need)} XP</small>${bar(q.into / q.need)}</span></button>
@@ -64,14 +64,14 @@ const PAGES = {
       ${tag('hero', nick(L), colour(0, mine), state, lead)}${L.mates.map((c, i) => tag(i, c.friend.name, colour(i + 1, c.friend.side), N.ready ? ['go', c.friend.lead ? 'party leader' : 'in the party'] : ['go', 'AI teammate'], c.friend.lead)).join('')}
       <div class="base">${MAKER}${PARTNER}<button class="region ${N.state}" data-a="network">${ICON.net}${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button></div>
       <section class="launch"><button class="mode" data-tab="modes" ${shot(on)}><em>${kind}</em><small>${ICON.pals}${seats(m)}</small><b>${m.name}</b><span>${lead ? 'Mode' : 'Chosen by the leader'}</span></button>
-        ${m.br ? queues(on, lock) : ''}<div class="step"><button data-step="-1"${lock} aria-label="Previous">${ICON.left}</button><b>${m.ranked ? MODES[m.base].name : m.name}<i>${list.map(k => `<u class="${k === baseOf(on) ? 'on' : ''}"></u>`).join('')}</i></b><button data-step="1"${lock} aria-label="Next">${ICON.right}</button></div>
+        ${m.ranked || MODES['r_' + on] ? queues(on, lock) : ''}<div class="step"><button data-step="-1"${lock} aria-label="Previous">${ICON.left}</button><b>${m.ranked ? MODES[m.base].name : m.name}<i>${list.map(k => `<u class="${k === baseOf(on) ? 'on' : ''}"></u>`).join('')}</i></b><button data-step="1"${lock} aria-label="Next">${ICON.right}</button></div>
         <div class="opt">${m.ranked ? rankTag() : `<span>${best ? m.br ? `Best #${best.place}, ${best.kills} elims` : `Best ${best.kills} elims` : sub}</span>`}${withOthers(L) && (m.br || !many) ? `<button class="sw${save.settings.fill ? ' on' : ''}" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Off: only your party and AI players"><i></i>Fill</button>` : ''}</div>
         <button class="btn grn" data-a="party">${ICON.pals}Party${L.mates.length ? ` ${L.mates.length + 1}/4` : ''}</button>
         ${N.queue ? `<button class="btn go play wait" data-a="cancel"><b>${N.queue.left > 0 ? `Starting in ${N.queue.left}` : 'Finding players'}</b><small>${N.queue.n} player${N.queue.n === 1 ? '' : 's'} so far. Click to cancel</small></button>` : `<button class="btn go play" data-a="play">${ICON.play}Play</button>`}</section>`;
   },
   modes(L) {
-    const N = L.app.net, c = q => { const k = withRank(q), m = MODES[k]; return `<button data-m="${k}" class="mode${save.mode === k ? ' on' : ''}" ${shot(k)}><em>${m.ranked ? 'Ranked' : N.ready ? m.friends ? 'With friends' : 'Online' : m.friends ? 'Free play' : 'With AI'}</em><small>${ICON.pals}${seats(m)}</small><b>${m.name}</b><span>${m.sub}</span></button>`; };
-    return box('pane full', `<div class="hd">${title('Game modes')}<div class="chips"><span class="lab">AI players</span>${Object.entries(DIFFICULTY).map(([k, n]) => `<button class="chip${save.settings.difficulty === k ? ' on' : ''}" data-diff="${k}">${n}</button>`).join('')}<button class="btn slim" data-tab="play">${ICON.left}Back</button></div></div><div class="sc">${KINDS.map(([n, l]) => `<div class="sub two2"><h3 class="sub">${n}</h3>${MODES[l[0]].br ? queues() : ''}</div><div class="modes">${l.map(c).join('')}</div>`).join('')}</div>`);
+    const N = L.app.net, c = q => { const k = withRank(q), m = MODES[k]; return `<button data-m="${k}" class="mode${save.mode === k ? ' on' : ''}" ${shot(k)}><em>${m.ranked ? 'Ranked' : m.lives ? 'New' : N.ready ? m.friends ? 'With friends' : 'Online' : m.friends ? 'Free play' : 'With AI'}</em><small>${ICON.pals}${seats(m)}</small><b>${m.name}</b><span>${m.sub}</span></button>`; };
+    return box('pane full', `<div class="hd">${title('Game modes')}<div class="chips"><span class="lab">AI players</span>${Object.entries(DIFFICULTY).map(([k, n]) => `<button class="chip${save.settings.difficulty === k ? ' on' : ''}" data-diff="${k}">${n}</button>`).join('')}<button class="btn slim" data-tab="play">${ICON.left}Back</button></div></div><div class="sc">${KINDS.map(([n, l]) => `<div class="sub two2"><h3 class="sub">${n}</h3>${MODES[l[0]].br ? queues() : ''}</div><div class="modes${l.length > 4 ? ' five' : ''}">${l.map(c).join('')}</div>`).join('')}</div>`);
   },
 
   // -------------------------------------------------------------- battle pass and reward road share one layout
