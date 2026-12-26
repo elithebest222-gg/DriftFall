@@ -1,6 +1,6 @@
 // Low-poly people. A Body is a Lowpoly builder that also records bone weights, plus a library of clothes, hair, hats and faces.
 // Everything is drawn in the T-pose of the skeleton in rigs.js, so one set of animations fits every character.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.js';
 import { Lowpoly, col, shade } from '../lowpoly.js';
 import { RIGS } from './rigs.js';
 

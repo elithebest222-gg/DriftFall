@@ -1,5 +1,5 @@
 // Particles, tracers, decals, debris and light flashes. One draw call for every sprite in the match.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { tex, geo } from './assets.js';
 import { gearMat } from './animation.js';
 import { clamp, lerp } from './util.js';

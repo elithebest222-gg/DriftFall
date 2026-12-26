@@ -1,7 +1,7 @@
 // Grid construction shared by the island's own buildings and everything players build:
 // placement validation, edits, support/collapse, damage and colliders.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { need } from './assets.js';
 import { ghostMaterial } from './materials.js';
 import { TILE, STOREY, MATERIALS, BUILD_COST } from './config.js';

@@ -1,6 +1,6 @@
 // Character rig: AnimationMixer clips split into lower/upper body layers, stride-matched locomotion,
 // and a procedural pass (hip turn, spine twist, aim, weapon IK, foot IK, finger poses).
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { anims, geo, points, pivots } from './assets.js';
 import { detailMaterial } from './materials.js';
 import { LOOKS, makePerson } from './models/people.js';

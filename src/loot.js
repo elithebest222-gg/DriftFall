@@ -1,5 +1,5 @@
 // Ground items, chests and ammo boxes: rolling, rendering, picking up.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { AMMO, CONSUMABLES, MATERIALS, RARITY, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { makeItem } from './animation.js';

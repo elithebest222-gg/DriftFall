@@ -1,5 +1,5 @@
 // The local player's builder: piece selection, green/red blueprint, fast placement, material choice and tile editing.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { BuildPreview, pickTile, FULL } from './building.js';
 import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';

@@ -1,8 +1,8 @@
 {
   "name": "driftfall",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "A low-poly third-person battle royale with building, for the browser, with its own match server",
+  "description": "A low-poly third-person battle royale with building, for the browser: online from any static host such as GitHub Pages, or with its own match server",
   "type": "module",
   "engines": {
     "node": ">=20.6"
@@ -12,6 +12,6 @@
     "test": "npm run test:physics && npm run test:play && npm run test:online",
     "test:physics": "node tests/physics.test.mjs",
     "test:play": "node tests/play.cjs",
-    "test:online": "node tests/online-rules.mjs && node tests/online-server.mjs && node tests/online-browsers.cjs"
+    "test:online": "node tests/online-rules.mjs && node tests/online-server.mjs && node tests/online-browsers.cjs && node tests/online-rooms.cjs"
   }
 }

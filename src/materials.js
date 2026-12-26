@@ -1,5 +1,5 @@
 // Shared shaders. Every model stores its surface type in the vertex colour alpha: floor(a*16) = surface id, +.5 = takes the instance colour, +.25 = indoors (never snowed on).
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 
 export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) }, snow: { value: 0 } };
 

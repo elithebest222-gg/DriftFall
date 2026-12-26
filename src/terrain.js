@@ -1,5 +1,5 @@
 // Island height field: terraced so flat ground sits on the 3.2 m building levels, plus surface masks, water and sky.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { STOREY, WORLD, HALF } from './config.js';
 import { Lowpoly, col } from './lowpoly.js';
 import { clamp, lerp, smooth, fbm, rng } from './util.js';
@@ -150,7 +150,7 @@ export function makeSky(kind = 'day') {
       float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
       float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0.,1.);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z);}
       float fb(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p.yzx*2.03+7.;a*=.5;}return s;}
-      void main(){vec3 v=normalize(d);vec3 b=abs(v);vec2 u=b.x>b.y&&b.x>b.z?v.yz/b.x:b.y>b.z?v.xz/b.y+9.:v.xy/b.z+23.;float n=fb(v*1.9+t*.005+3.),m=fb(v*2.6-t*.004+n*1.4+11.);vec3 c=vec3(.012,.009,.045);c+=vec3(.34,.05,.52)*smoothstep(.42,.78,n);c+=vec3(.02,.34,.52)*smoothstep(.46,.82,m)*.9;c+=vec3(.60,.12,.30)*smoothstep(.62,.95,n*m*2.4)*.7;
+      void main(){vec3 v=normalize(d);vec3 b=abs(v);vec2 u=b.x>b.y&&b.x>b.z?v.yz/b.x:b.y>b.z?v.xz/b.y+9.:v.xy/b.z+23.;float n=fb(v*1.9+t*.005+3.),m=fb(v*2.6-t*.004+n*1.4+11.);vec3 c=mix(vec3(.030,.018,.085),vec3(.012,.012,.030),smoothstep(-.3,.7,v.y));float r1=1.-abs(2.*fb(v*1.3+n*.8+2.)-1.);c+=vec3(.30,.10,.46)*smoothstep(.40,.80,n)*(.6+.8*m);c+=vec3(.06,.20,.24)*smoothstep(.52,.86,m)*.7;c+=vec3(.95,.62,1.05)*pow(r1,14.)*smoothstep(.35,.7,n)*.55;c+=vec3(.42,.06,.12)*smoothstep(.62,.95,n*m*2.4)*.5;
       for(int i=0;i<2;i++){vec2 q=u*(60.+float(i)*70.),k=floor(q);float r=h2(k);vec2 o=fract(q)-.5-(vec2(h2(k+3.),h2(k+7.))-.5)*.7;float tw=.6+.4*sin(t*2.+r*50.);c+=step(.93,r)*smoothstep(.10,.0,length(o))*tw*vec3(.9,.95,1.2)*1.6;}gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

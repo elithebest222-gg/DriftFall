@@ -1,5 +1,5 @@
 // The closing circle: phases, damage, the wall itself and what the map needs to draw it.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { U } from './materials.js';
 import { clamp, lerp } from './util.js';
 

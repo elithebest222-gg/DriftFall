@@ -1,6 +1,6 @@
 // The match interface: HUD, floating plates and numbers, prompts, emote wheel. Sheets (pause, inventory, results) live in sheets.js.
 // Every method below `events` can also be called by the server on behalf of a remote match, so they only take plain values.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { CONSUMABLES, EMOTES, MATERIALS, RARITY, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { img, rarityVars } from './thumbs.js';
@@ -123,7 +123,7 @@ export class UI {
   out() { const g = this.g; this.banner('You were eliminated', 'A teammate can bring you back with your reboot card', 'bad'); g.view = g.actors.find(a => a.alive && a.team === g.player.team) || g.player; }
   back(name) { const g = this.g; g.view = g.player; g.rig.snap = true; g.rig.pitch = -.5; this.banner('You are back', `${name} rebooted you. Pick a landing spot`, 'good'); audio.play('reboot_done', { fixed: true, vol: .7 }); }
   place(name) { this.banner(name, 'Discovered', 'info'); }
-  xp(kind, n, label) { if (!this.hud) return; this.xpNow += n; this.xpT = 3.2; let e = [...this.xpBox.children].find(q => q.k === kind); if (e) { e.n += n; clearTimeout(e.tm); this.xpBox.append(e); } else { e = h('div'); e.k = kind; e.n = n; this.xpBox.append(e); if (this.xpBox.children.length > 4) this.xpBox.firstChild.remove(); } e.innerHTML = `<b>+${e.n} XP</b>${esc(label)}`; e.tm = this.wait(() => e.remove(), 2600); if (n >= 40) audio.play('xp', { fixed: true, vol: .45, gap: .12 }); }
+  xp(kind, n, label) { if (!this.hud) return; n = +n || 0; this.xpNow += n; this.xpT = 3.2; let e = [...this.xpBox.children].find(q => q.k === kind); if (e) { e.n += n; clearTimeout(e.tm); this.xpBox.append(e); } else { e = h('div'); e.k = kind; e.n = n; this.xpBox.append(e); if (this.xpBox.children.length > 4) this.xpBox.firstChild.remove(); } e.innerHTML = `<b>+${e.n} XP</b>${esc(label)}`; e.tm = this.wait(() => e.remove(), 2600); if (n >= 40) audio.play('xp', { fixed: true, vol: .45, gap: .12 }); }
   /** a line about the connection that stays until it is fixed */
   offline(t) { if (!this.hud) return; vis(this.netEl, t); put(this.netEl, t); }
   score(s) { if (this.sc) { put(this.sc[0], String(s[0])); put(this.sc[1], String(s[1])); } }

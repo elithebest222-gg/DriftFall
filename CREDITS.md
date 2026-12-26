@@ -9,5 +9,6 @@ Everything not listed here (characters, outfits, weapons, pickaxes, gliders, van
 | Furniture | KayKit (Kay Lousberg, kaylousberg.com), Tiny Treats, Kenney (kenney.nl) | CC0 1.0 |
 | Footsteps, impacts, reloads, ambience, interface sounds | Kenney, OpenGameArt authors, Freesound authors, collected in the `game-sound-effects` package | CC0 1.0 |
 | Three.js (`vendor/three`) | Three.js authors | MIT, see `vendor/three/LICENSE` |
+| PeerJS (`vendor/peerjs`) | Michelle Bu, Eric Zhang and contributors | MIT, see `vendor/peerjs/LICENSE` |
 | `ws` WebSocket library (`vendor/ws`) | Einar Otto Stangvik and contributors | MIT, see `vendor/ws/LICENSE` |
-| Barlow and Barlow Condensed fonts | The Barlow Project Authors | SIL OFL 1.1, see `assets/fonts/OFL.txt` |
+| Montserrat font | The Montserrat Project Authors | SIL OFL 1.1, see `assets/fonts/OFL.txt` |

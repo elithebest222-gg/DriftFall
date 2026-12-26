@@ -1,5 +1,5 @@
 // The Skyliner: flies a straight line over the island and lets everyone jump.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { makeItem } from './animation.js';
 
 export class Bus {

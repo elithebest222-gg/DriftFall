@@ -1,10 +1,10 @@
 // The rules of one match. The same class runs in three roles:
 //   local   offline play: rules, bots and picture in the browser
-//   server  online play: rules and bots in Node without a picture (see server/match.mjs)
+//   server  online play: rules and bots without a picture, in Node or in the worker of a hosting browser (see src/net/match.js)
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
-import * as THREE from 'three';
-import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, COINS, WINTER, TEAM_COLORS } from './config.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, WINTER, TEAM_COLORS } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -16,7 +16,7 @@ import { Nav } from './nav.js';
 import { Teamplay } from './teamplay.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
-import { bookMatch } from './progress.js';
+import { bookMatch, matchCoins } from './progress.js';
 import { save, bump, persist, winterOn } from './save.js';
 import { rng } from './util.js';
 
@@ -115,7 +115,7 @@ export class Game {
   finish(w) { if (this.phase === 'over') return; const place = this.mode.br ? 1 : 1; for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === w.team) this.result(a, true, place, null); else this.result(a, false, 2, w); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === w.team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['hype', 'champion', 'fistpump']))); this.phase = 'over'; this.winner = w.team; }
   /** settles one player's match: booked exactly once, whether they win, lose or leave early */
   result(a, won, place, by) {
-    if (a.result) return a.result; const m = this.mode, solo = m.goal; if (won) this.award(a, 'win'); if (m.br && place <= 10 && !won) this.award(a, 'top'); const kills = a.kills, c = [['eliminations', Math.min(COINS.max, kills * (m.goal ? COINS.round : COINS.elim)), `${kills} eliminations`], ['victory', won ? solo ? COINS.duel : COINS.win : 0, 'Victory'], ['placement', m.br && !won ? COINS.place[Math.min(4, Math.floor((place - 1) / 2))] || 0 : 0, `Finished #${place}`]]; if (m.practice || m.creative) c.length = 0;
+    if (a.result) return a.result; const m = this.mode, kills = a.kills; if (won) this.award(a, 'win'); if (m.br && place <= 10 && !won) this.award(a, 'top'); const c = matchCoins(m, kills, won, place);
     const T = a.tally; this.stat(a, 'distance', T.distance); if (T.ice) this.stat(a, 'ice', T.ice); const rec = { id: `${this.id}:${a.uid}`, mode: m.id, br: !!m.br, place, won, kills, winter: this.winter && !!m.br, xp: [...a.xpLog.values()] }; a.result = { won, place, by: by ? by.name : null, byId: by?.id, kills, tally: { ...T, shots: a.stats.shots, hits: a.stats.hits }, time: Math.round(this.time), score: [...this.score] }; if (!m.practice && !m.creative || rec.xp.length) { a.result.book = this.server ? this.app.book(a, rec, c) : bookMatch(save, rec, c); if (!this.server) persist(); } this.to(a).result(a.result); return a.result;
   }
   /** what happens on this screen when the local player's match ends */

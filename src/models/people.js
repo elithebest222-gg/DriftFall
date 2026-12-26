@@ -1,5 +1,5 @@
 // The character roster. Each entry dresses the shared body with its own clothes, headgear and props, so silhouettes differ, not just colours.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.js';
 import { Body, makeRig, c, torso, arms, hands, legs, shoes, skirt, belt, pouches, neck, collar, scarf, cape, kneepads, shoulderpads, bracers, straps, face, HAIR, HAT } from './body.js';
 import { col, shade } from '../lowpoly.js';
 

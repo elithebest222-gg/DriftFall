@@ -1,5 +1,5 @@
 // Third-person shoulder camera: collision, aim zoom, recoil, shake and the cinematic modes.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { clamp, damp, lerp, wrap } from './util.js';
 import { save } from './save.js';
 

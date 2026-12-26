@@ -1,5 +1,5 @@
 // Owns everything static in a match: terrain, sky, water, grass, structures, props, lights and the map image.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 import { geo } from './assets.js';
 import { Batch, matrixAt } from './batch.js';
 import { Physics } from './physics.js';
