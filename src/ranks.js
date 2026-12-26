@@ -12,7 +12,8 @@ export const TIER_COINS = [0, 100, 200, 300, 400, 500, 700, 1000];
 /** points to rank. k: step on the ladder from 0, tier: 0 to 7, div: 1 to 3 (0 for Mythic), into: points inside this step */
 export function rankAt(points) { const p = Math.max(0, Math.floor(points) || 0), k = Math.min(LAST, Math.floor(p / STEP)), tier = Math.floor(k / 3), top = k === LAST; return { k, tier, div: top ? 0 : k % 3 + 1, name: top ? TIERS[tier] : `${TIERS[tier]} ${ROMAN[k % 3]}`, into: top ? p - TOP : p % STEP, top }; }
 /** how good the AI players are, 0 (easy) to 3 (expert): they grow with the rank */
-export const rankSkill = points => rankAt(points).k / LAST * 3;
+/** how good the bots of a ranked match are, see skillOf in ai.js: from easy up to a little above hard */
+export const rankSkill = points => rankAt(points).k / LAST * 2.4;
 export const teamsIn = m => Math.ceil(m.players / m.team);
 /** what a match is worth: [[label, points]]. m: entry of MODES */
 export function rankLines(points, m, place, kills) {
