@@ -4,10 +4,10 @@ import { save, owns, online, questProgress, readyQuests, readySeason, passReady,
 import { howText, levelInfo } from './progress.js';
 import { nightOf, nightsUntil, offers, untilNew } from './shop.js';
 import { img, rarityVars } from './thumbs.js';
-import { ICON, coin, esc } from './dom.js';
+import { ICON, coin, esc, MAKER } from './dom.js';
 import { clamp } from './util.js';
 
-export const VERSION = '3.1.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
+export const VERSION = '3.1.1', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
 const TABS = [['play', 'Home', 'home'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', hair: 'hair', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(m)) || KINDS[0];
@@ -42,7 +42,7 @@ const PAGES = {
     return `<button class="me" data-tab="profile" aria-label="Profile"><span class="av">${img('outfit', save.look.outfit)}</span><b>${esc(nick(L))}</b><span class="xpb"><i>${q.level}</i><em>Level ${q.level}</em><small>${n0(q.into)} / ${n0(q.need)} XP</small>${bar(q.into / q.need)}</span></button>
       <div class="lcol"><button class="feat" data-look="${O[0].s}:${O[0].id}" style="${rarityVars(O[0].d.rarity)}"><em>Item shop</em><span class="tri">${O.slice(0, 3).map(x => pic(x.s, x.id, x.d.rarity)).join('')}</span><b>${O[0].d.name}</b></button><div class="sq"><button class="on" data-a="party" aria-label="Friends and party">${ICON.pals}</button><button data-tab="locker" aria-label="Locker">${ICON.bag}</button></div>${L.season ? `<button class="seas" data-tab="road" style="--s1:${L.season.look.stage.mid};--s2:${L.season.look.stage.hor}"><em>Season</em><b>${L.season.name}</b><small>${L.season.text}</small></button>` : ''}</div>
       ${tag('hero', nick(L), colour(0, mine), state, lead)}${L.mates.map((c, i) => tag(i, c.friend.name, colour(i + 1, c.friend.side), N.ready ? ['go', c.friend.lead ? 'party leader' : 'in the party'] : ['go', 'AI teammate'], c.friend.lead)).join('')}
-      <button class="region ${N.state}" data-a="network">${ICON.net}${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button>
+      <div class="base">${MAKER}<button class="region ${N.state}" data-a="network">${ICON.net}${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button></div>
       <section class="launch"><button class="mode" data-tab="modes" ${shot(save.mode)}><em>${kind}</em><small>${ICON.pals}${seats(m)}</small><b>${m.name}</b><span>Mode</span></button>
         <div class="step"><button data-step="-1" aria-label="Previous">${ICON.left}</button><b>${m.name}<i>${list.map(k => `<u class="${k === save.mode ? 'on' : ''}"></u>`).join('')}</i></b><button data-step="1" aria-label="Next">${ICON.right}</button></div>
         <div class="opt"><span>${best ? m.br ? `Best #${best.place}, ${best.kills} elims` : `Best ${best.kills} elims` : sub}</span>${withOthers(L) && (m.br || !many) ? `<button class="sw${save.settings.fill ? ' on' : ''}" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Off: only your party and AI players"><i></i>Fill</button>` : ''}</div>
