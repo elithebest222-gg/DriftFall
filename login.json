@@ -1,5 +1,7 @@
 {
-  "help": "Accounts that work on every device: ACCOUNTS.md explains in a few steps what to enter here. Empty = accounts are kept in each player's browser.",
-  "apiKey": "",
-  "projectId": ""
+  "help": "Your Firebase project, for log in, sign up and saving online. ACCOUNTS.md explains it. These values are not secret. Empty = accounts are kept in each player's browser.",
+  "apiKey": "AIzaSyCacL5v0_HqojAnaXKkplxcObe8zuBbt_w",
+  "authDomain": "driftfall-c91e5.firebaseapp.com",
+  "projectId": "driftfall-c91e5",
+  "appId": "1:645879822252:web:cbb42a3edc7b0801d3ac09"
 }

@@ -6,7 +6,7 @@ import { Cloud, CloudError, readLogin } from './net/cloud.js';
 
 const LIST = 'driftfall.accounts', V = 3, SOON = 5000, PAUSE = 45000, ROUNDS = 210000, low = s => s.toLowerCase(), text = () => JSON.stringify(own());
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
-/** the accounts this browser knows: {id, name, salt, hash} for one kept here, {id, name, refresh} for one kept online that is logged in */
+/** the accounts this browser knows: {id, name, salt, hash} for one kept here, {id, name, in} for one kept online that is logged in */
 const list = () => { try { const l = JSON.parse(localStorage.getItem(LIST)); return Array.isArray(l) ? l.filter(a => a && typeof a.id === 'string' && typeof a.name === 'string') : []; } catch { return []; } }, write = l => { try { localStorage.setItem(LIST, JSON.stringify(l)); } catch { throw new Error('This browser does not keep anything: private window, or no room left'); } }, drop = id => write(list().filter(a => a.id !== id)), put = a => write([...list().filter(x => x.id !== a.id), a]);
 /** a password is never stored, only something that it can be checked against */
 async function hashOf(password, salt) { if (!globalThis.crypto?.subtle) throw new Error('Accounts need a secure page. Open the game with https'); const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']); return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: ROUNDS }, k, 256)); }
@@ -43,13 +43,13 @@ export class Accounts {
   get unsent() { return !!this.me?.online && text() !== save.acct.base; }
   /** one line for the menus: [text, kind] */
   get status() {
-    const me = this.me; if (online()) return ['This game server keeps your progress', 'ok']; if (!me) return ['Not saved in an account', 'off']; if (!me.online) return ['Saved on this device', 'ok']; if (this.state === 'busy') return ['Saving online', 'wait']; if (this.state === 'gone' || !me.refresh) return ['Log in again to save online', 'bad']; if (this.state === 'net' || !this.cloud) return ['No connection. Saved on this device for now', 'bad']; if (this.state === 'full') return ['Online storage is full for today. Saved on this device for now', 'bad']; if (this.state && this.state !== 'ok') return [this.why, 'bad']; return this.unsent ? ['Saved online in a moment', 'wait'] : ['Saved online', 'ok'];
+    const me = this.me; if (online()) return ['This game server keeps your progress', 'ok']; if (!me) return ['Not saved in an account', 'off']; if (!me.online) return ['Saved on this device', 'ok']; if (this.state === 'busy') return ['Saving online', 'wait']; if (this.state === 'gone' || !me.in) return ['Log in again to save online', 'bad']; if (this.state === 'net' || !this.cloud) return ['No connection. Saved on this device for now', 'bad']; if (this.state === 'full') return ['Online storage is full for today. Saved on this device for now', 'bad']; if (this.state && this.state !== 'ok') return [this.why, 'bad']; return this.unsent ? ['Saved online in a moment', 'wait'] : ['Saved online', 'ok'];
   }
   /** another tab logged in or out: this one follows as soon as no match is running */
   moved() { clearTimeout(this.follow); if (stale()) this.app.game ? this.follow = setTimeout(() => this.moved(), 3000) : location.reload(); }
 
   // ---------------------------------------------------------------- in and out
-  begin(s, name) { this.s = s; put({ id: 'c' + s.uid, name, refresh: s.refresh }); this.state = ''; return 'c' + s.uid; }
+  begin(s, name) { this.s = s; put({ id: 'c' + s.uid, name, in: true }); this.state = ''; return 'c' + s.uid; }
   /** makes an account out of what the guest has reached so far */
   async create(name, password) {
     check(name, password); if (this.me) throw new Error('Log out first'); if (this.cloud) { const s = await this.cloud.register(name, password), id = this.begin(s, name); this.first(id, name); await this.sync(); return; }
@@ -58,12 +58,12 @@ export class Accounts {
   first(id, name) { adopt(id); const p = own(); if (p.name === 'You') setOwn({ ...p, name }); }
   async login(name, password) {
     if (this.me) throw new Error('Log out first'); if (!name || !password) throw new Error('Enter the name and the password'); const a = list().find(x => x.hash && low(x.name) === low(name)); if (a && await right(a, password)) { swap(a.id); this.state = ''; this.changed(); return; } if (!this.cloud) throw new CloudError('wrong'); if (!NAME.test(name)) throw new CloudError('wrong');
-    const s = await this.cloud.login(name, password), r = await this.cloud.load(s); if (r) opened(r); if (this.me) return; const id = 'c' + s.uid, left = waiting(id); swap(id); this.begin(s, name); if (!left) save.acct.base = r ? text() : null; if (r) this.take(r); this.at = 0; this.looked = Date.now(); await this.sync();
+    const s = await this.cloud.login(name, password); const id = 'c' + s.uid, left = waiting(id); let r; try { r = await this.cloud.load(s); if (r) opened(r); } catch (e) { if (!left || !['owner', 'net', 'full'].includes(e.code)) { await this.cloud.leave(); throw e; } /* the progress that waits here can be played on with, and is joined later */ } if (this.me) return; swap(id); this.begin(s, name); if (!left) save.acct.base = r ? text() : null; if (r) this.take(r); this.at = 0; this.looked = Date.now(); await this.sync();
   }
   /** the session has ended (new password on another device): the same account again, with everything that is here */
   async again(password) { const me = this.me, s = await this.cloud.login(me.name, password); if ('c' + s.uid !== me.id) throw new CloudError('wrong'); this.begin(s, me.name); await this.sync(true); }
   /** @returns {Promise<boolean>} true when everything is saved where it belongs. if not, the rest waits in this browser for the next login */
-  async logout() { const me = this.me; if (!me) return true; if (me.online) await this.sync(); const left = this.unsent; swap(''); if (me.online) { drop(me.id); if (!left) forget(me.id); } this.s = null; this.state = ''; this.changed(); return !left; }
+  async logout() { const me = this.me; if (!me) return true; if (me.online) await this.sync(); const left = this.unsent; swap(''); if (me.online) { drop(me.id); if (!left) forget(me.id); await this.cloud?.leave(); } this.s = null; this.state = ''; this.changed(); return !left; }
   async password(old, neu) { const me = this.me; check(me.name, neu); if (me.online) { this.need(); this.begin(await this.cloud.password(me.name, old, neu), me.name); this.changed(); return; } if (!await right(me, old)) throw new Error('The old password is not right'); put({ id: me.id, name: me.name, ...await lock(neu) }); }
   /** the account and its progress are gone for good, also online. the guest's progress comes back */
   async remove(password) { const me = this.me; if (me.online) { this.need(); await this.line; await this.cloud.remove(me.name, password); } else if (!await right(me, password)) throw new CloudError('wrong'); swap(''); drop(me.id); forget(me.id); this.s = null; this.state = ''; this.changed(); }
@@ -79,7 +79,7 @@ export class Accounts {
   /** sends what is new. look: also asks whether another device has saved something. one after the other, never two at once */
   sync(look = false) { return this.line = this.line.then(() => this.round(look)).catch(e => { console.warn('account', e); this.state = e.code || 'bad'; this.why = e.message; }).then(() => this.changed()); }
   async round(look) {
-    const me = this.me, C = this.cloud; if (!me?.online || !C || this.app.game || stale()) return; if (!me.refresh) { this.state = 'gone'; return; } const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1), refresh: me.refresh }, still = () => save.acct.id === me.id && !stale() && !this.app.game; this.state = 'busy'; this.changed();
+    const me = this.me, C = this.cloud; if (!me?.online || !C || this.app.game || stale()) return; if (!me.in) { this.state = 'gone'; return; } const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1) }, still = () => save.acct.id === me.id && !stale() && !this.app.game; this.state = 'busy'; this.changed();
     try {
       for (let i = 0; i < 5; i++) {
         const a = save.acct; if (look || a.time === null || a.sent.length) { const r = await C.load(s); if (!still()) return; this.looked = Date.now(); if (r) this.take(r); else { a.time = a.base = null; a.revs = []; } look = false; }
@@ -88,10 +88,10 @@ export class Accounts {
       }
       this.state = 'ok';
     } catch (e) { this.state = e.code || 'bad'; this.why = e.message; if (e.code === 'net' || e.code === 'full') { this.at = Date.now() + (e.code === 'full' ? 6e5 : 0); this.later(); } else if (!e.code) console.warn('account', e); }
-    finally { if (this.state === 'busy') this.state = ''; if (save.acct.id === me.id && !stale() && s.refresh !== me.refresh) put({ id: me.id, name: me.name, refresh: s.refresh }); if (this.state === 'ok' && this.unsent) this.later(); }
+    finally { if (this.state === 'busy') this.state = ''; if (this.state === 'ok' && this.unsent) this.later(); }
   }
   /** the own points for the leaderboard that is kept online */
-  score(night, points, rows) { return this.line = this.line.then(async () => { const me = this.me, C = this.cloud; if (!C || !me?.online || !me.refresh || stale()) return; const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1), refresh: me.refresh }; await C.score(s, night, points, rows); if (save.acct.id === me.id && s.refresh !== me.refresh) put({ id: me.id, name: me.name, refresh: s.refresh }); }).catch(e => console.warn('leaderboard', e.message)); }
+  score(night, points, rows) { return this.line = this.line.then(async () => { const me = this.me, C = this.cloud; if (!C || !me?.online || !me.in || stale()) return; const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1) }; await C.score(s, night, points, rows); }).catch(e => console.warn('leaderboard', e.message)); }
   /** takes over the online copy r. what this device has played since both last agreed is added to it, once */
   take(r) {
     const a = save.acct, { p, revs } = opened(r); if (r.time === a.time) return; const came = a.sent.findLast(x => revs.includes(x.rev)); if (came) a.base = came.text;

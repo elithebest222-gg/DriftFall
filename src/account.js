@@ -9,7 +9,7 @@ const go = (t, c = 'go') => `<button class="btn big ${c}" type="submit">${t}</bu
 
 /** L: the lobby. first: the page to open with */
 export function accountSheet(L, first) {
-  const A = L.app.accounts, el = h('form', 'sheet acc'); el.noValidate = true; let view = first || (A.me ? 'me' : A.here.length ? 'in' : 'new'), busy = false, typed = '', done = '', code = '', copied = false;
+  const A = L.app.accounts, el = h('form', 'sheet acc'); el.noValidate = true; let view = first || (A.me ? 'me' : A.here.length ? 'in' : 'new'), busy = false, typed = '', done = '', code = '', copied = false; A.cloud?.sdk().catch(() => {});   // fetched now, so that the button answers at once
   const net = () => !!A.cloud, safe = 'There is no e-mail in it, so nobody can send you a new password. Write it down, and take one that you use nowhere else.';
   const V = {
     new: () => ['Create account', `${tabs()}<p>${net() ? 'Your coins, level, items and rank are saved online. Log in with the same name on any computer and go on.' : 'Your coins, level, items and rank get their own place on this computer. Several people can each have an account here.'}</p>${who(typed)}${small('3 to 14 letters, numbers or _. Not your real name.')}${pass('password', 'Password', true)}${small(`At least ${SHORTEST} characters. ${safe}`)}${fault}${go('Create account')}${small(online() ? 'You are on a game server that keeps its own progress for you. The account is for everything you play without it.' : `What you have reached so far (level ${level()}) goes into the account.`)}`],
