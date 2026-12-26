@@ -3,10 +3,12 @@ import * as THREE from '../vendor/three/three.module.js';
 import { U } from './materials.js';
 import { clamp, lerp } from './util.js';
 
-export const PHASES = [{ wait: 70, shrink: 55, r: 205, dmg: 1 }, { wait: 45, shrink: 45, r: 122, dmg: 2 }, { wait: 38, shrink: 36, r: 68, dmg: 5 }, { wait: 28, shrink: 30, r: 34, dmg: 8 }, { wait: 22, shrink: 25, r: 13, dmg: 10 }, { wait: 14, shrink: 26, r: 0, dmg: 12 }];
+export const PHASES = [{ wait: 80, shrink: 65, r: 265, dmg: 1 }, { wait: 45, shrink: 45, r: 155, dmg: 2 }, { wait: 38, shrink: 36, r: 84, dmg: 5 }, { wait: 28, shrink: 30, r: 40, dmg: 8 }, { wait: 22, shrink: 25, r: 15, dmg: 10 }, { wait: 14, shrink: 26, r: 0, dmg: 12 }];
+/** the storm starts outside the island */
+export const FAR = 580;
 export class Storm {
   constructor(game, R) {
-    this.g = game; this.R = R; this.x = 0; this.z = 0; this.r = 430; this.phase = -1; this.t = 0; this.state = 'wait'; this.dmg = 1; this.tick = 0; this.next = { x: 0, z: 0, r: 430 }; this.from = { x: 0, z: 0, r: 430 };
+    this.g = game; this.R = R; this.x = 0; this.z = 0; this.r = FAR; this.phase = -1; this.t = 0; this.state = 'wait'; this.dmg = 1; this.tick = 0; this.next = { x: 0, z: 0, r: FAR }; this.from = { x: 0, z: 0, r: FAR };
     const g = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true).translate(0, .5, 0); this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.time, R: { value: 400 } }, vertexShader: 'varying vec3 w;varying float h;void main(){h=position.y;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float t,R;varying vec3 w;varying float h;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
@@ -18,7 +20,7 @@ export class Storm {
   }
   advance() {
     this.phase++; this.g.onCircle?.(this.phase); const p = PHASES[this.phase]; if (!p) { this.state = 'done'; return; } this.state = 'wait'; this.t = p.wait; this.from = { x: this.x, z: this.z, r: this.r }; const f = this.g.world.heightAt; let best = null;
-    for (let k = 0; k < 60; k++) { const a = this.R() * 6.283, d = Math.sqrt(this.R()) * Math.max(0, Math.min(this.r - p.r, this.phase ? 1e9 : 150)), x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, h = f(x, z); if (h > 2.5 && h < 26 && Math.hypot(x, z) < 290) { best = { x, z }; break; } } this.next = { ...(best || { x: this.x, z: this.z }), r: p.r };
+    for (let k = 0; k < 60; k++) { const a = this.R() * 6.283, d = Math.sqrt(this.R()) * Math.max(0, Math.min(this.r - p.r, this.phase ? 1e9 : 190)), x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, h = f(x, z); if (h > 2.5 && h < 26 && Math.hypot(x, z) < 380) { best = { x, z }; break; } } this.next = { ...(best || { x: this.x, z: this.z }), r: p.r };
   }
   /** negative inside the circle */
   outside(x, z) { return Math.hypot(x - this.x, z - this.z) - this.r; }
@@ -31,7 +33,7 @@ export class Storm {
     this.draw(); if (!this.g.auth) return;
     this.tick += dt; if (this.tick >= 1) { this.tick -= 1; for (const a of this.g.actors) if (a.alive && a.mode !== 'bus' && !a.dummy && this.outside(a.x, a.z) > 0) this.g.hurt(a, this.dmg, null, { storm: true }); }
   }
-  draw() { this.mesh.visible = this.r < 425; this.mesh.position.set(this.x, -12, this.z); const r = Math.max(.01, this.r); this.mesh.scale.set(r, 190, r); this.mat.uniforms.R.value = r; }
+  draw() { this.mesh.visible = this.r < FAR - 5; this.mesh.position.set(this.x, -12, this.z); const r = Math.max(.01, this.r); this.mesh.scale.set(r, 190, r); this.mat.uniforms.R.value = r; }
   /** everything another machine needs to continue from here */
   pack() { const { x, z, r, phase, t, state, next, from } = this; return { x, z, r, phase, t, state, next, from }; }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mat.dispose(); }

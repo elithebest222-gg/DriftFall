@@ -18,7 +18,8 @@ import { Link } from './net/link.js';
 import { NetGame } from './net/client.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
-import { save, persist, winterOn } from './save.js';
+import { save, persist } from './save.js';
+import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './seasons.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
 import { VERSION } from './pages.js';
@@ -61,13 +62,11 @@ class App {
   makeChar(look) { return new Character(look); }
   /** camera, controls and presentation for the player on this screen. called once the match knows who that is */
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
-  /** Winterfest was switched on or off: rebuild the island behind the menu */
-  async winterChanged() { if (!this.lobby || this.lobby.winter === winterOn()) return; this.busy = true; this.veil(winterOn() ? 'Letting it snow' : 'Melting the snow', 'The island is changing seasons'); await frame(); const tab = this.lobby.tab; this.lobby.dispose(); this.lobby = new Lobby(this); await this.warm(); this.lobby.go(tab); this.unveil(); this.busy = false; this.last = performance.now(); }
   note(t) { if (this.game) this.ui.toast(t); }
 
   // ---------------------------------------------------------------- flow
   async boot() {
-    initThumbs(this.renderer); const n = await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); void n; await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); if (save.settings.online && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
+    initThumbs(this.renderer); const news = loadSeasons(); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; if (seasonProblem()) { console.warn(seasonProblem()); this.net.say(seasonProblem()); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); await this.warm(); if (save.settings.online && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
     for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true;
   }
   /** build shader programs before anything is shown */
@@ -78,7 +77,7 @@ class App {
   capture() { this.input.lock(); const d = document.documentElement; if (save.settings.fullscreen !== false && !document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyN', 'ControlLeft', 'Tab']).catch(() => {}); this.input.lock(); }).catch(() => { /* the page may not allow it: play in the window */ }); }
   /** the server found a match (or lets this player back into one): m describes it, see src/net/match.js */
   async joinOnline(m) {
-    while (this.busy) await new Promise(r => setTimeout(r, 60)); const g = this.game; if (g?.role === 'client' && g.id === m.id) { g.ready(); this.ui.offline(''); return; } const make = w => new NetGame(this, m, w); make.winter = m.winter; await this.play(m.mode, make); if (this.game?.id === m.id) this.game.ready();
+    while (this.busy) await new Promise(r => setTimeout(r, 60)); const g = this.game; if (g?.role === 'client' && g.id === m.id) { g.ready(); this.ui.offline(''); return; } const make = w => new NetGame(this, m, w); make.season = readSeason(m.season); await this.play(m.mode, make); if (this.game?.id === m.id) this.game.ready();
   }
   /** the connection dropped (true: trying again) or is settled again */
   netDown(retrying) { if (this.game?.role !== 'client') return; if (this.net.ready) { this.ui.offline(''); if (this.net.matchId !== this.game.id && !this.game.over) { this.note('The match went on without you'); this.leave(); } } else if (retrying) this.ui.offline('Connection lost. Trying to reconnect'); else if (!this.game.over) { this.leave(); } }
@@ -89,7 +88,7 @@ class App {
   reconnect() { this.net.stop(); this.net.start(); }
   async play(mode, make) {
     if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
-    try { let world = null; if (this.lobby) { if (m.map === 'island' && (!make || make.winter === this.lobby.winter)) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {

@@ -1,0 +1,29 @@
+// The seasons file and the nightly item shop, without a browser.  node --test tests/rules.test.mjs
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { SEASON_IDS, LOOKS, PROP_NAMES, islandKey, readSeason, readSeasons, sourceOf } from '../src/seasons.js'; import { SHOP, nextAt, nightOf, nightsUntil, offers, onSale, untilNew } from '../src/shop.js'; import { COSMETICS, EMOTES, priceOf } from '../src/config.js'; import { SOURCES } from '../src/audio.js';
+const text = readFileSync(new URL('../seasons.json', import.meta.url), 'utf8'), file = JSON.parse(text), key = x => x.s + ':' + x.id;
+
+test('seasons.json: eight seasons and a template, at most one is on', () => {
+  assert.deepEqual(file.seasons.map(s => s.id), [...SEASON_IDS, 'my-season']); assert.equal(SEASON_IDS.length, 8); assert.ok(file.seasons.every(s => typeof s.on === 'boolean')); assert.ok(file.seasons.filter(s => s.on).length <= 1); assert.equal(readSeasons(text).all.length, 9); assert.equal(readSeasons(text).problem, null);
+});
+test('switching: each one, none, and several at once', () => {
+  for (const e of file.seasons) { const r = readSeasons({ seasons: file.seasons.map(s => ({ ...s, on: s === e })) }); assert.equal(r.on.name, e.name); assert.ok(r.on.quests.length >= 7 && r.on.track.length >= 8); assert.ok(r.on.quests.reduce((n, q) => n + q.stars, 0) >= r.on.track.at(-1).at, e.id + ': the last reward can be reached'); } assert.equal(readSeasons({ seasons: file.seasons.map(s => ({ ...s, on: false })) }).on, null); assert.equal(readSeasons({ seasons: file.seasons.map(s => ({ ...s, on: true })) }).on.id, 'winterfest');
+});
+test('typing mistakes never stop the game', () => {
+  for (const t of ['', '{', text.replace('},', '}'), '[]', 'null', '{"seasons":{}}']) { const r = readSeasons(t); assert.equal(r.on, null); assert.ok(r.problem); } assert.equal(readSeasons({ seasons: [null, 5, 'x', [], { on: true }] }).on, null); assert.equal(readSeasons({ seasons: [{ id: 'blossom', on: 'true' }] }).on, null);
+  const w = readSeason({ id: '__proto__', name: '<img src=x>', look: 'constructor', colors: { grass: 'red', sky: '#12345' }, night: 'x', sunlight: 1e9, haze: -4, weather: 'frogs', music: '../x', props: { landmark: 'toString', wild: ['nope'] }, rewards: ['outfit:__proto__', 1e9, 'x', null], xpBoost: 99 });
+  assert.ok(!/[<>]/.test(w.name)); assert.equal(w.look.ground[0], LOOKS.regular.ground[0]); assert.equal(w.look.sky[0], LOOKS.regular.sky[0]); assert.ok(w.look.sun[1] <= 5 && w.look.haze >= .3 && w.xpBoost <= 2 && w.look.night === 0); assert.ok(PROP_NAMES.includes(w.look.decor.landmark)); assert.ok(w.track.every(r => r.coins ? r.coins <= 1000 : r.item)); assert.equal({}.name, undefined);
+});
+test('every look and reward uses things that exist', () => {
+  const eaves = new Set(); for (const k in LOOKS) { const D = LOOKS[k].decor; assert.ok(existsSync(new URL(`../assets/audio/${LOOKS[k].music}.mp3`, import.meta.url)), LOOKS[k].music); if (!D) continue; for (const n of [D.landmark, D.find, D.mid, ...D.stalls, ...D.small, ...D.posts, ...D.wild]) assert.ok(PROP_NAMES.includes(n), n); eaves.add(D.eaves); } const won = [];
+  for (const id of SEASON_IDS) for (const r of readSeason({ id }).track) if (r.item) { const [s, i] = r.item; assert.ok(COSMETICS[s]?.[i], r.item.join()); assert.ok(!priceOf(s, i), r.item + ' is a reward, not for sale'); assert.ok(sourceOf(s, i)); won.push(r.item.join()); } assert.equal(new Set(won).size, won.length); assert.notEqual(islandKey(readSeason({ id: 'blossom' })), islandKey(readSeason({ id: 'heatwave' })));
+});
+test('the shop: twelve items a night, all different, nothing two nights in a row', () => {
+  const n0 = nightOf(); for (let n = n0; n < n0 + 400; n++) { const o = offers(n), L = [...o.top, ...o.day].map(key); assert.equal(o.top.length, 4); assert.equal(o.day.length, 8); assert.equal(new Set(L).size, 12); assert.ok([...o.top, ...o.day].every(x => priceOf(x.s, x.id) > 0)); const y = offers(n + 1); assert.ok(![...y.top, ...y.day].some(x => L.includes(key(x))), 'night ' + n); } for (const x of SHOP) assert.ok(nightsUntil(x.s, x.id) <= 14, key(x));
+});
+test('it changes at 8 pm on the player\'s clock, also when the clocks change', () => {
+  const at = (h, m, s, d = 27) => new Date(2026, 11, d, h, m, s).getTime(); assert.equal(nightOf(at(19, 59, 59)) + 1, nightOf(at(20, 0, 0))); assert.equal(nightOf(at(20, 0, 0)), nightOf(at(19, 59, 59, 28))); assert.equal(nextAt(at(20, 0, 0)), at(20, 0, 0, 28)); assert.equal(untilNew(at(19, 59, 58)), '00:00:02'); assert.equal(untilNew(at(20, 0, 0)), '24:00:00');
+  const code = "import('./src/shop.js').then(({nightOf:n,nextAt:x,offers:o,onSale:s})=>{let bad=0,prev;for(let t=Date.UTC(2026,0,1);t<Date.UTC(2027,0,1);t+=9e5){const k=n(t),h=new Date(t).getHours();if(prev!==undefined&&k!==prev&&(k!==prev+1||h!==20))bad++;prev=k;const y=x(t);if(y<=t||y-t>25*36e5||new Date(y).getHours()!==20||n(y)!==k+1)bad++;if(t%216e5===0&&![...o(k).top,...o(k).day].every(q=>s(q.s,q.id,t)))bad++;}console.log(bad)})"; for (const TZ of ['UTC', 'America/New_York', 'Europe/Berlin', 'Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) assert.equal(execFileSync(process.execPath, ['-e', code], { cwd: new URL('..', import.meta.url), env: { ...process.env, TZ } }).toString().trim(), '0', TZ);
+});
+test('the server refuses what is on sale nowhere', () => { const t = Date.now(), L = SHOP.filter(x => onSale(x.s, x.id, t)); assert.ok(L.length >= 12 && L.length <= 40, L.length); assert.equal(onSale('outfit', '__proto__'), false); assert.equal(onSale('__proto__', 'x'), false); });
+test('every emote has a sound that is loaded', () => { for (const id in EMOTES) assert.ok(SOURCES.includes(EMOTES[id].snd) && existsSync(new URL(`../assets/audio/${EMOTES[id].snd}.mp3`, import.meta.url)), id); });

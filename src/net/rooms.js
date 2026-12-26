@@ -2,12 +2,13 @@
 // When matchmaking sends the group to somebody else's match, a second connection ("field") is open until that match is over.
 import { MODES, XP } from '../config.js';
 import { bookMatch, bump as count, matchCoins, unlocks } from '../progress.js';
-import { save, persist, winterOn } from '../save.js';
+import { save, persist } from '../save.js';
+import { season } from '../seasons.js';
 import { HostHub } from './host.js';
 import { PROTOCOL, newCode } from './hub.js';
 import { Mesh } from './mesh.js';
 
-const KEEP = 'driftfall.match', STATS = new Set(['distance', 'ice', 'places', 'headshots', 'elims', 'welims', 'reboots', 'revives', 'builds', 'edits', 'chests', 'gifts', 'harvest', 'snowmen', 'targets', 'treedance']), int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
+const KEEP = 'driftfall.match', STATS = new Set(['distance', 'places', 'headshots', 'elims', 'reboots', 'revives', 'builds', 'edits', 'chests', 'harvest', 'targets']), counts = k => STATS.has(k) || !!season()?.quests.some(q => q.stat === k), int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 export class Rooms {
   static possible() { return !!globalThis.RTCPeerConnection && /^https?:$/.test(location.protocol); }
   constructor(link) { this.L = link; this.app = link.app; this.tokens = {}; this.home = this.field = this.play = null; this.run = null; this.alias = 'Drifter ' + (1000 + Math.floor(Math.random() * 9000)); }
@@ -17,7 +18,7 @@ export class Rooms {
   async start() {
     this.stop(true); const run = this.run = {}, L = this.L, mesh = this.mesh = new Mesh(); L.state = 'connecting'; L.error = ''; L.changed();
     try { await mesh.start(); } catch (e) { mesh.stop(); if (this.run !== run) return; console.warn('online play', e.message); L.state = 'error'; L.error = 'Online play is not reachable. Offline play works'; L.say(L.error); return; } if (this.run !== run) { mesh.stop(); return; }
-    this.hub = new HostHub(mesh, { winter: () => winterOn() }); this.own(); let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* nothing to go back to */ } if (k && Date.now() - k.at < 55000) this.comeBack(k);
+    this.hub = new HostHub(mesh, { season: () => season()?.raw || null }); this.own(); let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* nothing to go back to */ } if (k && Date.now() - k.at < 55000) this.comeBack(k);
   }
   /** leaving: the page is closing or being reloaded, so the way back into a match is kept */
   stop(leaving) { this.run = null; if (leaving) clearInterval(this.keeper); else this.forget(); for (const l of [this.home, this.field]) if (l) { l.done = true; l.close(); } this.home = this.field = this.play = null; this.hub?.stop(); this.hub = null; const m = this.mesh; this.mesh = null; if (m) setTimeout(() => m.stop(), 400); }
@@ -64,7 +65,7 @@ export class Rooms {
       case 'home': if (main && l.code) this.own(String(m.text || '').slice(0, 120)); break;
       case 'bye': this.gone(l); break;
       case 'note': L.say(String(m.text || '').slice(0, 160)); break;
-      case 'stats': if (m.stats && typeof m.stats === 'object') { for (const k in m.stats) if (STATS.has(k)) count(save, k, Math.min(5000, +m.stats[k] || 0)); persist(); } break;
+      case 'stats': if (m.stats && typeof m.stats === 'object') { for (const k in m.stats) if (counts(k)) count(save, k, Math.min(5000, +m.stats[k] || 0)); persist(); } break;
       case 'end': if (l === this.play) this.app.game?.net?.({ t: 'end', r: { ...m.r, book: this.book(m.rec) } }); break;
       case 'booked': this.book(m.rec); L.changed(); break;
       case 'closed': if (l === this.play) { this.forget(); this.play = null; this.app.game?.net?.(m); if (l === this.field) this.endField(); L.matchId = null; } break;
@@ -75,7 +76,7 @@ export class Rooms {
   book(rec) {
     if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const M = MODES[rec.mode], place = int(rec.place, 1, M.br ? 30 : 2), won = rec.won === true && place === 1 && (M.br || !!M.versus), kills = int(rec.kills, 0, M.br ? 29 : 60), xp = []; let left = 8000;
     for (const e of Array.isArray(rec.xp) ? rec.xp.slice(0, 30) : []) { if (!Array.isArray(e) || !Object.hasOwn(XP, e[0])) continue; const n = int(e[1], 0, 200), v = Math.min(left, int(e[2], 0, n * XP[e[0]][0] * 2)); left -= v; if (v > 0) xp.push([e[0], n, v]); }
-    const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: !!M.br, place, won, kills, winter: rec.winter === true && !!M.br, xp }, matchCoins(M, kills, won, place)); unlocks(save); persist(); return r;
+    const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: !!M.br, place, won, kills, season: M.br && typeof rec.season === 'string' ? rec.season : null, xp }, matchCoins(M, kills, won, place)); unlocks(save); persist(); return r;
   }
 
   // ---------------------------------------------------------------- somebody else's match

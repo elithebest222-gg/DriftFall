@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const { loadModels, Ghost } = await import('../src/net/ghost.js'), { NetGame } = await import('../src/net/client.js'), THREE = await import('../vendor/three/three.module.js'), { freshProfile } = await import('../src/progress.js'); await loadModels();
+const { loadModels, Ghost } = await import('../src/net/ghost.js'), { NetGame } = await import('../src/net/client.js'), { PROTOCOL } = await import('../src/net/hub.js'), THREE = await import('../vendor/three/three.module.js'), { freshProfile } = await import('../src/progress.js'); await loadModels();
 const WebSocket = createRequire(import.meta.url)('../vendor/ws/index.js'), ROOT = fileURLToPath(new URL('..', import.meta.url)); export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function until(f, ms = 8000, step = 15) { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) return null; await sleep(step); } }
 
@@ -15,10 +15,11 @@ export async function server(port, env = {}) {
   if (!await until(() => log.join('').includes('server ready'), 15000)) throw new Error('The server did not start: ' + log.join('')); return S;
 }
 /** lag: one-way delay in ms, added in both directions */
+export { PROTOCOL };
 export class Player {
   constructor(name, { lag = 0, jitter = 0, outfit = 'ranger' } = {}) { this.name = name; this.lagMs = lag; this.jitter = jitter; this.look = { ...freshProfile().look, outfit }; this.got = []; this.ui = []; this.sounds = 0; this.game = null; this.token = ''; this.drive = null; this.due = [0, 0]; }
   later(k, f) { if (!this.lagMs) { f(); return; } const t = Math.max(this.due[k], Date.now() + this.lagMs + Math.random() * this.jitter); this.due[k] = t; setTimeout(f, t - Date.now()); }
-  async connect(url) { this.url = url; const w = this.ws = new WebSocket(url); await new Promise((ok, no) => { w.once('open', ok); w.once('error', no); }); this.welcomed = null; w.on('message', d => { const s = String(d); this.later(0, () => { if (this.ws === w) this.hear(JSON.parse(s), s.length); }); }); w.on('close', (c, r) => { this.closed = [c, String(r)]; }); this.send({ t: 'hello', v: 3, token: this.token, name: this.name, look: this.look, emotes: ['wave', 'groove'] }); if (!await until(() => this.welcomed, 6000)) throw new Error(this.name + ': no welcome'); return this; }
+  async connect(url) { this.url = url; const w = this.ws = new WebSocket(url); await new Promise((ok, no) => { w.once('open', ok); w.once('error', no); }); this.welcomed = null; w.on('message', d => { const s = String(d); this.later(0, () => { if (this.ws === w) this.hear(JSON.parse(s), s.length); }); }); w.on('close', (c, r) => { this.closed = [c, String(r)]; }); this.send({ t: 'hello', v: PROTOCOL, token: this.token, name: this.name, look: this.look, emotes: ['wave', 'groove'] }); if (!await until(() => this.welcomed, 6000)) throw new Error(this.name + ': no welcome'); return this; }
   send(m) { const w = this.ws, s = typeof m === 'string' ? m : JSON.stringify(m); this.later(1, () => { if (w.readyState === 1) w.send(s); }); }
   hear(m, n) {
     this.bytes = (this.bytes || 0) + n; switch (m.t) { case 'welcome': this.welcomed = m; this.uid = m.uid; this.token = m.token; this.profile = m.profile; break; case 'profile': this.profile = m.profile; break; case 'did': this.profile = m.profile; this.did = m; break; case 'party': this.party = m.party; break; case 'queue': this.queue = m.queue; break; case 'pong': this.players = m.players; break; case 'note': this.got.push(m.text); break;
@@ -36,9 +37,9 @@ export class Player {
 /** server and players in one process on a clock of their own: long matches in seconds, with the delay of a real connection, and the test can arrange things on the server side */
 export class Sim {
   static async create(o = {}) { const { Match, TICK } = await import('../src/net/match.js'), { audio } = await import('../src/audio.js'); const S = new Sim(Match, TICK, audio, o); S.run(3, () => S.P.every(p => p.game?.synced)); return S; }
-  constructor(Match, TICK, audio, { mode = 'squads', players = [{}, {}], winter = false, difficulty = 'easy', seed = 7, id = 'sim' } = {}) {
+  constructor(Match, TICK, audio, { mode = 'squads', players = [{}, {}], season = null, difficulty = 'easy', seed = 7, id = 'sim' } = {}) {
     this.TICK = TICK; this.t = 1e6; performance.now = () => this.t; this.wire = []; this.n = 0; this.posts = []; this.P = players.map((o, i) => { const p = new Player(o.name || 'P' + (i + 1), o); p.uid = 'u' + i; p.sim = this; p.send = m => this.later(p, JSON.parse(JSON.stringify(m)), 1); return p; });
-    this.M = new Match({ id, mode, seed, winter, difficulty, people: this.P.map((p, i) => ({ uid: p.uid, name: p.name, team: players[i].team ?? 0, look: p.look, emotes: ['wave', 'groove', 'clap'] })) }, { send: (uid, s) => { const p = this.P.find(q => q.uid === uid); p.bytes = (p.bytes || 0) + s.length; this.later(p, s, 0); }, post: m => { this.posts.push(m); if (m.t === 'result') { const p = this.P.find(q => q.uid === m.uid); this.later(p, JSON.stringify({ t: 'end', r: { ...m.r, book: null } }), 0); } } }); this.g = this.M.g; this.next = this.t; const relay = audio.play; audio.play = () => {}; this.tick = () => { const was = audio.play; audio.play = relay; try { this.M.step(); } finally { audio.play = was; } }; for (const p of this.P) this.M.connect(p.uid);   // one process, two pairs of ears
+    this.M = new Match({ id, mode, seed, season, difficulty, people: this.P.map((p, i) => ({ uid: p.uid, name: p.name, team: players[i].team ?? 0, look: p.look, emotes: ['wave', 'groove', 'clap'] })) }, { send: (uid, s) => { const p = this.P.find(q => q.uid === uid); p.bytes = (p.bytes || 0) + s.length; this.later(p, s, 0); }, post: m => { this.posts.push(m); if (m.t === 'result') { const p = this.P.find(q => q.uid === m.uid); this.later(p, JSON.stringify({ t: 'end', r: { ...m.r, book: null } }), 0); } } }); this.g = this.M.g; this.next = this.t; const relay = audio.play; audio.play = () => {}; this.tick = () => { const was = audio.play; audio.play = relay; try { this.M.step(); } finally { audio.play = was; } }; for (const p of this.P) this.M.connect(p.uid);   // one process, two pairs of ears
   }
   later(p, m, up) { const at = Math.max(p.due[up], this.t + p.lagMs + Math.random() * p.jitter); p.due[up] = at; this.wire.push({ at, n: this.n++, p, m, up }); }
   /** run for a number of seconds, or until f says so */

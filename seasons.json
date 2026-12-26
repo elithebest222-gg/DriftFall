@@ -1,0 +1,52 @@
+{
+  "help": [
+    "HOW TO SWITCH SEASONS: find the season below and change  \"on\": false  to  \"on\": true . Switch the old one to false.",
+    "Only one season runs at a time. If several are on, the first one in the list is used.",
+    "If every season is off, the regular island is used. That is what you want after Winterfest.",
+    "Press the green Commit button to save. The site updates by itself after a minute or two; players see it after reloading the page.",
+    "The last entry, my-season, is a template for a season of your own. Every field is explained in README.md."
+  ],
+
+  "seasons": [
+    { "on": true , "id": "winterfest",    "name": "Winterfest" },
+    { "on": false, "id": "blossom",       "name": "Blossom Days" },
+    { "on": false, "id": "heatwave",      "name": "Heatwave" },
+    { "on": false, "id": "frightnights",  "name": "Fright Nights" },
+    { "on": false, "id": "neonnights",    "name": "Neon Nights" },
+    { "on": false, "id": "magmarising",   "name": "Magma Rising" },
+    { "on": false, "id": "starfall",      "name": "Starfall" },
+    { "on": false, "id": "goldensands",   "name": "Golden Sands" },
+
+    {
+      "on": false,
+      "id": "my-season",
+      "name": "My Season",
+      "text": "One line that tells players what is new",
+      "look": "regular",
+      "colors": {
+        "grass": "#69af46", "grassLight": "#a1cb4e", "sand": "#ecd38e", "dirt": "#b88a5e", "rock": "#a9a6b0",
+        "leaves": "#ffb03a", "leavesLight": "#ffe07a",
+        "water": "#5bd3d7", "deepWater": "#1f86bf",
+        "sky": "#1f7fe8", "horizon": "#a9dcff", "fog": "#b9defa", "sun": "#fff0d2"
+      },
+      "night": 0,
+      "sunlight": 3.1,
+      "haze": 1,
+      "weather": "leaves",
+      "music": "music_lobby",
+      "props": {
+        "landmark": "carousel",
+        "find": "balloons",
+        "big": "fairstall",
+        "stalls": ["fairstall", "hut"],
+        "small": ["balloons", "hay"],
+        "posts": ["banner"],
+        "wild": ["balloons", "hay", "tulips"],
+        "eaves": "bunting"
+      },
+      "finds": "balloon bunches",
+      "xpBoost": 1.25,
+      "rewards": [150, 200, 200, 250, 250, 300, 300, 500]
+    }
+  ]
+}

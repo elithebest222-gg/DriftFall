@@ -6,7 +6,7 @@ import { rng } from './util.js';
 export const MAT = { plain: 0, cloth: 1, leather: 2, leaf: 3, metal: 4, rubber: 5, planks: 6, brick: 7, concrete: 8, shingle: 9, corrugated: 10, tiles: 11, glow: 12, glass: 13, wood: 14, hex: 15 };
 const C = new THREE.Color(), lin = {}, HSL = {};
 /** colour string -> [r, g, b, alpha code]; "tint" marks faces that take the instance colour */
-export function col(hex, mat = 'plain', tint = false) { const k = hex + mat + tint; if (!lin[k]) { C.set(hex); lin[k] = [C.r, C.g, C.b, (MAT[mat] + (tint ? .5 : 0)) / 16]; } return lin[k]; }
+export function col(hex, mat = 'plain', tint = false) { const k = hex + mat + tint; if (!lin[k]) { C.set(hex); lin[k] = [C.r, C.g, C.b, ((typeof mat === 'number' ? mat : MAT[mat]) + (tint ? .5 : 0)) / 16]; } return lin[k]; }
 export const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k, c[3]];
 export const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3]];
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), I = new THREE.Matrix4();
@@ -50,5 +50,11 @@ export class Lowpoly {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 4)); const ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
   }
 }
+/** shapes given by their centre and size, which suits props better than the raw builder */
+export const kit = l => ({
+  at: (...a) => l.at(...a), box: (...a) => l.box(...a), quad: (...a) => l.quad(...a), tri: (...a) => l.tri(...a),
+  cyl: (x, y, z, top, bottom, h, n, k) => l.cyl(x, y, z, bottom, h, n, k, { r2: top }), cone: (x, y, z, r, h, n, k) => l.cone(x, y - h / 2, z, r, h, n, k),
+  blob: (x, y, z, a, b, c, detail, k) => l.blob(x, y, z, 1, k, { detail, sx: a, sy: b, sz: c, bump: .05 }), beam: (x, y, z, u, v, w, r, k) => l.beam([x, y, z], [u, v, w], r, r, 5, k),
+});
 export const model = (seed, fn) => { const l = new Lowpoly(seed); fn(l); return l.geometry(); };
 void HSL;

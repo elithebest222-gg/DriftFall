@@ -1,5 +1,5 @@
 // Shared constants and data tables. No game logic lives here.
-export const TILE = 4, STOREY = 3.2, WORLD = 800, HALF = WORLD / 2;
+export const TILE = 4, STOREY = 3.2, WORLD = 1000, HALF = WORLD / 2;
 /** people are drawn and simulated at this scale: a wall is twice as tall as a person */
 export const BODY = .9;
 export const SLOT_KEYS = ['1', '2', '3', '4', '5'];
@@ -22,8 +22,8 @@ export const AMMO = {
 
 // rate = shots per second, spread in degrees, kick = camera recoil in degrees, falloff = [start, end, min multiplier]
 export const WEAPONS = {
-  ar: { name: 'Ranger AR', kind: 'Assault Rifle', model: 'w_ar', ammo: 'medium', dmg: 31, head: 1.75, rate: 5.6, auto: true, mag: 30, reload: 2.2, spread: .35, moveSpread: 1.0, bloom: .28, kick: [.55, .28], range: 260, falloff: [55, 130, .62], struct: 31, zoom: 48, snd: 'shot_ar', hold: 'rifle', shake: .5 },
-  burst: { name: 'Trident Burst', kind: 'Burst Rifle', model: 'w_burst', ammo: 'medium', dmg: 30, head: 1.75, rate: 2.1, burst: 3, burstGap: .075, auto: true, mag: 24, reload: 2.4, spread: .22, moveSpread: .8, bloom: .16, kick: [.42, .2], range: 280, falloff: [65, 150, .65], struct: 30, zoom: 42, snd: 'shot_burst', hold: 'rifle', shake: .45 },
+  ar: { name: 'Ranger AR', kind: 'Assault Rifle', model: 'w_ar', ammo: 'medium', dmg: 31, head: 1.75, rate: 5.6, auto: true, mag: 30, reload: 2.2, spread: .35, moveSpread: 1.0, bloom: .28, kick: [.55, .28], range: 260, falloff: [55, 130, .62], struct: 31, zoom: 46, sight: true, snd: 'shot_ar', hold: 'rifle', shake: .5 },
+  burst: { name: 'Trident Burst', kind: 'Burst Rifle', model: 'w_burst', ammo: 'medium', dmg: 30, head: 1.75, rate: 2.1, burst: 3, burstGap: .075, auto: true, mag: 24, reload: 2.4, spread: .22, moveSpread: .8, bloom: .16, kick: [.42, .2], range: 280, falloff: [65, 150, .65], struct: 30, zoom: 40, sight: true, snd: 'shot_burst', hold: 'rifle', shake: .45 },
   smg: { name: 'Hornet SMG', kind: 'SMG', model: 'w_smg', ammo: 'light', dmg: 18, head: 1.6, rate: 11.5, auto: true, mag: 35, reload: 1.9, spread: .8, moveSpread: .8, bloom: .2, kick: [.32, .3], range: 140, falloff: [22, 60, .5], struct: 18, zoom: 58, snd: 'shot_smg', hold: 'rifle', shake: .32 },
   pump: { name: 'Bulwark Pump', kind: 'Shotgun', model: 'w_pump', ammo: 'shells', dmg: 10.4, pellets: 10, head: 1.7, rate: 1.0, mag: 5, reload: .62, perShell: true, spread: 2.5, moveSpread: .5, bloom: 0, kick: [3.4, .8], range: 60, falloff: [9, 28, .22], struct: 9, zoom: 60, snd: 'shot_pump', hold: 'shotgun', pump: true, shake: 1.5 },
   auto: { name: 'Rumble Auto', kind: 'Auto Shotgun', model: 'w_auto', ammo: 'shells', dmg: 8.1, pellets: 10, head: 1.5, rate: 1.8, auto: true, mag: 8, reload: .5, perShell: true, spread: 3.0, moveSpread: .5, bloom: .2, kick: [2.2, .6], range: 55, falloff: [8, 25, .22], struct: 8, zoom: 60, snd: 'shot_auto', hold: 'shotgun', shake: 1.1 },
@@ -48,8 +48,8 @@ export const MATERIALS = {
 export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
-// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | winter (Winterfest track)
-export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', winter: 'Winterfest' };
+// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js)
+export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
 export const OUTFITS = {
   ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
   nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
@@ -70,12 +70,42 @@ export const OUTFITS = {
   duck: { name: 'Quackers', sex: 'm', set: 'odd', rarity: 2, how: ['stat', 'places', 12, 'Discover 12 named places'], desc: 'Floats through life, and through lakes.' },
   ironclad: { name: 'Ironclad', sex: 'm', set: 'crew', rarity: 4, how: ['pass'], desc: 'Forged in the foundry. Sworn to the circle.' },
   frost: { name: 'Frostbite', sex: 'm', set: 'winter', rarity: 1, how: ['pass'], desc: 'Parka up. The peaks get cold.' },
-  summit: { name: 'Summit', sex: 'f', set: 'winter', rarity: 2, how: ['winter'], desc: 'Climbs first, asks about the weather later.' },
-  flurry: { name: 'Flurry', sex: 'f', set: 'winter', rarity: 1, how: ['winter'], desc: 'Six layers. Still faster than you.' },
-  jingle: { name: 'Jingle', sex: 'f', set: 'winter', rarity: 2, how: ['winter'], desc: 'You will hear her coming.' },
-  snapjack: { name: 'Snapjack', sex: 'm', set: 'winter', rarity: 3, how: ['winter'], desc: 'Fresh from the oven and out of patience.' },
-  dasher: { name: 'Dasher', sex: 'm', set: 'winter', rarity: 3, how: ['winter'], desc: 'Lights the way through a blizzard.' },
-  glacia: { name: 'Glacia', sex: 'f', set: 'winter', rarity: 4, how: ['winter'], desc: 'Where she walks, lakes hold still.' },
+  summit: { name: 'Summit', sex: 'f', set: 'winter', rarity: 2, how: ['season'], desc: 'Climbs first, asks about the weather later.' },
+  flurry: { name: 'Flurry', sex: 'f', set: 'winter', rarity: 1, how: ['season'], desc: 'Six layers. Still faster than you.' },
+  jingle: { name: 'Jingle', sex: 'f', set: 'winter', rarity: 2, how: ['season'], desc: 'You will hear her coming.' },
+  snapjack: { name: 'Snapjack', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Fresh from the oven and out of patience.' },
+  dasher: { name: 'Dasher', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Lights the way through a blizzard.' },
+  glacia: { name: 'Glacia', sex: 'f', set: 'winter', rarity: 4, how: ['season'], desc: 'Where she walks, lakes hold still.' },
+  // the night market: characters that take turns in the item shop
+  racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
+  chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
+  gumshoe: { name: 'Gumshoe', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Follows the footprints. All of them.' },
+  bamboo: { name: 'Bamboo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Snacks first, storm later.' },
+  lasso: { name: 'Lasso', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'This island is big enough for one squad.' },
+  viking: { name: 'Longship', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Rowed here. Will row home with the trophy.' },
+  honey: { name: 'Honeycomb', sex: 'f', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Busy. Always busy.' },
+  pitstop: { name: 'Pitstop', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Perfectly ripe for about ten minutes.' },
+  encore: { name: 'Encore', sex: 'f', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Never leaves the stage after one song.' },
+  proxy: { name: 'Proxy', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'You were never supposed to see the face.' },
+  fathom: { name: 'Fathom', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Came up for air and a victory.' },
+  origami: { name: 'Origami', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'One sheet, a thousand folds, no creases.' },
+  hexley: { name: 'Hexley', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'Reads the weather. Writes it, too.' },
+  maximo: { name: 'Maximo', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'The arena is wherever he stands.' },
+  // rewards of the other seasons
+  petal: { name: 'Petal', sex: 'f', set: 'blossom', rarity: 2, how: ['season'], desc: 'Leaves flowers wherever she lands.' },
+  bunny: { name: 'Burrow', sex: 'm', set: 'blossom', rarity: 3, how: ['season'], desc: 'Hides eggs. Finds chests.' },
+  lagoon: { name: 'Lagoon', sex: 'f', set: 'heat', rarity: 2, how: ['season'], desc: 'High tide, high score.' },
+  shark: { name: 'Chompers', sex: 'm', set: 'heat', rarity: 3, how: ['season'], desc: 'Swims in circles, just like the storm.' },
+  hollow: { name: 'Hollow', sex: 'f', set: 'fright', rarity: 2, how: ['season'], desc: 'Only the eyes give her away.' },
+  jackson: { name: 'Jackson', sex: 'm', set: 'fright', rarity: 3, how: ['season'], desc: 'Carved for the occasion.' },
+  synth: { name: 'Synthia', sex: 'f', set: 'glow', rarity: 2, how: ['season'], desc: 'Always one beat ahead.' },
+  arcadia: { name: 'Insert Coin', sex: 'm', set: 'glow', rarity: 4, how: ['season'], desc: 'One more round. Just one more.' },
+  cinder: { name: 'Cinder', sex: 'f', set: 'magma', rarity: 3, how: ['season'], desc: 'Leaves warm footprints.' },
+  golem: { name: 'Basalt', sex: 'm', set: 'magma', rarity: 4, how: ['season'], desc: 'Ten thousand years old. Still grumpy.' },
+  zorp: { name: 'Zorp', sex: 'm', set: 'stars', rarity: 2, how: ['season'], desc: 'Here for the snacks and the scenery.' },
+  nebula: { name: 'Nebula', sex: 'f', set: 'stars', rarity: 4, how: ['season'], desc: 'Carries a small sky with her.' },
+  nomad: { name: 'Dune Walker', sex: 'm', set: 'sands', rarity: 2, how: ['season'], desc: 'Knows every well for a hundred miles.' },
+  pharaoh: { name: 'Sun King', sex: 'm', set: 'sands', rarity: 4, how: ['season'], desc: 'The throne came with a view.' },
 };
 export const HAIRS = {
   default: { name: 'Outfit Style', color: null, rarity: 0, price: 0 }, midnight: { name: 'Midnight', color: '#23263a', rarity: 0, price: 0 }, copper: { name: 'Copper', color: '#c05a22', rarity: 1, price: 150 },
@@ -84,12 +114,24 @@ export const HAIRS = {
 export const BACKBLING = {
   none: { name: 'None', rarity: 0, price: 0 }, pack: { name: 'Field Pack', model: 'b_pack', rarity: 0, price: 0 }, shield: { name: 'Sun Shield', model: 'b_shield', rarity: 1, price: 300 }, drone: { name: 'Buddy Drone', model: 'b_drone', rarity: 2, price: 500 },
   jet: { name: 'Twin Jet', model: 'b_jet', rarity: 3, price: 700 }, wings: { name: 'Prism Wings', model: 'b_wings', rarity: 4, price: 1000 },
+  shell: { name: 'Slow Shell', model: 'b_shell', rarity: 1, price: 300 }, books: { name: 'Late Returns', model: 'b_books', rarity: 1, price: 300 }, tyre: { name: 'Spare Tyre', model: 'b_tyre', rarity: 2, price: 500 }, hive: { name: 'Hive Mind', model: 'b_hive', rarity: 2, price: 500 }, buckler: { name: 'Shield Wall', model: 'b_buckler', rarity: 2, price: 500 },
+  cub: { name: 'Little Bamboo', model: 'b_cub', rarity: 3, price: 700 }, tank: { name: 'Deep Breath', model: 'b_tank', rarity: 3, price: 700 }, amp: { name: 'Feedback', model: 'b_amp', rarity: 3, price: 700 },
+  basket: { name: 'Egg Basket', model: 'b_basket', rarity: 1, price: 0, how: ['season'] }, float: { name: 'Pool Float', model: 'b_float', rarity: 1, price: 0, how: ['season'] }, coffin: { name: 'Night Case', model: 'b_coffin', rarity: 1, price: 0, how: ['season'] }, boombox: { name: 'Boombox', model: 'b_boombox', rarity: 1, price: 0, how: ['season'] },
+  volcano: { name: 'Pocket Volcano', model: 'b_volcano', rarity: 2, price: 0, how: ['season'] }, saturn: { name: 'Ringed World', model: 'b_saturn', rarity: 2, price: 0, how: ['season'] }, scarab: { name: 'Scarab', model: 'b_scarab', rarity: 2, price: 0, how: ['season'] },
 };
 export const PICKAXES = {
-  default: { name: 'Prospector', model: 'p_default', rarity: 0, price: 0 }, hammer: { name: 'Bell Ringer', model: 'p_hammer', rarity: 2, price: 500 }, ice: { name: 'Glacier Pick', model: 'p_ice', rarity: 3, price: 800 }, neon: { name: 'Neon Edge', model: 'p_neon', rarity: 4, price: 1200 },
+  default: { name: 'Prospector', model: 'p_default', rarity: 0, price: 0 }, hammer: { name: 'Bell Ringer', model: 'p_hammer', rarity: 2, price: 500 }, ice: { name: 'Glacier Pick', model: 'p_ice', rarity: 3, price: 0, how: ['season'] }, neon: { name: 'Neon Edge', model: 'p_neon', rarity: 4, price: 1200 },
+  stop: { name: 'Full Stop', model: 'p_stop', rarity: 1, price: 300 }, pencil: { name: 'Number Two', model: 'p_pencil', rarity: 1, price: 300 }, pan: { name: 'Cast Iron', model: 'p_pan', rarity: 2, price: 500 }, wrench: { name: 'Torque', model: 'p_wrench', rarity: 2, price: 500 }, lolly: { name: 'Sweet Tooth', model: 'p_lolly', rarity: 2, price: 500 },
+  dipper: { name: 'Honey Dipper', model: 'p_dipper', rarity: 3, price: 800 }, battleaxe: { name: 'Raider', model: 'p_battleaxe', rarity: 3, price: 800 }, trident: { name: 'Tidecaller', model: 'p_trident', rarity: 3, price: 800 }, staff: { name: 'Moonstaff', model: 'p_staff', rarity: 4, price: 1200 }, axe: { name: 'Stage Diver', model: 'p_axe', rarity: 4, price: 1200 },
+  bloom: { name: 'First Bloom', model: 'p_bloom', rarity: 2, price: 0, how: ['season'] }, paddle: { name: 'Paddle Out', model: 'p_paddle', rarity: 2, price: 0, how: ['season'] }, scythe: { name: 'Midnight Reaper', model: 'p_scythe', rarity: 3, price: 0, how: ['season'] }, keytar: { name: 'Keytar', model: 'p_keytar', rarity: 3, price: 0, how: ['season'] },
+  magma: { name: 'Moltenbite', model: 'p_magma', rarity: 3, price: 0, how: ['season'] }, star: { name: 'Wishmaker', model: 'p_star', rarity: 3, price: 0, how: ['season'] }, khopesh: { name: 'Khopesh', model: 'p_khopesh', rarity: 3, price: 0, how: ['season'] },
 };
 export const GLIDERS = {
   canopy: { name: 'Regatta Canopy', model: 'g_canopy', rarity: 0, price: 0 }, wing: { name: 'Delta Wing', model: 'g_wing', rarity: 2, price: 500 }, manta: { name: 'Sky Manta', model: 'g_manta', rarity: 4, price: 1200 },
+  paper: { name: 'Paper Plane', model: 'g_paper', rarity: 1, price: 300 }, leaf: { name: 'Autumn Leaf', model: 'g_leaf', rarity: 2, price: 500 }, balloons: { name: 'Party Lift', model: 'g_balloons', rarity: 2, price: 500 }, biplane: { name: 'Red Biplane', model: 'g_biplane', rarity: 3, price: 800 }, jelly: { name: 'Moon Jelly', model: 'g_jelly', rarity: 3, price: 800 },
+  dragon: { name: 'Festival Dragon', model: 'g_dragon', rarity: 4, price: 1200 },
+  kite: { name: 'Petal Kite', model: 'g_kite', rarity: 2, price: 0, how: ['season'] }, parasol: { name: 'Beach Parasol', model: 'g_parasol', rarity: 2, price: 0, how: ['season'] }, bat: { name: 'Night Wings', model: 'g_bat', rarity: 3, price: 0, how: ['season'] }, hover: { name: 'Nightrider', model: 'g_hover', rarity: 3, price: 0, how: ['season'] },
+  phoenix: { name: 'Phoenix', model: 'g_phoenix', rarity: 4, price: 0, how: ['season'] }, saucer: { name: 'Flying Saucer', model: 'g_saucer', rarity: 4, price: 0, how: ['season'] }, carpet: { name: 'Flying Carpet', model: 'g_carpet', rarity: 3, price: 0, how: ['season'] },
 };
 // loop: repeats until cancelled. move: legs keep walking while the upper body performs. snd: emote sound, looped with the dance
 export const EMOTE_CATS = { dance: 'Dances', funny: 'Funny', celebrate: 'Celebration', victory: 'Victory', idle: 'Idle', social: 'Social' };
@@ -103,7 +145,7 @@ export const EMOTES = {
   zombie: { name: 'Before Coffee', clip: 'zombie', cat: 'funny', icon: '🧟', loop: true, rarity: 2, price: 400, snd: 'e_groan' }, twirl: { name: 'Pirouette', clip: 'twirl', cat: 'funny', icon: '🩰', loop: true, rarity: 2, price: 500, snd: 'e_waltz' }, wavearms: { name: 'Slipstream', clip: 'wavearms', cat: 'dance', icon: '🌊', loop: true, rarity: 3, price: 800, snd: 'e_disco' },
   robot: { name: 'Tin Shuffle', clip: 'robot', cat: 'dance', icon: '🤖', loop: true, rarity: 3, price: 800, snd: 'e_robot' }, airguitar: { name: 'Power Chord', clip: 'airguitar', cat: 'victory', icon: '🎸', loop: true, rarity: 3, price: 800, snd: 'e_guitar' }, parade: { name: 'Drum Major', clip: 'parade', cat: 'victory', icon: '🥁', loop: true, move: true, rarity: 3, price: 800, snd: 'e_march' },
   conga: { name: 'Conga Line', clip: 'conga', cat: 'funny', icon: '🥂', loop: true, move: true, rarity: 3, price: 800, snd: 'e_conga' }, champion: { name: 'Champion', clip: 'champion', cat: 'victory', icon: '🏆', loop: true, rarity: 4, price: 0, how: ['stat', 'wins', 3, 'Win 3 matches'], snd: 'e_cheer' },
-  snowball: { name: 'Snow Juggler', clip: 'snowball', cat: 'funny', icon: '❄️', loop: true, rarity: 2, price: 0, how: ['winter'], snd: 'e_jingle' }, shiver: { name: 'Brrr', clip: 'shiver', cat: 'idle', icon: '🥶', loop: true, rarity: 1, price: 0, how: ['winter'], snd: 'e_brr' }, jinglestep: { name: 'Jingle Step', clip: 'jinglestep', cat: 'dance', icon: '🔔', loop: true, rarity: 3, price: 0, how: ['winter'], snd: 'e_jingle' },
+  snowball: { name: 'Snow Juggler', clip: 'snowball', cat: 'funny', icon: '❄️', loop: true, rarity: 2, price: 0, how: ['season'], snd: 'e_jingle' }, shiver: { name: 'Brrr', clip: 'shiver', cat: 'idle', icon: '🥶', loop: true, rarity: 1, price: 0, how: ['season'], snd: 'e_brr' }, jinglestep: { name: 'Jingle Step', clip: 'jinglestep', cat: 'dance', icon: '🔔', loop: true, rarity: 3, price: 0, how: ['season'], snd: 'e_jingle' },
 };
 export const COSMETICS = { outfit: OUTFITS, hair: HAIRS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES };
 export const COSMETIC_LABEL = { outfit: 'Characters', hair: 'Hairstyles', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes' };
@@ -122,11 +164,11 @@ export const PASS = [
 // ---------------------------------------------------------------- experience: [xp, label shown in the match]
 export const XP = {
   chest: [100, 'Chest searched'], ammo: [25, 'Ammo box opened'], elim: [250, 'Elimination'], knock: [50, 'Opponent knocked'], revive: [200, 'Teammate revived'], reboot: [300, 'Teammate rebooted'], card: [50, 'Reboot card collected'], win: [500, 'Match victory'], circle: [60, 'Storm circle survived'],
-  place: [75, 'New place discovered'], land: [25, 'Landed'], collect: [5, 'Item collected'], rare: [40, 'Rare find'], build: [2, 'Building'], heads: [20, 'Headshot'], round: [50, 'Round won'], target: [4, 'Target hit'], top: [150, 'Top ten finish'], quest: [0, 'Challenge complete'], snowman: [50, 'Snowman found'],
+  place: [75, 'New place discovered'], land: [25, 'Landed'], collect: [5, 'Item collected'], rare: [40, 'Rare find'], find: [50, 'Season find'], build: [2, 'Building'], heads: [20, 'Headshot'], round: [50, 'Round won'], target: [4, 'Target hit'], top: [150, 'Top ten finish'], quest: [0, 'Challenge complete'],
 };
 export const COINS = { elim: 12, win: 120, place: [40, 25, 15, 10, 5], round: 6, duel: 30, max: 400 };
 
-// repeatable challenges, milestones that pay once, and the winter event
+// repeatable challenges and milestones that pay once. the challenges of a season are in seasons.js
 export const QUESTS = [
   { id: 'elims', text: 'Eliminate opponents', stat: 'elims', goal: 10, xp: 1500, coins: 100 }, { id: 'chests', text: 'Open chests', stat: 'chests', goal: 12, xp: 1000, coins: 75 }, { id: 'builds', text: 'Build structures', stat: 'builds', goal: 100, xp: 1200, coins: 75 },
   { id: 'edits', text: 'Edit your builds', stat: 'edits', goal: 20, xp: 800, coins: 60 }, { id: 'revives', text: 'Revive teammates', stat: 'revives', goal: 3, xp: 1200, coins: 100 }, { id: 'reboots', text: 'Reboot a teammate', stat: 'reboots', goal: 1, xp: 1500, coins: 120 },
@@ -137,17 +179,6 @@ export const MILESTONES = [
   { id: 'm_elim25', text: 'Eliminate 25 opponents', stat: 'elims', goal: 25, coins: 150 }, { id: 'm_elim100', text: 'Eliminate 100 opponents', stat: 'elims', goal: 100, coins: 400 }, { id: 'm_win1', text: 'Win your first match', stat: 'wins', goal: 1, coins: 200 }, { id: 'm_win10', text: 'Win 10 matches', stat: 'wins', goal: 10, coins: 800 },
   { id: 'm_chest100', text: 'Open 100 chests', stat: 'chests', goal: 100, coins: 300 }, { id: 'm_play10', text: 'Play 10 matches', stat: 'matches', goal: 10, coins: 150 }, { id: 'm_play50', text: 'Play 50 matches', stat: 'matches', goal: 50, coins: 500 }, { id: 'm_rev10', text: 'Revive 10 teammates', stat: 'revives', goal: 10, coins: 250 },
 ];
-/** Winterfest runs from 1 December to 15 January, and can be switched by hand on the event screen */
-export const WINTER = {
-  id: 'winterfest', name: 'Winterfest', from: [12, 1], to: [1, 15], xpBoost: 1.25,
-  quests: [
-    { id: 'w_snowmen', text: 'Find snowmen', stat: 'snowmen', goal: 5, xp: 800, coins: 60, stars: 2 }, { id: 'w_gifts', text: 'Open gift chests', stat: 'gifts', goal: 15, xp: 1000, coins: 80, stars: 3 }, { id: 'w_ice', text: 'Cross frozen water (m)', stat: 'ice', goal: 400, xp: 700, coins: 50, stars: 2 },
-    { id: 'w_elims', text: 'Winter eliminations', stat: 'welims', goal: 12, xp: 1200, coins: 100, stars: 3 }, { id: 'w_play', text: 'Play Winterfest matches', stat: 'wmatches', goal: 5, xp: 1000, coins: 80, stars: 3 }, { id: 'w_dance', text: 'Dance at the great tree', stat: 'treedance', goal: 1, xp: 600, coins: 50, stars: 2 }, { id: 'w_top', text: 'Reach the top ten', stat: 'wtop', goal: 2, xp: 1200, coins: 100, stars: 3 },
-  ],
-  // event progress: stars needed -> reward
-  track: [{ at: 2, item: ['emote', 'shiver'] }, { at: 4, item: ['outfit', 'flurry'] }, { at: 6, coins: 200 }, { at: 7, item: ['outfit', 'snapjack'] }, { at: 8, item: ['outfit', 'jingle'] }, { at: 10, item: ['emote', 'snowball'] }, { at: 12, item: ['outfit', 'summit'] }, { at: 14, item: ['pickaxe', 'ice'] }, { at: 15, item: ['outfit', 'dasher'] }, { at: 16, item: ['emote', 'jinglestep'] }, { at: 18, item: ['outfit', 'glacia'] }],
-};
-
 export const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
 /** the two sides of a versus match */

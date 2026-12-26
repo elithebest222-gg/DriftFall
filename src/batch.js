@@ -16,11 +16,15 @@ export class Batch {
   add(name, matrix, { tint, range = 420, lods } = {}) {
     const g = this.ids[name]; if (g === undefined) throw new Error('Batch has no geometry ' + name); if (this.count >= this.max) { this.max = Math.ceil(this.max * 1.25); this.mesh.setInstanceCount(this.max); }
     const id = this.mesh.addInstance(g); this.count++; this.mesh.setMatrixAt(id, matrix); this.mesh.setColorAt(id, C.set(tint ?? '#ffffff')); const x = matrix.elements[12], z = matrix.elements[14], key = Math.floor(x / CH) * 4096 + Math.floor(z / CH);
-    let c = this.chunks.get(key); if (!c) this.chunks.set(key, c = { x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH, ids: new Set() }); c.ids.add(id); const I = this.info[id] = { c, range, vis: true, lods: lods?.map(n => this.ids[n]), lod: 0, x, z }; this.show(I, id); return id;
+    let c = this.chunks.get(key); if (!c) this.chunks.set(key, c = { x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH, ids: new Set() }); c.ids.add(id); const I = this.info[id] = { c, range, vis: true, lods: lods?.map(n => this.ids[n]), lod: 0, x, z, tint, name }; this.show(I, id); return id;
   }
   show(I, id) { const d = Math.max(0, Math.hypot(I.x - this.px, I.z - this.pz)); const v = this.px > 1e8 || d < I.range; if (v !== I.vis) { I.vis = v; this.mesh.setVisibleAt(id, v); } if (v && I.lods) { const l = d < this.l0 ? 0 : d < this.l1 ? 1 : 2; if (l !== I.lod) { I.lod = l; this.mesh.setGeometryIdAt(id, I.lods[l]); } } }
   remove(id) { const I = this.info[id]; if (!I) return; I.c.ids.delete(id); this.info[id] = null; this.mesh.deleteInstance(id); this.count--; }
   set(id, matrix) { this.mesh.setMatrixAt(id, matrix); }
+  /** multiplies the colour of one instance: 1, 1, 1 is normal */
+  glow(id, r, g, b) { const I = this.info[id]; if (!I) return; C.set(I.tint ?? '#ffffff'); C.r *= r; C.g *= g; C.b *= b; this.mesh.setColorAt(id, C); }
+  /** another shape at the same place */
+  shape(id, name) { const I = this.info[id]; if (!I || I.name === name) return; I.name = name; this.mesh.setGeometryIdAt(id, this.ids[name]); }
   l0 = 45; l1 = 120;
   /** refresh visibility/LOD when the viewer moved. scale multiplies every range (quality setting) */
   update(x, z, scale = 1, force) {

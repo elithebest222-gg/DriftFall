@@ -7,12 +7,13 @@ import { AMMO, EMOTES, MATERIALS, WEAPONS } from '../config.js';
 import { audio } from '../audio.js';
 import { Bus } from '../bus.js';
 import { Storm } from '../storm.js';
+import { readSeason } from '../seasons.js';
 import { cleanLook, cleanResult, FX_CALLS, FLAG, KEY, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
 import { clamp, lerp, rng, wrap } from '../util.js';
 
 const AM = Object.keys(AMMO), MT = Object.keys(MATERIALS), now = () => performance.now() / 1000, sameItem = (a, b) => a && b && a.type === b.type && a.id === b.id && (a.rarity || 0) === (b.rarity || 0);
 export class NetGame extends Game {
-  constructor(app, init, world) { super(app, init.mode, { role: 'client', id: init.id, seed: init.seed, winter: init.winter, difficulty: init.difficulty, world, init }); }
+  constructor(app, init, world) { super(app, init.mode, { role: 'client', id: init.id, seed: init.seed, season: readSeason(init.season), difficulty: init.difficulty, world, init }); }
 
   // ---------------------------------------------------------------- setting the scene
   populate(o) {
@@ -40,7 +41,7 @@ export class NetGame extends Game {
   }
 
   // ---------------------------------------------------------------- the player's own body
-  act(a, name, ...args) { if (a !== this.player || !this.synced) return false; const p = name === 'edit' ? this.world.structures.pieces.get(args[0]) : null, was = p?.mask, r = ACTS[name](this, a, ...args); if (r === false || r === null || r === -1) return r; this.acts.push([name, ...args]); const seq = this.seq + 1; if (name === 'build') this.guess.set('+' + r.key, { seq, p: r }); else if (p) this.guess.set('/' + p.key, { seq, p, mask: this.guess.get('/' + p.key)?.mask ?? was }); return r; }
+  act(a, name, ...args) { if (a !== this.player || !this.synced) return false; const p = name === 'edit' ? this.world.structures.pieces.get(args[0]) : null, was = p?.mask, way = p?.dir, r = ACTS[name](this, a, ...args); if (r === false || r === null || r === -1) return r; this.acts.push([name, ...args]); const seq = this.seq + 1; if (name === 'build') this.guess.set('+' + r.key, { seq, p: r }); else if (p) this.guess.set('/' + p.key, { seq, p, mask: this.guess.get('/' + p.key)?.mask ?? was, dir: this.guess.get('/' + p.key)?.dir ?? way }); return r; }
   own(dt) {
     const p = this.player, c = p.ctl; if (!this.synced || !this.go) { c.mx = c.mz = 0; c.fired = c.jump = c.used = false; return; } if (this.phase === 'ready') c.mx = c.mz = 0; this.carry += dt * 1000; let ms = Math.floor(this.carry); this.carry -= ms; if (ms < 1) return; const parts = Math.ceil(ms / 34), r = this.rig; c.mx = q3(c.mx); c.mz = q3(c.mz); p.yaw = q4(p.yaw); p.pitch = q4(p.pitch);
     const at = r && this.show ? this.cameraLine(p) : [p.x, p.eye(), p.z];
@@ -74,7 +75,7 @@ export class NetGame extends Game {
     if (dv >= .6 && vy > 1) p.grounded = false;
   }
   /** builds and edits the server did not confirm are taken back */
-  review(ack) { const S = this.world.structures; for (const [k, g] of [...this.guess]) { if (g.seq > ack) continue; this.guess.delete(k); this.stat_.reverts++; if (g.p.dead) continue; if (g.mask) S.edit(g.p, g.mask); else { this.quiet = true; S.destroy(g.p, null, true); this.quiet = false; } } }
+  review(ack) { const S = this.world.structures; for (const [k, g] of [...this.guess]) { if (g.seq > ack) continue; this.guess.delete(k); this.stat_.reverts++; if (g.p.dead) continue; if (g.mask) S.edit(g.p, g.mask, g.dir); else { this.quiet = true; S.destroy(g.p, null, true); this.quiet = false; } } }
   setMode(a, mode) { const old = a.mode; if (old === mode) return; a.mode = mode; const c = a.char; if (mode === 'glide') { c.equip(null); c.setGlider(a.look.glider || 'canopy'); } else if (old === 'glide') c.setGlider(null); if (mode === 'dive') { c.equip(null); c.group.visible = true; a.grounded = false; a.jumpLock = a.clock + .45; } if ((mode === 'ground' || mode === 'swim') && (old === 'glide' || old === 'dive') && a.local) { a.airT = 0; a.refit(); } if (old === 'bus') a.buf.length = 0; }
 
   // ---------------------------------------------------------------- everybody else
@@ -135,8 +136,8 @@ export class NetGame extends Game {
       case 'st': if (a) this.slow(a, e.slice(2)); break;
       case 'sp': if (a) { a.buf.length = 0; a.spawn(e[2], e[3], e[4], e[5], MODE[e[6]]); a.hands = null; a.hidden = false; a.card = null; if (MODE[e[6]] === 'glide') a.char.setGlider(a.look.glider || 'canopy'); if (a.local) { this.log.length = 0; this.over = null; this.view = a; if (this.rig) { this.rig.snap = true; this.rig.yaw = e[5]; if (!this.mode.br) { this.rig.pitch = 0; this.builder.stop(); } } } } break;
       case 'b': this.piece(e.slice(1)); break;
-      case 'e': { const p = this.world.structures.pieces.get(e[1]); this.guess.delete('/' + e[1]); if (p) this.world.structures.edit(p, e[2]); break; }
-      case 'h': { const p = typeof e[1] === 'number' ? this.world.props.byId.get(e[1]) : this.world.structures.pieces.get(e[1]); if (p) { p.hp = e[2]; if (p.isPiece) { p.hitT = .18; if (!this.world.structures.anim.includes(p)) this.world.structures.anim.push(p); } else { p.wt = .3; if (!this.world.props.wob.includes(p)) this.world.props.wob.push(p); } } break; }
+      case 'e': { const p = this.world.structures.pieces.get(e[1]); this.guess.delete('/' + e[1]); if (p) this.world.structures.edit(p, e[2], e[3] ?? p.dir); break; }
+      case 'h': { const p = typeof e[1] === 'number' ? this.world.props.byId.get(e[1]) : this.world.structures.pieces.get(e[1]); if (p) { p.hp = e[2]; if (p.isPiece) { p.hitT = .3; if (!this.world.structures.anim.includes(p)) this.world.structures.anim.push(p); } else { p.wt = .3; if (!this.world.props.wob.includes(p)) this.world.props.wob.push(p); } } break; }
       case 'g': this.vanish(e[1], e[2]); break;
       case 'in': this.item(e.slice(1)); break;
       case 'ir': { const i = this.loot.byId.get(e[1]); if (i) { i.x = e[2]; i.y = e[3]; i.z = e[4]; i.vx = i.vy = i.vz = 0; i.rest = true; } break; }

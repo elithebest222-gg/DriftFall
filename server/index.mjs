@@ -1,8 +1,10 @@
 // DRIFTFALL game server: hands out the page, keeps accounts, forms parties, finds matches and runs each match on its own thread.
 //   npm start            http://localhost:8080
-// Settings (environment): PORT, HOST, DATA_DIR, QUEUE_SECONDS, MAX_MATCHES, WINTER (auto | on | off)
+// Settings (environment): PORT, HOST, DATA_DIR, QUEUE_SECONDS, MAX_MATCHES
+// The season comes from seasons.json next to index.html, read again whenever the file changes.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,18 +12,18 @@ import { gzipSync } from 'node:zlib';
 import { Worker } from 'node:worker_threads';
 import { Store } from './store.mjs';
 import { Hub } from '../src/net/hub.js';
-import { WINTER } from '../src/config.js';
+import { season, seasonProblem, setSeasons } from '../src/seasons.js';
 const { WebSocketServer } = createRequire(import.meta.url)('../vendor/ws/index.js');
 
 const E = process.env, ROOT = fileURLToPath(new URL('..', import.meta.url)), PORT = +(E.PORT || 8080), HOST = E.HOST || '0.0.0.0', WAIT = +(E.QUEUE_SECONDS || 15), LIMIT = +(E.MAX_MATCHES || 8);
 const store = new Store(E.DATA_DIR || join(ROOT, 'server', 'data')); let stopping = false;
-const winter = () => { if (E.WINTER === 'on' || E.WINTER === 'off') return E.WINTER === 'on'; const d = new Date(), k = (d.getMonth() + 1) * 100 + d.getDate(); return k >= WINTER.from[0] * 100 + WINTER.from[1] || k <= WINTER.to[0] * 100 + WINTER.to[1]; };
+let seen = 0; const reread = () => { try { const f = join(ROOT, 'seasons.json'), t = statSync(f).mtimeMs; if (t === seen) return; seen = t; setSeasons(readFileSync(f, 'utf8')); console.log(`Season: ${season()?.name || 'none, the regular island'}`); if (seasonProblem()) console.error(seasonProblem()); } catch (e) { console.error('seasons.json:', e.message); } }; reread();
 const thread = () => { const w = new Worker(new URL('./worker.mjs', import.meta.url)), T = { post: m => w.postMessage(m), kill: () => w.terminate() }; w.on('message', m => T.onmessage(m)); w.on('error', e => T.onerror(e)); w.on('exit', () => T.onexit()); return T; };
-const hub = new Hub({ store, thread, wait: WAIT, limit: LIMIT, winter, log: console.log }); hub.launched = () => setTimeout(() => hub.warm(), 4000).unref();
+const hub = new Hub({ store, thread, wait: WAIT, limit: LIMIT, season: () => { reread(); return season()?.raw || null; }, log: console.log }); hub.launched = () => setTimeout(() => hub.warm(), 4000).unref();
 
 // ================================================================ the page itself
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
-const PUBLIC = /^(index\.html|LICENSE[^/]*|CREDITS\.md|(css|src|assets|vendor)\/.+)$/, SQUEEZE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.glb', '.bin', '.md', '.txt']), cache = new Map();
+const PUBLIC = /^(index\.html|seasons\.json|LICENSE[^/]*|CREDITS\.md|(css|src|assets|vendor)\/.+)$/, SQUEEZE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.glb', '.bin', '.md', '.txt']), cache = new Map();
 async function page(req, res) {
   const deny = (c, t) => { res.writeHead(c, { 'content-type': 'text/plain; charset=utf-8' }); res.end(t); }; if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405, 'Only GET'); let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return deny(400, 'Bad address'); }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify({ ok: true, players: hub.online.size, matches: hub.matches.size })); return; }

@@ -1,14 +1,10 @@
 // The place behind the menus: a small night scene of its own, so the menu stays light even on slow computers.
-// Winter: aurora, a decorated tree and a toy train. Otherwise: a camp at dusk.
+// The regular island shows a camp at dusk, Winterfest a decorated tree with a toy train, every other season its landmark.
 import * as THREE from '../vendor/three/three.module.js';
 import { need } from './assets.js';
 import { detailMaterial, U } from './materials.js';
 import { MAT, col, model } from './lowpoly.js';
 
-const LOOK = {
-  winter: { top: '#070720', mid: '#2a1a5c', hor: '#7c4a9c', floor: '#5470ad', near: '#4d69a6', aur: 1, key: '#fff1e0', sky: '#aebcff', bounce: '#5a6fb0', rim: '#59d5ff' },
-  summer: { top: '#0b1238', mid: '#4a2c78', hor: '#ff9a62', floor: '#6d5a94', near: '#4a4a86', aur: 0, key: '#ffe2bd', sky: '#c9b8ff', bounce: '#8a6a86', rim: '#ff9d6b' },
-};
 const SKY = `uniform float t,aur;uniform vec3 top,mid,hor,flr,near;varying vec3 d;
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
@@ -38,24 +34,36 @@ void MAT;
 /** soft round dots: snow, lights on the tree, sparks of the fire */
 function dots(n, fn, o) { const p = new Float32Array(n * 3), a = new Float32Array(n * 4), c = new Float32Array(n * 3), C = new THREE.Color(); for (let i = 0; i < n; i++) { const q = fn(i); p.set(q.p, i * 3); a.set([q.size, Math.random() * 6.28, q.v ?? 1, q.a ?? 1], i * 4); C.set(q.c || '#ffffff').toArray(c, i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('q', new THREE.BufferAttribute(a, 4)); g.setAttribute('k', new THREE.BufferAttribute(c, 3)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { t: U.time, px: { value: 1 } }, vertexShader: `uniform float t,px;attribute vec4 q;attribute vec3 k;varying vec4 c;void main(){vec3 p=position;float f=q.w;${o.move}vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=q.x*px/-v.z;c=vec4(k,f);}`, fragmentShader: `varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c.rgb,c.a*${o.soft ? 'pow(max(1.-r,0.),2.)' : 'smoothstep(1.,.75,r)'});\n#include <colorspace_fragment>\n}` }), P = new THREE.Points(g, m); P.frustumCulled = false; return P; }
 
+/** what drifts through the air: n dots of size s, speed v */
+const AIR = { snow: { n: 170, s: .05, v: .4, c: ['#ffffff'] }, petals: { n: 90, s: .1, v: .45, c: ['#ffc0dc', '#ff9cc8', '#fff0f6'] }, leaves: { n: 60, s: .12, v: .55, c: ['#ffb03a', '#e8662e', '#ffd86a'] }, sparkle: { n: 60, s: .09, v: .1, c: ['#fff6c8', '#ffe07a'], add: true }, motes: { n: 80, s: .1, v: .12, c: ['#8df3ff', '#c7a0ff', '#ffffff'], add: true }, embers: { n: 90, s: .12, v: .6, c: ['#ff8a2a', '#ffc04a', '#ff5a1f'], add: true, up: true }, dust: { n: 90, s: .07, v: .16, c: ['#ffe2ae', '#f0c47a'], add: true } };
 export class Stage {
-  constructor(winter, quality) {
-    const L = LOOK[winter ? 'winter' : 'summer'], S = this.scene = new THREE.Scene(), B = build(); this.winter = winter; this.own = []; this.t = 0; this.mat = detailMaterial(); const C = k => ({ value: new THREE.Color(k) });
+  /** look: how a season looks, see LOOKS in seasons.js */
+  constructor(look, quality) {
+    const L = look.stage, D = look.decor, winter = D?.landmark === 'greattree', S = this.scene = new THREE.Scene(), B = build(); this.own = []; this.t = 0; this.mat = detailMaterial(); const C = k => ({ value: new THREE.Color(k) });
     const sky = this.sky = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: U.time, aur: { value: L.aur }, top: C(L.top), mid: C(L.mid), hor: C(L.hor), flr: C(L.floor), near: C(L.near) }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY })); sky.renderOrder = -1; sky.frustumCulled = false; S.add(sky); this.own.push(sky);
     S.add(new THREE.HemisphereLight(L.sky, L.bounce, 2.1)); const key = this.key = new THREE.DirectionalLight(L.key, 2.7), rim = new THREE.DirectionalLight(L.rim, 1.5); key.position.set(3.5, 6, 6); rim.position.set(-4, 3, -5); S.add(key, rim); Object.assign(key.shadow.camera, { left: -8, right: 8, top: 9, bottom: -6, near: 1, far: 30 }); key.shadow.bias = -.0006; key.shadow.normalBias = .03; key.shadow.radius = 3;
     const floor = this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: '#101c4a', opacity: .34, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor); this.own.push(floor);
-    this.plinth = this.put(B.plinth, 0, -.1, 0); this.setQuality(quality); const tr = this.at = winter ? { x: -3.5, z: -6.2 } : { x: -3.4, z: -4.6 };
+    this.plinth = this.put(B.plinth, 0, -.1, 0); this.setQuality(quality); const tr = this.at = D ? { x: -3.5, z: -6.2 } : { x: -3.4, z: -4.6 };
     if (winter) {
       const g = need('greattree'), b = g.boundingBox, k = 5 / b.max.y; this.put('greattree', tr.x, 0, tr.z, .4, k); const R = 3.05; for (const [n, a, r, s] of [['gift1', .2, 1.5, .9], ['gift2', 1.0, 1.75, .8], ['gift3', 1.75, 1.55, .85], ['gift1', -.6, 1.6, .75], ['gift3', -1.3, 1.5, .9], ['gift2', 2.6, 1.6, .8]]) this.put(n, tr.x + Math.sin(a) * r, 0, tr.z + Math.cos(a) * r, a * 2, s); this.put('snowman', 3.1, 0, -8.4, -.35, .95); this.put('candycane', 2.1, 0, -9, .4, .8); this.put('xmastree', 6.4, 0, -10.5, 1, 1.5); this.put('xmastree', 8.6, 0, -9, 2, 1.2);
       this.put(B.rail, tr.x, 0, tr.z, 0, R); this.train = [B.engine, B.gifts, B.logs, B.gifts, B.caboose].map((q, i) => { const m = this.put(q, 0, .04, 0); m.off = i * 1.06 / R; return m; }); this.R = R;
       const pos = g.attributes.position, pick = [], cols = ['#ffd45a', '#ff6b7d', '#7dffb0', '#7fd4ff', '#ffb25a']; for (let i = 0; i < 46; i++) { const j = Math.floor(pos.count * (i + .5) / 46 + i * 37) % pos.count, y = pos.getY(j); if (y < b.max.y * .16) continue; const c = Math.cos(.4), s = Math.sin(.4), x = pos.getX(j) * 1.04, z = pos.getZ(j) * 1.04; pick.push([tr.x + (x * c + z * s) * k, y * k, tr.z + (z * c - x * s) * k]); } pick.push([tr.x, 4.84, tr.z]); this.glow = dots(pick.length, i => ({ p: pick[i], size: i === pick.length - 1 ? 1.5 : .42, a: i === pick.length - 1 ? .5 : .75, c: i === pick.length - 1 ? '#ffd45a' : cols[i % 5] }), { add: true, soft: true, move: 'f*=.62+.38*sin(t*1.7+q.y);' });
       this.air = dots(170, i => ({ p: [Math.random() * 16 - 8, Math.random() * 7, Math.random() * 12 - 8], size: i % 14 === 0 ? .3 : .035 + Math.random() * .045, a: i % 14 === 0 ? .13 : .9, v: .25 + Math.random() * .4 }), { move: 'p.y=mod(p.y-t*q.z,7.);p.x+=sin(t*.5+q.y)*.35;' });
-    } else {
+    } else if (D) this.show(look, tr);
+    else {
       this.put('campfire', tr.x + .9, 0, tr.z + .6, 0, 1.1); this.put('tent', tr.x - 1.5, 0, tr.z - .6, .9, 1.05, '#ff7a3d'); this.put('palm_0', tr.x - 3, 0, tr.z - 2.4, 1, .8); this.put('palm_1', 6, 0, -10, 2, .85); this.put('crate', tr.x + 2.1, 0, tr.z - .6, .5, .8); this.put('car_pickup', 3.4, 0, -8.4, -.9, .85, '#35a7c4'); this.put('rock2_0', tr.x + 2.6, 0, tr.z - 2.4, 1, .6);
       this.glow = dots(26, () => ({ p: [tr.x + .9 + (Math.random() - .5) * .3, .3 + Math.random() * .3, tr.z + .6 + (Math.random() - .5) * .3], size: .1 + Math.random() * .7, a: .5, v: .5 + Math.random(), c: ['#ffb03a', '#ff7a2a', '#ffe08a'][Math.floor(Math.random() * 3)] }), { add: true, soft: true, move: 'float l=fract(t*q.z*.5+q.y);p.y+=l*1.3;p.x+=sin(l*6.+q.y)*.14;f*=1.-l;' }); this.fire = new THREE.PointLight('#ff9a3d', 14, 8, 1.8); this.fire.position.set(tr.x + .9, .9, tr.z + .8); S.add(this.fire);
       this.air = dots(60, () => ({ p: [Math.random() * 16 - 8, .3 + Math.random() * 3, Math.random() * 10 - 8], size: .05 + Math.random() * .05, a: .8, c: '#ffe9a0' }), { add: true, soft: true, move: 'p.x+=sin(t*.3+q.y)*.7;p.y+=sin(t*.6+q.y*3.)*.3;f*=max(0.,sin(t*1.3+q.y*5.));' });
     }
     S.add(this.glow, this.air); this.own.push(this.glow, this.air); this.update(0, null, 0);
+  }
+  /** the landmark of a season with its smaller things around it */
+  show(look, tr) {
+    const D = look.decor, size = n => { const b = need(n).boundingBox || (need(n).computeBoundingBox(), need(n).boundingBox); return [Math.max(b.max.x - b.min.x, b.max.z - b.min.z), b.max.y]; }, fit = (n, w, h) => { const [a, b] = size(n); return Math.min(w / a, h / b); }, small = [...new Set([...D.small, D.find])];
+    this.put(D.landmark, tr.x, 0, tr.z, .45, fit(D.landmark, 5.4, 5)); [[.35, 3.1, 1.1], [1.15, 3.2, .95], [1.95, 3, .8], [-.55, 3.1, .9], [-1.35, 3.2, 1]].forEach(([a, r, h], i) => { const n = small[i % small.length]; this.put(n, tr.x + Math.sin(a) * r, 0, tr.z + Math.cos(a) * r, a + .4, fit(n, 1.5, h)); });
+    const post = D.posts[0], big = D.stalls[0]; this.put(post, 3.6, 0, -8.2, -.5, fit(post, 2.4, 3)); this.put(post, 8.4, 0, -9.4, .7, fit(post, 2.4, 3.2)); this.put(big, 5.8, 0, -10.2, -.6, fit(big, 3.4, 2.6)); this.put(D.find, 2.3, 0, -7.4, -.4, fit(D.find, 1, .8));
+    const glow = look.stage.rim, W = AIR[look.weather] || AIR.motes; this.glow = dots(30, () => { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; return { p: [tr.x + Math.sin(a) * r, .3 + Math.random() * 3.6, tr.z + Math.cos(a) * r], size: .12 + Math.random() * .3, a: .55, c: Math.random() < .5 ? glow : look.stage.hor }; }, { add: true, soft: true, move: 'p.y+=sin(t*.5+q.y*3.)*.3;f*=.4+.6*max(0.,sin(t*.9+q.y*5.));' });
+    this.air = dots(W.n, () => ({ p: [Math.random() * 16 - 8, Math.random() * 7, Math.random() * 12 - 8], size: W.s * (.7 + Math.random() * .8), a: .9, v: W.v * (.6 + Math.random() * .8), c: W.c[Math.floor(Math.random() * W.c.length)] }), { add: W.add, soft: W.add, move: W.up ? 'p.y=mod(p.y+t*q.z,7.);p.x+=sin(t*.7+q.y)*.4;f*=smoothstep(7.,4.,p.y);' : 'p.y=mod(p.y-t*q.z,7.);p.x+=sin(t*.8+q.y)*.6;' });
   }
   put(g, x, y, z, yaw = 0, k = 1, tint) { const m = new THREE.Mesh(typeof g === 'string' ? need(g) : g, tint ? this.tinted(tint) : this.mat); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(k); m.castShadow = true; m.receiveShadow = g !== parts.rail; this.scene.add(m); return m; }
   tinted(c) { const m = detailMaterial({ tint: c }); (this.mats ??= []).push(m); return m; }

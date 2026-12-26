@@ -3,8 +3,8 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { need } from './assets.js';
-import { ghostMaterial } from './materials.js';
-import { TILE, STOREY, MATERIALS, BUILD_COST } from './config.js';
+import { ghostMaterial, paneMaterial } from './materials.js';
+import { TILE, STOREY, MATERIALS, BUILD_COST, HALF } from './config.js';
 import { clamp } from './util.js';
 
 export const KINDS = ['wall', 'floor', 'ramp', 'roof'];
@@ -26,8 +26,23 @@ export const OPEN = { wall: [], win: [[-.85, .85, .95, 2.35]], win2: [[-1.55, -.
 const solid = {}; for (const k in OPEN) { // greedy vertical strips
   const R = OPEN[k], xs = [...new Set([-2, 2, ...R.flatMap(r => [r[0], r[1]])])].sort((a, b) => a - b), out = []; for (let a = 0; a + 1 < xs.length; a++) { const mid = (xs[a] + xs[a + 1]) / 2, h = R.filter(r => r[0] <= mid && r[1] >= mid).sort((u, v) => u[2] - v[2]); let y = 0; for (const r of h) { if (r[2] > y) out.push([xs[a], xs[a + 1], y, r[2]]); y = r[3]; } if (y < H) out.push([xs[a], xs[a + 1], y, H]); } solid[k] = out;
 }
+/** ramps are edited on four tiles: 0 and 1 at the foot, 2 and 3 at the top, even numbers on the +x side. gone = the tiles that were painted, in that order.
+ * one half painted: the other half stays. painting across or downwards turns the ramp into the direction of the stroke. three or four tiles: the whole ramp turns */
+export function rampFrom(dir, gone) {
+  const n = gone.length; if (!n) return { dir, mask: 3 }; const A = gone[0], B = gone[1], side = (from, to) => (from & 1) !== (to & 1) ? (to & 1 ? dir + 3 : dir + 1) % 4 : to > from ? dir : (dir + 2) % 4; let to = dir, off;
+  if (n === 1) off = A & 1 ? dir + 1 : dir + 3; else if (n === 2 && (A & 1) === (B & 1)) { to = side(A, B); off = A & 1 ? dir + 1 : dir + 3; } else if (n === 2 && A >> 1 === B >> 1) { to = side(A, B); off = A >> 1 ? dir + 2 : dir; } else { const a = gone[n - 2], b = gone[n - 1]; return { dir: (a & 1) !== (b & 1) && a >> 1 !== b >> 1 ? dir : side(a, b), mask: 3 }; }
+  return { dir: to, mask: off % 4 === (to + 1) % 4 ? 1 : 2 };
+}
+const STAGE = 4, frac = v => clamp(v);
+/** the glass of every unfinished piece in four draw calls */
+class Panes {
+  constructor(root) { this.k = {}; const mat = paneMaterial(); for (const k of KINDS) { const g = need('pane_' + k).clone(), t = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3); g.setAttribute('instanceTint', t); const im = new THREE.InstancedMesh(g, mat, 96); im.count = 0; im.frustumCulled = false; im.renderOrder = 4; root.add(im); this.k[k] = { im, t }; } }
+  begin() { for (const k in this.k) this.k[k].n = 0; }
+  add(kind, matrix, left, flash) { const K = this.k[kind]; if (!K || K.n >= 96) return; K.im.setMatrixAt(K.n, matrix); K.t.setXYZ(K.n++, left, flash, 0); }
+  end() { for (const k in this.k) { const K = this.k[k]; if (K.n || K.im.count) { K.im.count = K.n; K.im.instanceMatrix.needsUpdate = K.t.needsUpdate = true; } K.im.visible = K.n > 0; } }
+}
 export class Structures {
-  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; this.passive = false; }   // passive: an online client, the server decides what falls
+  constructor(world) { this.w = world; this.pieces = new Map(); this.edges = new Map(); this.anim = []; this.falling = []; this.tick = 0; this.passive = false; this.panes = world.headless ? null : new Panes(world.root); }   // passive: an online client, the server decides what falls
   static key(kind, i, L, j, ax = 0) { return kind === 'wall' ? `w${ax}:${i},${L},${j}` : kind === 'floor' ? `f:${i},${L},${j}` : `v:${i},${L},${j}`; }
   get(kind, i, L, j, ax) { return this.pieces.get(Structures.key(kind, i, L, j, ax)); }
   edgeIds(a) {
@@ -45,7 +60,7 @@ export class Structures {
   drop(a) { if (a.world || a.L > 12) return 0; if (a.kind === 'wall' && this.get('wall', a.i, a.L - 1, a.j, a.ax)) return 0; const h = this.w.heightAt, y = a.L * H; let d = 0; for (const [u, v] of this.feet(a)) { const g = y - h(u, v); if (g > GAP + .6) return 0; d = Math.max(d, g); } return d > .06 ? d + .1 : 0; }
   /** why a piece cannot go somewhere, or null when it can. by = the actor who wants to build it */
   refuse(a, by) {
-    if (Math.abs(a.i * T) > 396 || Math.abs(a.j * T) > 396 || a.L < -2 || a.L > this.w.maxLevel) return 'Out of bounds';
+    if (Math.abs(a.i * T) > HALF - 4 || Math.abs(a.j * T) > HALF - 4 || a.L < -2 || a.L > this.w.maxLevel) return 'Out of bounds';
     if (this.pieces.has(Structures.key(a.kind, a.i, a.L, a.j, a.ax))) return 'Space is taken'; if (this.w.buildable && !this.w.buildable(a)) return 'Out of bounds';
     const o = this.origin(a), h = this.w.heightAt, y = o.y, mid = h(o.x, o.z); if (a.kind === 'wall' ? Math.min(...this.feet(a).map(([u, v]) => h(u, v))) > y + 1.35 : mid > y + { floor: .4, ramp: H / 2 + .3, roof: 1.1 }[a.kind]) return 'Underground';
     if (!this.supported(a)) return 'Needs support'; if (this.blocker(a, o)) return 'Blocked'; return this.shove(a, by, true);
@@ -78,13 +93,13 @@ export class Structures {
   }
   /** online: the server says this piece exists. the client may have placed it already on its own */
   put(d) {
-    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; old.mask = d.mask; old.dir = d.dir; old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; }
+    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; old.mask = d.mask; if (old.dir !== d.dir) this.turn(old, d.dir); old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; }
     const a = this.insert({ ...d, max: MATERIALS[d.mat].hp }); if (a && d.hp < a.max) { a.t = d.t ?? 0; this.anim.push(a); } return a;
   }
   /** small things standing where a piece goes are knocked over instead of poking through it */
   clearProps(a) { if (this.passive) return; const o = this.origin(a), wall = a.kind === 'wall', hx = wall && a.ax ? .2 : 1.9, hz = wall && !a.ax ? .2 : 1.9, hit = new Set(); this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { const p = c.ref; if (p?.isProp && !p.dead && p.max <= 420 && !p.target && c.y1 > o.y + .15 && c.y0 < o.y + (a.kind === 'floor' ? .4 : H)) hit.add(p); }); for (const p of hit) this.w.props.destroy(p, null, true); }
   rebuild(a) {
-    const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
+    const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; a.glow = undefined; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
     if (a.world && !a.edited) {
       if (a.geom) for (const g of [a.geom].flat()) a.inst.push(B.add(g, m, { tint: a.tint })); const c = Math.cos(o.yaw), n = Math.sin(o.yaw);
       if (k === 'wall') for (const [x0, x1, y0, y1] of solid[a.open || 'wall']) { const u = (x0 + x1) / 2; a.cols.push(ph.box(o.x + u * c, o.y + (y0 + y1) / 2, o.z - u * n, (x1 - x0) / 2, (y1 - y0) / 2, .1, o.yaw, a, a.mat)); }
@@ -103,9 +118,14 @@ export class Structures {
     else if (k === 'roof') a.cols.push(ph.cone(o.x, o.y, o.z, 1.6, a.mask, a, a.mat));
   }
   /** apply an edit mask (bit set = tile kept). Island walls turn into plain walls of their own material when edited. */
-  edit(a, mask) { if (!mask || mask === a.mask || !(a.kind in FULL) || (a.world && a.kind === 'ramp')) return false; if (a.world) { a.edited = true; } a.mask = mask; this.rebuild(a); this.w.navDirty?.(a.i, a.j); return true; }
+  edit(a, mask, dir = a.dir) {
+    if (!mask || !(a.kind in FULL) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } a.mask = mask; const old = dir !== a.dir && this.turn(a, dir); this.rebuild(a); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a); this.w.navDirty?.(a.i, a.j);
+    if (old && !this.passive) { const safe = new Set(); for (const n of old) if (n !== a && !n.dead && !n.doomed) this.check(n, safe); if (!a.dead && !a.doomed) this.check(a, safe); } return true;
+  }
+  /** a ramp that faces another way hangs on other edges. returns the pieces that were connected to it */
+  turn(a, dir) { const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (!S) continue; S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } a.dir = dir; a.eids = this.edgeIds(a); for (const e of a.eids) { let S = this.edges.get(e); if (!S) this.edges.set(e, S = new Set()); S.add(a); } return near; }
   damage(a, n, by, at) {
-    if (a.dead) return false; a.hp -= n; a.hitT = .18; if (!this.anim.includes(a)) this.anim.push(a); if (a.hp > 0) { this.w.onPieceHit?.(a, n, by, at); return false; }
+    if (a.dead) return false; a.hp -= n; a.hitT = .3; if (!this.anim.includes(a)) this.anim.push(a); if (a.hp > 0) { this.w.onPieceHit?.(a, n, by, at); return false; }
     this.destroy(a, by); return true;
   }
   destroy(a, by, collapse) {
@@ -119,13 +139,21 @@ export class Structures {
   }
   update(dt) {
     if (this.falling.length) { const f = this.falling; this.falling = []; for (const x of f) { x.t -= dt; if (x.t <= 0) this.destroy(x.a, null, true); else this.falling.push(x); } }
-    for (let k = this.anim.length - 1; k >= 0; k--) {
+    this.panes?.begin(); for (let k = this.anim.length - 1; k >= 0; k--) {
       const a = this.anim[k]; if (a.dead) { this.anim.splice(k, 1); continue; } let scale = 1, sh = 0, busy = false;
-      if (a.t !== undefined && a.t < MATERIALS[a.mat]?.grow) { a.t += dt; const g = MATERIALS[a.mat].grow; a.hp = Math.min(a.max, a.hp + (a.max - MATERIALS[a.mat].start) * dt / g); const u = clamp(a.t / .2); scale = u < 1 ? .55 + .45 * (1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2) : 1; busy = true; }
-      if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .035 * a.hitT / .18; busy = true; }
+      if (a.t !== undefined && a.t < MATERIALS[a.mat]?.grow) { a.t += dt; const g = MATERIALS[a.mat].grow; a.hp = Math.min(a.max, a.hp + (a.max - MATERIALS[a.mat].start) * dt / g); const u = clamp(a.t / .14); scale = u < 1 ? .8 + .2 * (1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2) : 1; busy = true; }
+      if (a.fresh < 1.4) { a.fresh += dt; const u = clamp(a.fresh / .12); scale = Math.min(scale, u < 1 ? .95 + .05 * u : 1); busy = true; } if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .03 * a.hitT / .3; busy = true; }
       if (a.full !== (scale === 1 && !sh)) { a.full = scale === 1 && !sh; } if (busy || a.moved) { a.moved = scale !== 1 || sh !== 0; const o = a.o, yh = a.kind === 'wall' ? o.y + H / 2 * (1 - scale) : o.y; m.compose(p.set(o.x + sh, yh, o.z + sh), q.setFromAxisAngle(Y, o.yaw), s.set(scale, scale * (a.sy || 1), scale)); const list = a.world && !a.edited ? null : a.mask === FULL[a.kind] ? null : CELLS[a.kind].filter((_, n) => a.mask >> n & 1); a.inst.forEach((id, n) => this.w.batch.set(id, list ? m2.multiplyMatrices(m, list[n]) : m)); }
+      if (this.panes) this.dress(a, busy);
       if (!busy) this.anim.splice(k, 1);
-    }
+    } this.panes?.end();
+  }
+  /** new pieces start as a few pale boards with blue glass between them and fill up while they gain strength. every hit makes a piece flash red */
+  dress(a, busy) {
+    const B = this.w.batch, full = a.mask === FULL[a.kind], g = MATERIALS[a.mat]?.grow ?? 0, long = Math.min(STAGE, g), t = a.world || a.t === undefined || a.t >= g ? 9 : a.t, st = !full || t >= long * .8 ? 0 : t < long * .35 ? 1 : 2;
+    if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const pale = Math.max(frac(1 - t / long), a.fresh === undefined ? 0 : frac(1.25 - a.fresh * 1.1)), hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
+    const r = 1 + pale * .22 + hit * .7, q = (1 + pale * .34) * (1 - hit * .72), b = (1 + pale * .85) * (1 - hit * .8); if (a.glow !== r + q * 7 + b * 49) { a.glow = r + q * 7 + b * 49; for (const id of a.inst) B.glow(id, r, q, b); }
+    if (full && t < long * .8) this.panes.add(a.kind, m, frac((long * .8 - t) * 2), frac(1 - t / .22));
   }
   /**
    * Where a builder's aim puts the selected piece. Walls go on the edge of the tile you stand in, on the side you face, always tall enough to cover you.
@@ -155,25 +183,26 @@ export class Structures {
 /** translucent blueprint shown while building, plus the blue/white edit tiles */
 export class BuildPreview {
   constructor(scene) {
-    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#2dff6a'); this.bad = ghostMaterial('#ff3344'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
-    this.on = new THREE.MeshBasicMaterial({ color: '#19b2ff', transparent: true, opacity: .86, depthWrite: false, side: THREE.DoubleSide }); this.off = new THREE.MeshBasicMaterial({ color: '#f2f6fa', transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }); this.hot = new THREE.MeshBasicMaterial({ color: '#8fe0ff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.rim = new THREE.MeshBasicMaterial({ color: '#0b6fc4', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#3f8dff'); this.bad = ghostMaterial('#ff3a48'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
+    this.on = new THREE.MeshBasicMaterial({ color: '#129bff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }); this.off = new THREE.MeshBasicMaterial({ color: '#dfe5ec', transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide }); this.hot = new THREE.MeshBasicMaterial({ color: '#5cc4ff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.rim = new THREE.MeshBasicMaterial({ color: '#0a4f96', transparent: true, opacity: .92, depthWrite: false, side: THREE.DoubleSide }); this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
   }
   show(slot, S) { if (!slot) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
   hide() { this.mesh.visible = false; }
   /** editing overlay */
-  edit(a, S, mask, hover) {
+  edit(a, S, mask, hover, to = a?.dir) {
     if (!a) { this.tiles.visible = false; return; } const o = S.origin(a); this.tiles.position.set(o.x, o.y, o.z); this.tiles.rotation.y = o.yaw; this.tiles.visible = true;
-    if (this.kind !== a.kind) { this.kind = a.kind; this.tiles.clear(); for (const [f, r] of this.shape[a.kind]) { const c = new THREE.Group(); c.add(new THREE.Mesh(r, this.rim), new THREE.Mesh(f, this.on)); c.children[0].renderOrder = 6; c.children[1].renderOrder = 7; this.tiles.add(c); } }
-    this.tiles.children.forEach((c, n) => { c.children[1].material = n === hover ? this.hot : mask >> n & 1 ? this.on : this.off; });
+    if (this.kind !== a.kind) { this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach(([f, r], n) => { const c = new THREE.Group(); c.add(new THREE.Mesh(r, this.rim), new THREE.Mesh(f, this.on)); c.children[0].renderOrder = 6; c.children[1].renderOrder = 7; if (a.kind === 'ramp') { const t = new THREE.Group(), w = new THREE.Mesh(arrow, this.white); w.renderOrder = 8; t.position.set(n & 1 ? -1 : 1, H * (n > 1 ? .75 : .25) + .2, n > 1 ? 1 : -1); t.rotation.x = -Math.atan(H / T); t.add(w); c.add(t); } this.tiles.add(c); }); }
+    this.tiles.children.forEach((c, n) => { c.children[1].material = n === hover ? this.hot : mask >> n & 1 ? this.on : this.off; const w = c.children[2]; if (w) { w.visible = !!(mask >> n & 1); w.children[0].rotation.y = (to - a.dir) * HP; } });
   }
   dispose() { this.g.removeFromParent(); }
 }
+const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([-.42, 0, -.2, .42, 0, -.2, 0, 0, .42], 3));
 function tileShapes(kind) {
   const quad = (pts) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setIndex(pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]); return g; }, inset = (pts, k) => { const c = [0, 1, 2].map(a => pts.reduce((t, v) => t + v[a], 0) / pts.length); return pts.map(v => v.map((x, a) => c[a] + (x - c[a]) * k)); }, pair = P => [mergeGeometries([.86].flatMap(k => [quad(inset(P, k))])), quad(inset(P, .95))], out = [];
   if (kind === 'wall') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, y = Math.floor(k / 3) * H / 3, w = T / 3, h = H / 3; const f = [.14, -.14].map(z => [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]]); out.push([mergeGeometries(f.map(P => quad(inset(P, .86)))), mergeGeometries(f.map(P => quad(inset(P, .95))))]); }
   else if (kind === 'floor') for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(pair([[0, .14, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
-  else if (kind === 'ramp') for (const a of [1, -1]) out.push(pair([[0, .14, -2], [a * 2, .14, -2], [a * 2, H + .14, 2], [0, H + .14, 2]]));
+  else if (kind === 'ramp') for (const [z, y] of [[-2, 0], [0, H / 2]]) for (const a of [1, -1]) out.push(pair([[0, y + .14, z], [a * 2, y + .14, z], [a * 2, y + H / 2 + .14, z + 2], [0, y + H / 2 + .14, z + 2]]));
   else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(pair([[0, 1.75, 0], [a * 2, .16, 0], [a * 2, .16, b * 2], [0, .16, b * 2]]));
   return out;
 }
@@ -181,6 +210,6 @@ function tileShapes(kind) {
 export function pickTile(a, S, ox, oy, oz, dx, dy, dz, dist) {
   const o = S.origin(a), c = Math.cos(-o.yaw), n = Math.sin(-o.yaw), px = ox - o.x, pz = oz - o.z, lx = px * c + pz * n, lz = -px * n + pz * c, ly = oy - o.y, ex = dx * c + dz * n, ez = -dx * n + dz * c;
   if (a.kind === 'wall') { const t = -lz / ez; if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t + 2, y = ly + dy * t; if (x < 0 || x >= T || y < 0 || y >= H) return -1; if (dist) return t; return Math.floor(y / (H / 3)) * 3 + Math.floor(x / (T / 3)); }
-  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .8 : 0, t = (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = lz + ez * t; if (Math.abs(x) > 2 || Math.abs(z) > 2) return -1; if (dist) return t; if (a.kind === 'ramp') return x >= 0 ? 0 : 1; return x >= 0 ? (z >= 0 ? 0 : 3) : (z >= 0 ? 1 : 2);
+  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .8 : 0, t = (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = lz + ez * t; if (Math.abs(x) > 2 || Math.abs(z) > 2) return -1; if (dist) return t; if (a.kind === 'ramp') return (x >= 0 ? 0 : 1) + (z >= 0 ? 2 : 0); return x >= 0 ? (z >= 0 ? 0 : 3) : (z >= 0 ? 1 : 2);
 }
 export { BUILD_COST };

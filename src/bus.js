@@ -4,7 +4,7 @@ import { makeItem } from './animation.js';
 
 export class Bus {
   constructor(game, R) {
-    this.g = game; const a = R() * 6.283, off = R.range(-70, 70), L = 470, dx = Math.sin(a), dz = Math.cos(a); this.dx = dx; this.dz = dz; this.yaw = a; this.x0 = -dx * L - dz * off; this.z0 = -dz * L + dx * off; this.y = 128; this.L = L * 2; this.v = 33; this.s = 0; this.parts = makeItem('v_bus'); this.m = this.parts.root; game.scene.add(this.m); this.t = 0; this.open = false; this.done = false; this.place(0);
+    this.g = game; const a = R() * 6.283, off = R.range(-110, 110), L = 590, dx = Math.sin(a), dz = Math.cos(a); this.dx = dx; this.dz = dz; this.yaw = a; this.x0 = -dx * L - dz * off; this.z0 = -dz * L + dx * off; this.y = 128; this.L = L * 2; this.v = 40; this.s = 0; this.parts = makeItem('v_bus'); this.m = this.parts.root; game.scene.add(this.m); this.t = 0; this.open = false; this.done = false; this.place(0);
   }
   get frac() { return this.s / this.L; }
   at(s, o = {}) { o.x = this.x0 + this.dx * s; o.z = this.z0 + this.dz * s; o.y = this.y; return o; }

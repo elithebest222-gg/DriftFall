@@ -8,7 +8,7 @@ import { cleanName } from '../src/net/wire.js';
 
 const hash = t => createHash('sha256').update(t).digest('base64url');
 /** what a client may ask to change, with the shape of its arguments. everything else is refused */
-const ACTIONS = { buy: ['s', 's'], claimQuest: ['s'], claimMilestone: ['s'], claimPass: [], claimWinter: [] };
+const ACTIONS = { buy: ['s', 's'], claimQuest: ['s'], claimMilestone: ['s'], claimPass: [], claimRoad: [] };
 export class Store {
   constructor(dir) { this.file = join(dir, 'accounts.json'); this.map = new Map(); this.byUid = new Map(); mkdirSync(dir, { recursive: true }); if (existsSync(this.file)) { try { const old = Date.now() - 30 * 864e5; for (const a of JSON.parse(readFileSync(this.file, 'utf8')).accounts) if (a.at > old || a.profile.xp > 0) this.keep({ ...a, profile: P.migrate(a.profile) }); } catch (e) { const bad = this.file + '.damaged-' + Date.now(); renameSync(this.file, bad); console.error(`accounts.json could not be read (${e.message}). It was kept as ${bad}`); } } this.dirty = false; this.timer = null; }
   keep(a) { this.map.set(a.key, a); this.byUid.set(a.uid, a); return a; }
