@@ -17,6 +17,7 @@ import { Teamplay } from './teamplay.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
 import { bookMatch, matchCoins } from './progress.js';
+import { rankSkill } from './ranks.js';
 import { save, bump, persist } from './save.js';
 import { season, seasonStat } from './seasons.js';
 import { rng } from './util.js';
@@ -29,7 +30,7 @@ export const NOBODY = new Proxy({}, { get: () => () => {} });
 export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
-    this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty || save.settings.difficulty; this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
+    this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
     const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
     this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 2; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.populate(o); if (this.player) app.attach?.(this); this.start();
   }

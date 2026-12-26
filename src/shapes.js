@@ -21,7 +21,7 @@ export const WALLS = {
   halfdoorside: { way: -1.15, name: 'Half wall door', area: [rect(-F, -1.8, 0, HALF), rect(-.5, F, 0, HALF)], gate: [-1.8, -.5, HALF] },
   low: { name: 'Low wall', area: [rect(-F, F, 0, LOW)] }, lowsmall: { way: 1, name: 'Small low wall', area: [rect(-F, -.05, 0, LOW)] },
   side: { way: 0.5, name: 'Side wall', area: [rect(-F, -.95, 0, H)] }, sidesmall: { way: 1, name: 'Small side wall', area: [rect(-F, -.15, 0, HALF)] },
-  triangle: { name: 'Triangle', area: [[-F, F, 0, 0, H, .06]] },
+  triangle: { name: 'Triangle', area: [[-F, F, 0, 0, H, .06]] }, trianglehang: { way: 1.1, name: 'Upside-down triangle', area: [[-F, F, 0, H - .06, H, H]] },
   arch: { way: 0, name: 'Arch', area: [rect(-F, -1.55, 0, H), ...curve(-1.55, 1.55, 10, x => 1.45 + 1.4 * bow(Math.max(0, 1 - (x / 1.55) ** 2)), H), rect(1.55, F, 0, H)] },
   halfarch: { way: 0.6, name: 'Half arch', area: [rect(-F, -1.4, 0, H), ...curve(-1.4, F, 9, x => 1.05 + 1.8 * bow(Math.max(0, 1 - ((F - x) / 3.4) ** 2)), H)] },
 };
@@ -48,7 +48,7 @@ const wall = (mask, id, flip) => { S.wall[mask] = { id, name: WALLS[id].name, de
 // tiles are counted from the lower left corner: 0 1 2 below, 3 4 5 in the middle, 6 7 8 on top
 wall(out(4), 'window'); wall(out(3), 'windowside'); wall(out(5), 'windowside', 1); wall(out(3, 5), 'windows'); wall(out(1, 4), 'door'); wall(out(0, 3), 'doorside'); wall(out(2, 5), 'doorside', 1);
 wall(out(6, 7, 8), 'half'); wall(out(6, 7, 8, 1, 4), 'halfdoor'); wall(out(6, 7, 8, 0, 3), 'halfdoorside'); wall(out(6, 7, 8, 2, 5), 'halfdoorside', 1); wall(keep(0, 1, 2), 'low'); wall(keep(0, 1), 'lowsmall'); wall(keep(1, 2), 'lowsmall', 1);
-wall(out(0, 3, 5), 'doorwindow'); wall(out(2, 5, 3), 'doorwindow', 1); wall(keep(0, 3, 6), 'side'); wall(keep(2, 5, 8), 'side', 1); wall(keep(0, 3), 'sidesmall'); wall(keep(2, 5), 'sidesmall', 1); wall(keep(0, 1, 2, 3, 4, 6), 'triangle'); wall(keep(0, 1, 2, 4, 5, 8), 'triangle', 1);
+wall(out(0, 3, 5), 'doorwindow'); wall(out(2, 5, 3), 'doorwindow', 1); wall(keep(0, 3, 6), 'side'); wall(keep(2, 5, 8), 'side', 1); wall(keep(0, 3), 'sidesmall'); wall(keep(2, 5), 'sidesmall', 1); wall(keep(0, 1, 2, 3, 4, 6), 'triangle'); wall(keep(0, 1, 2, 4, 5, 8), 'triangle', 1); wall(out(1, 2, 5), 'trianglehang'); wall(out(0, 1, 3), 'trianglehang', 1);
 wall(keep(3, 5, 6, 7, 8), 'arch'); wall(keep(0, 3, 6, 7, 8), 'halfarch'); wall(keep(2, 5, 6, 7, 8), 'halfarch', 1);
 // floors and pyramids: 0 (+x +z), 1 (-x +z), 2 (-x -z), 3 (+x -z). a quarter turn back moves every corner on by one
 for (let n = 0; n < 4; n++) {

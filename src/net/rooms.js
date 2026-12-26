@@ -26,7 +26,7 @@ export class Rooms {
   // ---------------------------------------------------------------- lines to a hub
   local() { const hub = this.hub, l = { code: null, open: true, at: performance.now(), send: m => queueMicrotask(() => { if (l.open) end.message(JSON.stringify(m)); }), close: () => { if (!l.open) return; l.open = false; end.closed(); l.lost?.(); } }, end = hub.accept({ local: true, get open() { return l.open; }, load: 0, send: s => queueMicrotask(() => { if (l.open) l.hear?.(JSON.parse(s)); }), close: () => l.close(), kill: () => l.close() }); return l; }
   remote(code, w) { const l = { code, at: performance.now(), get open() { return w.open; }, send: m => w.send(JSON.stringify(m)), close: () => w.close() }; w.onmessage = s => { l.at = performance.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m && typeof m.t === 'string') l.hear?.(m); }; w.onclose = () => l.lost?.(); return l; }
-  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, emotes: save.emotes, ...extra }); }
+  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, emotes: save.emotes, ...extra }); }
   get name() { return save.name === 'You' ? this.alias : save.name; }
   attach(l) { l.hear = m => this.hear(l, m); l.lost = () => this.dropped(l); return l; }
   /** back to this page's own hub, without a party */
@@ -72,6 +72,8 @@ export class Rooms {
       case 's': case 'full': if (l === this.play) this.app.game?.net?.(m); break;
     }
   }
+  /** closing the page in the middle of a ranked match counts as the place at that moment, like leaving it */
+  walkOut(g) { const p = g.player; if (g.role !== 'client' || !p || g.over) return; this.book({ id: `${g.id}:${this.play?.uid ?? this.L.uid}`, mode: g.mode.id, place: g.lastPlace, won: false, kills: p.kills, season: g.season?.id, xp: [] }); }
   /** rewards of a hosted match, worked out here from the record: only possible values count */
   book(rec) {
     if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const M = MODES[rec.mode], place = int(rec.place, 1, M.br ? 30 : 2), won = rec.won === true && place === 1 && (M.br || !!M.versus), kills = int(rec.kills, 0, M.br ? 29 : 60), xp = []; let left = 8000;

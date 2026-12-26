@@ -11,7 +11,7 @@ const SLOTS = 4, SEATS = 12, LATE = 40000;
 class Guests {
   constructor() { this.map = new Map(); }
   open(token) { const t = typeof token === 'string' && token.length > 20 && token.length < 100 ? token : newCode(24); let a = this.map.get(t); if (!a) this.map.set(t, a = { uid: newCode(12), profile: { name: 'Drifter', look: cleanLook({}), emotes: ['wave'] } }); return [a, t]; }
-  dress(a, m) { const p = a.profile; if (m.name !== undefined) p.name = cleanName(m.name); if (m.look && typeof m.look === 'object') p.look = cleanLook(m.look); if (Array.isArray(m.emotes)) { const e = [...new Set(m.emotes.filter(x => typeof x === 'string' && Object.hasOwn(COSMETICS.emote, x)))].slice(0, 8); if (e.length) p.emotes = e; } }
+  dress(a, m) { const p = a.profile; if (Number.isFinite(m.rank)) p.rank = { p: Math.max(0, Math.min(1e6, Math.floor(m.rank))) }; if (m.name !== undefined) p.name = cleanName(m.name); if (m.look && typeof m.look === 'object') p.look = cleanLook(m.look); if (Array.isArray(m.emotes)) { const e = [...new Set(m.emotes.filter(x => typeof x === 'string' && Object.hasOwn(COSMETICS.emote, x)))].slice(0, 8); if (e.length) p.emotes = e; } }
   act() { return null; } stats() {} book() { return null; }
 }
 export class HostHub extends Hub {

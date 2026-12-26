@@ -38,7 +38,27 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 
 All keys can be changed in Settings.
 
-**Building:** a blue blueprint shows where the piece goes, red means blocked. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** look at a piece you built, press F, drag over the tiles, let go. There are 14 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+**Building:** a blue blueprint shows where the piece goes, red means blocked. Pieces go to the tile you stand on when you are close to its edge or a wall is in front of you, otherwise to the next one; a wall followed by a ramp gives a ramp on your side of the wall, and you are lifted onto it. A spot that is taken stays taken: clicking on does not start a second wall behind it. **Building speed** (Settings, Controls, Building) is how fast pieces follow each other while you hold the button: Slow, Normal or Fast. A new click always builds at once, and Slow also leaves an edit open for half a second so that you can click its tiles one by one. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** look at a piece you built, press F, drag over the tiles, let go. There are 15 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+
+## Ranked
+
+The switch **Normal / Ranked** stands under the mode in the menu and on the page Game Modes. It works for Solo, Duos, Trios and Squads; Versus and Training have no ranks. All four share one rank: Bronze, Silver, Gold, Platinum, Diamond, Elite and Champion with the steps I to III, and Mythic above them. A click on your rank shows the whole ladder.
+
+| Points | |
+|---|---|
+| Victory | +50 |
+| Finishing in the better half | up to +40 |
+| Each elimination, ten at most | +6 |
+| Entry, from Bronze to Mythic | 0, -6, -12, -18, -25, -32, -40, -45 |
+
+- 100 points are one step, up or down. Nobody falls below Bronze I or out of Mythic, where the points go on without an end.
+- Reaching a tier for the first time pays coins, once.
+- AI players get better with your rank instead of the setting under Game Modes. In a party the average rank counts.
+- Leaving early or closing the page counts as the place you had at that moment.
+- Ranked and normal players wait in different queues. In a party the leader chooses, and everybody sees it on the button.
+- On a match server the rank is kept there. Without one every browser keeps its own, like coins and XP, so it is as honest as the person at the keyboard.
+
+The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
 ## Weapons
 
@@ -186,6 +206,7 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/world.js`, `terrain.js`, `island.js`, `props.js`, `batch.js` | The island and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
+| `src/ranks.js`, `badges.js` | The ranked ladder and its badges |
 | `src/models/` | Low-poly characters, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
@@ -203,8 +224,8 @@ npm test
 
 | Part | What it does |
 |---|---|
-| `npm run test:physics` | Collisions, the season file and the shop, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building, every edit shape, loot, team play, air, every season, bots |
+| `npm run test:physics` | Collisions, the season file, the shop and the ranks, in Node |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, loot, team play, air, every season, bots |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.

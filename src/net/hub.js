@@ -2,14 +2,17 @@
 // The Node server (server/index.mjs) and a browser that hosts for its friends (host.js) run this same file.
 import { MODES } from '../config.js';
 import { SKILL } from '../ai.js';
+import { rankSkill } from '../ranks.js';
 
-export const PROTOCOL = 5, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 6, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
 export class Person {
   constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; }
   get name() { return this.acc.profile.name; }
+  /** rank points: from the account on a server, what a guest says about themselves in a browser that hosts (it only sets how good the AI players are) */
+  get rank() { return this.acc.profile.rank?.p || 0; }
   send(m) { const s = this.sock; if (!s?.open) return; if (s.load > 2e6) { s.kill(); return; } s.send(typeof m === 'string' ? m : JSON.stringify(m)); }
   note(text) { this.send({ t: 'note', text }); }
 }
@@ -54,7 +57,7 @@ export class Hub {
 
   // ================================================================ parties
   code() { let c; do c = newCode(); while (this.parties.has(c)); return c; }
-  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, mode: P.mode || null, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, side: m.side, leader: !i, busy: !!m.match || m.out })) } }; }
+  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, mode: P.mode || null, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, rank: m.rank, side: m.side, leader: !i, busy: !!m.match || m.out })) } }; }
   tell(P) { const s = this.show(P); for (const m of P.list) m.send(s); }
   leaveParty(p) { const P = p.party; if (!P) return; this.unqueue(p); p.party = null; P.list.splice(P.list.indexOf(p), 1); p.send({ t: 'party', party: null }); if (P.list.length) this.tell(P); else this.parties.delete(P.code); }
   party(p, m) {
@@ -82,7 +85,7 @@ export class Hub {
     const m = MODES[Q.mode], teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone)) rest.push(G); else n += G.list.length; }
     if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: [...p.acc.profile.emotes] }); }); if (!people.length) return;
     const id = hex(8), thread = this.spare || this.fresh(), M = { id, mode: Q.mode, thread, people: new Set(people.map(p => p.uid)), left: new Set(), up: false }; this.spare = null; this.matches.set(id, M); for (const G of groups) if (!rest.includes(G)) for (const p of G.list) { p.queue = null; p.match = M; }
-    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: groups[0].difficulty, people } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
+    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : groups[0].difficulty, people } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
   }
   /** finds teams for a group. a party that is too big for one team becomes several, so friends always share the match */
   place(m, teams, list, alone) {

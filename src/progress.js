@@ -1,13 +1,14 @@
 // Profile rules shared by the browser and the server: experience, levels, coins with an audited ledger, challenges and unlocks.
 // Every function works on a plain profile object, so the same code runs against local storage and against the server's database.
-import { COINS, COSMETICS, MILESTONES, PASS, QUESTS, priceOf } from './config.js';
+import { COINS, COSMETICS, MILESTONES, MODES, PASS, QUESTS, priceOf } from './config.js';
+import { rankMatch } from './ranks.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
 import { nightsUntil, onSale } from './shop.js';
 
 export const VERSION = 3;
 export const freshProfile = () => ({
   v: VERSION, name: 'You', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger', 'nova', 'scout'], hair: ['default', 'midnight'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['wave', 'groove', 'clap', 'shrug', 'foldarms'] },
-  look: { outfit: 'ranger', hair: 'default', back: 'pack', pickaxe: 'default', glider: 'canopy' }, emotes: ['wave', 'groove', 'clap', 'shrug', 'foldarms'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
+  look: { outfit: 'ranger', hair: 'default', back: 'pack', pickaxe: 'default', glider: 'canopy' }, emotes: ['wave', 'groove', 'clap', 'shrug', 'foldarms'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
 // ---------------------------------------------------------------- levels
@@ -62,13 +63,14 @@ export const matchCoins = (m, kills, won, place) => m.practice || m.creative ? [
  */
 export function bookMatch(p, m, coins) {
   const id = 'match:' + m.id; if (p.seen.includes(id)) return null; p.seen.push(id); const before = p.xp, xp = Math.round(m.xp.reduce((a, e) => a + e[2], 0)); addXp(p, xp); bump(p, 'matches'); if (m.won) bump(p, 'wins'); const S = m.season && season()?.id === m.season ? season() : null; if (S) bump(p, seasonStat(S, 'play'));
+  const M = Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null, rank = M?.ranked ? rankMatch(p, M, m.won ? 1 : Math.max(2, m.place), m.kills) : null; if (rank) { bump(p, 'ranked'); coins = [...coins, ...rank.coins]; }
   if (m.br && m.place <= 10) { bump(p, 'top10'); if (S) bump(p, seasonStat(S, 'top')); } for (const e of coins) if (e[1] > 0) transact(p, `${id}:${e[0]}`, e[0], Math.round(e[1]), e[2]); const b = p.best[m.mode]; if (!b || m.place < b.place || (m.place === b.place && m.kills > b.kills)) p.best[m.mode] = { place: m.place, kills: m.kills };
-  return { xp, before, after: p.xp, coins: coins.reduce((a, e) => a + Math.max(0, Math.round(e[1])), 0), lines: m.xp, coinLines: coins.filter(e => e[1] > 0), unlocked: unlocks(p) };
+  return { xp, before, after: p.xp, coins: coins.reduce((a, e) => a + Math.max(0, Math.round(e[1])), 0), lines: m.xp, coinLines: coins.filter(e => e[1] > 0), unlocked: unlocks(p), rank: rank && { from: rank.from, to: rank.to, lines: rank.lines } };
 }
 
 /** brings any older or damaged profile into the current shape without losing progress */
 export function migrate(s) {
   const d = freshProfile(); if (!s || typeof s !== 'object') return d; const old = !(s.v >= 2); for (const k in d) { if (s[k] === undefined || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue; d[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; } d.v = VERSION; if (s.winter?.stars && !d.event.winterfest) d.event.winterfest = { stars: s.winter.stars | 0, claimed: s.winter.claimed | 0 };
   if (old) { const l = Math.floor((s.xp || 0) / 1000) + 1, f = (s.xp || 0) % 1000 / 1000; d.xp = Math.round(levelXp(l) + f * levelCost(l)); d.ledger = [{ id: 'open', t: Date.now(), type: 'opening', amount: d.coins | 0, balance: d.coins | 0, note: 'Balance from the previous version' }]; }
-  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => COSMETICS[slot][id]); } for (const slot in d.look) if (!COSMETICS[slot]?.[d.look[slot]] || !owns(d, slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; d.emotes = d.emotes.filter(id => owns(d, 'emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = ['wave', 'groove']; d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); audit(d); return d;
+  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => COSMETICS[slot][id]); } for (const slot in d.look) if (!COSMETICS[slot]?.[d.look[slot]] || !owns(d, slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; d.emotes = d.emotes.filter(id => owns(d, 'emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = ['wave', 'groove']; d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
 }
