@@ -70,11 +70,11 @@ export class Actor {
     if (n && !this.g.mode.practice) this.g.hurt(this, n, null, { fall: true });
   }
   deploy() { this.mode = 'glide'; this.char.setGlider(this.look.glider || 'canopy'); this.sound('glider', .9); this.vy = Math.max(this.vy * .35, -14); this.sliding = this.crouched = false; this.cut = false; if (this.char.gun || this.char.hold) this.char.equip(null); }
-  /** skydiving and gliding. jump opens the parachute, jump again cuts it: the fall speeds up at once and it can be opened again */
+  /** skydiving and gliding, steered with the movement keys only. jump opens the parachute, jump again cuts it: the fall speeds up at once and it can be opened again */
   fall(dt, c) {
     if (this.clock < (this.jumpLock || 0)) c.jump = false;   // the key press that left the bus must not open the parachute as well
-    const ph = this.g.world.physics, glide = this.mode === 'glide', alt = this.altitude(), m = Math.min(1, Math.hypot(c.mx, c.mz)), dive = !glide && this.pitch < -.5 && m > .1; const vh = glide ? 12.5 : dive ? 15 : 21, vy = glide ? -6.2 : dive ? -56 : -34, ux = m > .1 ? c.mx : glide ? Math.sin(this.yaw) * .55 : 0, uz = m > .1 ? c.mz : glide ? Math.cos(this.yaw) * .55 : 0;
-    this.vx = damp(this.vx, ux * vh, glide ? 1.8 : 1.3, dt); this.vz = damp(this.vz, uz * vh, glide ? 1.8 : 1.3, dt); this.vy = damp(this.vy, vy, glide ? 2.6 : 1.1, dt); this.h = STAND; this.grounded = false;
+    const ph = this.g.world.physics, glide = this.mode === 'glide', alt = this.altitude(), m = Math.min(1, Math.hypot(c.mx, c.mz)), dive = !glide && this.pitch < -.5 && m > .1; const vh = glide ? 12.5 : dive ? 15 : 21, vy = glide ? -6.2 : dive ? -56 : -34, ux = m > .1 ? c.mx : 0, uz = m > .1 ? c.mz : 0;   // no key, no travel: the parachute then comes straight down
+    this.vx = damp(this.vx, ux * vh, glide ? 1.8 : 1.3, dt); this.vz = damp(this.vz, uz * vh, glide ? 1.8 : 1.3, dt); this.vy = damp(this.vy, vy, glide ? 2.6 : 1.1, dt); this.h = STAND; this.grounded = false; this.airT += dt;   // without the air time the model takes this for standing on the ground and runs in the air
     if (!glide && ((alt < 62 && !this.cut) || (c.jump && alt < 200))) this.deploy(); else if (glide && c.jump && alt > 3) { this.mode = 'dive'; this.cut = true; this.char.setGlider(null); this.vy = Math.min(this.vy, -11); this.sound('chute_cut', 1); this.g.fx.shred?.(this.x, this.y + 2.4, this.z); }
     const drop = -this.vy; ph.move(this, dt); if (this.grounded || this.y <= -.95) { const wet = !this.grounded; this.mode = 'ground'; this.airT = 0; this.char.setGlider(null); this.vy = 0; this.cut = false; this.refit(); if (this.grounded) this.landed(glide ? 6 : drop); else if (wet) { this.g.fx.splash(this.x, this.z, 1.8); this.sound('splash'); } if (this.alive) this.g.onLanded?.(this); }
   }
