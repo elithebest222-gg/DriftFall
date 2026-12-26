@@ -15,7 +15,7 @@ export class Show {
     if (g.team.on) for (const v of g.world.vans || []) { const m = new THREE.Group(), icon = makeItem('i_card', 0, false).root; icon.scale.setScalar(2.6); icon.position.y = 4.1; const r = new THREE.Mesh(ringGeo, glow('#38d6ff')); r.scale.setScalar(2.1); r.position.y = .08; m.add(icon, r); m.position.set(v.x, v.y, v.z); m.visible = false; g.scene.add(m); this.vans.push({ v, m, icon, r }); }
   }
   update(dt) {
-    const g = this.g; this.t += dt; g.control?.weak(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.emotes(dt); this.sounds(dt);
+    const g = this.g; this.t += dt; g.control?.weak(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.ailing(dt); this.emotes(dt); this.sounds(dt);
   }
   // ---------------------------------------------------------------- picture
   render(dt) {
@@ -38,8 +38,10 @@ export class Show {
     for (const c of T.cards) { let m = this.cards.get(c); if (!m) { m = new THREE.Group(); const k = makeItem('i_card', 0, false).root; k.scale.setScalar(1.8); m.add(k, new THREE.Mesh(ringGeo, glow('#38d6ff'))); m.children[1].scale.setScalar(.36); m.children[1].position.y = .05; if (c.team === p.team) { const b = new THREE.Mesh(beamGeo, glow('#38d6ff')); b.scale.set(.35, .5, .35); m.add(b); } g.scene.add(m); this.cards.set(c, m); } m.position.set(c.x, c.y, c.z); m.children[0].position.y = .75 + Math.sin(this.t * 2.4) * .08; m.children[0].rotation.y += dt * 1.8; }
     for (const [c, m] of this.cards) if (!T.cards.has(c)) { m.removeFromParent(); this.cards.delete(c); }
   }
+  /** flames and frost on whoever was hit by the weapons that do that */
+  ailing(dt) { if ((this.ailT = (this.ailT || 0) - dt) > 0) return; this.ailT = .05; const g = this.g; for (const a of g.actors) { if (!(a.burnT > 0 || a.chillT > 0) || !a.alive || a.hidden || !a.char.group.visible || g.near(a.x, a.z) > 90) continue; if (a.burnT > 0) g.fx.flames(a.x, a.y + .1, a.z, 1); if (a.chillT > 0) g.fx.frost(a.x, a.y, a.z, 1); } }
   /** dances carry their music with them, holds (reviving, rebooting) their own loop; the closest ones win */
-  emotes() { const g = this.g, L = []; for (const a of g.actors) { if (!a.alive || a.hidden) continue; const s = a.emote ? EMOTES[a.emote]?.snd : a.task?.kind === 'revive' ? 'revive_loop' : a.task?.kind === 'reboot' ? 'reboot_loop' : null; if (!s) continue; const d = Math.hypot(a.x - g.lv.x, a.z - g.lv.z); if (d < 45) L.push({ key: a.id, n: s, at: a, d, once: a.emote && (!EMOTES[a.emote].loop || !!EMOTES[a.emote].say), vol: a.emote ? .55 : .7 }); } L.sort((x, y) => x.d - y.d); audio.sources(L.slice(0, 4)); }
+  emotes() { const g = this.g, L = []; for (const a of g.actors) { if (!a.alive || a.hidden) continue; const s = a.emote ? EMOTES[a.emote]?.snd : a.task?.kind === 'revive' ? 'revive_loop' : a.task?.kind === 'reboot' ? 'reboot_loop' : null; if (!s) continue; const d = Math.hypot(a.x - g.lv.x, a.z - g.lv.z); if (d < 45) L.push({ key: a.id, n: s, at: a, d, once: a.emote && (!EMOTES[a.emote].loop || !!EMOTES[a.emote].say), vol: a.emote ? .55 : .7 }); } for (const a of g.actors) if (a.burnT > 0 && a.alive && !a.hidden) { const d = Math.hypot(a.x - g.lv.x, a.z - g.lv.z); if (d < 30) L.push({ key: 'f' + a.id, n: 'l_fire', at: a, d, vol: .9 }); } L.sort((x, y) => x.d - y.d); audio.sources(L.slice(0, 4)); }
   // ---------------------------------------------------------------- ambience
   sounds(dt) {
     this.amb -= dt; if (this.amb > 0) return; this.amb = .15; const g = this.g, p = g.lv, w = g.world, me = g.player, mode = me.alive ? me.mode : 'ground', bus = mode === 'bus', dive = mode === 'dive', glide = mode === 'glide', fast = me.alive && !me.grounded ? clamp((-me.vy - 8) / 34) : 0; audio.loop('l_engine', bus ? .7 : g.bus ? clamp(1 - g.near(g.bus.x, g.bus.z) / 160) * .5 : 0); if (!w.field) return;

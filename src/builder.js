@@ -1,15 +1,14 @@
 // The local player's builder: piece selection, green/red blueprint, fast placement, material choice and tile editing.
 import * as THREE from '../vendor/three/three.module.js';
-import { BuildPreview, pickTile, rampFrom, FULL } from './building.js';
+import { BuildPreview, pickTile } from './building.js';
+import { FULL, pathOf, rampFrom, shapeOf, stepOf } from './shapes.js';
 import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 
-const D = new THREE.Vector3(), MATS = ['wood', 'stone', 'metal'];
+const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'];
-/** names for the openings people cut most often, shown while editing */
-const bits = (...a) => a.reduce((m, b) => m & ~(1 << b), 511);
-const NAMES = { [bits(1, 4)]: 'Door', [bits(0, 3)]: 'Door', [bits(2, 5)]: 'Door', [bits(4)]: 'Window', [bits(3)]: 'Window', [bits(5)]: 'Window', [bits(3, 4, 5)]: 'Long window', [bits(6, 7, 8)]: 'Low wall', [bits(3, 4, 5, 6, 7, 8)]: 'Barrier', [bits(0, 1, 3, 4)]: 'Large opening', [bits(1, 2, 4, 5)]: 'Large opening', [bits(0, 1, 2, 3, 4, 5)]: 'Archway' };
+const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
   start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
@@ -38,24 +37,38 @@ export class Builder {
     const R = this.ray(), S = this.g.world.structures, h = this.g.world.physics.ray(...R, 7.5, c => c.ref?.isProp && !c.ref.big), p = h?.col?.ref; if (p?.isPiece && p.kind in FULL && (!p.world || this.g.mode.creative)) return p; let best = null, bt = h ? h.t + .3 : 7.5;
     for (const q of S.pieces.values()) { if (q.world || !(q.kind in FULL) || q.mask === FULL[q.kind] || Math.hypot(q.o.x - this.a.x, q.o.y - this.a.y, q.o.z - this.a.z) > 8) continue; const t = pickTile(q, S, ...R, true); if (t > 0 && t < bt) { bt = t; best = q; } } return best || p;
   }
+  /** the player-built piece in front: its strength is shown on it, together with the edit key when it may be edited */
+  look() { if (this.ed || !this.a.alive || this.a.downed || this.a.mode !== 'ground') return null; const p = this.target(); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
+  mayEdit(p) { return !!p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || (this.g.mode.creative && p.kind !== 'ramp')) && (!p.owner || p.owner.team === this.a.team); }
   beginEdit() {
-    const g = this.g, a = this.a, p = this.target(); if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or roof to edit it'); return; } if (p.world && (!g.mode.creative || p.kind === 'ramp')) { g.ui.toast('Only player-built pieces can be edited'); return; } if (p.owner && p.owner.team !== a.team) { g.ui.toast('That piece belongs to an opponent'); return; }
-    this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); this.ed = { p, mask: p.kind === 'ramp' ? 15 : p.world ? FULL[p.kind] : p.mask, from: p.mask, paint: null, hover: -1, gone: [], out: { dir: p.dir, mask: p.mask } }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
+    const g = this.g, a = this.a, p = this.target(); if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }
+    this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); const mask = p.world && !p.edited ? FULL[p.kind] : p.mask; this.ed = { p, mask, from: mask, paint: null, hover: -1, path: p.kind === 'ramp' ? pathOf(mask) : null, whole: -1, dir: p.dir }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
   }
-  get editName() { const e = this.ed; return !e ? '' : e.p.kind === 'ramp' ? !e.gone.length ? 'Paint the half to remove' : (e.out.mask === 3 ? 'Full ramp' : 'Half ramp') + (e.out.dir === e.p.dir ? '' : ', turned') : e.mask === FULL[e.p.kind] ? 'Full piece' : e.p.kind === 'wall' ? NAMES[e.mask] || 'Custom opening' : { floor: 'Floor opening', roof: 'Open roof' }[e.p.kind]; }
+  /** what the painted tiles stand for: { dir, mask } or null when they are no shape of the table */
+  get edited() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
+  get editName() { if (!this.ed) return ''; const r = this.edited; return r ? shapeOf(this.ed.p.kind, r.mask).name : this.ed.p.kind === 'ramp' ? 'Drag the way up' : 'No shape yet'; }
+  /** the button was let go: with Auto Confirm Edits that finishes the edit. tiles that make no shape yet stay as they are, another stroke can complete them */
+  released() { const e = this.ed; e.paint = null; if (!e.used || !save.settings.autoEdit) return false; if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
+  wrong() { audio.ui('ui_error'); this.g.ui.toast(this.ed.p.kind === 'ramp' ? 'Drag over the tiles in the direction you want to walk up' : 'These tiles make no shape: right click starts again'); }
   editTick(input) {
-    const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray()); e.hover = n;
-    if (p.kind === 'ramp') { this.rampTick(input, n); return; } if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; audio.play('edit_tick', { vol: .6, rate: .8 }); } if (!input.mouse[0]) { if (e.paint !== null && e.used && save.settings.editRelease) { this.finishEdit(true); return; } e.paint = null; }
+    const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
+    if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
+    if (!input.mouse[0] && e.paint !== null && this.released()) return; if (p.kind === 'ramp') { this.rampTick(input, n); return; }
     if (input.mouse[0] && n >= 0) { const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } this.pv.edit(p, S, e.mask, n);
   }
-  /** ramps: every stroke over the tiles starts a new shape, the arrows show which way it will lead */
+  /** ramps are drawn: the stroke over the tiles is the way up. a stroke that starts between two tiles takes both of them and gives a whole ramp */
   rampTick(input, n) {
-    const e = this.ed, p = e.p; if (input.medge[2]) { e.gone = []; e.used = true; e.out = { dir: p.dir, mask: 3 }; audio.play('edit_tick', { vol: .6, rate: .8 }); } if (!input.mouse[0]) { if (e.paint !== null && e.used && save.settings.editRelease) { this.finishEdit(true); return; } e.paint = null; }
-    if (input.mouse[0] && n >= 0) { if (e.paint === null) { e.paint = 0; e.gone = []; } if (!e.gone.includes(n)) { e.gone.push(n); e.used = true; e.out = rampFrom(p.dir, e.gone); audio.play('edit_tick', { vol: .7, rate: 1 + e.gone.length * .08 }); } }
-    const g = e.gone, half = g.length < 3 && e.out.mask !== 3; e.mask = !half ? 15 : g.length === 1 ? 15 & ~(5 << (g[0] & 1)) : 15 & ~(1 << g[0] | 1 << g[1]); this.pv.edit(p, this.g.world.structures, e.mask, n, e.out.dir);
+    const e = this.ed, p = e.p, GAP = .36; if (input.mouse[0] && n >= 0) {
+      const { x, z } = P, ax = Math.abs(x), az = Math.abs(z); if (e.paint === null) {
+        e.paint = 0; e.used = true; e.reset = false; e.whole = -1; e.pair = ax < GAP && az > GAP ? z < 0 ? [0, 1, 0] : [3, 2, 2] : az < GAP && ax > GAP ? x < 0 ? [1, 3, 1] : [0, 2, 3] : null; e.path = e.pair ? null : [n]; e.begun = [x, z]; audio.play('edit_tick', { vol: .7 });
+      } else if (e.pair) { const [u, v] = e.begun, up = [z - v, x - u, v - z, u - x][e.pair[2]]; if (e.whole < 0 && up > .7) { e.whole = e.pair[2]; audio.play('edit_tick', { vol: .8, rate: 1.2 }); } }
+      else { const at = e.path, last = at[at.length - 1]; if (n !== last && (ax > .12 && az > .12) && !at.includes(n) && at.length < 4 && stepOf(last, n) >= 0) { at.push(n); audio.play('edit_tick', { vol: .7, rate: 1 + at.length * .08 }); } }
+    }
+    const half = e.path && !e.reset, lit = half ? bitsOf(e.path) : e.used && e.pair && e.whole < 0 && !e.reset ? 1 << e.pair[0] | 1 << e.pair[1] : 15, S = this.g.world.structures; this.pv.edit(p, S, lit, n, half ? e.path : null, e.whole >= 0 ? e.whole : e.used && e.pair && !e.reset ? e.pair[2] : 0);
   }
+  /** closes the edit. apply = the tiles become the new shape, when they make one */
   finishEdit(apply) {
-    const e = this.ed, a = this.a; if (!e) return; this.ed = null; a.editing = null; this.pv.edit(null); this.g.act(a, 'editing', false); const r = e.p.kind === 'ramp', to = r ? e.out.mask : e.mask; if (apply && !e.p.dead && (to !== e.from || (r && e.out.dir !== e.p.dir))) this.g.act(a, 'edit', e.p.key, to, ...(r ? [e.out.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
+    const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.pv.edit(null); this.g.act(a, 'editing', false); const p = e.p; if (to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind]))) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
     if (!this.back && a.building) this.g.act(a, 'mode', false);
   }
   dispose() { this.pv.dispose(); }

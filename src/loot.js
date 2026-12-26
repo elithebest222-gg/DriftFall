@@ -8,10 +8,13 @@ import { audio } from './audio.js';
 import { matrixAt } from './batch.js';
 import { clamp, smooth } from './util.js';
 
-const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], ['sniper', 7], ['pistol', 13], ['launcher', 3]], CT = [['bandage', 24], ['mini', 26], ['shield', 20], ['medkit', 12], ['grenade', 16]];
+const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], ['sniper', 7], ['pistol', 10], ['launcher', 3], ['revolver', 9], ['dmr', 9], ['lmg', 7], ['double', 8], ['quiet', 9], ['bow', 6]], CT = [['bandage', 24], ['mini', 26], ['shield', 20], ['medkit', 12], ['grenade', 16]];
 const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10], [1, 28], [2, 33], [3, 21], [4, 8]], rare: [[2, 34], [3, 40], [4, 26]] };
-export const weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity, mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n });
-export function rollWeapon(R, tier) { return weaponItem(R.weighted(WT), R.weighted(RT[tier])); }
+/** weapons that only exist as legendary, and how often a legendary find is one of them */
+const LT = Object.keys(WEAPONS).filter(k => WEAPONS[k].only), RARE = .6;
+export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity: rarityOf(id, rarity), mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n });
+export function rollWeapon(R, tier) { const id = R.weighted(WT), r = R.weighted(RT[tier]); return r === 4 && R.chance(RARE) ? weaponItem(R.pick(LT)) : weaponItem(id, r); }
+const ammoFor = (id, k = 1) => { const a = WEAPONS[id].ammo; return a in AMMO ? [ammoItem(a, AMMO[a].drop * k | 0)] : []; };
 
 let glowTex, glowGeo, beamGeo; const glowMats = {}, beamMats = {};
 function glowSetup() {
@@ -29,8 +32,8 @@ export class Loot {
     }
   }
   roll(s, tier, pop) {
-    const R = this.R, k = R(), out = []; if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, 'floor'); out.push(w, ammoItem(WEAPONS[w.id].ammo)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(matItem(R.pick(['wood', 'stone', 'metal']), 20)); }
-    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier); out.push(w, ammoItem(WEAPONS[w.id].ammo, AMMO[WEAPONS[w.id].ammo].drop * 1.5 | 0), useItem(R.weighted(CT)), matItem(R.pick(['wood', 'stone', 'metal']), 30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare')); }
+    const R = this.R, k = R(), out = []; if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, 'floor'); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(matItem(R.pick(['wood', 'stone', 'metal']), 20)); }
+    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), matItem(R.pick(['wood', 'stone', 'metal']), 30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare')); }
     out.forEach((it, i) => { if (pop) { const a = (s.yaw || 0) + (i - (out.length - 1) / 2) * .62; this.drop(it, s.x + Math.sin(a) * .35, s.y + .55, s.z + Math.cos(a) * .35, Math.sin(a) * 1.5, 4.2, Math.cos(a) * 1.5); } else this.drop(it, s.x + (i ? .75 : 0), s.y, s.z + (i ? .35 : 0)); }); return out;
   }
   box(s) {

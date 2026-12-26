@@ -5,8 +5,8 @@ export const MODE = ['ground', 'swim', 'dive', 'glide', 'bus'];
 /** screen calls the server may trigger on a client. anything else is ignored on both ends */
 export const UI_CALLS = new Set(['count', 'tick', 'depart', 'doors', 'storm', 'music', 'quake', 'banner', 'toast', 'deny', 'feed', 'hit', 'hurt', 'elim', 'knocked', 'mate', 'out', 'back', 'place', 'xp', 'piece', 'gain', 'picked', 'healed', 'landed', 'jumped', 'target']);
 /** effects that matter to everybody nearby -> how far they are worth sending */
-export const FX_CALLS = { land: 45, splash: 70, shred: 90, body: 140, shieldPop: 140, elim: 160, impact: 60, hole: 45, heal: 45, sparkle: 45, buildPuff: 80, explosion: 330, beam: 260 };
-export const FLAG = { alive: 1, downed: 2, grounded: 4, crouched: 8, sliding: 16, sprinting: 32, ads: 64, aim: 128, building: 256, drink: 512, wrap: 1024 }, MODE_AT = 11;
+export const FX_CALLS = { land: 45, splash: 70, shred: 90, body: 140, shieldPop: 140, elim: 160, impact: 60, hole: 45, heal: 45, sparkle: 45, buildPuff: 80, explosion: 330, beam: 260, gust: 180 };
+export const FLAG = { alive: 1, downed: 2, grounded: 4, crouched: 8, sliding: 16, sprinting: 32, ads: 64, aim: 128, building: 256, drink: 512, wrap: 1024, burn: 1 << 14, chill: 1 << 15 }, MODE_AT = 11;
 export const KEY = { sprint: 1, crouch: 2, walk: 4, jump: 8, fire: 16, fired: 32, aim: 64, reload: 128, use: 256, used: 512 };
 export const TASKS = [null, 'box', 'card', 'revive', 'reboot'];
 export const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000, q4 = v => Math.round(v * 1e4) / 1e4;

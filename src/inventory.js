@@ -26,8 +26,9 @@ export class Inventory {
   use(i) { const it = this.slots[i]; if (!it || this.infinite) return; this.touch(); if (--it.n <= 0) this.remove(i); }
   swap(a, b) { this.touch(); const s = this.slots; [s[a], s[b]] = [s[b], s[a]]; if (this.sel === a) this.sel = b; else if (this.sel === b) this.sel = a; if (this.sel >= 0 && !s[this.sel]) this.sel = -1; }
   spend(mat, n) { if (this.infinite) return true; if (this.mats[mat] < n) return false; this.touch(); this.mats[mat] -= n; return true; }
-  reserve(id) { return this.infinite ? 999 : this.ammo[id]; }
-  takeAmmo(id, n) { if (this.infinite) return n; this.touch(); const k = Math.min(n, this.ammo[id]); this.ammo[id] -= k; return k; }
+  /** 'air' is everywhere: that gun only has to be pumped up again */
+  reserve(id) { return this.infinite || id === 'air' ? 999 : this.ammo[id]; }
+  takeAmmo(id, n) { if (this.infinite || id === 'air') return n; this.touch(); const k = Math.min(n, this.ammo[id]); this.ammo[id] -= k; return k; }
   /** everything worth dropping when eliminated */
   contents() { const o = this.slots.filter(Boolean); if (!this.infinite) { for (const k in this.ammo) if (this.ammo[k] > 0) o.push({ type: 'ammo', id: k, n: this.ammo[k] }); for (const k in this.mats) if (this.mats[k] > 0) o.push({ type: 'mat', id: k, n: this.mats[k] }); } return o; }
 }

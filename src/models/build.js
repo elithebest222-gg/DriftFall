@@ -1,7 +1,8 @@
 // Player building pieces: timber boards, stone blocks and steel panels on the 4 x 3.2 m grid.
-// cell_* are the editable tiles, full_* are the lighter one-piece versions, skirt_* and leg_* reach down to uneven ground.
+// full_* are whole pieces, ed_* the shapes they can be edited into (edits.js), skirt_* and leg_* reach down to uneven ground.
 import { Lowpoly, col, shade } from '../lowpoly.js';
 import { TILE as T, STOREY as H } from '../config.js';
+import { buildEdits } from './edits.js';
 
 const P = {
   wood: { a: col('#e2a458', 'plain', true), b: col('#d08f45', 'plain', true), c: col('#edbb76', 'plain', true), dark: col('#9d622d', 'plain', true), n: 0 },
@@ -42,12 +43,12 @@ function quarter(l, m, turn = 0, stage) {
 }
 const make = f => { const l = new Lowpoly(3); f(l); return l.geometry(); };
 export function buildPieces(geo) {
-  const W = T / 6, V = H / 3, F = T / 2, one = (m, st) => ({ wall: l => face(l, m, -F, F, 0, H, .1, st), floor: l => slab(l, m, -F, F, -F, F, .08, 0, st), ramp: l => slab(l, m, -F, F, -F, F, .08, H, st), roof: l => { for (let k = 0; k < 4; k++) quarter(l, m, k * Math.PI / 2, st); } });
+  const F = T / 2, one = (m, st) => ({ wall: l => face(l, m, -F, F, 0, H, .1, st), floor: l => slab(l, m, -F, F, -F, F, .08, 0, st), ramp: l => slab(l, m, -F, F, -F, F, .08, H, st), roof: l => { for (let k = 0; k < 4; k++) quarter(l, m, k * Math.PI / 2, st); } });
   for (const m of ['wood', 'stone', 'metal']) {
     for (const [k, f] of Object.entries(one(m))) geo[`full_${m}_${k}`] = make(f); for (const st of [1, 2]) for (const [k, f] of Object.entries(one(m, st))) geo[`full_${m}_${k}_${st}`] = make(f);
-    geo[`cell_${m}_wall`] = make(l => face(l, m, -W, W, 0, V, .1)); geo[`cell_${m}_floor`] = make(l => slab(l, m, -1, 1, -1, 1, .08)); geo[`cell_${m}_ramp`] = make(l => slab(l, m, -1, 1, -F, F, .08, H)); geo[`cell_${m}_roof`] = make(l => quarter(l, m));
     geo[`skirt_${m}`] = make(l => { l.box(0, -.5, 0, T, 1, .16, P[m].dark); }); geo[`leg_${m}`] = make(l => { for (const x of [-1.8, 1.8]) for (const z of [-1.8, 1.8]) l.box(x, -.5, z, .24, 1, .24, P[m].dark); });
   }
+  buildEdits(geo, make, P, { steel: col('#dfe6f0', 'metal', true), dark: col('#5a6478', 'metal', true), gold: col('#e8b64a', 'metal', true) });
   for (const [k, f] of Object.entries(one('plan'))) geo['ghost_' + k] = make(f);
   // glass between the boards while a piece is still being put together
   const g = col('#ffffff'); geo.pane_wall = make(l => l.box(0, H / 2, 0, T - .04, H - .04, .1, g)); geo.pane_floor = make(l => l.box(0, -.03, 0, T - .04, .08, T - .04, g));

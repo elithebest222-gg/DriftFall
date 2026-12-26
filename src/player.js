@@ -15,7 +15,7 @@ export class Actor {
     this.clock = 0; this.shotAt = -99; this.aimAt = null; this.pick = undefined; this.x = this.z = 0; this.y = 0; this.vx = this.vy = this.vz = 0; this.r = .32; this.h = STAND; this.yaw = 0; this.pitch = 0; this.hp = 100; this.sh = 0; this.alive = true; this.mode = 'ground'; this.grounded = true; this.kills = 0; this.dmgDone = 0; this.stats = { shots: 0, hits: 0 }; this.footYaw = 0; this.reset(); this.floor = {};
     this.ctl = { mx: 0, mz: 0, sprint: false, crouch: false, walk: false, jump: false, fire: false, fired: false, aim: false, reload: false, use: false, used: false };
   }
-  reset() { this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; }
+  reset() { this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; this.burnT = this.chillT = 0; this.burnBy = null; this.soft = false; }
   spawn(x, y, z, yaw = 0, mode = 'ground') {
     Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, yaw, footYaw: yaw, pitch: 0, hp: 100, sh: 0, alive: true, mode, grounded: mode === 'ground', h: STAND, deadT: 0 }); this.reset(); this.floor.ref = null; const s = this.char.s; Object.assign(s, { dead: false, emote: null, glide: false, skydive: false, slide: false, swim: false, down: false, twist: 0, stepping: false }); this.char.one = { lo: null, up: null }; this.char.group.visible = mode !== 'bus'; this.char.setGlider(null); this.refit(); this.sync(0);
   }
@@ -34,14 +34,14 @@ export class Actor {
   stopEmote() { if (!this.emote) return; this.emote = null; this.char.s.emote = null; this.char.stop(); this.refit(); }
 
   update(dt) {
-    if (this.mode === 'bus') return; const c = this.ctl; if (this.downed && this.emote) this.stopEmote(); if (!this.alive) { this.deadT += dt; if (!this.grounded) { this.vy -= GRAV * dt; this.vx = damp(this.vx, 0, 2, dt); this.vz = damp(this.vz, 0, 2, dt); this.g.world.physics.move(this, dt); } this.sync(dt); return; }
+    if (this.mode === 'bus') return; const c = this.ctl; if (this.chillT > 0) this.chillT -= dt; if (this.downed && this.emote) this.stopEmote(); if (!this.alive) { this.deadT += dt; if (!this.grounded) { this.vy -= GRAV * dt; this.vx = damp(this.vx, 0, 2, dt); this.vz = damp(this.vz, 0, 2, dt); this.g.world.physics.move(this, dt); } this.sync(dt); return; }
     if (this.mode === 'dive' || this.mode === 'glide') this.fall(dt, c); else if (this.mode === 'swim') this.swim(dt, c); else this.walk(dt, c);
     if (this.y < -30) this.g.eliminate(this, null, 'fell off the map'); c.jump = false; this.sync(dt);
   }
   walk(dt, c) {
     const ph = this.g.world.physics, m = Math.min(1, Math.hypot(c.mx, c.mz)); const em = this.emote && EMOTES[this.emote]; if (em) { this.emoteT -= dt; if (this.emoteT <= 0 || c.jump || c.fire || c.aim || (m > .1 && !em.move)) this.stopEmote(); }
     const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = false;
-    if (c.crouch && !this.wasCrouch && !this.downed && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 10.6 : 9.2) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
+    if (c.crouch && !this.wasCrouch && !this.downed && !(this.chillT > 0) && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 10.6 : 9.2) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
     if (this.sliding) {
       // slopes feed the slide, friction ends it
       const e = .6, g1 = ph.ground(this.x + this.vx / sp * e, this.z + this.vz / sp * e, this.y, .8, .1), dh = this.grounded ? clamp((this.y - g1) / e, -1, 1) : 0; this.slideT += dt; const drag = (4.4 + this.slideT * 3.2 - dh * 16) * dt, v = clamp(sp - drag, 0, 14); this.vx *= v / (sp || 1); this.vz *= v / (sp || 1); if (m > .1) { this.vx += c.mx * 5 * dt; this.vz += c.mz * 5 * dt; } this.slideFx -= dt; if (this.slideFx <= 0 && this.grounded) { this.slideFx = .06; this.g.fx.step(this.x, this.y, this.z, this.surf(), 1.3); }
@@ -49,7 +49,7 @@ export class Actor {
     } else {
       this.crouched = this.grounded && (c.crouch || (this.crouched && !ph.canStand(this, STAND))); const it = this.holding, aiming = this.ads && it?.type === 'weapon';
       if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { vmax = SPEED.sprint; this.sprinting = true; }
-      if (fwd < -.3) vmax *= .84; const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
+      if (fwd < -.3) vmax *= .84; if (this.chillT > 0) { vmax *= .6; this.sprinting = false; } const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
     }
     if (this.sliding && c.jump) this.slidAt = this.clock; this.sprintT = this.sprinting ? (this.sprintT || 0) + dt : Math.max(0, Math.min(.3, this.sprintT || 0) - dt * 2);
     if (c.jump && !this.downed) this.jumpBuf = .13; this.jumpBuf -= dt; this.coyote = this.grounded ? .1 : this.coyote - dt;
@@ -57,7 +57,7 @@ export class Actor {
     this.h = this.downed ? .8 : this.crouched ? LOW : this.sliding ? .95 : STAND; this.vy = Math.max(-58, this.vy - GRAV * dt); const drop0 = this.y, land = ph.move(this, dt);
     // pull up over ledges when jumping at them
     if (!this.grounded && this.blocked && m > .3 && this.vy < 4 && this.vy > -7) { const ux = c.mx / m, uz = c.mz / m, top = ph.ground(this.x + ux * .62, this.z + uz * .62, this.y + 1.45, 0, .1); if (top > this.y + .3 && top < this.y + 1.5 && ph.ceiling(this.x + ux * .62, this.z + uz * .62, top + .1) > top + 1.3) { this.vy = Math.sqrt(2 * GRAV * (top - this.y + .16)); this.vx = ux * 2.5; this.vz = uz * 2.5; if (this.g.time - (this.mantleT || 0) > .5) { this.mantleT = this.g.time; this.sound('cloth', .6); } } }
-    this.airT = this.grounded ? 0 : this.airT + dt; if (land > 3) this.landed(land); void drop0;
+    this.airT = this.grounded ? 0 : this.airT + dt; if (land > 3) this.landed(land); if (this.grounded) this.soft = false; void drop0;
     // long falls can be saved with the parachute
     if (!this.grounded && c.jump && this.airT > .35 && this.vy < -7 && !this.downed && this.canGlide() && this.altitude() > 9) { this.cancel(); if (this.building) { this.building = false; } this.deploy(); return; }
     const w = this.g.world; if (w.field && this.y < -.95 && w.heightAt(this.x, this.z) < -1.05) { this.mode = 'swim'; this.sliding = this.crouched = false; if (this.vy < -3) { this.g.fx.splash(this.x, this.z, 1.6); this.sound('splash'); } this.vy *= .2; }
@@ -66,7 +66,7 @@ export class Actor {
   canGlide() { return !!this.g.mode.br || !!this.g.mode.creative; }
   /** touching the ground at v m/s. the damage comes from the same function on the client and the server */
   landed(v) {
-    const s = this.surf(), k = clamp((v - 3) / 12), n = fallDamage(v), hard = v > 13; this.g.fx.land(this.x, this.y, this.z, s, .35 + k * .9); this.sound(n ? 'land_hard' : 'land', .3 + k * .7); this.foot(1); if (!this.sliding && !this.downed) this.char.play(hard ? 'roll' : 'land', { half: hard ? undefined : 'lo', speed: hard ? 1.5 : 1.7, fade: .06, to: hard ? 1 : .7 }); if (this.local) this.g.rig?.bump(k * .7 + (n ? .5 : 0));
+    const s = this.surf(), k = clamp((v - 3) / 12), n = this.soft ? 0 : fallDamage(v), hard = v > 13; this.g.fx.land(this.x, this.y, this.z, s, .35 + k * .9); this.sound(n ? 'land_hard' : 'land', .3 + k * .7); this.foot(1); if (!this.sliding && !this.downed) this.char.play(hard ? 'roll' : 'land', { half: hard ? undefined : 'lo', speed: hard ? 1.5 : 1.7, fade: .06, to: hard ? 1 : .7 }); if (this.local) this.g.rig?.bump(k * .7 + (n ? .5 : 0));
     if (n && !this.g.mode.practice) this.g.hurt(this, n, null, { fall: true });
   }
   deploy() { this.mode = 'glide'; this.char.setGlider(this.look.glider || 'canopy'); this.sound('glider', .9); this.vy = Math.max(this.vy * .35, -14); this.sliding = this.crouched = false; this.cut = false; if (this.char.gun || this.char.hold) this.char.equip(null); }

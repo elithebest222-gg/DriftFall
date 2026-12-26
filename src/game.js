@@ -30,7 +30,7 @@ export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
     this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty || save.settings.difficulty; this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
-    const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
+    const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
     this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 2; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.populate(o); if (this.player) app.attach?.(this); this.start();
   }
   /** which screen shows something to this actor: the local interface, a remote player, or nobody */
@@ -74,7 +74,9 @@ export class Game {
   enter(a) { a.spawn(...a.home); if (a.dummy) return; this.kit(a); a.sh = 100; a.select(1); if (a.local) { this.view = a; const r = this.rig; if (r) { r.yaw = a.home[3]; r.pitch = 0; r.snap = true; } } else if (a.bot) { a.bot.ay = a.home[3]; a.bot.foe = null; a.bot.goal = null; } }
   /** Red vs Blue: the place in the own fort that is furthest from everybody else */
   spot(a) { let best = null, bd = -1; for (const s of this.world.homes[a.team]) { let d = 99; for (const b of this.actors) if (b !== a && b.alive) d = Math.min(d, Math.hypot(b.x - s[0], b.z - s[2])); if (d > bd) { bd = d; best = s; } } return best; }
-  rack() { const r = this.world.rack; keys(WEAPONS).forEach((id, i) => { const e = this.loot.drop(weaponItem(id, Math.min(4, 1 + i % 4)), r.x - 6 + i * 1.8, r.y, r.z); e.rackAt = [e.x, r.y, e.z]; e.rack = id; }); }
+  /** two rows in the practice range: one of each, the legendary ones in the back */
+  rack() { for (const id in WEAPONS) this.restock(id); }
+  restock(id) { const r = this.world.rack, i = keys(WEAPONS).indexOf(id), e = this.loot.drop(weaponItem(id, Math.min(4, 1 + i % 4)), r.x - 7.2 + i % 10 * 1.6, r.y, r.z - (i / 10 | 0) * 2.4); e.rackAt = [e.x, r.y, e.z]; e.rack = id; }
   board() { this.world.showScore?.([this.sideName(0), this.sideName(1)], this.score, this.mode.goal); }
   round(first) {
     const w = this.world; for (const p of [...w.structures.pieces.values()]) if (!p.world) w.structures.destroy(p, null, true); w.structures.falling = []; for (const e of [...this.loot.items]) this.loot.remove(e); this.seats(); for (const a of this.actors) if (!a.gone) this.enter(a); this.builder?.stop(); this.phase = 'ready'; this.count = first ? 3.4 : 2.2;
@@ -93,7 +95,9 @@ export class Game {
     if (this.phase === 'play' && this.storm && (!this.bus || this.bus.frac > .9)) this.storm.update(dt);
   }
   get live() { return this.phase === 'play' || this.phase === 'over'; }
-  step(dt) { const live = this.live; for (const b of this.bots) if (live || b.a.mode === 'bus') b.update(dt); else { const c = b.a.ctl; c.mx = c.mz = 0; c.fire = c.fired = false; } for (const a of this.actors) if (!a.remote) this.stepActor(a, dt, live); }
+  step(dt) { const live = this.live; for (const b of this.bots) if (live || b.a.mode === 'bus') b.update(dt); else { const c = b.a.ctl; c.mx = c.mz = 0; c.fire = c.fired = false; } for (const a of this.actors) { if (!a.remote) this.stepActor(a, dt, live); if (a.burnT > 0) this.burning(a, dt); } }
+  /** on fire: a little damage twice a second until it is out. water puts it out at once */
+  burning(a, dt) { a.burnT -= dt; if (!a.alive || a.downed || a.mode === 'swim' || !this.live) { a.burnT = 0; return; } if (!this.auth || (a.burnN -= dt) > 0) return; a.burnN += .5; this.hurt(a, 4, a.burnBy, { weapon: a.burnW, fire: true }); }
   /** one tick of one body: the only place where input turns into movement, shots and interactions */
   stepActor(a, dt, live = this.live) {
     const x = a.x, z = a.z, was = this.src; this.src = a; a.clock += dt; a.update(dt); if (live) { this.combat.update(a, dt); if (a.human || a.bot) this.team.interact(a, dt); } a.ctl.fired = a.ctl.used = false; this.src = was;
@@ -155,7 +159,7 @@ export class Game {
   /** the local player walks away before the end */
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; this.quiet = true; const ui = this.ui; this.ui = NOBODY; this.result(p, false, this.lastPlace); this.ui = ui; }
   respawns(dt) {
-    const m = this.mode; if (this.phase === 'point') { this.count -= dt; if (this.count <= 0) this.round(false); return; } if (this.phase !== 'over') for (const a of this.actors) if (!a.alive && !a.gone && a.back !== undefined) { a.back -= dt; if (a.back <= 0) { a.back = undefined; if (m.versus) a.home = this.spot(a); this.enter(a); if (m.versus) a.safeT = this.time + 1.5; } } if (m.practice && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; for (const id in WEAPONS) if (![...this.loot.items].some(e => e.rack === id)) { const i = keys(WEAPONS).indexOf(id), r = this.world.rack, e = this.loot.drop(weaponItem(id, Math.min(4, 1 + i % 4)), r.x - 6 + i * 1.8, r.y, r.z); e.rack = id; } }
+    const m = this.mode; if (this.phase === 'point') { this.count -= dt; if (this.count <= 0) this.round(false); return; } if (this.phase !== 'over') for (const a of this.actors) if (!a.alive && !a.gone && a.back !== undefined) { a.back -= dt; if (a.back <= 0) { a.back = undefined; if (m.versus) a.home = this.spot(a); this.enter(a); if (m.versus) a.safeT = this.time + 1.5; } } if (m.practice && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; for (const id in WEAPONS) if (![...this.loot.items].some(e => e.rack === id)) this.restock(id); }
   }
 
   // ================================================================ building and harvesting

@@ -28,7 +28,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 |---|---|---|---|
 | W A S D | Move | Z X C V | Wall, floor, ramp, roof |
 | Mouse | Look | Q | Build mode on or off |
-| Left / right mouse | Shoot or place / aim | F | Edit a piece; again to confirm |
+| Left / right mouse | Shoot or place / aim | F | Edit a piece; again to finish |
 | Space | Jump, leave the bus, open or cut the parachute | R | Reload; rotate a piece; right mouse resets an edit |
 | Shift | Sprint | G | Change building material |
 | Ctrl | Crouch; slide while running | E (hold) | Open, revive, collect a card, use a van |
@@ -38,7 +38,21 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 
 All keys can be changed in Settings.
 
-**Building:** a blue blueprint shows where the piece goes, red means blocked. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** press F, drag over the tiles, let go. Dragging over a ramp's tiles halves it or turns it in the direction of the stroke. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+**Building:** a blue blueprint shows where the piece goes, red means blocked. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** look at a piece you built, press F, drag over the tiles, let go. There are 14 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+
+## Weapons
+
+There are 19. Fourteen come in every colour from grey to gold; five exist only as legendary ones:
+
+| Legendary weapon | What it does |
+|---|---|
+| Stormlance | Lightning that goes straight through walls and hurts everything on its way |
+| Cinder Maw | A shotgun that sets people on fire for four seconds and eats wood; water puts the fire out |
+| Glacier | A rifle that slows whoever it hits |
+| Solaris | A rifle that gives 4 shield for every hit |
+| Gale Cannon | Blows people away and does little damage; a shot at your own feet is a big jump. Needs no ammo |
+
+They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. 1v1 Arena, Box Fight and Red vs Blue keep their fixed sets. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
 
 ## Seasons: switch them on and off
 
@@ -172,7 +186,7 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/world.js`, `terrain.js`, `island.js`, `props.js`, `batch.js` | The island and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
-| `src/models/` | Low-poly characters, trees and props, generated in code |
+| `src/models/` | Low-poly characters, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
@@ -190,7 +204,7 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file and the shop, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, building, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building, every edit shape, loot, team play, air, every season, bots |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.
