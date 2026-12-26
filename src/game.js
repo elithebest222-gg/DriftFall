@@ -16,23 +16,24 @@ import { Nav } from './nav.js';
 import { Teamplay } from './teamplay.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
-import { bookMatch, matchCoins } from './progress.js';
+import { bookCup, bookMatch, matchCoins } from './progress.js';
 import { rankSkill } from './ranks.js';
+import { CUP_LEVEL, Cup } from './cups.js';
 import { save, bump, persist } from './save.js';
 import { season, seasonStat } from './seasons.js';
 import { rng } from './util.js';
 
-const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)];
-export const randomLook = () => ({ outfit: pick(keys(OUTFITS)), hair: Math.random() < .5 ? 'default' : pick(keys(HAIRS)), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
+const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)], WORN = keys(OUTFITS).filter(k => OUTFITS[k].how[0] !== 'cup');   // nobody but a winner wears what a tournament gives away
+export const randomLook = () => ({ outfit: pick(WORN), hair: Math.random() < .5 ? 'default' : pick(keys(HAIRS)), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
 /** stands in for the screen of an actor that has none (bots) */
 export const NOBODY = new Proxy({}, { get: () => () => {} });
 
 export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
-    this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
+    this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
     const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
-    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.populate(o); if (this.player) app.attach?.(this); this.start();
+    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); this.populate(o); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
   }
   /** which screen shows something to this actor: the local interface, a remote player, or nobody */
   to(a) { return a?.local ? this.ui : a?.human && this.server ? this.app.screen(a) : NOBODY; }
@@ -48,7 +49,8 @@ export class Game {
     const m = this.mode, names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...save.look }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
     if (m.br) {
       const teams = Math.ceil(m.players / T), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean).slice(0, T - 1);
-      for (let t = 0; t < teams; t++) { let lead = this.actors.find(a => a.team === t && a.human) || null; for (let k = this.actors.filter(a => a.team === t).length; k < T && this.actors.length < m.players; k++) { const f = t === 0 ? mates[k - 1] : null, a = this.bot({ name: f?.name || names[n++ % names.length], team: t, look: { ...randomLook(), ...(f ? { outfit: f.outfit } : {}) } }, { leader: lead, mate: !!lead?.human }); lead ??= a; } }
+      const cast = o.cup?.cast || [], used = new Set(cast.map(c => c[0])); if (used.size) names.splice(0, 99, ...names.filter(q => !used.has(q)));   // later matches of a tournament: the same AI players in the same teams
+      for (let t = 0; t < teams; t++) { let lead = this.actors.find(a => a.team === t && a.human) || null; const old = cast.filter(c => c[1] === t); for (let k = this.actors.filter(a => a.team === t).length; k < T && this.actors.length < m.players; k++) { const f = t === 0 && !cast.length ? mates[k - 1] : null, was = old.shift(), a = this.bot({ name: was?.[0] || f?.name || names[n++ % names.length], team: t, look: { ...randomLook(), ...(was ? was[2] : f ? { outfit: f.outfit } : {}) } }, { leader: lead, mate: !!lead?.human }); lead ??= a; } }
       const spots = this.world.spots.filter(s => s.kind === 'chest'), P = this.world.places; for (const b of this.bots) if (!b.leader) { const s = Math.random() < .6 ? pick(spots) : null, q = pick(P); b.dropAt(s ? s.x + (Math.random() - .5) * 8 : q.x + (Math.random() - .5) * q.r, s ? s.z + (Math.random() - .5) * 8 : q.z + (Math.random() - .5) * q.r); }
     } else if (m.versus) {
       const size = Math.max(T, this.side(0).length, this.side(1).length), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean);   // bots make both sides equal
@@ -139,7 +141,7 @@ export class Game {
     if (v.hp <= 0) { const why = o.storm ? 'was lost to the storm' : o.fall ? 'fell too far' : null; if (this.team.canKnock(v)) this.team.knock(v, by, why, o); else this.eliminate(v, v.downed ? v.knockedBy || by : by, why, o); } this.src = was;
   }
   eliminate(v, by, why, o = {}) {
-    if (!this.auth || !v.alive) return; const was = this.src; this.src = null; v.hp = 0; v.die(); const m = this.mode; this.fx.elim(v); audio.play('elim', { at: v, vol: .8, range: 90 }); if (by && by !== v) by.kills++; if (!v.dummy) this.all.feed(by === v ? null : by, v, why || (by === v ? 'was their own worst enemy' : null), { weapon: o.weapon, head: !!o.head }); const list = m.infinite ? [] : v.inv.contents(); if (list.length) this.loot.spill(list, v); v.inv.slots.fill(null); v.inv.sel = -1; v.inv.touch();
+    if (!this.auth || !v.alive) return; const was = this.src; this.src = null; v.hp = 0; v.die(); const m = this.mode; this.fx.elim(v); audio.play('elim', { at: v, vol: .8, range: 90 }); if (by && by !== v) by.kills++; if (this.cup && by && by.team !== v.team) this.cup.elim(by); if (!v.dummy) this.all.feed(by === v ? null : by, v, why || (by === v ? 'was their own worst enemy' : null), { weapon: o.weapon, head: !!o.head }); const list = m.infinite ? [] : v.inv.contents(); if (list.length) this.loot.spill(list, v); v.inv.slots.fill(null); v.inv.sel = -1; v.inv.touch();
     if (by?.human && v !== by && !v.dummy) { this.award(by, 'elim'); this.stat(by, 'elims'); this.seasonal(by, 'elims'); this.to(by).elim(v, by.kills); if (m.br && !by.downed && !m.siphon) by.sh = Math.min(100, by.sh + 15); } if (m.siphon && by?.alive && by !== v && by.team !== v.team) { const n = Math.min(m.siphon, 100 - by.hp); by.hp += n; by.sh = Math.min(100, by.sh + m.siphon - n); }
     if (v.dummy) v.back = 2.6; else if (m.versus) this.fell(v); else if (m.br) this.afterElim(v, by); else if (v.human) v.back = m.respawn; this.src = was;
   }
@@ -157,17 +159,21 @@ export class Game {
   }
   teamsLeft() { return new Set(this.actors.filter(a => a.alive).map(a => a.team)); }
   afterElim(v, by) {
-    const left = this.teamsLeft(); if (!left.has(v.team)) { v.placed = left.size + 1; for (const a of this.actors) if (a.team === v.team && a.human && !a.result) this.result(a, false, left.size + 1, by); for (const a of this.actors) if (a.team === v.team) { a.back = undefined; a.backAt = 0; } } else { this.team.dropCard(v); if (this.respawning && !v.gone) { v.back = this.mode.respawn; v.backAt = this.time + v.back; } if (v.human) this.to(v).out(v.back || 0); }
+    const left = this.teamsLeft(); if (!left.has(v.team)) { v.placed = left.size + 1; this.cup?.out(v.team, left.size + 1); this.cup?.reach(left); for (const a of this.actors) if (a.team === v.team && a.human && !a.result) this.result(a, false, left.size + 1, by); for (const a of this.actors) if (a.team === v.team) { a.back = undefined; a.backAt = 0; } } else { this.team.dropCard(v); if (this.respawning && !v.gone) { v.back = this.mode.respawn; v.backAt = this.time + v.back; } if (v.human) this.to(v).out(v.back || 0); }
     if (left.size === 1 && this.phase !== 'over') { const w = this.actors.find(a => a.alive); this.finish(w.team, w); } else if (left.size === (this.mode.lives ? 2 : 10) && !this.ten) { this.ten = true; this.all.music('music_battle', .5); }
   }
   /** one side won the match */
-  finish(team, by = null) { if (this.phase === 'over') return; for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === team) this.result(a, true, 1, null); else this.result(a, false, 2, by); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['hype', 'champion', 'fistpump']))); this.phase = 'over'; this.winner = team; }
+  finish(team, by = null) { if (this.phase === 'over') return; this.cup?.win(team); for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === team) this.result(a, true, 1, null); else this.result(a, false, 2, by); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['hype', 'champion', 'fistpump']))); this.phase = 'over'; this.winner = team; }
   /** the place of somebody who gives up now */
   get lastPlace() { return this.mode.br ? Math.max(1, this.teamsLeft().size) : 2; }
   /** settles one player's match: booked exactly once, whether they win, lose or leave early */
   result(a, won, place, by) {
     if (a.result) return a.result; const m = this.mode, kills = a.kills; if (won) this.award(a, 'win'); if (m.br && place <= 10 && !won) this.award(a, 'top'); const c = matchCoins(m, kills, won, place);
-    const T = a.tally; this.stat(a, 'distance', T.distance); this.seasonal(a, 'walk', T.distance); if (T.ice) this.seasonal(a, 'still', T.ice); const rec = { id: `${this.id}:${a.uid}`, mode: m.id, br: !!m.br, place, won, kills, season: m.br && this.season ? this.season.id : null, xp: [...a.xpLog.values()] }; a.result = { won, place, by: by ? by.name : null, byId: by?.id, kills, tally: { ...T, shots: a.stats.shots, hits: a.stats.hits }, time: Math.round(this.time), score: [...this.score] }; if (!m.practice && !m.creative || rec.xp.length) { a.result.book = this.server ? this.app.book(a, rec, c) : bookMatch(save, rec, c); if (!this.server) persist(); } this.to(a).result(a.result); return a.result;
+    const T = a.tally; this.stat(a, 'distance', T.distance); this.seasonal(a, 'walk', T.distance); if (T.ice) this.seasonal(a, 'still', T.ice); const rec = { id: `${this.id}:${a.uid}`, mode: m.id, br: !!m.br, place, won, kills, season: m.br && this.season ? this.season.id : null, xp: [...a.xpLog.values()] }; a.result = { won, place, by: by ? by.name : null, byId: by?.id, kills, tally: { ...T, shots: a.stats.shots, hits: a.stats.hits }, time: Math.round(this.time), score: [...this.score] }; if (!m.practice && !m.creative || rec.xp.length) { a.result.book = this.server ? this.app.book(a, rec, c) : bookMatch(save, rec, c); if (!this.server) persist(); } if (this.cup && !this.server) this.settleCup(a, a.result); this.to(a).result(a.result); return a.result;
+  }
+  /** offline the cup goes on, or is over, as soon as the player is out. the table waits on this device for the next match */
+  settleCup(p, r) {
+    const C = this.cup; r.cup = C.close(p.team); const last = C.round >= C.of; save.cup = { open: last ? null : C.series(save.acct.id), last: r.cup }; if (last) r.prize = bookCup(save, C.record(p)); persist();
   }
   /** what happens on this screen when the local player's match ends */
   ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const dance = () => { if (p.alive && !p.downed && !p.emote && !this.act(p, 'emote', pick(p.emotes.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || pick(p.emotes)) && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }

@@ -27,3 +27,10 @@ const ART = [
 const kept = [];
 /** the badge of step k (0 to 21) as an SVG picture */
 export function badge(k) { k = Math.max(0, Math.min(LAST, k | 0)); return kept[k] ??= `<svg class="rkb" viewBox="0 0 100 100" aria-hidden="true" stroke-width=".5" stroke-linejoin="round">${ART[Math.floor(k / 3)](k % 3 + 1)}</svg>`; }
+/** the badge for tournament points: a crest with two crossed pickaxes. tone: 0 bronze, 1 silver, 2 gold */
+const METAL = [[['#5a2c12', '#e0935a'], '#7a3d1b', ['#a85f34', '#ffd9b8']], [['#46536f', '#eef4ff'], '#5d6b88', ['#a3b1cc', '#ffffff']], [['#935200', '#ffe06a'], '#b86c08', ['#e0a02a', '#fffbe0']]], crests = [];
+export function medal(tone = 2) {
+  if (crests[tone]) return crests[tone]; const [m, face, w] = METAL[tone], P = [[50, 97], [16, 78], [6, 38], [22, 8], [50, 2], [78, 8], [94, 38], [84, 78]], turn = (Q, a) => { const s = Math.sin(a), c = Math.cos(a); return Q.map(([x, y]) => [50 + x * c - y * s, 53 + x * s + y * c]); };
+  const pick = a => draw(turn([[-3, -20], [3, -20], [3.4, 33], [-3.4, 33]], a), mix(...w, .35)) + draw(turn([[0, -20], [3, -20], [3.4, 33], [0, 33]], a), mix(...w, .05)) + draw(turn([[-31, -6], [-17, -21], [0, -27], [0, -15.5], [-15, -13]], a), mix(...w, 1)) + draw(turn([[31, -6], [17, -21], [0, -27], [0, -15.5], [15, -13]], a), mix(...w, .55)) + draw(turn([[-5, -28], [5, -28], [5, -14], [-5, -14]], a), mix(...w, .8));
+  return crests[tone] = `<svg class="rkb" viewBox="0 0 100 100" aria-hidden="true" stroke-width=".5" stroke-linejoin="round">${cut(P, mid, .8, m, face)}${pick(.78)}${pick(-.78)}</svg>`;
+}

@@ -60,8 +60,8 @@ export const MATERIALS = {
 export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
-// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js)
-export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
+// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | cup (won in a tournament, see cups.js)
+export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', cup: 'Champions', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
 export const OUTFITS = {
   ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
   nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
@@ -99,6 +99,14 @@ export const OUTFITS = {
   prefire: { name: 'Prefire', sex: 'm', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Knew you would be behind that wall.' },
   nodelay: { name: 'No Delay', sex: 'f', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Already edited, already gone.' },
   finals: { name: 'Grand Finals', sex: 'm', set: 'sweat', rarity: 4, how: ['shop', 1500], desc: 'Wears the medal to bed.' },
+  // the champions: only the winner of a tournament gets one. no shop, no coins
+  standard: { name: 'Gold Standard', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Second place is a different sport.' },
+  podium: { name: 'Podium', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'Only ever took the top step.' },
+  topone: { name: 'Top One', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'The number says it all.' },
+  extratime: { name: 'Extra Time', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'The clock ran out. She did not.' },
+  lastcircle: { name: 'Last Circle', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Feels at home where everybody else runs out of room.' },
+  sweep: { name: 'Clean Sweep', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'Three matches, three victories, one broom.' },
+  undefeated: { name: 'Undefeated', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Keeps the belt. Keeps asking who is next.' },
   // the night market: characters that take turns in the item shop
   racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
   chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
@@ -224,6 +232,8 @@ export const MODES = {
 };
 /** ranked battle royale: the same matches, but each one moves the rank (ranks.js), and they have a queue and best results of their own */
 for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODES[k], name: 'Ranked ' + MODES[k].name, base: k, ranked: true };
+/** tournaments (cups.js): `cup` matches with the same players. an elimination is worth `point`, and `steps` says what the place is worth: [still that many teams left, points] */
+for (const [k, steps] of [['solo', [[10, 2], [5, 3], [1, 7]]], ['duos', [[7, 2], [3, 3], [1, 7]]], ['reload', [[3, 3], [1, 7]]]]) MODES['c_' + k] = { ...MODES[k], name: MODES[k].name + ' Cup', base: k, cup: 3, point: 1, steps };
 /** knocked and rebooted: every number in one place */
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
 /** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */

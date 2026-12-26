@@ -25,6 +25,8 @@ export class Store {
   }
   act(a, name, args) { const shape = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null; if (!shape || !Array.isArray(args) || shape.some((_, i) => typeof args[i] !== 'string' || args[i].length > 40)) return null; const r = P[name](a.profile, ...args.slice(0, shape.length)); if (r) { P.unlocks(a.profile); this.touch(); } return r || null; }
   stats(uid, s) { const a = this.byUid.get(uid); if (!a) return; for (const k in s) P.bump(a.profile, k, s[k]); P.unlocks(a.profile); this.touch(); }
+  /** a finished tournament */
+  cup(uid, rec) { const a = this.byUid.get(uid); if (!a) return null; const b = P.bookCup(a.profile, rec); this.touch(); return b; }
   /** a finished match. the id of the match makes a second booking impossible */
   book(uid, rec, coins) { const a = this.byUid.get(uid); if (!a) return null; const b = P.bookMatch(a.profile, rec, coins); this.touch(); return b; }
 }

@@ -2,6 +2,7 @@
 import { save, persist, useProfile, setRemote } from '../save.js';
 import { PROTOCOL } from './hub.js';
 import { Rooms } from './rooms.js';
+import { nightOf } from '../shop.js';
 
 /** a server that hands out the page says so in a meta tag; otherwise the address comes from the settings */
 export function serverURL() {
@@ -17,7 +18,7 @@ export class Link {
   // ---------------------------------------------------------------- connecting
   start(url = serverURL()) {
     clearTimeout(this.retry); this.url = url; this.stopSocket(); if (!url && Rooms.possible()) { this.url = 'rooms'; this.want = true; (this.rooms ??= new Rooms(this)).start(); return; } this.rooms?.stop(); this.rooms = null; if (!url) { this.changed(); return; } this.want = true; this.state = 'connecting'; this.error = ''; this.changed(); let s; try { s = this.ws = new WebSocket(url); } catch { this.lost('That server address does not work'); return; }
-    s.onopen = () => this.send({ t: 'hello', v: PROTOCOL, token: this.token(), name: save.name, look: save.look, emotes: save.emotes, resume: true }); s.onmessage = e => { if (this.ws !== s) return; let m; try { m = JSON.parse(e.data); } catch { return; } this.got(m); }; s.onclose = () => { if (this.ws === s) this.lost(this.state === 'connecting' && !this.tries ? 'The server is not answering' : 'Connection lost'); };
+    s.onopen = () => this.send({ t: 'hello', v: PROTOCOL, token: this.token(), name: save.name, look: save.look, emotes: save.emotes, night: nightOf(), resume: true }); s.onmessage = e => { if (this.ws !== s) return; let m; try { m = JSON.parse(e.data); } catch { return; } this.got(m); }; s.onclose = () => { if (this.ws === s) this.lost(this.state === 'connecting' && !this.tries ? 'The server is not answering' : 'Connection lost'); };
   }
   stopSocket() { const s = this.ws; this.ws = null; if (s) { s.onclose = s.onmessage = s.onopen = null; try { s.close(); } catch { /* already closed */ } } for (const c of this.calls.values()) c(null); this.calls.clear(); }
   lost(why) {
@@ -32,7 +33,7 @@ export class Link {
   /** ask the server to change the profile; resolves with its answer */
   call(name, args) { return new Promise(r => { if (!this.ready) { r(null); return; } const id = ++this.n; this.calls.set(id, r); this.send({ t: 'act', id, name, args }); setTimeout(() => { if (this.calls.delete(id)) r(null); }, 6000); }); }
   // ---------------------------------------------------------------- lobby
-  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav, rank: save.rank.p }); }
+  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav, rank: save.rank.p, night: nightOf() }); }
   squad(op, code) { this.send({ t: 'party', op, code: String(code || '').trim().toUpperCase(), mode: save.mode }); }
   /** red or blue, for the modes with two sides */
   side(uid, side) { this.send({ t: 'party', op: 'side', uid, side }); }

@@ -18,7 +18,7 @@ import { Link } from './net/link.js';
 import { NetGame } from './net/client.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
-import { save, persist, saveNow } from './save.js';
+import { openCup, save, persist, saveNow } from './save.js';
 import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './seasons.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
@@ -41,7 +41,7 @@ class App {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !WEAK && save.settings.quality !== 'low', powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
     this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.accounts = new Accounts(this); this.net = new Link(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.version = VERSION; this.applyQuality(); this.resize();
     addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
-    addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => { if (this.game?.mode.ranked) { this.net.rooms?.walkOut(this.game); this.game.quit(); saveNow(); } this.net.rooms?.stop(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
+    addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => { if (this.game?.mode.ranked || this.game?.mode.cup) { this.net.rooms?.walkOut(this.game); this.game.quit(); saveNow(); } this.net.rooms?.stop(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
   }
   // ---------------------------------------------------------------- picture
@@ -86,7 +86,7 @@ class App {
     while (this.busy) await new Promise(r => setTimeout(r, 60)); const g = this.game; if (g?.role === 'client' && g.id === m.id) { g.ready(); this.ui.offline(''); return; } const make = w => new NetGame(this, m, w); make.season = readSeason(m.season); await this.play(m.mode, make); if (this.game?.id === m.id) this.game.ready();
   }
   /** the connection dropped (true: trying again) or is settled again */
-  netDown(retrying) { if (this.game?.role !== 'client') return; if (this.net.ready) { this.ui.offline(''); if (this.net.matchId !== this.game.id && !this.game.over) { this.note('The match went on without you'); this.leave(); } } else if (retrying) this.ui.offline('Connection lost. Trying to reconnect'); else if (!this.game.over) { this.leave(); } }
+  netDown(retrying) { if (this.game?.role !== 'client') return; if (this.net.ready) { this.ui.offline(''); if (String(this.net.matchId).split('.')[0] !== this.game.id.split('.')[0] && !this.game.over) { this.note('The match went on without you'); this.leave(); } } else if (retrying) this.ui.offline('Connection lost. Trying to reconnect'); else if (!this.game.over) { this.leave(); } }
   /** one more match in the same mode: online matches go back through the queue */
   async again(mode) { const on = this.game?.role === 'client'; if (!on) { this.play(mode); return; } await this.leave(); if (this.net.ready) this.net.go(mode); }
   /** the player's own choice, remembered for the next visit */
@@ -94,11 +94,11 @@ class App {
   reconnect() { this.net.stop(); this.net.start(); }
   async play(mode, make) {
     if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
-    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {
-    if (this.busy) return; this.game?.leaving?.(); this.busy = true; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Back to the lobby', TIPS[Math.floor(Math.random() * TIPS.length)]); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.lobby = new Lobby(this); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
+    if (this.busy) return; this.game?.leaving?.(); this.busy = true; const cup = !!this.game?.mode.cup; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Back to the lobby', TIPS[Math.floor(Math.random() * TIPS.length)]); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.lobby = new Lobby(this); if (cup) this.lobby.go('compete'); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
   }
   tick(dt) { if (this.busy) return; if (this.game) { this.ui.keys(this.game, dt); if (this.game) { this.game.update(dt); this.input.end(); tickThumbs(1); } } else if (this.lobby) this.lobby.update(dt); }
   loop(t) { if (this.dead) return; requestAnimationFrame(q => this.loop(q)); const cap = save.settings.fpsCap; if (cap && t - this.last < 1000 / cap - 2) return; const dt = Math.max(0, Math.min(.1, (t - this.last) / 1000)); this.last = t; if (this.manual) return; try { this.input.tick?.(dt); this.tick(dt); if (!this.busy) { this.adapt(dt); this.draw(); } } catch (e) { this.fail(e); } }
