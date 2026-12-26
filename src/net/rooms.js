@@ -1,7 +1,9 @@
 // Online play without a server, seen from one player. This page always talks to a hub: its own, or that of the friend whose party it joined ("home").
 // When matchmaking sends the group to somebody else's match, a second connection ("field") is open until that match is over.
 import { MODES, XP } from '../config.js';
-import { bookMatch, bump as count, matchCoins, unlocks } from '../progress.js';
+import { bookCup, bookMatch, bump as count, matchCoins, unlocks } from '../progress.js';
+import { CUPS } from '../cups.js';
+import { nightOf } from '../shop.js';
 import { save, persist } from '../save.js';
 import { season } from '../seasons.js';
 import { HostHub } from './host.js';
@@ -26,7 +28,7 @@ export class Rooms {
   // ---------------------------------------------------------------- lines to a hub
   local() { const hub = this.hub, l = { code: null, open: true, at: performance.now(), send: m => queueMicrotask(() => { if (l.open) end.message(JSON.stringify(m)); }), close: () => { if (!l.open) return; l.open = false; end.closed(); l.lost?.(); } }, end = hub.accept({ local: true, get open() { return l.open; }, load: 0, send: s => queueMicrotask(() => { if (l.open) l.hear?.(JSON.parse(s)); }), close: () => l.close(), kill: () => l.close() }); return l; }
   remote(code, w) { const l = { code, at: performance.now(), get open() { return w.open; }, send: m => w.send(JSON.stringify(m)), close: () => w.close() }; w.onmessage = s => { l.at = performance.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m && typeof m.t === 'string') l.hear?.(m); }; w.onclose = () => l.lost?.(); return l; }
-  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, emotes: save.emotes, ...extra }); }
+  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, night: nightOf(), emotes: save.emotes, ...extra }); }
   get name() { return save.name === 'You' ? this.alias : save.name; }
   attach(l) { l.hear = m => this.hear(l, m); l.lost = () => this.dropped(l); return l; }
   /** back to this page's own hub, without a party */
@@ -42,7 +44,7 @@ export class Rooms {
   // ---------------------------------------------------------------- what the lobby and a match send
   send(m) {
     const h = this.home; if (!h) return; switch (m.t) {
-      case 'c': case 'ready': this.play?.send(m); break;
+      case 'c': case 'ready': case 'next': this.play?.send(m); break;
       case 'leave': { const l = this.play; if (!l) break; l.send(m); this.forget(); this.play = null; if (l === this.field) this.endField(); break; }
       case 'unqueue': if (this.field) this.field.send(m); else if (this.going) { this.going = null; this.L.queue = null; h.send({ t: 'back' }); this.L.changed(); } else h.send(m); break;
       case 'party': if (m.op === 'join') this.join(m.code); else if (m.op === 'leave' && h.code) { h.send(m); this.own(); } else h.send(m); break;
@@ -67,9 +69,10 @@ export class Rooms {
       case 'note': L.say(String(m.text || '').slice(0, 160)); break;
       case 'stats': if (m.stats && typeof m.stats === 'object') { for (const k in m.stats) if (counts(k)) count(save, k, Math.min(5000, +m.stats[k] || 0)); persist(); } break;
       case 'end': if (l === this.play) this.app.game?.net?.({ t: 'end', r: { ...m.r, book: this.book(m.rec) } }); break;
+      case 'prize': { const book = this.prize(m.rec); if (l === this.play) this.app.game?.net?.({ t: 'prize', book }); L.changed(); break; }
       case 'booked': this.book(m.rec); L.changed(); break;
       case 'closed': if (l === this.play) { this.forget(); this.play = null; this.app.game?.net?.(m); if (l === this.field) this.endField(); L.matchId = null; } break;
-      case 's': case 'full': if (l === this.play) this.app.game?.net?.(m); break;
+      case 's': case 'full': case 'cup': if (l === this.play) this.app.game?.net?.(m); break;
     }
   }
   /** closing the page in the middle of a ranked match counts as the place at that moment, like leaving it */
@@ -80,6 +83,9 @@ export class Rooms {
     for (const e of Array.isArray(rec.xp) ? rec.xp.slice(0, 30) : []) { if (!Array.isArray(e) || !Object.hasOwn(XP, e[0])) continue; const n = int(e[1], 0, 200), v = Math.min(left, int(e[2], 0, n * XP[e[0]][0] * 2)); left -= v; if (v > 0) xp.push([e[0], n, v]); }
     const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: !!M.br, place, won, kills, season: M.br && typeof rec.season === 'string' ? rec.season : null, xp }, matchCoins(M, kills, won, place)); unlocks(save); persist(); return r;
   }
+
+  /** a finished tournament: the character comes from this page's own calendar, today's or, if the cup went on past 8 pm, yesterday's */
+  prize(rec) { const n = nightOf(); if (!rec || typeof rec !== 'object' || !CUPS.includes(rec.cup) || typeof rec.id !== 'string') return null; const r = bookCup(save, { id: 'p:' + rec.id.slice(0, 60), cup: rec.cup, night: int(rec.night, n - 1, n), place: int(rec.place, 1, 40), points: int(rec.points, 0, 999), teams: int(rec.teams, 1, 40) }); persist(); return r; }
 
   // ---------------------------------------------------------------- somebody else's match
   async toField({ code, mode, ticket }) {

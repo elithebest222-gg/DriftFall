@@ -2,6 +2,7 @@
 // Every function works on a plain profile object, so the same code runs against local storage and against the server's database.
 import { COINS, COSMETICS, MILESTONES, MODES, PASS, QUESTS, priceOf } from './config.js';
 import { rankMatch } from './ranks.js';
+import { CUP_PAY, cupIn, cupMode, prizeOf } from './cups.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
 import { nightsUntil, onSale } from './shop.js';
 
@@ -34,8 +35,9 @@ export function buy(p, slot, id) { const c = COSMETICS[slot]?.[id], cost = c && 
 /** things that unlock by themselves: returns the newly unlocked [slot, id] pairs */
 export function unlocks(p) { const out = [], l = levelInfo(p.xp).level; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) { const h = COSMETICS[slot][id].how; if (!h || owns(p, slot, id)) continue; if ((h[0] === 'free') || (h[0] === 'level' && l >= h[1]) || (h[0] === 'stat' && (p.stats[h[1]] || 0) >= h[2])) if (grant(p, slot, id)) out.push([slot, id]); } return out; }
 const seasonText = (slot, id) => { const s = sourceOf(slot, id); return s ? `${s.name} season: ${s.at} stars` : 'Season reward'; };
+const cupText = id => { const n = cupIn(id); return `Win the Solo Cup ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}`; };
 const shopText = (slot, id) => { const n = nightsUntil(slot, id); return `Item shop ${n === null ? '' : n === 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} nights`}, ${priceOf(slot, id)} coins`; };
-export function howText(slot, id) { const c = COSMETICS[slot][id], h = c.how; if (h) return h[0] === 'shop' ? shopText(slot, id) : h[0] === 'pass' ? `Battle pass level ${PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id) + 1}` : h[0] === 'level' ? `Reach level ${h[1]}` : h[0] === 'stat' ? h[3] : h[0] === 'season' ? seasonText(slot, id) : 'Unlocked'; const k = PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id); return k >= 0 ? `Battle pass level ${k + 1}, or: ${shopText(slot, id)}` : shopText(slot, id); }
+export function howText(slot, id) { const c = COSMETICS[slot][id], h = c.how; if (h) return h[0] === 'shop' ? shopText(slot, id) : h[0] === 'pass' ? `Battle pass level ${PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id) + 1}` : h[0] === 'level' ? `Reach level ${h[1]}` : h[0] === 'stat' ? h[3] : h[0] === 'season' ? seasonText(slot, id) : h[0] === 'cup' ? cupText(id) : 'Unlocked'; const k = PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id); return k >= 0 ? `Battle pass level ${k + 1}, or: ${shopText(slot, id)}` : shopText(slot, id); }
 
 // ---------------------------------------------------------------- counters, challenges and rewards
 export function bump(p, stat, n = 1) { if (Number.isFinite(n) && n > 0) p.stats[stat] = (p.stats[stat] || 0) + n; }
@@ -67,6 +69,18 @@ export function bookMatch(p, m, coins) {
   if (m.br && m.place <= 10) { bump(p, 'top10'); if (S) bump(p, seasonStat(S, 'top')); } for (const e of coins) if (e[1] > 0) transact(p, `${id}:${e[0]}`, e[0], Math.round(e[1]), e[2]); const b = p.best[m.mode]; if (!b || m.place < b.place || (m.place === b.place && m.kills > b.kills)) p.best[m.mode] = { place: m.place, kills: m.kills };
   return { xp, before, after: p.xp, coins: coins.reduce((a, e) => a + Math.max(0, Math.round(e[1])), 0), lines: m.xp, coinLines: coins.filter(e => e[1] > 0), unlocked: unlocks(p), rank: rank && { from: rank.from, to: rank.to, lines: rank.lines } };
 }
+
+/**
+ * Books a finished tournament once. c: {id, cup, night, place, points, teams}. The winner gets the character of that day, once a day for each cup; winning again, or a character
+ * that is in the locker already, pays coins. Returns {place, points, teams, item: [slot, id] or null, coins}, or null when it was booked before
+ */
+export function bookCup(p, c) {
+  const id = 'cup:' + c.id, key = 'cup.' + c.cup; if (!MODES[cupMode(c.cup)]?.cup || p.seen.includes(id)) return null; p.seen.push(id); bump(p, 'cups'); let item = null, coins = 0;
+  if (c.place === 1) { bump(p, 'cupwins'); if ((p.done[key] || 0) < c.night) { p.done[key] = c.night; const x = prizeOf(c.cup, c.night); if (grant(p, ...x)) item = x; else coins = CUP_PAY.twice; } else coins = CUP_PAY.again; } else if (c.place <= 3) coins = CUP_PAY.medal; else if (c.place <= c.teams / 3) coins = CUP_PAY.good;
+  if (coins) transact(p, id + ':prize', 'tournament', coins, `${MODES[cupMode(c.cup)].name}: #${c.place}`); return { place: c.place, points: c.points, teams: c.teams, item, coins };
+}
+/** has the character of this day been won in this cup? */
+export const cupWon = (p, cup, night) => (p.done['cup.' + cup] || 0) >= night;
 
 /** brings any older or damaged profile into the current shape without losing progress */
 export function migrate(s) {

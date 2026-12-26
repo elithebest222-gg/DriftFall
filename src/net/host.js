@@ -54,6 +54,7 @@ export class HostHub extends Hub {
   // ---------------------------------------------------------------- results: everybody books their own
   stats(uid, stats) { this.online.get(uid)?.send({ t: 'stats', stats }); }
   result(M, m) { const p = this.online.get(m.uid); if (!p) return; if (p.match === M) p.send({ t: 'end', r: m.r, rec: m.rec }); else p.send({ t: 'booked', rec: m.rec }); }
+  prize(M, m) { this.online.get(m.uid)?.send({ t: 'prize', rec: m.rec }); }
   profile() {}
   /** other people who depend on this page staying open */
   get guests() { let n = 0; for (const M of this.matches.values()) for (const uid of M.people) if (uid !== this.owner?.uid && this.online.get(uid)?.match === M) n++; return n; }

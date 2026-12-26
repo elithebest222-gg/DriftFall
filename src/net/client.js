@@ -9,6 +9,8 @@ import { audio } from '../audio.js';
 import { Bus } from '../bus.js';
 import { Storm } from '../storm.js';
 import { readSeason } from '../seasons.js';
+import { cleanCup } from '../cups.js';
+import { persist, save } from '../save.js';
 import { cleanLook, cleanResult, FX_CALLS, FLAG, KEY, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
 import { clamp, lerp, rng, wrap } from '../util.js';
 
@@ -20,6 +22,7 @@ export class NetGame extends Game {
   populate(o) {
     const I = this.init = o.init, S = this.world.structures; S.passive = true; this.link = this.app.net; this.seq = 0; this.acts = []; this.log = []; this.out = []; this.outT = 0; this.carry = 0; this.guess = new Map(); this.synced = false; this.off = null; this.offs = []; this.delay = .12; this.base = null; this.lateInv = null; this.lastSnap = now(); this.stat_ = { snaps: 0, fixes: 0, snapsBack: 0, reverts: 0, bytes: 0 };
     for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: human === 1, dummy: human === 2, look: cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
+    if (this.mode.cup) { const [round, of, pts, rank] = (Array.isArray(I.cup) ? I.cup : []).map(v => Math.max(0, Math.round(+v) || 0)); this.cup = { round: round || 1, of: of || this.mode.cup, pts: pts || 0, rank: rank || 1 }; }
   }
   start() {
     const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.versus ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.versus) this.board(); audio.playMusic(m.versus ? 'music_battle' : null, { vol: .55 }); return; }
@@ -104,13 +107,17 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- messages
   net(m) {
     if (m.t === 's') { if (!this.synced) return; this.clock(m.T); this.stat_.snaps++; this.lastSnap = now(); if (m.e) for (const e of m.e) this.event(e); if (m.a) for (const r of m.a) this.record(r, m.T); if (m.i) { while (this.log.length && this.log[0].seq < m.n) this.log.shift(); this.takeInv(m.i, m.n); } this.settle(m.n, m.m); }
-    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(cleanResult(m.r)); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
+    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(cleanResult(m.r)); } else if (m.t === 'cup') this.cupOver(m); else if (m.t === 'prize') { this.prize = m.book || null; this.ui.cupTable?.(); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
   }
+  /** the table of a tournament after one of its matches. next: seconds until the following one */
+  /** points and place in the cup, as the match says */
+  points(v) { if (this.cup) { this.cup.pts = Math.max(0, Math.round(+v[0]) || 0); this.cup.rank = Math.max(1, Math.round(+v[1]) || 1); } }
+  cupOver(m) { const T = cleanCup(m.table); if (!T || !this.mode.cup) return; this.table = T; this.nextAt = m.next > 0 ? performance.now() + Math.min(120, +m.next) * 1000 : 0; save.cup.last = T; persist(); const r = T.teams.find(q => q[0] === T.mine)?.[2].at(-1); if (!this.over) this.ui.result(cleanResult({ won: r?.[0] === 1, place: r?.[0], kills: this.player.kills })); this.ui.cupTable?.(); }
   /** the server's clock as seen from here: the quickest message of the last seconds is the best estimate */
   clock(T) { const o = T - now(), L = this.offs; L.push(o); if (L.length > 60) L.shift(); const best = Math.max(...L); this.off = best; let late = 0; for (const q of L) late = Math.max(late, best - q); this.delay += (clamp(.075 + late * .9, .1, .28) - this.delay) * .03; }
   full(m) {
     const S = this.world.structures, L = this.loot, p = this.player; this.offs.length = 0; this.clock(m.T); this.time = m.T; this.quiet = true; this.go = m.go; this.phase = m.phase; this.count = m.count; this.guess.clear(); this.log.length = this.acts.length = this.out.length = 0;
-    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } if (this.storm && m.storm) Object.assign(this.storm, m.storm); if (m.score) this.scored(m.score);
+    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } if (this.storm && m.storm) Object.assign(this.storm, m.storm); if (m.score) this.scored(m.score); if (this.cup && Array.isArray(m.pts)) { this.points(m.pts); this.ui.pts?.(this.cup.pts, this.cup.rank); }
     if (!L.boxes.length) for (const [i] of m.boxes) L.box(this.world.spots[i]); m.boxes.forEach(([, o], i) => { const b = L.boxes[i]; if (o && !b.opened) { b.opened = true; L.opening.push(b); } }); const keep = new Set(m.items.map(i => i[0])); for (const e of [...L.items]) if (!keep.has(e.id)) L.remove(e); for (const i of m.items) this.item(i);
     const have = new Set(m.pieces.map(([k, i, l, j, ax]) => S.constructor.key(k, i, l, j, ax))); for (const q of [...S.pieces.values()]) if (!q.world && !have.has(q.key)) S.destroy(q, null, true); for (const r of m.gone) this.vanish(r); for (const q of m.pieces) this.piece(q, true); S.anim.length = 0;
     for (const c of [...this.team.cards]) this.team.removeCard(c, null); for (const c of m.cards) this.card(c); for (const [id, s] of m.held) { const a = this.byId.get(id); if (a) a.card = s; } m.vans.forEach((c, i) => { this.world.vans[i].cool = c; });
@@ -128,7 +135,7 @@ export class NetGame extends Game {
     const a = this.byId.get(e[1]); switch (e[0]) {
       case 'a': audio.play(e[1], { at: { x: e[2], y: e[3], z: e[4] }, vol: e[5], range: e[6], rate: e[7] || undefined, echo: !!e[8], gap: e[9] || 0 }); break;
       case 'f': if (e[1] in FX_CALLS) this.fx[e[1]]?.(...e.slice(2).map(v => unpack(v, this))); break;
-      case 'u': if (UI_CALLS.has(e[1])) this.ui[e[1]]?.(...e.slice(2).map(v => unpack(v, this))); break;
+      case 'u': if (e[1] === 'pts') this.points(e.slice(2)); if (UI_CALLS.has(e[1])) this.ui[e[1]]?.(...e.slice(2).map(v => unpack(v, this))); break;
       case 'c': if (a) { const o = e[3] || {}; a.char.play(e[2], { ...o, half: o.half || undefined }); } break;
       case 'x': a?.char.stop(e[2] || undefined); break;
       case 'r': if (a && WEAPONS[e[3]]) a.char.startReload(e[2], WEAPONS[e[3]]); break;

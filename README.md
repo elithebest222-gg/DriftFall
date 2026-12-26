@@ -60,6 +60,28 @@ The switch **Normal / Ranked** stands under the mode in the menu and on the page
 
 The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
+## Tournaments
+
+The tab **Compete** (the trophy) has three cups that are open every day: the **Solo Cup**, the **Duos Cup** and the **Reload Cup**. Whoever is **#1 of the table at the end wins the free character on the poster**. Every cup gives away another one each day, the day changes at 8 pm like the item shop, and tomorrow's posters are already there with a lock.
+
+A cup is **three matches with the same players and the same AI players**. The points of all matches are added up:
+
+| Points | Solo Cup | Duos Cup | Reload Cup |
+|---|---|---|---|
+| Each elimination | +1 | +1 for the team | +1 for the squad |
+| Placement | top 10 +2, top 5 +3 | top 7 +2, top 3 +3 | top 3 +3 |
+| Victory | +7 | +7 | +7 |
+
+- The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
+- After every match comes the table with all players. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button Leaderboard on the page Compete opens the last one again.
+- Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
+- The Solo Cup has seven characters nobody can buy (**Champions**), one for each day of the week. The other two give away characters from the shop.
+- Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the character.
+- Leaving a match or closing the page counts as the place you had at that moment. AI players are always Medium in a cup.
+- A table has the people and AI players of one lobby. There is no worldwide list, because the game runs without a central server.
+
+The rules are in `src/cups.js`, the points in `src/config.js` (`c_solo`, `c_duos`, `c_reload`).
+
 ## Accounts
 
 The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank and challenges belong to that account. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
@@ -140,6 +162,7 @@ Twelve items are on sale every night: four outfits (two of them **Sweats**: slim
 | Trios | 10 teams of three | yes |
 | Squads | 8 teams of four | yes |
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
+| Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
 | Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
 | 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
 | Practice Range, Creative | training and free building | with your party |
@@ -163,7 +186,7 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 ## The menu
 
-The tabs are at the top: Home, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+The tabs are at the top: Home, Compete, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
 ## Two ways to play online
 
@@ -231,7 +254,8 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
-| `src/ranks.js`, `badges.js` | The ranked ladder and its badges |
+| `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
+| `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | Low-poly characters, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
@@ -249,8 +273,8 @@ npm test
 
 | Part | What it does |
 |---|---|
-| `npm run test:physics` | Collisions, the season file, the shop and the ranks, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, loot, team play, air, every season, bots |
+| `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
