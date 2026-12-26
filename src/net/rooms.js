@@ -16,7 +16,7 @@ export class Rooms {
   get guests() { return this.hub?.guests || 0; }
   async start() {
     this.stop(true); const run = this.run = {}, L = this.L, mesh = this.mesh = new Mesh(); L.state = 'connecting'; L.error = ''; L.changed();
-    try { await mesh.start(); } catch (e) { mesh.stop(); if (this.run !== run) return; console.warn('online play', e.message); L.state = 'error'; L.error = 'Online play is not reachable. Offline play works'; L.changed(); return; } if (this.run !== run) { mesh.stop(); return; }
+    try { await mesh.start(); } catch (e) { mesh.stop(); if (this.run !== run) return; console.warn('online play', e.message); L.state = 'error'; L.error = 'Online play is not reachable. Offline play works'; L.say(L.error); return; } if (this.run !== run) { mesh.stop(); return; }
     this.hub = new HostHub(mesh, { winter: () => winterOn() }); this.own(); let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* nothing to go back to */ } if (k && Date.now() - k.at < 55000) this.comeBack(k);
   }
   /** leaving: the page is closing or being reloaded, so the way back into a match is kept */

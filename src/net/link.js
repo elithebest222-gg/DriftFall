@@ -21,7 +21,7 @@ export class Link {
   }
   stopSocket() { const s = this.ws; this.ws = null; if (s) { s.onclose = s.onmessage = s.onopen = null; try { s.close(); } catch { /* already closed */ } } for (const c of this.calls.values()) c(null); this.calls.clear(); }
   lost(why) {
-    this.stopSocket(); const was = this.ready || this.app.game?.role === 'client'; this.state = 'error'; this.error = why; this.queue = null; this.party = null; if (was) this.tries = 1; else if (this.tries) this.tries++; if (this.want && this.tries && this.tries < 9) { this.state = 'connecting'; this.retry = setTimeout(() => this.start(this.url), Math.min(6000, 500 * 1.6 ** this.tries)); this.app.netDown?.(true); } else { this.tries = 0; useProfile(null); this.app.netDown?.(false); } this.changed();
+    this.stopSocket(); const was = this.ready || this.app.game?.role === 'client'; this.state = 'error'; this.error = why; this.queue = null; this.party = null; if (was) this.tries = 1; else if (this.tries) this.tries++; if (this.want && this.tries && this.tries < 9) { this.state = 'connecting'; this.retry = setTimeout(() => this.start(this.url), Math.min(6000, 500 * 1.6 ** this.tries)); this.app.netDown?.(true); } else { this.tries = 0; useProfile(null); this.app.netDown?.(false); this.say(why); } this.changed();
   }
   stop() { this.want = false; this.rooms?.stop(); clearTimeout(this.retry); this.tries = 0; this.stopSocket(); this.reset(); this.state = 'off'; this.error = ''; useProfile(null); this.changed(); }
   token() { const k = 'driftfall.token.' + this.url; try { return localStorage.getItem(k) || ''; } catch { return this.tok || ''; } }

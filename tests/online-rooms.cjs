@@ -1,5 +1,5 @@
 // Online play without a game server, as on GitHub Pages: plain files under /DriftFall/, real browsers, direct connections between them.
-//   node tests/online-rooms.cjs [party] [public] [group] [alone]        SHOTS=<folder> keeps pictures, BROKER=public uses the real PeerJS service
+//   node tests/online-rooms.cjs [party] [public] [group] [blocked] [alone]        SHOTS=<folder> keeps pictures, BROKER=public uses the real PeerJS service
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' }, sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
@@ -45,6 +45,11 @@ const ROOT = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 
     ok((await all(p => p.wait('g && g.role === "client" && g.synced', 40000))).every(Boolean), 'all three share a match'); at('in the match'); const t = await all(p => p.get('[g.id, p.team]')); ok(t[0][0] === t[2][0] && t[0][0] === t[1][0] && t[0][1] === t[1][1] && t[0][1] !== t[2][1], 'friends on one team, the stranger on another', JSON.stringify(t)); ok(await c.get('R.guests') === 2, 'the stranger hosts');
     await Promise.all([a, b].map(p => p.get('(A.leave(), 1)'))); ok((await Promise.all([a, b].map(p => p.wait('A.lobby && !A.busy', 20000)))).every(Boolean), 'both friends leave'); ok((await Promise.all([a, b].map(p => p.wait('N.party && N.party.members.length === 2 && N.party.members.every(m => !m.busy)', 6000)))).every(Boolean), 'their party is still together', JSON.stringify(await a.get('N.party && N.party.members.map(m => [m.name, m.busy])'))); await a.shot('party');
     await b.get('(N.squad("leave"), 1)'); ok(await a.wait('N.party.members.length === 1', 4000) && await b.wait('!N.party && N.ready', 4000), 'one leaves the party'); at('done');
+  });
+  if (!real) await group('blocked', async ({ open, B }) => {
+    const port = +new URL(B.url).port; B.stop(); const a = await open('Ann'); ok(await a.wait('N.state === "error"', 10000), 'without the connection service the page gives up', await a.get('N.state')); ok(/not reachable/.test(await a.get('document.querySelector("#lobby .notice")?.textContent') || ''), 'and says so'); await a.shot('blocked');
+    ok(await a.wait('!document.querySelector("#lobby .notice")', 9000), 'the message goes away by itself'); ok(/Offline/.test(await a.get('document.querySelector(".region").textContent')), 'the button shows that the page is offline'); await play(a); ok(await a.wait('g && g.role === "local" && !A.busy', 20000), 'Play starts a match against bots'); await a.get('(A.leave(), 1)'); await a.wait('A.lobby && !A.busy');
+    const again = await broker(port); await a.get('(A.lobby.menu(), document.querySelector(".drawer [data-a=net]").click(), 1)'); ok(await a.wait('N.ready', 12000), 'Go online tries again', await a.get('N.state')); a.errs.splice(0, a.errs.length, ...a.errs.filter(e => !/WebSocket connection/.test(e))); await sleep(200); again.stop();
   });
   await group('alone', async ({ open }) => {
     const a = await open('Ann', { wait: 2 }); await a.wait('N.ready'); await mode(a, 'solo'); await play(a); ok(await a.wait('N.queue', 4000), 'the search is shown'); ok(await a.wait('g && g.role === "local" && !A.busy', 25000), 'nobody came: the match runs against bots', await a.get('[g && g.role, N.queue, N.notice].join()')); ok(await a.get('g.bots.length') === 29, 'all 29 of them'); await a.get('(A.leave(), 1)'); await a.wait('A.lobby && !A.busy', 15000);
