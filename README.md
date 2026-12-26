@@ -129,7 +129,7 @@ Copy the block of `my-season`, paste it behind a comma, give it a new `id` and c
 
 ## Item shop
 
-Twelve items are on sale every night: four outfits, two pickaxes, two back blings, two emotes, a glider and a hairstyle. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
+Twelve items are on sale every night: four outfits (two of them **Sweats**: slim and sporty), two pickaxes, two back blings, two emotes, a glider and a hairstyle. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
 
 ## Modes
 
@@ -145,7 +145,11 @@ Twelve items are on sale every night: four outfits, two pickaxes, two back bling
 
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
-In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert.
+In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
+
+## Slow computers and Chromebooks
+
+The quality setting stands on **Auto**. On start the game looks at the processor, the memory and the graphics chip. Chromebooks and other small laptops (for example a Dell Chromebook or an Acer Chromebook Spin 511) begin with the light picture: fewer things to draw, no smoothing of edges, a compass and a map that are redrawn less often. After that the game keeps measuring: when the picture gets slow it lowers the resolution, and raises it again when there is room. **Low** under Settings forces the light picture on any computer. A quality that somebody has chosen before is kept, so a slow computer that stands on High should be set back to Auto.
 
 ## The menu
 

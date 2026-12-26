@@ -55,6 +55,6 @@ export class Props {
     if (kind === 'b') { const b = this.bounds(n), i = n.startsWith('fence') ? 0 : .03; box((b.min.x + b.max.x) / 2, (Math.max(0, b.min.y) + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 - i, (b.max.y - Math.max(0, b.min.y)) / 2, Math.max(.04, (b.max.z - b.min.z) / 2 - i)); }
   }
   damage(p, n, by, at) { if (p.dead) return false; p.hp -= n; if (p.hp > 0) { if (!this.wob.includes(p)) this.wob.push(p); p.wt = .3; this.w.onPieceHit?.(p, n, by, at); return false; } this.destroy(p, by); return true; }
-  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; for (const i of p.inst) this.w.batch.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.byId.delete(p.id); this.w.onPieceBreak?.(p, by, collapse); }
+  destroy(p, by, collapse) { if (p.dead) return; p.dead = true; this.w.navDirty?.(Math.floor(p.x / 4), Math.floor(p.z / 4)); for (const i of p.inst) this.w.batch.remove(i); for (const c of p.cols) this.w.physics.remove(c); this.list.delete(p); this.byId.delete(p.id); this.w.onPieceBreak?.(p, by, collapse); }
   update(dt) { for (let i = this.wob.length - 1; i >= 0; i--) { const p = this.wob[i]; p.wt -= dt; const done = p.dead || p.wt <= 0; if (!p.dead) { const s = done ? 0 : Math.sin(p.wt * 60) * p.wt * .12, M = matrixAt(p.x + s, p.y, p.z + s * .6, p.yaw, p.k, p.sy, p.k); for (const q of p.inst) this.w.batch.set(q, M); } if (done) this.wob.splice(i, 1); } }
 }

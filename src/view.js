@@ -26,9 +26,10 @@ export class Show {
     else if (!p.alive) { const q = p.deadT < 2.2 || !v?.alive ? p : v; if (q !== p && !q.local) r.yaw = wrap(r.yaw + dt * .1); r.orbit(q.x, q.y, q.z, q === p ? 4.4 : 5, 1.3, dt, ph); fx = q.x; fy = q.y; fz = q.z; }
     else { const it = p.inv.current(), w = it?.type === 'weapon' && !p.building && !p.downed ? WEAPONS[it.id] : null; r.follow(p, dt, { ads: p.ads, zoom: w?.zoom, scope: w?.scope, sight: w?.sight && save.settings.sight, building: p.building, glide: p.mode === 'glide' || p.mode === 'dive', fall: p.mode === 'dive' ? clamp(-p.vy / 56) : 0, sprint: p.sprinting, physics: ph }); }
     g.lv.set(fx, fy, fz); g.viewY = fy; U.player.value.set(fx, fy, fz); const cp = g.cam.position; audio.L.x = cp.x; audio.L.y = cp.y; audio.L.z = cp.z; audio.L.yaw = r.yaw; const cf = D.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)), gun = p.alive && p.ads ? WEAPONS[p.inv.current()?.id] : null, sighted = !!gun?.sight && save.settings.sight && r.ads > .8, scoped = (gun?.scope && r.ads > .55) || sighted; g.scoped = !!scoped; g.sighted = sighted;
+    const lite = !!g.quality?.lite;
     for (const a of g.actors) {
       const G = a.char.group; if (a.mode === 'bus' || a.hidden) { G.visible = false; continue; } const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz, a.y - cp.y), sky = a.mode === 'dive' || a.mode === 'glide', gone = !a.alive && a.deadT > 3.2; let vis = !gone && d < (sky ? 520 : 210); const behind = dx * cf.x + dz * cf.z < -4 && d > 14; if (a === p && !cine) vis = vis && !(p.alive && (r.near || scoped)); if (vis !== G.visible) G.visible = vis; if (!vis && a !== p) { a.char.phase = Math.random(); continue; }
-      a.char.setLOD(d < 24 ? 0 : d < 62 ? 1 : 2); a.acc = (a.acc || 0) + dt; const ev = a === p || (d < 32 && !behind) ? 1 : behind ? 6 : d < 90 ? 2 : 4; if ((g.frame + a.id) % ev === 0 || !dt) { a.animate(a.acc); a.acc = 0; } if (!a.alive && a.deadT > 2.4) G.position.y -= (a.deadT - 2.4) * .6;
+      a.char.setLOD(d < 24 ? 0 : d < 62 ? 1 : 2); a.acc = (a.acc || 0) + dt; const ev = a === p || (d < (lite ? 20 : 32) && !behind) ? 1 : behind ? 6 : d < (lite ? 50 : 90) ? 2 : 4; if ((g.frame + a.id) % ev === 0 || !dt) { a.animate(a.acc); a.acc = 0; } if (!a.alive && a.deadT > 2.4) G.position.y -= (a.deadT - 2.4) * .6;
     }
     g.world.update(dt, g.cam, g.lv); g.ui.frame(g, dt);
   }

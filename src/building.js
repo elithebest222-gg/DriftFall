@@ -82,7 +82,7 @@ export class Structures {
   /** part of the island. o = { geom, tint, hp, mat, flip, open, w (stairs half width) } */
   world(kind, i, L, j, o) { return this.insert({ kind, i, L, j, ax: o.ax ?? 0, dir: o.dir ?? 0, mask: FULL[kind] ?? 1, max: o.hp ?? 220, hp: o.hp ?? 220, mat: o.mat ?? 'wood', world: true, ...o }); }
   place(kind, i, L, j, ax, dir, mat, owner) {
-    const a = { kind, i, L, j, ax, dir, mat, owner, mask: FULL[kind], max: MATERIALS[mat].hp, hp: MATERIALS[mat].start }; if (this.refuse(a, owner)) return null; this.shove(a, owner); this.clearProps(a); const r = this.insert(a); if (!r) return null; a.t = 0; this.anim.push(a); this.w.navDirty?.(i, j); return a;
+    const a = { kind, i, L, j, ax, dir, mat, owner, mask: FULL[kind], max: MATERIALS[mat].hp, hp: MATERIALS[mat].start }; if (this.refuse(a, owner)) return null; this.shove(a, owner); this.clearProps(a); const r = this.insert(a); if (!r) return null; a.t = 0; this.anim.push(a); return a;
   }
   /** online: the server says this piece exists. the client may have placed it already on its own */
   put(d) {
@@ -92,7 +92,7 @@ export class Structures {
   /** small things standing where a piece goes are knocked over instead of poking through it */
   clearProps(a) { if (this.passive) return; const o = this.origin(a), wall = a.kind === 'wall', hx = wall && a.ax ? .2 : 1.9, hz = wall && !a.ax ? .2 : 1.9, hit = new Set(); this.w.physics.query(o.x - hx, o.z - hz, o.x + hx, o.z + hz, c => { const p = c.ref; if (p?.isProp && !p.dead && p.max <= 420 && !p.target && c.y1 > o.y + .15 && c.y0 < o.y + (a.kind === 'floor' ? .4 : H)) hit.add(p); }); for (const p of hit) this.w.props.destroy(p, null, true); }
   rebuild(a) {
-    const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; a.glow = undefined; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
+    this.w.navDirty?.(a.i, a.j); const B = this.w.batch, ph = this.w.physics; for (const id of a.inst) B.remove(id); for (const id of a.foot || []) B.remove(id); for (const c of a.cols) ph.remove(c); a.inst = []; a.foot = []; a.cols = []; a.glow = undefined; const o = this.origin(a, a.o ??= {}), k = a.kind; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.yaw), s.set(1, a.sy || 1, 1));
     if (a.world && !a.edited) {
       if (a.geom) for (const g of [a.geom].flat()) a.inst.push(B.add(g, m, { tint: a.tint })); const c = Math.cos(o.yaw), n = Math.sin(o.yaw);
       if (k === 'wall') for (const [x0, x1, y0, y1] of solid[a.open || 'wall']) { const u = (x0 + x1) / 2; a.cols.push(ph.box(o.x + u * c, o.y + (y0 + y1) / 2, o.z - u * n, (x1 - x0) / 2, (y1 - y0) / 2, .1, o.yaw, a, a.mat)); }
@@ -124,7 +124,7 @@ export class Structures {
   }
   /** apply an edit mask (bit set = tile kept, ramps see shapes.js). Only patterns that make a shape are accepted. Island walls turn into plain walls of their own material when edited. */
   edit(a, mask, dir = a.dir) {
-    if (!(a.kind in FULL) || !shapeOf(a.kind, mask) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } const old = this.turn(a, dir, mask); this.rebuild(a); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a); this.w.navDirty?.(a.i, a.j);
+    if (!(a.kind in FULL) || !shapeOf(a.kind, mask) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } const old = this.turn(a, dir, mask); this.rebuild(a); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a);
     if (old && !this.passive) { const safe = new Set(); for (const n of old) if (n !== a && !n.dead && !n.doomed) this.check(n, safe); if (!a.dead && !a.doomed) this.check(a, safe); } return true;
   }
   /** a ramp or pyramid of another shape hangs on other edges. returns the pieces that were connected to it, or null when nothing moved */
@@ -134,7 +134,7 @@ export class Structures {
     this.destroy(a, by); return true;
   }
   destroy(a, by, collapse) {
-    if (a.dead) return; a.dead = true; this.gates.delete(a); this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const id of a.foot || []) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.foot = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } this.w.navDirty?.(a.i, a.j); if (this.passive) return; for (const pr of a.props) this.w.props.destroy(pr, null, true);
+    if (a.dead) return; a.dead = true; this.w.navDirty?.(a.i, a.j); this.gates.delete(a); this.w.onPieceBreak?.(a, by, collapse); for (const id of a.inst) this.w.batch.remove(id); for (const id of a.foot || []) this.w.batch.remove(id); for (const c of a.cols) this.w.physics.remove(c); a.inst = []; a.foot = []; a.cols = []; this.pieces.delete(a.key); const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (S) { S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } } this.w.navDirty?.(a.i, a.j); if (this.passive) return; for (const pr of a.props) this.w.props.destroy(pr, null, true);
     const safe = new Set(); for (const n of near) if (!n.dead && !n.doomed) this.check(n, safe);
   }
   /** flood through touching pieces; if nothing reaches the ground the whole group falls */

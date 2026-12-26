@@ -36,6 +36,7 @@ export class Actor {
   update(dt) {
     if (this.mode === 'bus') return; const c = this.ctl; if (this.chillT > 0) this.chillT -= dt; if (this.downed && this.emote) this.stopEmote(); if (!this.alive) { this.deadT += dt; if (!this.grounded) { this.vy -= GRAV * dt; this.vx = damp(this.vx, 0, 2, dt); this.vz = damp(this.vz, 0, 2, dt); this.g.world.physics.move(this, dt); } this.sync(dt); return; }
     if (this.mode === 'dive' || this.mode === 'glide') this.fall(dt, c); else if (this.mode === 'swim') this.swim(dt, c); else this.walk(dt, c);
+    if (!this.grounded && this.mode === 'ground' && this.vy < -4) { const w = this.g.world, h = w.heightAt(this.x, this.z); if (h > this.y + 1 && w.physics.ground(this.x, this.z, this.y, .5) < -500) { this.y = h; this.vy = 0; this.grounded = true; } }   // inside a hill with nothing below: back up to the grass
     if (this.y < -30) this.g.eliminate(this, null, 'fell off the map'); c.jump = false; this.sync(dt);
   }
   walk(dt, c) {
