@@ -17,7 +17,7 @@ You need a Google account. Names of buttons in the Firebase console change from 
 1. **Project.** Open [console.firebase.google.com](https://console.firebase.google.com) and create a project. Any name is fine. Google Analytics is not needed.
 2. **Logging in.** In the menu on the left, open **Security > Authentication**, press **Get started**, choose the tab **Sign-in method**, then **Email/Password**. Switch on the first switch only and press **Save**.
 3. **Place for the progress.** Open **Databases & Storage > Firestore** and press **Create database**. Choose the Standard edition, leave the database ID as `(default)`, pick a location near your players, and start in **production mode**.
-4. **Who may read what.** In Firestore, open the tab **Rules**. Delete what is there, paste everything from [`firestore.rules`](firestore.rules) and press **Publish**. These rules make sure that players can only reach their own progress.
+4. **Who may read what.** In Firestore, open the tab **Rules**. Delete what is there, paste everything from [`firestore.rules`](firestore.rules) and press **Publish**. These rules make sure that players can only reach their own progress, and that everybody can read the leaderboard of the tournaments.
 5. **Your page.** Go to the overview of the project and press the web icon `</>`. Give it any nickname and press **Register app**. The page now shows a block that starts with `const firebaseConfig = {`.
 6. **Tell the game.** Open [`login.json`](login.json) here on GitHub, press the pencil and enter the two values between the quotes. Then press **Commit changes**.
 
@@ -49,5 +49,6 @@ The account window says what is missing:
 - Accounts that were made in a browser before the setup get a button **Save it online**.
 - Playing without a connection, or on two computers at once, is fine. Both parts are added up, and nothing is counted twice.
 - Players can delete their account and everything in it: Account, **Delete account**.
+- The same setup keeps the **leaderboard of the tournaments** online: the name, the character and today's points of players who are logged in. Everybody who opens the page can read it. Players can switch that off under Settings, Account. If you set up accounts before version 3.7, do step 4 once more with the new rules; until then only the list between the browsers works.
 - What is stored: the name, the progress, and the password in a form that only Google's login service can check. Settings and keys stay in the browser. If you run a page for other people, tell them that; in some countries you have to.
 - Matches run in the players' browsers, so somebody who knows how can change their own progress. They cannot reach anybody else's. With [your own game server](README.md#put-the-server-on-the-internet) the server decides about coins and levels; it keeps its own progress for each browser, separate from these accounts.

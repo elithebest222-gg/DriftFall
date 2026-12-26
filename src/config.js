@@ -107,6 +107,18 @@ export const OUTFITS = {
   lastcircle: { name: 'Last Circle', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Feels at home where everybody else runs out of room.' },
   sweep: { name: 'Clean Sweep', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'Three matches, three victories, one broom.' },
   undefeated: { name: 'Undefeated', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Keeps the belt. Keeps asking who is next.' },
+  zerohour: { name: 'Zero Hour', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'When the countdown ends, he is already there.' },
+  foxfire: { name: 'Foxfire', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Three tails, one mask, no warning.' },
+  wyrmguard: { name: 'Wyrmguard', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Slept on the trophies until somebody touched one.' },
+  radiance: { name: 'Radiance', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'The last thing they see is very bright.' },
+  barebones: { name: 'Bare Bones', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Nothing left to lose. Plays like it.' },
+  neonronin: { name: 'Neon Ronin', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'No master. No second place.' },
+  horizon: { name: 'Event Horizon', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Get too close and that was it.' },
+  lonewolf: { name: 'Lone Wolf', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Queues solo. Leaves with everything.' },
+  thunderclap: { name: 'Thunderclap', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'You see him first. You hear it later.' },
+  overclock: { name: 'Overclock', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'One arm, twice the speed.' },
+  kingmaker: { name: 'Kingmaker', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'The crown was never up for discussion.' },
+  hazardpay: { name: 'Hazard Pay', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Do not breathe in. Do not peek either.' },
   // the night market: characters that take turns in the item shop
   racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
   chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
@@ -232,8 +244,22 @@ export const MODES = {
 };
 /** ranked battle royale: the same matches, but each one moves the rank (ranks.js), and they have a queue and best results of their own */
 for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODES[k], name: 'Ranked ' + MODES[k].name, base: k, ranked: true };
-/** tournaments (cups.js): `cup` matches with the same players. an elimination is worth `point`, and `steps` says what the place is worth: [still that many teams left, points] */
-for (const [k, steps] of [['solo', [[10, 2], [5, 3], [1, 7]]], ['duos', [[7, 2], [3, 3], [1, 7]]], ['reload', [[3, 3], [1, 7]]]]) MODES['c_' + k] = { ...MODES[k], name: MODES[k].name + ' Cup', base: k, cup: 3, point: 1, steps };
+/**
+ * Tournaments (cups.js): `cup` matches with the same players. An elimination is worth `point`, and `steps` says what the place is worth: [still that many teams left, points]; a victory is always 100.
+ * event: its name in a profile, base: the mode it is made from. Some have rules of their own: guns / rare: the only weapons (rare: the legendary ones), gold: every weapon is legendary,
+ * nobuild: nobody can build, shield: what everybody starts with
+ */
+const cup = (id, base, title, steps, rules = {}) => { MODES['c_' + id] = { ...MODES[base], name: title + ' Cup', title, base, event: id, cup: 3, point: 10, steps: [...steps, [1, 100]], ...rules }; };
+cup('solo', 'solo', 'Solo', [[10, 20], [5, 30]]);
+cup('blitz', 'reload', 'Blitz', [[8, 20], [4, 30]], { sub: 'Small map, fast storm, one life', team: 1, players: 20, lives: 0, respawn: 0, quick: true });
+cup('sniper', 'solo', 'Sniper', [[10, 20], [5, 30]], { sub: 'Only sniper rifles, crossbows and revolvers', guns: ['sniper', 'dmr', 'bow', 'revolver'], rare: ['rail'], shield: 50 });
+cup('shotgun', 'solo', 'Shotgun', [[10, 20], [5, 30]], { sub: 'Only shotguns. Get close', guns: ['pump', 'auto', 'double'], rare: ['ember'], shield: 50 });
+cup('gold', 'solo', 'Gold', [[10, 20], [5, 30]], { sub: 'Every weapon is legendary', gold: true, shield: 50 });
+cup('nobuild', 'solo', 'No Build', [[10, 20], [5, 30]], { sub: 'Nobody can build, everybody starts with a shield', nobuild: true, shield: 50 });
+cup('duos', 'duos', 'Duos', [[7, 20], [3, 30]]);
+cup('trios', 'trios', 'Trios', [[5, 20], [3, 30]]);
+cup('squads', 'squads', 'Squads', [[4, 20], [2, 30]]);
+cup('reload', 'reload', 'Reload', [[3, 30]]);
 /** knocked and rebooted: every number in one place */
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
 /** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */

@@ -11,7 +11,7 @@ import { clamp } from './util.js';
 import { cupPage } from './cupview.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 
-export const VERSION = '3.6.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
+export const VERSION = '3.7.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', hair: 'hair', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];

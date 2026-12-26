@@ -19,7 +19,7 @@ const RANGE = { ar: [12, 90, 34], burst: [16, 110, 42], smg: [0, 34, 11], pump: 
 
 export class Bot {
   constructor(game, a, o = {}) {
-    this.g = game; this.a = a; this.skill = o.skill ?? rr(.2, .85); this.leader = o.leader || null; this.duel = !!o.duel; const D = this.D = skillOf(o.difficulty), v = lerp(1.25, .8, this.skill); this.mate = !!o.mate; this.err = D.err * v; this.react = D.react * v; this.turn = D.turn / v; this.buildy = clamp(D.build / v, 0, 1.3); this.coverT = 0; this.look = 0; this.t = R() * .3; this.st = 'idle'; this.path = null; this.k = 0; this.goal = null; this.foe = null; this.seen = -99; this.vis = false; this.acq = 0; this.strafe = R() < .5 ? 1 : -1; this.strT = 0; this.stuck = 0; this.chk = .5; this.seed = R() * 999; this.pathT = 0; this.buildT = rr(0, 2); this.ay = a.yaw; this.ap = 0; this.want = null; this.smash = 0; this.ignore = new Map(); this.push = 0; this.plan = null; this.healT = 0;
+    this.g = game; this.a = a; this.skill = o.skill ?? rr(.2, .85); this.leader = o.leader || null; this.duel = !!o.duel; const D = this.D = skillOf(o.difficulty), v = lerp(1.25, .8, this.skill); this.mate = !!o.mate; this.err = D.err * v; this.react = D.react * v; this.turn = D.turn / v; this.buildy = game.mode.nobuild ? 0 : clamp(D.build / v, 0, 1.3); this.coverT = 0; this.look = 0; this.t = R() * .3; this.st = 'idle'; this.path = null; this.k = 0; this.goal = null; this.foe = null; this.seen = -99; this.vis = false; this.acq = 0; this.strafe = R() < .5 ? 1 : -1; this.strT = 0; this.stuck = 0; this.chk = .5; this.seed = R() * 999; this.pathT = 0; this.buildT = rr(0, 2); this.ay = a.yaw; this.ap = 0; this.want = null; this.smash = 0; this.ignore = new Map(); this.push = 0; this.plan = null; this.healT = 0;
   }
   dropAt(x, z) { this.drop = { x, z }; }
   update(dt) {
@@ -85,7 +85,7 @@ export class Bot {
   }
   /** knock down a nearby tree, crate or car for materials */
   farm() {
-    const g = this.g, a = this.a, m = a.inv.mats; if (a.inv.infinite || m.wood + m.stone + m.metal > lerp(60, 190, this.buildy) || (g.storm && g.storm.outside(a.x, a.z) > -12)) { this.tree = null; return false; } if (this.tree && !this.tree.dead && (this.ignore.get(this.tree) || 0) < g.time) { if (this.gk !== 'farm' || !this.goal) this.setGoal(this.tree.x, this.tree.y, this.tree.z, 'farm', 1.7 + Math.min(1, this.tree.k * .4)); return true; }   // after a fight or a bandage: back to it
+    const g = this.g, a = this.a, m = a.inv.mats; if (a.inv.infinite || g.mode.nobuild || m.wood + m.stone + m.metal > lerp(60, 190, this.buildy) || (g.storm && g.storm.outside(a.x, a.z) > -12)) { this.tree = null; return false; } if (this.tree && !this.tree.dead && (this.ignore.get(this.tree) || 0) < g.time) { if (this.gk !== 'farm' || !this.goal) this.setGoal(this.tree.x, this.tree.y, this.tree.z, 'farm', 1.7 + Math.min(1, this.tree.k * .4)); return true; }   // after a fight or a bandage: back to it
     let best = null, bd = 26; g.world.physics.query(a.x - 26, a.z - 26, a.x + 26, a.z + 26, c => { const p = c.ref; if (!p?.isProp || p.dead || p.max > 1200 || !(p.mat in m) || Math.abs(p.y - a.y) > 2.5 || (this.ignore.get(p) || 0) > g.time) return; const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < bd) { bd = d; best = p; } }); this.tree = best; if (!best) return false; this.setGoal(best.x, best.y, best.z, 'farm', 1.7 + Math.min(1, best.k * .4)); this.farmT = g.time + 14; return true;
   }
   findLoot() {

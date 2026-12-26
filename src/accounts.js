@@ -90,6 +90,8 @@ export class Accounts {
     } catch (e) { this.state = e.code || 'bad'; this.why = e.message; if (e.code === 'net' || e.code === 'full') { this.at = Date.now() + (e.code === 'full' ? 6e5 : 0); this.later(); } else if (!e.code) console.warn('account', e); }
     finally { if (this.state === 'busy') this.state = ''; if (save.acct.id === me.id && !stale() && s.refresh !== me.refresh) put({ id: me.id, name: me.name, refresh: s.refresh }); if (this.state === 'ok' && this.unsent) this.later(); }
   }
+  /** the own points for the leaderboard that is kept online */
+  score(night, points, rows) { return this.line = this.line.then(async () => { const me = this.me, C = this.cloud; if (!C || !me?.online || !me.refresh || stale()) return; const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1), refresh: me.refresh }; await C.score(s, night, points, rows); if (save.acct.id === me.id && s.refresh !== me.refresh) put({ id: me.id, name: me.name, refresh: s.refresh }); }).catch(e => console.warn('leaderboard', e.message)); }
   /** takes over the online copy r. what this device has played since both last agreed is added to it, once */
   take(r) {
     const a = save.acct, { p, revs } = opened(r); if (r.time === a.time) return; const came = a.sent.findLast(x => revs.includes(x.rev)); if (came) a.base = came.text;

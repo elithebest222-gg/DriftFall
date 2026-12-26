@@ -8,7 +8,7 @@ import { nightsUntil, onSale } from './shop.js';
 
 export const VERSION = 3;
 export const freshProfile = () => ({
-  v: VERSION, name: 'You', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger', 'nova', 'scout'], hair: ['default', 'midnight'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['wave', 'groove', 'clap', 'shrug', 'foldarms'] },
+  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger', 'nova', 'scout'], hair: ['default', 'midnight'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['wave', 'groove', 'clap', 'shrug', 'foldarms'] },
   look: { outfit: 'ranger', hair: 'default', back: 'pack', pickaxe: 'default', glider: 'canopy' }, emotes: ['wave', 'groove', 'clap', 'shrug', 'foldarms'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
@@ -35,7 +35,7 @@ export function buy(p, slot, id) { const c = COSMETICS[slot]?.[id], cost = c && 
 /** things that unlock by themselves: returns the newly unlocked [slot, id] pairs */
 export function unlocks(p) { const out = [], l = levelInfo(p.xp).level; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) { const h = COSMETICS[slot][id].how; if (!h || owns(p, slot, id)) continue; if ((h[0] === 'free') || (h[0] === 'level' && l >= h[1]) || (h[0] === 'stat' && (p.stats[h[1]] || 0) >= h[2])) if (grant(p, slot, id)) out.push([slot, id]); } return out; }
 const seasonText = (slot, id) => { const s = sourceOf(slot, id); return s ? `${s.name} season: ${s.at} stars` : 'Season reward'; };
-const cupText = id => { const n = cupIn(id); return `Win the Solo Cup ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}`; };
+const cupText = id => { const c = cupIn(id); return c ? `Win the ${MODES[cupMode(c.cup)].name} ${c.n === 0 ? 'today' : c.n === 1 ? 'tomorrow' : `in ${c.n} days`}` : 'Win a tournament'; };
 const shopText = (slot, id) => { const n = nightsUntil(slot, id); return `Item shop ${n === null ? '' : n === 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} nights`}, ${priceOf(slot, id)} coins`; };
 export function howText(slot, id) { const c = COSMETICS[slot][id], h = c.how; if (h) return h[0] === 'shop' ? shopText(slot, id) : h[0] === 'pass' ? `Battle pass level ${PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id) + 1}` : h[0] === 'level' ? `Reach level ${h[1]}` : h[0] === 'stat' ? h[3] : h[0] === 'season' ? seasonText(slot, id) : h[0] === 'cup' ? cupText(id) : 'Unlocked'; const k = PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id); return k >= 0 ? `Battle pass level ${k + 1}, or: ${shopText(slot, id)}` : shopText(slot, id); }
 
@@ -84,7 +84,7 @@ export const cupWon = (p, cup, night) => (p.done['cup.' + cup] || 0) >= night;
 
 /** brings any older or damaged profile into the current shape without losing progress */
 export function migrate(s) {
-  const d = freshProfile(); if (!s || typeof s !== 'object') return d; const old = !(s.v >= 2); for (const k in d) { if (s[k] === undefined || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue; d[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; } d.v = VERSION; if (s.winter?.stars && !d.event.winterfest) d.event.winterfest = { stars: s.winter.stars | 0, claimed: s.winter.claimed | 0 };
+  const d = freshProfile(); if (!s || typeof s !== 'object') return d; const old = !(s.v >= 2); for (const k in d) { if (s[k] === undefined || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue; d[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; } d.v = VERSION; if (!/^[\w-]{6,40}$/.test(d.pid)) d.pid = ''; if (s.winter?.stars && !d.event.winterfest) d.event.winterfest = { stars: s.winter.stars | 0, claimed: s.winter.claimed | 0 };
   if (old) { const l = Math.floor((s.xp || 0) / 1000) + 1, f = (s.xp || 0) % 1000 / 1000; d.xp = Math.round(levelXp(l) + f * levelCost(l)); d.ledger = [{ id: 'open', t: Date.now(), type: 'opening', amount: d.coins | 0, balance: d.coins | 0, note: 'Balance from the previous version' }]; }
   for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => COSMETICS[slot][id]); } for (const slot in d.look) if (!COSMETICS[slot]?.[d.look[slot]] || !owns(d, slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; d.emotes = d.emotes.filter(id => owns(d, 'emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = ['wave', 'groove']; d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
 }
@@ -100,7 +100,7 @@ export function merge(base, mine, theirs) {
   for (const id in m.event) { const M = m.event[id], B = b.event[id] || {}, T = t.event[id] ??= { stars: 0, claimed: 0 }, twice = S?.id === id ? S.quests.reduce((n, q) => n + (m.done[q.id] && t.done[q.id] && !b.done[q.id] ? q.stars : 0), 0) : 0; T.stars = Math.max(T.stars, more(M.stars, B.stars, T.stars) - twice); T.claimed = Math.max(T.claimed || 0, M.claimed || 0); }
   for (const k in m.done) t.done[k] = Math.max(t.done[k] || 0, m.done[k]); for (const k in m.best) { const x = m.best[k], y = t.best[k]; if (!y || x.place < y.place || (x.place === y.place && x.kills > y.kills)) t.best[k] = x; }
   const mineOnly = new Set(); for (const slot in m.owned) for (const id of m.owned[slot]) if (!owns(t, slot, id)) { (t.owned[slot] ??= []).push(id); mineOnly.add(`buy:${slot}:${id}`); } t.found = [...new Set([...t.found, ...m.found])]; for (const k of ['name', 'look', 'emotes', 'fav']) if (!eq(m[k], b[k])) t[k] = m[k];
-  t.rank = { p: Math.max(0, t.rank.p + m.rank.p - b.rank.p), top: Math.max(t.rank.top, m.rank.top), n: more(m.rank.n, b.rank.n, t.rank.n) }; t.rank.top = Math.max(t.rank.top, t.rank.p);
+  t.pid ||= m.pid; t.rank = { p: Math.max(0, t.rank.p + m.rank.p - b.rank.p), top: Math.max(t.rank.top, m.rank.top), n: more(m.rank.n, b.rank.n, t.rank.n) }; t.rank.top = Math.max(t.rank.top, t.rank.p);
   // coins: income first, then what was bought. something that is no longer affordable, because the coins were spent on the other device, goes back to the shop
   const old = new Set([...b.seen, ...b.ledger.map(e => e.id)]), had = new Set([...t.seen, ...t.ledger.map(e => e.id)]), L = m.ledger.filter(e => e.type !== 'opening' && !old.has(e.id)), rest = m.coins - b.coins - L.reduce((n, e) => n + e.amount, 0), book = (e, at) => { if (!transact(t, e.id, e.type, e.amount, e.note)) return false; if (at) t.ledger.at(-1).t = at; return true; };
   if (rest) book({ id: 'merge:' + Date.now().toString(36), type: 'merge', amount: rest, note: 'From another device' }); for (const e of L.filter(e => !had.has(e.id)).sort((x, y) => (x.amount < 0) - (y.amount < 0))) if (!book(e, e.t) && mineOnly.has(e.id)) { const [, slot, id] = e.id.split(':'); t.owned[slot] = t.owned[slot].filter(x => x !== id); }
@@ -114,5 +114,5 @@ export function tidy(s) {
   p.ledger = p.ledger.map(e => ({ id: txt(e.id, 200), t: num(e.t), type: txt(e.type, 20), amount: e.amount, balance: 0, note: txt(e.note, 60) })); audit(p); return p;
 }
 /** a short text with the whole profile in it, to carry it to another browser. the history of coins and matches stays behind */
-export const pack = p => { const { ledger, seen, ...o } = migrate(p); return JSON.stringify(o); };
+export const pack = p => { const { ledger, seen, pid, ...o } = migrate(p); return JSON.stringify(o); };
 export function unpack(text) { const o = JSON.parse(text); if (!o || typeof o !== 'object' || !(o.v >= 2) || !Number.isFinite(o.xp) || !Number.isFinite(o.coins)) throw new Error('not a profile'); const p = tidy({ ...o, ledger: [], seen: [] }); unlocks(p); return p; }
