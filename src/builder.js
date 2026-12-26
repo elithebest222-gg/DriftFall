@@ -1,6 +1,6 @@
 // The local player's builder: piece selection, green/red blueprint, fast placement, material choice and tile editing.
 import * as THREE from '../vendor/three/three.module.js';
-import { BuildPreview, pickTile } from './building.js';
+import { BuildPreview, pickTile, tileOf } from './building.js';
 import { FULL, pathOf, rampFrom, shapeOf, stepOf } from './shapes.js';
 import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';
@@ -8,6 +8,8 @@ import { save } from './save.js';
 
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'];
+/** Building speed: seconds between two pieces while the button is held (every new click builds at once), and how long an edit waits for another tile before it closes by itself */
+export const PACE = { slow: [.3, .5], normal: [.15, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
@@ -16,16 +18,17 @@ export class Builder {
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */
   usable() { const m = this.a.inv.mats; if (this.a.inv.infinite || m[this.mat] >= BUILD_COST) return this.mat; return MATS.find(k => m[k] >= BUILD_COST) || null; }
-  aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a }; }
+  aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a, run: a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw) > 2 }; }
+  get pace() { return PACE[save.settings.buildSpeed] || PACE.normal; }
   update(dt, input) {
     const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; if (!a.alive || a.downed || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
     if (this.ed) { // pressing any build or weapon key cancels the edit, edit confirms it
-      if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PIECES.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input); return;
+      if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PIECES.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input, dt); return;
     }
     for (const k of PIECES) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
     if (input.hit('reload')) { this.turn = (this.turn + 1) % 4; audio.ui('ui_hover'); } if (input.hit('mat') || input.medge[2]) this.nextMat();
-    const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); if (!input.mouse[0] || this.cool > 0 || !s) return;
-    if (s.ok && (!s.extra || input.medge[0])) { if (this.place(s)) this.cool = .06; } else if (input.medge[0]) { audio.ui('ui_error'); g.ui.toast(s.reason); }
+    const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); if (!input.mouse[0] || (this.cool > 0 && !input.medge[0]) || !s) return;
+    if (s.ok && (!s.extra || input.medge[0])) { if (this.place(s)) this.cool = this.pace[0]; } else if (input.medge[0] && !s.taken) { audio.ui('ui_error'); g.ui.toast(s.reason); }
   }
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
@@ -48,18 +51,20 @@ export class Builder {
   get edited() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
   get editName() { if (!this.ed) return ''; const r = this.edited; return r ? shapeOf(this.ed.p.kind, r.mask).name : this.ed.p.kind === 'ramp' ? 'Drag the way up' : 'No shape yet'; }
   /** the button was let go: with Auto Confirm Edits that finishes the edit. tiles that make no shape yet stay as they are, another stroke can complete them */
-  released() { const e = this.ed; e.paint = null; if (!e.used || !save.settings.autoEdit) return false; if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
+  released() { const e = this.ed; e.paint = null; e.last = null; if (!e.used || !save.settings.autoEdit) return false; if (this.edited && this.pace[1]) { e.wait = this.pace[1]; return false; } if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
   wrong() { audio.ui('ui_error'); this.g.ui.toast(this.ed.p.kind === 'ramp' ? 'Drag over the tiles in the direction you want to walk up' : 'These tiles make no shape: right click starts again'); }
-  editTick(input) {
+  /** the places the crosshair passed since the last frame, so that a quick stroke leaves no tile out */
+  trail(n) { const e = this.ed, b = e.last, k = b && P.on ? Math.min(40, Math.ceil(Math.hypot(P.x - b[0], P.z - b[1]) / .2)) : 1, out = []; for (let i = 1; i < k; i++) { const x = b[0] + (P.x - b[0]) * i / k, z = b[1] + (P.z - b[1]) * i / k; out.push([x, z, tileOf(e.p.kind, x, z)]); } out.push([P.x, P.z, n]); e.last = P.on ? [P.x, P.z] : null; return out; }
+  editTick(input, dt = 0) {
     const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
     if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
-    if (!input.mouse[0] && e.paint !== null && this.released()) return; if (p.kind === 'ramp') { this.rampTick(input, n); return; }
-    if (input.mouse[0] && n >= 0) { const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } this.pv.edit(p, S, e.mask, n);
+    if (!input.mouse[0] && e.paint !== null && this.released()) return; if (e.wait > 0) { if (input.mouse[0]) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(input, n); return; }
+    if (input.mouse[0]) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } this.pv.edit(p, S, e.mask, n);
   }
   /** ramps are drawn: the stroke over the tiles is the way up. a stroke that starts between two tiles takes both of them and gives a whole ramp */
   rampTick(input, n) {
-    const e = this.ed, p = e.p, GAP = .36; if (input.mouse[0] && n >= 0) {
-      const { x, z } = P, ax = Math.abs(x), az = Math.abs(z); if (e.paint === null) {
+    const e = this.ed, p = e.p, GAP = .36; if (input.mouse[0]) for (const [x, z, n] of this.trail(e.hover)) {
+      if (n < 0) continue; const ax = Math.abs(x), az = Math.abs(z); if (e.paint === null) {
         e.paint = 0; e.used = true; e.reset = false; e.whole = -1; e.pair = ax < GAP && az > GAP ? z < 0 ? [0, 1, 0] : [3, 2, 2] : az < GAP && ax > GAP ? x < 0 ? [1, 3, 1] : [0, 2, 3] : null; e.path = e.pair ? null : [n]; e.begun = [x, z]; audio.play('edit_tick', { vol: .7 });
       } else if (e.pair) { const [u, v] = e.begun, up = [z - v, x - u, v - z, u - x][e.pair[2]]; if (e.whole < 0 && up > .7) { e.whole = e.pair[2]; audio.play('edit_tick', { vol: .8, rate: 1.2 }); } }
       else { const at = e.path, last = at[at.length - 1]; if (n !== last && (ax > .12 && az > .12) && !at.includes(n) && at.length < 4 && stepOf(last, n) >= 0) { at.push(n); audio.play('edit_tick', { vol: .7, rate: 1 + at.length * .08 }); } }

@@ -209,6 +209,8 @@ export const MODES = {
   practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 4, players: 4, infinite: true, respawn: 2, practice: true, online: true, friends: true },
   creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, online: true, friends: true },
 };
+/** ranked battle royale: the same matches, but each one moves the rank (ranks.js), and they have a queue and best results of their own */
+for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODES[k], name: 'Ranked ' + MODES[k].name, base: k, ranked: true };
 /** knocked and rebooted: every number in one place */
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
 /** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */

@@ -1,6 +1,6 @@
 // The seasons file and the nightly item shop, without a browser.  node --test tests/rules.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { SEASON_IDS, LOOKS, PROP_NAMES, islandKey, readSeason, readSeasons, sourceOf } from '../src/seasons.js'; import { SHOP, nextAt, nightOf, nightsUntil, offers, onSale, untilNew } from '../src/shop.js'; import { COSMETICS, EMOTES, priceOf } from '../src/config.js'; import { SOURCES } from '../src/audio.js';
+import { SEASON_IDS, LOOKS, PROP_NAMES, islandKey, readSeason, readSeasons, sourceOf } from '../src/seasons.js'; import { SHOP, nextAt, nightOf, nightsUntil, offers, onSale, untilNew } from '../src/shop.js'; import { COSMETICS, EMOTES, MODES, priceOf } from '../src/config.js'; import { LAST, PAY, STEP, TIERS, TIER_COINS, TOP, rankAt, rankLines, rankMatch, rankSkill, rankSum } from '../src/ranks.js'; import { bookMatch, freshProfile, migrate } from '../src/progress.js'; import { SOURCES } from '../src/audio.js';
 const text = readFileSync(new URL('../seasons.json', import.meta.url), 'utf8'), file = JSON.parse(text), key = x => x.s + ':' + x.id;
 
 test('seasons.json: eight seasons and a template, at most one is on', () => {
@@ -27,3 +27,18 @@ test('it changes at 8 pm on the player\'s clock, also when the clocks change', (
 });
 test('the server refuses what is on sale nowhere', () => { const t = Date.now(), L = SHOP.filter(x => onSale(x.s, x.id, t)); assert.ok(L.length >= 12 && L.length <= 40, L.length); assert.equal(onSale('outfit', '__proto__'), false); assert.equal(onSale('__proto__', 'x'), false); });
 test('every emote has a sound that is loaded', () => { for (const id in EMOTES) assert.ok(SOURCES.includes(EMOTES[id].snd) && existsSync(new URL(`../assets/audio/${EMOTES[id].snd}.mp3`, import.meta.url)), id); });
+
+const R = (p, top = p) => ({ rank: { p, top, n: 0 } }), solo = MODES.r_solo;
+test('the ladder: 21 steps of 100 points and Mythic above them', () => {
+  assert.equal(TIERS.length, 8); assert.equal(LAST, 21); assert.deepEqual([0, 99, 100, 299, 300, 2099, 2100, 5000].map(p => rankAt(p).name), ['Bronze I', 'Bronze I', 'Bronze II', 'Bronze III', 'Silver I', 'Champion III', 'Mythic', 'Mythic']); assert.equal(rankAt(5000).into, 2900); assert.equal(rankAt(-5).k, 0); assert.equal(rankAt('x').k, 0); assert.equal(rankSkill(0), 0); assert.equal(rankSkill(TOP), 3); for (let p = 1; p < 2300; p++) assert.ok(rankSkill(p) >= rankSkill(p - 1) && rankAt(p).k - rankAt(p - 1).k <= 1);
+});
+test('a better place and more eliminations are never worth less, and a rank costs more the higher it is', () => {
+  for (const id of ['r_solo', 'r_duos', 'r_trios', 'r_squads']) { const m = MODES[id], n = Math.ceil(m.players / m.team); assert.ok(m.ranked && m.br && m.online && MODES[m.base]); for (let at = 2; at <= n; at++) assert.ok(rankSum(rankLines(900, m, at, 2)) <= rankSum(rankLines(900, m, at - 1, 2)), `${id} ${at}`); assert.equal(rankSum(rankLines(0, m, n, 0)), 0); assert.ok(rankSum(rankLines(TOP, m, 1, 0)) > 0, 'a win always gains'); } for (let k = 1; k < 15; k++) assert.equal(rankSum(rankLines(0, solo, 30, k)), Math.min(k, PAY.most) * PAY.elim); for (let t = 1; t < 8; t++) assert.ok(PAY.fee[t] > PAY.fee[t - 1]);
+  for (const bad of [NaN, Infinity, -3, 1e9, undefined]) assert.ok(Number.isFinite(rankSum(rankLines(700, solo, bad, bad))));
+});
+test('up, down and the floors', () => {
+  let p = R(595); let r = rankMatch(p, solo, 1, 10); assert.equal(p.rank.p, 595 + 110 - PAY.fee[1]); assert.deepEqual(r.coins.map(c => c[1]), [TIER_COINS[2]]); assert.equal(p.rank.n, 1); p = R(3); p.rank.p = 3; rankMatch(p, solo, 30, 0); assert.equal(p.rank.p, 3); p = R(305); rankMatch(p, solo, 30, 0); assert.equal(rankAt(p.rank.p).name, 'Bronze III'); assert.equal(p.rank.top, 305); r = rankMatch(p, solo, 1, 0); assert.equal(rankAt(p.rank.p).tier, 1); assert.equal(r.coins.length, 0, 'a tier pays once'); p = R(TOP + 10); rankMatch(p, solo, 30, 0); assert.equal(p.rank.p, TOP, 'Mythic stays Mythic');
+});
+test('ranked matches are booked once with the normal rewards, others leave the rank alone', () => {
+  const p = migrate(freshProfile()), m = { id: 'one', mode: 'r_solo', place: 1, won: true, kills: 4, xp: [] }; assert.deepEqual(p.rank, { p: 0, top: 0, n: 0 }); const b = bookMatch(p, m, []); assert.equal(b.rank.to, 74); assert.equal(p.rank.p, 74); assert.ok(!bookMatch(p, m, [])?.rank); assert.equal(p.rank.p, 74); const c = bookMatch(p, { ...m, id: 'two', mode: 'solo' }, []); assert.ok(c && !c.rank); assert.equal(p.rank.p, 74); for (const bad of [{ p: -5, top: 'x', n: NaN }, null, 7, { p: 1e99 }]) { const q = migrate({ ...p, rank: bad }); assert.ok(q.rank.p >= 0 && Number.isFinite(q.rank.p) && q.rank.top >= q.rank.p && Number.isFinite(q.rank.n), JSON.stringify(q.rank)); }
+});

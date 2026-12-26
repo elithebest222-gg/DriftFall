@@ -32,14 +32,14 @@ export class Link {
   /** ask the server to change the profile; resolves with its answer */
   call(name, args) { return new Promise(r => { if (!this.ready) { r(null); return; } const id = ++this.n; this.calls.set(id, r); this.send({ t: 'act', id, name, args }); setTimeout(() => { if (this.calls.delete(id)) r(null); }, 6000); }); }
   // ---------------------------------------------------------------- lobby
-  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav }); }
+  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav, rank: save.rank.p }); }
   squad(op, code) { this.send({ t: 'party', op, code: String(code || '').trim().toUpperCase(), mode: save.mode }); }
   /** red or blue, for the modes with two sides */
   side(uid, side) { this.send({ t: 'party', op: 'side', uid, side }); }
   /** the party sees which mode its leader has in mind */
   mode(mode = save.mode) { if (this.party?.leader === this.uid) this.send({ t: 'party', op: 'mode', mode }); }
   /** fill off: only this party and bots */
-  go(mode) { this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill }); }
+  go(mode) { this.sync(); this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill }); }
   cancel() { this.send({ t: 'unqueue' }); }
   // ---------------------------------------------------------------- messages
   got(m) {

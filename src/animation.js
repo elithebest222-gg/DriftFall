@@ -146,7 +146,8 @@ export class Character {
     for (const b of this.order) (b.mixQ ??= new Q()).copy(b.quaternion); (this.mixP ??= new V()).copy(B.pelvis.position);
     // --- procedural pass in model space
     this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
-    this.rec += this.recV * dt; this.recV += (-this.rec * 420 - this.recV * 26) * dt; this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
+    for (let t = Math.min(dt, .5); t > 1e-6; t -= 1 / 60) { const h = Math.min(t, 1 / 60); this.rec += this.recV * h; this.recV += (-this.rec * 420 - this.recV * 26) * h; }   // in small steps: people far away or behind the camera are animated every few frames only, and a spring grows without end when its step is too long
+    this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
     const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item') && full && !s.glide && !s.skydive && !s.swim && !this.busy('up') ? 1 : 0), 16, dt);
     if (full && !s.skydive) {
       const lean = clamp(s.lean, -1, 1); if (Math.abs(this.hip) > .005 || lean) { q1.setFromAxisAngle(Y, this.hip); q2.setFromAxisAngle(Z, -lean * .13); this.spin(pelvis, q1.premultiply(q2)); }
