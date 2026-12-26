@@ -10,7 +10,7 @@ A low-poly, third-person battle royale with building. It runs in the browser on 
 
 Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as it is.
 
-**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks a mode and presses **Play**. Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
+**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks **any** mode and presses **Play**. A party has room for four. In 1v1 Arena, Box Fight and Red vs Blue the party drawer shows a Blue and a Red button for everybody: friends on different sides play against each other, friends on the same side play together, and bots fill the empty places. Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
 
 ## Start it on your computer
 
@@ -46,10 +46,13 @@ All keys can be changed in Settings.
 | Duos | 15 teams of two | yes |
 | Trios | 10 teams of three | yes |
 | Squads | 8 teams of four | yes |
-| 1v1 Arena, Box Fight | you against one bot | no |
-| Practice Range, Creative | training and free building | no |
+| Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
+| 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
+| Practice Range, Creative | training and free building | with your party |
 
-In team modes a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert.
+A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
+
+In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert.
 
 ## The menu
 

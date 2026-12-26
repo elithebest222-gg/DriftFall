@@ -1,6 +1,6 @@
 {
   "name": "driftfall",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "A low-poly third-person battle royale with building, for the browser: online from any static host such as GitHub Pages, or with its own match server",
   "type": "module",

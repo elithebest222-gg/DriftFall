@@ -75,7 +75,7 @@ export class Combat {
     const ref = h.col?.ref, surf = ref ? ref.mat || 'soft' : h.terrain ? this.g.world.surface(h.x, h.y, h.z) : h.col?.mat || 'stone', g = this.g; if (show) { g.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, surf); if (surf !== 'water' && surf !== 'soft') g.fx.hole(h, { x: h.nx, y: h.ny, z: h.nz }, ref, .15); const m = MATERIALS[surf]; audio.play(m ? m.hit[Math.random() * 2 | 0] : surf === 'grass' || surf === 'soft' || surf === 'dirt' || surf === 'sand' || surf === 'snow' ? 'hit_soft' : 'hit_stone1', { at: h, vol: .5, range: 45, gap: .03 }); }
     if (ref) this.damageRef(a, ref, dmg, h); return surf;
   }
-  damageRef(a, ref, n, at) { const g = this.g; if (!g.auth) return; if (ref.target) { if (g.world.hitTarget(ref)) g.onTarget?.(a, ref, at); return; } if (ref.isPiece) { if (ref.max < 1e8) g.world.structures.damage(ref, n, a, at); } else if (ref.isProp) { if (ref.hp < 1e8) g.world.props.damage(ref, n, a, at); } }
+  damageRef(a, ref, n, at) { const g = this.g; if (!g.auth) return; if (ref.target) { if (g.world.hitTarget(ref)) { g.app.targetDown?.(g.world.targets.indexOf(ref)); g.onTarget?.(a, ref, at); } return; } if (ref.isPiece) { if (ref.max < 1e8) g.world.structures.damage(ref, n, a, at); } else if (ref.isProp) { if (ref.hp < 1e8) g.world.props.damage(ref, n, a, at); } }
   /** pickaxe connects */
   swing(a) {
     const g = this.g; this.aim(a, _o, _d); let h = this.trace(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, 2.9, a, c => c.ref?.isProp && c.ref.n === 'rug'); if (!h) { const ex = a.x, ey = a.y + .7, ez = a.z, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); h = this.trace(ex, ey, ez, fx, -.08, fz, 2.1, a); } if (!h || Math.hypot(h.x - a.x, h.y - a.y - 1.2, h.z - a.z) > 3.1) return;

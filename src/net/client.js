@@ -17,10 +17,11 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- setting the scene
   populate(o) {
     const I = this.init = o.init, S = this.world.structures; S.passive = true; this.link = this.app.net; this.seq = 0; this.acts = []; this.log = []; this.out = []; this.outT = 0; this.carry = 0; this.guess = new Map(); this.synced = false; this.off = null; this.offs = []; this.delay = .12; this.base = null; this.lateInv = null; this.lastSnap = now(); this.stat_ = { snaps: 0, fixes: 0, snapsBack: 0, reverts: 0, bytes: 0 };
-    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: !!human, look: cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
+    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: human === 1, dummy: human === 2, look: cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
   }
   start() {
-    this.ui.begin?.(this); const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
+    const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.versus ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.versus) this.board(); audio.playMusic(m.versus ? 'music_battle' : null, { vol: .55 }); return; }
+    const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
   }
   /** tell the server that this machine is ready for the state of the match */
   ready() { this.synced = false; this.log.length = this.out.length = this.acts.length = 0; this.link.send({ t: 'ready', seq: this.seq }); this.ui.banner?.('Waiting for the others', 'The match starts when everyone has loaded', 'info'); }
@@ -32,7 +33,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- frame
   update(dt) {
     dt = Math.min(dt, .1); this.frame++; if (this.off !== null) { const t = now() + this.off, e = t - this.time; this.time += dt; if (Math.abs(e) > .4) this.time = t; else this.time += e * Math.min(1, dt * 3); } else this.time += dt;
-    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); } if (this.over) this.over.t += dt;
+    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   flow(dt) {
     if (this.phase === 'count') { if (this.go) this.count = Math.max(0, this.count - dt); this.bus?.update(this.go ? dt * .4 : 0); } else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } } if (this.phase !== 'count' && this.storm) this.storm.update(dt);
@@ -41,7 +42,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- the player's own body
   act(a, name, ...args) { if (a !== this.player || !this.synced) return false; const p = name === 'edit' ? this.world.structures.pieces.get(args[0]) : null, was = p?.mask, r = ACTS[name](this, a, ...args); if (r === false || r === null || r === -1) return r; this.acts.push([name, ...args]); const seq = this.seq + 1; if (name === 'build') this.guess.set('+' + r.key, { seq, p: r }); else if (p) this.guess.set('/' + p.key, { seq, p, mask: this.guess.get('/' + p.key)?.mask ?? was }); return r; }
   own(dt) {
-    const p = this.player, c = p.ctl; if (!this.synced) { c.mx = c.mz = 0; c.fired = c.jump = c.used = false; return; } this.carry += dt * 1000; let ms = Math.floor(this.carry); this.carry -= ms; if (ms < 1) return; const parts = Math.ceil(ms / 34), r = this.rig; c.mx = q3(c.mx); c.mz = q3(c.mz); p.yaw = q4(p.yaw); p.pitch = q4(p.pitch);
+    const p = this.player, c = p.ctl; if (!this.synced || !this.go) { c.mx = c.mz = 0; c.fired = c.jump = c.used = false; return; } if (this.phase === 'ready') c.mx = c.mz = 0; this.carry += dt * 1000; let ms = Math.floor(this.carry); this.carry -= ms; if (ms < 1) return; const parts = Math.ceil(ms / 34), r = this.rig; c.mx = q3(c.mx); c.mz = q3(c.mz); p.yaw = q4(p.yaw); p.pitch = q4(p.pitch);
     const at = r && this.show ? this.cameraLine(p) : [p.x, p.eye(), p.z];
     for (let k = 0; k < parts; k++) {
       const step = Math.ceil(ms / (parts - k)), first = !k; ms -= step; const keys = (c.sprint ? KEY.sprint : 0) | (c.crouch ? KEY.crouch : 0) | (c.walk ? KEY.walk : 0) | (c.jump ? KEY.jump : 0) | (c.fire ? KEY.fire : 0) | (c.fired ? KEY.fired : 0) | (c.aim ? KEY.aim : 0) | (c.reload ? KEY.reload : 0) | (c.use ? KEY.use : 0) | (c.used ? KEY.used : 0);
@@ -107,13 +108,14 @@ export class NetGame extends Game {
   clock(T) { const o = T - now(), L = this.offs; L.push(o); if (L.length > 60) L.shift(); const best = Math.max(...L); this.off = best; let late = 0; for (const q of L) late = Math.max(late, best - q); this.delay += (clamp(.075 + late * .9, .1, .28) - this.delay) * .03; }
   full(m) {
     const S = this.world.structures, L = this.loot, p = this.player; this.offs.length = 0; this.clock(m.T); this.time = m.T; this.quiet = true; this.go = m.go; this.phase = m.phase; this.count = m.count; this.guess.clear(); this.log.length = this.acts.length = this.out.length = 0;
-    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } Object.assign(this.storm, m.storm);
+    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } if (this.storm && m.storm) Object.assign(this.storm, m.storm); if (m.score) this.scored(m.score);
     if (!L.boxes.length) for (const [i] of m.boxes) L.box(this.world.spots[i]); m.boxes.forEach(([, o], i) => { const b = L.boxes[i]; if (o && !b.opened) { b.opened = true; L.opening.push(b); } }); const keep = new Set(m.items.map(i => i[0])); for (const e of [...L.items]) if (!keep.has(e.id)) L.remove(e); for (const i of m.items) this.item(i);
     const have = new Set(m.pieces.map(([k, i, l, j, ax]) => S.constructor.key(k, i, l, j, ax))); for (const q of [...S.pieces.values()]) if (!q.world && !have.has(q.key)) S.destroy(q, null, true); for (const r of m.gone) this.vanish(r); for (const q of m.pieces) this.piece(q, true); S.anim.length = 0;
     for (const c of [...this.team.cards]) this.team.removeCard(c, null); for (const c of m.cards) this.card(c); for (const [id, s] of m.held) { const a = this.byId.get(id); if (a) a.card = s; } m.vans.forEach((c, i) => { this.world.vans[i].cool = c; });
     for (const r of m.at) this.record(r, m.T); const [x, y, z, vx, vy, vz, mode, hp, sh] = m.me; if (p.alive) { const md = MODE[mode]; if (md === 'bus') p.mode = 'bus'; else if (p.mode === 'bus') this.setMode(p, md); Object.assign(p, { x, y, z, vx, vy, vz, hp, sh }); if (this.rig) this.rig.snap = true; } for (const [id, ...s] of m.slow) this.slow(this.byId.get(id), s, true); this.takeInv(m.inv, 1e12); this.quiet = false; this.synced = true; if (p.mode !== 'bus' && p.alive) p.refit();
-    if (this.rig && !this.placed) { this.placed = true; this.rig.yaw = this.bus?.yaw ?? 0; } if (this.go && this.ui.bannerEl) this.ui.bannerEl.classList.remove('on');
+    if (this.rig && !this.placed) { this.placed = true; this.rig.yaw = this.bus?.yaw ?? m.yaw ?? 0; } if (this.go && this.ui.bannerEl) this.ui.bannerEl.classList.remove('on');
   }
+  scored(s) { if (!this.mode.versus) return; this.score = [+s[0] || 0, +s[1] || 0]; this.ui.score?.(this.score); this.board(); }
   item([id, it, x, y, z, vx, vy, vz]) { const e = this.loot.byId.get(id), v = openItem(it); if (!v) return; if (e) { e.it = v; e.x = x; e.y = y; e.z = z; return; } this.loot.drop(v, x, y, z, vx, vy, vz, id); }
   piece([kind, i, L, j, ax, dir, mat, mask, by, hp], still) { const S = this.world.structures, k = S.constructor.key(kind, i, L, j, ax), old = S.pieces.get(k); if (old?.world) { if (old.mask !== mask || !old.edited) S.edit(old, mask); return; } this.guess.delete('+' + k); if (old && this.guess.has('/' + k)) mask = old.mask; const p = S.put({ kind, i, L, j, ax, dir, mat, mask, owner: this.byId.get(by) || null, hp, t: still ? 9 : 0 }); if (p && !still && this.phase !== 'count') S.shove(p, p.owner); }
   card([id, who, x, y, z, t]) { const v = this.byId.get(who), c = { isCard: true, id, team: v.team, who: v, x, y, z, t }; v.card = 'ground'; v.cardRef = c; this.team.cards.add(c); }
@@ -131,7 +133,7 @@ export class NetGame extends Game {
       case 's': if (a) this.shot(a, e[2], e[3], e[4]); break;
       case 'j': this.flying(e); break;
       case 'st': if (a) this.slow(a, e.slice(2)); break;
-      case 'sp': if (a) { a.buf.length = 0; a.spawn(e[2], e[3], e[4], e[5], MODE[e[6]]); a.hands = null; a.hidden = false; a.card = null; if (MODE[e[6]] === 'glide') a.char.setGlider(a.look.glider || 'canopy'); if (a.local) { this.log.length = 0; this.over = null; if (this.rig) { this.rig.snap = true; this.rig.yaw = e[5]; } } } break;
+      case 'sp': if (a) { a.buf.length = 0; a.spawn(e[2], e[3], e[4], e[5], MODE[e[6]]); a.hands = null; a.hidden = false; a.card = null; if (MODE[e[6]] === 'glide') a.char.setGlider(a.look.glider || 'canopy'); if (a.local) { this.log.length = 0; this.over = null; this.view = a; if (this.rig) { this.rig.snap = true; this.rig.yaw = e[5]; if (!this.mode.br) { this.rig.pitch = 0; this.builder.stop(); } } } } break;
       case 'b': this.piece(e.slice(1)); break;
       case 'e': { const p = this.world.structures.pieces.get(e[1]); this.guess.delete('/' + e[1]); if (p) this.world.structures.edit(p, e[2]); break; }
       case 'h': { const p = typeof e[1] === 'number' ? this.world.props.byId.get(e[1]) : this.world.structures.pieces.get(e[1]); if (p) { p.hp = e[2]; if (p.isPiece) { p.hitT = .18; if (!this.world.structures.anim.includes(p)) this.world.structures.anim.push(p); } else { p.wt = .3; if (!this.world.props.wob.includes(p)) this.world.props.wob.push(p); } } break; }
@@ -144,8 +146,10 @@ export class NetGame extends Game {
       case 'cg': for (const c of this.team.cards) if (c.id === e[1]) { this.team.removeCard(c, e[2]); break; } break;
       case 'vu': this.world.vans[e[1]].cool = e[2]; break;
       case 'ph': this.phase = e[1]; this.count = e[2]; break;
-      case 'go': this.go = true; this.ui.bannerEl?.classList.remove('on'); break;
-      case 'sm': Object.assign(this.storm, e[1]); break;
+      case 'go': this.go = true; this.ui.bannerEl?.classList.remove('on'); if (!this.mode.br) this.ui.intro?.(this.mode); break;
+      case 'sc': this.scored(e.slice(1)); break;
+      case 'tg': { const p = this.world.targets?.[e[1]]; if (p) this.world.hitTarget(p); break; }
+      case 'sm': if (this.storm) Object.assign(this.storm, e[1]); break;
       case 'bs': if (this.bus) { this.bus.s += (e[1] - this.bus.s) * (Math.abs(e[1] - this.bus.s) > 12 ? 1 : .3); this.bus.open = !!e[2]; } break;
     }
   }
