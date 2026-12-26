@@ -9,7 +9,7 @@ import { matrixAt } from './batch.js';
 import { clamp, smooth } from './util.js';
 
 const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], ['sniper', 7], ['pistol', 10], ['launcher', 3], ['revolver', 9], ['dmr', 9], ['lmg', 7], ['double', 8], ['quiet', 9], ['bow', 6]], CT = [['bandage', 24], ['mini', 26], ['shield', 20], ['medkit', 12], ['grenade', 16]];
-const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10], [1, 28], [2, 33], [3, 21], [4, 8]], rare: [[2, 34], [3, 40], [4, 26]] };
+const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10], [1, 28], [2, 33], [3, 21], [4, 8]], rare: [[2, 34], [3, 40], [4, 26]], quick: [[0, 18], [1, 34], [2, 29], [3, 14], [4, 5]] };   // quick: what lies on the floor in Reload
 /** weapons that only exist as legendary, and how often a legendary find is one of them */
 const LT = Object.keys(WEAPONS).filter(k => WEAPONS[k].only), RARE = .6;
 export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity: rarityOf(id, rarity), mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n });
@@ -25,19 +25,19 @@ const gm = c => glowMats[c] ??= new THREE.MeshBasicMaterial({ map: glowTex, colo
 
 export class Loot {
   constructor(game, R) { this.g = game; this.R = R; this.items = new Set(); this.boxes = []; this.byId = new Map(); this.nextId = 1; this.opening = []; this.t = 0; this.cells = new Map(); }
-  /** stock the map from the world's loot spots */
+  /** stock the map from the world's loot spots. density 1.25: every spot has something */
   stock(spots, density = 1) {
     const R = this.R; for (const s of spots) {
       if (s.kind === 'floor') { if (!R.chance(.82 * density)) continue; this.roll(s, 'floor', 0); } else { if (s.kind === 'chest' && !s.rare && !R.chance(.8 * density)) { this.roll(s, 'floor', 0); continue; } this.box(s); }
     }
   }
   roll(s, tier, pop) {
-    const R = this.R, k = R(), out = []; if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, 'floor'); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(matItem(R.pick(['wood', 'stone', 'metal']), 20)); }
+    const R = this.R, k = R(), out = []; if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, this.g.mode.lives ? 'quick' : 'floor'); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(matItem(R.pick(['wood', 'stone', 'metal']), 20)); }
     else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), matItem(R.pick(['wood', 'stone', 'metal']), 30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare')); }
     out.forEach((it, i) => { if (pop) { const a = (s.yaw || 0) + (i - (out.length - 1) / 2) * .62; this.drop(it, s.x + Math.sin(a) * .35, s.y + .55, s.z + Math.cos(a) * .35, Math.sin(a) * 1.5, 4.2, Math.cos(a) * 1.5); } else this.drop(it, s.x + (i ? .75 : 0), s.y, s.z + (i ? .35 : 0)); }); return out;
   }
   box(s) {
-    const n = s.kind === 'ammo' ? 'c_ammo' : this.g.season?.look.decor?.chest === 'gift' ? 'c_gift' : 'c_chest', w = this.g.world, M = matrixAt(s.x, s.y, s.z, s.yaw), b = { s, n, x: s.x, y: s.y, z: s.z, yaw: s.yaw, kind: s.kind, open: 0, opened: false, isBox: true, id: this.boxes.length }; b.body = w.batch.add(n + '_Body', M, { range: 110 }); b.lid = w.batch.add(n + '_Lid', this.lid(b, 0), { range: 110 }); const k = s.kind === 'ammo' ? .6 : 1; w.physics.box(s.x, s.y + .32 * k, s.z, .56 * k, .32 * k, .34 * k, s.yaw, null, 'wood'); this.boxes.push(b); return b;
+    const n = s.kind === 'ammo' ? 'c_ammo' : this.g.world.look.decor?.chest === 'gift' ? 'c_gift' : 'c_chest', w = this.g.world, M = matrixAt(s.x, s.y, s.z, s.yaw), b = { s, n, x: s.x, y: s.y, z: s.z, yaw: s.yaw, kind: s.kind, open: 0, opened: false, isBox: true, id: this.boxes.length }; b.body = w.batch.add(n + '_Body', M, { range: 110 }); b.lid = w.batch.add(n + '_Lid', this.lid(b, 0), { range: 110 }); const k = s.kind === 'ammo' ? .6 : 1; w.physics.box(s.x, s.y + .32 * k, s.z, .56 * k, .32 * k, .34 * k, s.yaw, null, 'wood'); this.boxes.push(b); return b;
   }
   lid(b, a) { const h = points[b.n].hinge, M = matrixAt(b.x, b.y, b.z, b.yaw).clone(); return M.multiply(_a.makeTranslation(h.x, h.y, h.z)).multiply(_a.makeRotationX(-a)); }
   openBox(b, by) { if (b.opened) return; b.opened = true; this.opening.push(b); audio.play(b.kind === 'ammo' ? 'reload_rack' : 'chest_open', { at: b, vol: 1, range: 45 }); if (b.kind !== 'ammo') audio.play('sting_chest', { at: b, vol: .7, range: 25 }); this.g.fx.sparkle(b.x, b.y + .6, b.z, b.kind === 'ammo' ? [.6, 1.6, .6] : [2.2, 1.7, .5], 18); if (!this.g.auth) return; this.g.app.boxOpened?.(b); this.g.combat.queue(.32, () => this.roll({ ...b.s }, b.kind === 'ammo' ? 'ammo' : b.s.rare ? 'rare' : 'chest', true)); this.g.onOpened?.(by, b); }

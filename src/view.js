@@ -19,8 +19,9 @@ export class Show {
   }
   // ---------------------------------------------------------------- picture
   render(dt) {
+    { const g = this.g, p = g.player; if (!p.alive && !g.over && !g.view?.alive) g.view = g.actors.find(a => a.alive && a.team === p.team) || g.view; }   // whoever was watched is out too: on to the next one
     const g = this.g, p = g.player, r = g.rig, ph = g.world.physics, over = g.over, v = g.view?.alive || over ? g.view : p; let fx = p.x, fy = p.y, fz = p.z, cine = false;
-    if (g.phase === 'count') { const b = g.bus, u = clamp(1 - g.count / 6.5), a = b.yaw + lerp(2.5, 3.6, u * u * (3 - 2 * u)), d = lerp(30, 21, u); r.shot([b.x + Math.sin(a) * d, b.y + lerp(-7, 7, u), b.z + Math.cos(a) * d], [b.x + b.dx * 4, b.y + 3.6, b.z + b.dz * 4], 58, dt); fx = b.x; fz = b.z; fy = 0; cine = true; }
+    if (g.phase === 'count') { const b = g.bus, u = clamp(1 - g.count / (g.mode.wait || 6.5)), a = b.yaw + lerp(2.5, 3.6, u * u * (3 - 2 * u)), d = lerp(30, 21, u); r.shot([b.x + Math.sin(a) * d, b.y + lerp(-7, 7, u), b.z + Math.cos(a) * d], [b.x + b.dx * 4, b.y + 3.6, b.z + b.dz * 4], 58, dt); fx = b.x; fz = b.z; fy = 0; cine = true; }
     else if (p.mode === 'bus' && g.bus) { const b = g.bus; r.orbit(b.x, b.y, b.z, 17, 5, dt); fx = b.x; fz = b.z; fy = 0; }
     else if (over?.won) { r.yaw = wrap(r.yaw + dt * .22); r.pitch = damp(r.pitch, -.12, 2, dt); r.orbit(v.x, v.y, v.z, 4.2, 1.05, dt, ph); fx = v.x; fy = v.y; fz = v.z; }
     else if (!p.alive) { const q = p.deadT < 2.2 || !v?.alive ? p : v; if (q !== p && !q.local) r.yaw = wrap(r.yaw + dt * .1); r.orbit(q.x, q.y, q.z, q === p ? 4.4 : 5, 1.3, dt, ph); fx = q.x; fy = q.y; fz = q.z; }
@@ -46,7 +47,7 @@ export class Show {
   // ---------------------------------------------------------------- ambience
   sounds(dt) {
     this.amb -= dt; if (this.amb > 0) return; this.amb = .15; const g = this.g, p = g.lv, w = g.world, me = g.player, mode = me.alive ? me.mode : 'ground', bus = mode === 'bus', dive = mode === 'dive', glide = mode === 'glide', fast = me.alive && !me.grounded ? clamp((-me.vy - 8) / 34) : 0; audio.loop('l_engine', bus ? .7 : g.bus ? clamp(1 - g.near(g.bus.x, g.bus.z) / 160) * .5 : 0); if (!w.field) return;
-    const land = w.heightAt(p.x, p.z), ice = w.icy, shore = clamp(1 - Math.abs(land) / 14) * (Math.hypot(p.x, p.z) > 260 ? 1 : ice ? 0 : .35), out = g.storm ? g.storm.outside(p.x, p.z) : -999; audio.loop('l_wind', dive ? .9 + fast * .9 : glide ? .75 : Math.max(clamp(p.y / 60) * .7 + (ice ? .28 : .12), fast * 1.2), dive ? 1.15 + fast * .45 : glide ? 1.1 : 1 + fast * .4); audio.loop('l_ocean', bus || dive || glide ? 0 : shore * .8); audio.loop('l_forest', bus || dive || glide || p.y < 2 || ice ? 0 : .5); audio.loop('l_storm', g.storm ? clamp(1 + out / 45) * (g.storm.state === 'shrink' ? 1.1 : .8) : 0, g.storm?.state === 'shrink' ? 1.12 : 1);
+    const land = w.heightAt(p.x, p.z), ice = w.icy, shore = clamp(1 - Math.abs(land) / 14) * (Math.hypot(p.x, p.z) > (w.kind === 'reload' ? 125 : 260) ? 1 : ice ? 0 : .35), out = g.storm ? g.storm.outside(p.x, p.z) : -999; audio.loop('l_wind', dive ? .9 + fast * .9 : glide ? .75 : Math.max(clamp(p.y / 60) * .7 + (ice ? .28 : .12), fast * 1.2), dive ? 1.15 + fast * .45 : glide ? 1.1 : 1 + fast * .4); audio.loop('l_ocean', bus || dive || glide ? 0 : shore * .8); audio.loop('l_forest', bus || dive || glide || p.y < 2 || ice ? 0 : .5); audio.loop('l_storm', g.storm ? clamp(1 + out / 45) * (g.storm.state === 'shrink' ? 1.1 : .8) : 0, g.storm?.state === 'shrink' ? 1.12 : 1);
     if (Math.random() < .018 && !bus) audio.play(shore > .5 ? 'gull' : Math.random() < .5 ? 'bird1' : 'bird2', { at: { x: p.x + (Math.random() - .5) * 40, y: p.y + 8, z: p.z + (Math.random() - .5) * 40 }, vol: ice ? .5 : 1.4, range: 70 });
   }
   dispose() { for (const { m } of this.vans) m.removeFromParent(); for (const m of this.cards.values()) m.removeFromParent(); audio.sources([]); }

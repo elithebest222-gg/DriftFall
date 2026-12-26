@@ -139,6 +139,7 @@ Twelve items are on sale every night: four outfits (two of them **Sweats**: slim
 | Duos | 15 teams of two | yes |
 | Trios | 10 teams of three | yes |
 | Squads | 8 teams of four | yes |
+| Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
 | Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
 | 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
 | Practice Range, Creative | training and free building | with your party |
@@ -146,6 +147,15 @@ Twelve items are on sale every night: four outfits (two of them **Sweats**: slim
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
 In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
+
+**Reload** is the quick one. It has its own small map with nine places close together, always in the plain look, whatever season is on. The bus leaves after four seconds, the storm is over in less than five minutes, everybody starts with wood and there is better loot on the floor.
+
+- Whoever is eliminated comes back after **15 seconds** on a parachute next to the squad, with a weapon, two small shields, 50 shield and wood. There is no knock, no card and no van.
+- That works as long as **somebody of the squad is still standing**. When all four are down at the same time the squad is out.
+- With the fourth storm circle the respawns end. From then on whoever is out stays out, and the last squad wins. The small heart next to the player count says On or Off.
+- An elimination gives 50 health back, or shield when the health is full.
+
+The numbers are in `src/config.js` (`reload`) and `src/storm.js`, the map is in `src/reload.js`.
 
 ## Slow computers and Chromebooks
 
@@ -218,7 +228,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
 | `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
-| `src/world.js`, `terrain.js`, `island.js`, `props.js`, `batch.js` | The island and rendering |
+| `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
 | `src/ranks.js`, `badges.js` | The ranked ladder and its badges |

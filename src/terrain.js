@@ -32,14 +32,16 @@ export class HeightField {
 export const coast = a => 420 + 26 * Math.sin(a * 3 + 1.3) + 18 * Math.sin(a * 5 + .4);
 export const terrace = (h, flat = .62) => { const t = h / STOREY, k = Math.floor(t), f = t - k; return (k + smooth(flat, 1, f)) * STOREY; };
 
-/** pads: [{x0,z0,x1,z1,y}] flattened building plots; paths: [{pts,w,kind}] */
-export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises = [] }, seed = 5) {
-  const h = F.h;
+/** the mountains of the big island [x, z, radius, height] */
+const PEAKS = [[-40, -215, 135, 78], [75, -235, 105, 58], [-140, -190, 85, 40], [215, 60, 60, 24], [-206, -336, 66, 26]];
+/** pads: [{x0,z0,x1,z1,y}] flattened building plots; paths: [{pts,w,kind}]; shore: distance of the coast in every direction, rough: how ragged it is;
+ *  hills: how high the land rolls; steep: 2 makes the beach half as wide; limit: nothing but deep sea further out than this */
+export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises = [], coast: shore = coast, rough = 26, peaks = PEAKS, hills: high = 46, steep = 1, limit = 1e9 }, seed = 5) {
+  const h = F.h; F.limit = limit;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = i * STEP - HALF, z = j * STEP - HALF, a = Math.atan2(z, x), edge = coast(a) + 26 * (fbm(x * .012 + 9, z * .012, 3, seed) - .5) - Math.hypot(x, z * 1.03);    // metres inland
-    const roll = fbm(x * .0075, z * .0075, 4, seed + 1), hills = Math.max(0, roll - .42) * 46;
-    // northern mountain range, two peaks
-    const mt = (cx, cz, R, H) => { const d = Math.hypot(x - cx, z - cz) / R; return d < 1 ? H * (1 - d) ** 1.35 * (.78 + .44 * fbm(x * .02, z * .02, 4, seed + 3)) : 0; }, m = Math.max(mt(-40, -215, 135, 78), mt(75, -235, 105, 58), mt(-140, -190, 85, 40), mt(215, 60, 60, 24), mt(-206, -336, 66, 26));
+    const x = i * STEP - HALF, z = j * STEP - HALF; if (x * x + z * z > limit * limit) { h[id(i, j)] = -13; continue; } const a = Math.atan2(z, x), edge = (shore(a) + rough * (fbm(x * .012 + 9, z * .012, 3, seed) - .5) - Math.hypot(x, z * 1.03)) * steep;    // metres inland
+    const roll = fbm(x * .0075, z * .0075, 4, seed + 1), hills = Math.max(0, roll - .42) * high;
+    const mt = (cx, cz, R, H) => { const d = Math.hypot(x - cx, z - cz) / R; return d < 1 ? H * (1 - d) ** 1.35 * (.78 + .44 * fbm(x * .02, z * .02, 4, seed + 3)) : 0; }, m = Math.max(0, ...peaks.map(p => mt(...p)));
     let up = 0; for (const [cx, cz, R, H] of rises) { const d = Math.hypot(x - cx, z - cz) / R; if (d < 1) up = Math.max(up, H * (1 - smooth(.5, 1, d))); }
     let y = 1.2 + smooth(8, 70, edge) * (3.4 + hills) + Math.max(m, up); y = terrace(Math.max(0, y), .60) * smooth(4, 26, edge) + (1 - smooth(4, 26, edge)) * lerp(-13, 1.6, smooth(-46, 20, edge));
     for (const [cx, cz, R] of islets) { const d = Math.hypot(x - cx, z - cz) + 7 * Math.sin(Math.atan2(z - cz, x - cx) * 3 + cx); if (d < R * 1.7) y = Math.max(y, lerp(3.17, -9, smooth(R * .5, R * 1.6, d))); }
@@ -66,7 +68,7 @@ export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises 
   // masks: R dirt, G sand, B rock, A asphalt  |  R snow, G field, B paving, A tone
   const M = F.mask, M2 = F.mask2;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = i * STEP - HALF, z = j * STEP - HALF, k = id(i, j), y = h[k], sl = Math.hypot(F.at(i + 1, j) - F.at(i - 1, j), F.at(i, j + 1) - F.at(i, j - 1)) / (2 * STEP), n = fbm(x * .05, z * .05, 3, 3);
+    const x = i * STEP - HALF, z = j * STEP - HALF, k = id(i, j); if (x * x + z * z > limit * limit) { M[k * 4 + 1] = 255; continue; } const y = h[k], sl = Math.hypot(F.at(i + 1, j) - F.at(i - 1, j), F.at(i, j + 1) - F.at(i, j - 1)) / (2 * STEP), n = fbm(x * .05, z * .05, 3, 3);
     M[k * 4 + 1] = 255 * (1 - smooth(1.7, 2.7, y + (n - .5) * 1.6)); M[k * 4 + 2] = 255 * smooth(.72, 1.05, sl + (n - .5) * .3); M[k * 4] = 255 * Math.max(M[k * 4] / 255, smooth(.36, .6, sl + (n - .5) * .3) * .75, smooth(.70, .78, n) * .55); M2[k * 4] = 255 * smooth(33, 41, y + (n - .5) * 10); M2[k * 4 + 3] = 255 * fbm(x * .018, z * .018, 4, 8);
   }
   for (const r of paths) each(span(r.pts, r.w + 4), (x, z, k) => { const [d] = near(r.pts, x, z), w = 1 - smooth(r.w / 2 - .6, r.w / 2 + .9, d); if (w <= 0) return; const c = r.kind === 'road' ? 3 : 0; M[k * 4 + c] = Math.max(M[k * 4 + c], w * 255); if (r.kind === 'road') { M[k * 4 + 2] *= 1 - w; M[k * 4 + 1] *= 1 - w; } });
@@ -107,6 +109,7 @@ export class TerrainMesh {
     // the whole ground is one draw call: every chunk in both levels of detail lives in one buffer
     this.group = new THREE.Group(); this.chunks = []; const mat = terrainMaterial(F), C = 25, geos = [];            // 25 quads = 50 m per chunk
     for (let cj = 0; cj < (N - 1) / C; cj++) for (let ci = 0; ci < (N - 1) / C; ci++) {
+      const off = c => Math.max(0, Math.abs((c + .5) * C * STEP - HALF) - C); if (Math.hypot(off(ci), off(cj)) > F.limit) continue;   // deep sea all over: nobody ever sees the bottom
       const lod = []; for (const st of [1, 5]) lod.push(this.build(F, ci * C, cj * C, C, st));
       const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y, sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
     }

@@ -207,13 +207,15 @@ export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
 /** the two sides of a versus match */
 export const SIDES = [{ name: 'Blue', color: '#2f7dff', soft: '#7db4ff' }, { name: 'Red', color: '#ff3d47', soft: '#ff8c92' }];
 
-/** br: battle royale. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
+/** br: battle royale. lives: whoever is out comes back after `respawn` seconds as long as somebody of the squad stands, until storm circle number `lives` is marked;
+ *  siphon: health and shield for an elimination, harvest: how much faster materials come in, wait: seconds before the bus leaves. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
  *  online: strangers meet in it. friends: online only together with a party, alone it runs in this browser */
 export const MODES = {
   solo: { name: 'Solo', sub: '30 players, last one standing', map: 'island', team: 1, players: 30, br: true, online: true },
   duos: { name: 'Duos', sub: '15 teams of two, revives and reboots', map: 'island', team: 2, players: 30, br: true, online: true },
   trios: { name: 'Trios', sub: '10 teams of three, revives and reboots', map: 'island', team: 3, players: 30, br: true, online: true },
   squads: { name: 'Squads', sub: '8 teams of four, revives and reboots', map: 'island', team: 4, players: 32, br: true, online: true },
+  reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
   redblue: { name: 'Red vs Blue', sub: '4v4 between two forts, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
   arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },

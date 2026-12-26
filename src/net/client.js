@@ -23,7 +23,7 @@ export class NetGame extends Game {
   }
   start() {
     const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.versus ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.versus) this.board(); audio.playMusic(m.versus ? 'music_battle' : null, { vol: .55 }); return; }
-    const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
+    const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = m.wait || 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
   }
   /** tell the server that this machine is ready for the state of the match */
   ready() { this.synced = false; this.log.length = this.out.length = this.acts.length = 0; this.link.send({ t: 'ready', seq: this.seq }); this.ui.banner?.('Waiting for the others', 'The match starts when everyone has loaded', 'info'); }
@@ -91,8 +91,8 @@ export class NetGame extends Game {
   }
   record(r, t) { const a = this.byId.get(r[0]); if (!a || !a.remote) return; if (a.mode === 'bus') { this.setMode(a, MODE[r[9] >> MODE_AT & 7]); } a.hp = r[10]; a.sh = r[11]; const B = a.buf; B.push({ t, x: r[1] / 100, y: r[2] / 100, z: r[3] / 100, yaw: r[4] / 1000, pitch: r[5] / 100, vx: r[6] / 20, vy: r[7] / 20, vz: r[8] / 20, flags: r[9] }); if (B.length > 24) B.splice(0, B.length - 24); if (B.length > 1 && t - B[B.length - 2].t > 1.2) B.splice(0, B.length - 1); }
   /** the parts of a body that change rarely. full: joining a running match, so nothing that led here was seen */
-  slow(a, [alive, downed, hold, emote, kills, task, rev, gone, away], full) {
-    a.kills = kills; a.gone = !!gone; a.away = !!away; a.reviver = rev ? this.byId.get(rev) : null; if (!alive && a.alive) { if (a === this.player) this.team.stop(a); a.buf.length > 3 && a.buf.splice(0, a.buf.length - 3); a.die(); if (full) a.deadT = 9; }
+  slow(a, [alive, downed, hold, emote, kills, task, rev, gone, away, back], full) {
+    a.kills = kills; a.backAt = back || 0; a.gone = !!gone; a.away = !!away; a.reviver = rev ? this.byId.get(rev) : null; if (!alive && a.alive) { if (a === this.player) this.team.stop(a); a.buf.length > 3 && a.buf.splice(0, a.buf.length - 3); a.die(); if (full) a.deadT = 9; }
     if (!!downed !== a.downed && a.alive) { a.downed = !!downed; if (a.downed) { if (a.local) { this.team.stop(a); a.cancel(); a.building = false; a.sliding = a.crouched = false; this.builder?.stop(); a.lastHurt = this.time; } a.char.setGlider(null); a.char.equip(null); } else if (a.local) a.refit(); }
     if (a.local) return;
     if (a.hands !== hold) { a.hands = hold; const v = a.inv, c = a.char; a.building = hold === 'b'; v.slots[0] = null; v.sel = -1; if (hold === '-') c.equip(null); else if (hold === 'b' || hold === 'p') a.refit(); else { const [t, id, r] = hold.split(':'), it = openItem(t === 'w' ? ['w', id, +r, 1] : [t, id, 1]); if (it) { v.slots[0] = it; v.sel = 0; } a.refit(); } }

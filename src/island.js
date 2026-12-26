@@ -1,10 +1,9 @@
 // Layout of the island: named places, procedurally furnished buildings, roads, bridges, bunkers and scenery.
 import { TILE as T, STOREY as H, HALF } from './config.js';
 import { coast, N, STEP } from './terrain.js';
-import { rng, fbm, noise2, clamp } from './util.js';
-import { geo } from './assets.js';
+import { rng, fbm, noise2 } from './util.js';
+import { kit, CARS, HP, UX, UZ } from './kit.js';
 
-const HP = Math.PI / 2, UX = [0, 1, 0, -1], UZ = [1, 0, -1, 0];
 export const PLACES = [
   { name: 'Meridian City', x: 74, z: -6, r: 80 }, { name: 'Clover Hollow', x: -186, z: 62, r: 56 }, { name: 'Rustworks', x: 230, z: -90, r: 54 }, { name: 'Saltwind Harbor', x: -18, z: 358, r: 52 }, { name: 'Amberfield Farm', x: -212, z: -56, r: 52 }, { name: 'Palmreach Resort', x: 242, z: 234, r: 48 },
   { name: 'Frostpeak Lodge', x: -44, z: -152, r: 36 }, { name: 'Pinewatch Camp', x: -174, z: 178, r: 40 }, { name: 'Lake Lumen', x: -72, z: -62, r: 50 }, { name: 'Radio Ridge', x: 144, z: -186, r: 26 }, { name: 'Fuel & Go', x: 50, z: 112, r: 20 }, { name: 'Dusty Pump', x: -118, z: -106, r: 18 }, { name: 'The Hollow Vault', x: 116, z: 212, r: 18 },
@@ -38,74 +37,8 @@ export function terrainSpec(near) {
   return { pads: PADS, paths: ROADS, rivers: RIVERS, lakes: LAKES, bunkers: BUNKERS, islets: ISLETS, rises: RISES };
 }
 
-// ------------------------------------------------------------------ furnishing: [model, offset along wall, scale]
-const SETS = {
-  living: [[['sofa', 0], ['floorlamp', 1.55]], [['tv', 0, 1.1], ['monstera', 1.4]], [['bookshelf', -.9], ['armchair', .75]], [['fireplace', 0], ['standclock', 1.5]], [['cabinet', 0], ['teddy', 1.2]]], kitchen: [[['fridge', -1.2, .8], ['counter', .1], ['sink', 1.3]], [['oven', -.9, .85], ['counter', .75]], [['table', 0, .9], ['chair', -1.25], ['chair', 1.25]]],
-  bedroom: [[['bed1', -1.15, .82], ['nightstand', .1], ['wardrobe', 1.3]], [['bed1', 1.15, .82], ['nightstand', -.1], ['bookshelf', -1.2]], [['desk', 0], ['floorlamp', 1.4]]], bath: [[['bathtub', -1.2], ['toilet', .1], ['washer', 1.2]]], office: [[['desk', -.9], ['desk', .9]], [['bookshelf', -1.1], ['bookshelf', .1], ['monstera', 1.4]], [['sofa', 0, .9], ['monstera', 1.6]], [['cabinet', -.8], ['cabinet', .8]]],
-  shop: [[['gondola', 0]], [['gondola', 0]], [['fridge', -1.1, .85], ['fridge', .3, .85], ['icecream', 1.5, .8]], [['shelf', 0]]], diner: [[['dinertable', -.8, .62], ['barstool', .75, .7]], [['counter', -1.2], ['sink', 0], ['counter', 1.2]], [['oven', -.8, .85], ['fridge', .9, .85]], [['menuboard', -1.3], ['dinertable', .4, .62]]], store: [[['shelf', 0]], [['crate', -1.2], ['crate', .1], ['barrel', 1.2]], [['pallet', -.9], ['crate', .8]], [['shelf', 0]]],
-  barn: [[['hay', -1.1], ['hay', .7]], [['crate', -1], ['barrel', .2], ['hay', 1.2]], [['pallet', 0]]], lodge: [[['fireplace', 0]], [['sofa', 0], ['floorlamp', 1.5]], [['bookshelf', -1.1], ['armchair', .4]], [['table', 0, .9], ['chair', -1.25], ['chair', 1.25]]],
-};
-const ROOMS = { house: [['living', 'kitchen'], ['bedroom', 'bath', 'bedroom'], ['bedroom', 'office']], shop: [['shop'], ['store', 'office'], ['office']], diner: [['diner'], ['store', 'bedroom']], office: [['office'], ['office'], ['office', 'store']], store: [['store'], ['store', 'office']], barn: [['barn'], ['barn']], lodge: [['lodge', 'kitchen'], ['bedroom', 'bath']] };
-const PAINT = ['#f6ead0', '#c4e6da', '#f7cdb2', '#d3e4f6', '#f8e09a', '#eec6d2', '#dfecbe', '#ffffff'], ROOF = ['#c8694c', '#5f93a8', '#9a6a94', '#6f9a5c', '#d69a4e', '#6d7a8a'], BRICK = ['#cf8267', '#dc9a76', '#c4a184', '#b87a6e'], CONC = ['#e9e4da', '#cfd8e2', '#e8c9a8', '#b9cfd0', '#dcd0e6'], CARS = ['#e0453a', '#3a8fe0', '#f2c230', '#f1f1f1', '#35b57a', '#ff8a3a', '#6a5acd'];
-
 export function buildIsland(W) {
-  const S = W.structures, P = W.props, F = W.field, R = rng(20260), spots = W.spots, hts = (x, z) => F.height(x, z);
-  let ox = 0, oz = 0; const area = (x, z) => { ox = x; oz = z; };   // some places are drawn around another origin
-  function building(i0, j0, w, d, L0, floors, o = {}) {
-    i0 += ox / T; j0 += oz / T;
-    const style = o.style || 'house', type = o.type || 'house', front = o.front ?? 0, tint = o.tint ?? (style === 'house' ? R.pick(PAINT) : style === 'brick' ? R.pick(BRICK) : style === 'conc' ? R.pick(CONC) : style === 'metal' ? R.pick(['#c9d2da', '#9fb8c4', '#d8b27a']) : '#cc4a3c');
-    const hp = { house: 210, brick: 330, conc: 330, metal: 390, barn: 210 }[style], mat = { house: 'wood', brick: 'stone', conc: 'stone', metal: 'metal', barn: 'wood' }[style], floorG = { house: 'floor_wood', brick: 'floor_wood', conc: 'floor_tile', metal: 'floor_conc', barn: 'floor_wood' }[style], i1 = i0 + w, j1 = j0 + d, zA = d >= w;                     // stairs run along the long side
-    const stairs = [], taken = new Set(), K = (f, i, j) => `${f}|${i}|${j}`;
-    // two neighbouring stair columns, alternating direction, against the wall opposite the entrance
-    if (floors > 1 || o.roofAccess) {
-      const c = zA ? (front === 1 ? i0 : front === 3 ? i1 - 2 : i0) : (front === 0 ? j0 : front === 2 ? j1 - 2 : j0), mid = zA ? j0 + clamp(Math.floor(d / 2), 1, d - 2) : i0 + clamp(Math.floor(w / 2), 1, w - 2);
-      for (let f = 0; f < floors - 1 + (o.roofAccess ? 1 : 0); f++) { const col = c + (f & 1), dir = zA ? (f & 1 ? 2 : 0) : (f & 1 ? 3 : 1), [i, j] = zA ? [col, mid] : [mid, col]; stairs.push({ f, i, j, dir }); for (const g of [f, f + 1]) for (const e of [-1, 0, 1]) taken.add(K(g, i + UX[dir] * e, j + UZ[dir] * e)); }
-    }
-    const hole = (f, i, j) => stairs.some(s => s.f === f - 1 && s.i === i && s.j === j);
-    const doorAt = o.door ?? Math.floor((front & 1 ? d : w) / 2), back = (front + 2) % 4, side = (e, n) => e === front && n === doorAt;
-    for (let f = 0; f < floors; f++) {
-      const L = L0 + f; for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) if (!hole(f, i, j)) { S.world('floor', i, L, j, { geom: floorG, hp, mat, anchor: f === 0 && L * H < 2 }); if (f === 0 && !o.noFound) W.batch.add('found', W.M(i * T + 2, L * H, j * T + 2), { range: 420 }); }
-      for (const s of stairs) if (s.f === f) S.world('ramp', s.i, L, s.j, { geom: 'stairs', dir: s.dir, hw: .97, hp, mat });
-      for (let e = 0; e < 4; e++) { const n = e & 1 ? d : w; for (let k = 0; k < n; k++) {
-        let kind = 'wall'; const h = R(), gf = f === 0, win = { house: 'win', brick: 'win2', conc: 'win2', metal: 'win', barn: 'win' }[style];
-        if (gf && side(e, k)) kind = o.garage ? 'garage' : 'door'; else if (gf && e === back && k === ((n / 2 + .5) | 0) && !o.noBack) kind = style === 'barn' ? 'garage' : 'door'; else if (gf && o.shopfront && e === front && (style === 'brick' || style === 'conc')) kind = 'shop'; else if (style === 'metal' && gf && o.garage && e === front && k % 2 === doorAt % 2) kind = 'garage'; else if (h < (style === 'metal' ? .4 : style === 'barn' ? .3 : .72)) kind = win; if (style === 'house' && kind === 'win' && h < .22) kind = 'win2'; if (style === 'barn' && kind === 'door') kind = 'garage';
-        const g = e === 0 ? { i: i0 + k, j: j1, ax: 0, flip: false } : e === 2 ? { i: i0 + k, j: j0, ax: 0, flip: true } : e === 1 ? { i: i1, j: j0 + k, ax: 1, flip: false } : { i: i0, j: j0 + k, ax: 1, flip: true }; S.world('wall', g.i, L, g.j, { ax: g.ax, flip: g.flip, geom: `wall_${style}_${kind}`, open: kind, tint, hp, mat });
-      } }
-      for (const [x, z] of [[i0, j0], [i1, j0], [i0, j1], [i1, j1]]) W.batch.add('post_' + style, W.M(x * T, L * H, z * T), { range: 420, tint });
-      // one partition with a doorway per tile row on wide floors
-      const pi = zA ? Math.floor(d / 2) : Math.floor(w / 2); if ((zA ? d : w) >= 4 && type !== 'store' && type !== 'barn' && type !== 'shop') for (let k = 0; k < (zA ? w : d); k++) { const g = zA ? { i: i0 + k, j: j0 + pi, ax: 0 } : { i: i0 + pi, j: j0 + k, ax: 1 }, A = zA ? K(f, g.i, g.j) : K(f, g.i, g.j), Bk = zA ? K(f, g.i, g.j - 1) : K(f, g.i - 1, g.j); if (taken.has(A) || taken.has(Bk)) continue; const kd = k % 2 === (f & 1) ? 'door' : 'wall'; S.world('wall', g.i, L, g.j, { ax: g.ax, geom: `wall_house_${kd}`, open: kd, tint: '#ffffff', hp: 160, mat: 'wood' }); }
-      furnish(i0, j0, w, d, L, f, type, taken, K, front, doorAt);
-    }
-    if (!o.noFound) F.rect(style === 'house' || style === 'barn' ? 0 : 2, i0 * T - .5, j0 * T - .5, i1 * T + .5, j1 * T + .5, 1, style === 'house' || style === 'barn' ? F.mask : F.mask2);
-    const Lr = L0 + floors, roof = o.roof || (style === 'house' || style === 'barn' ? 'gable' : 'flat');
-    if (roof === 'flat') {
-      for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) if (!hole(floors, i, j)) S.world('floor', i, Lr, j, { geom: 'roof_flat', hp, mat, top: .12 });
-      for (let e = 0; e < 4; e++) for (let k = 0; k < (e & 1 ? d : w); k++) { const g = e === 0 ? [i0 + k, j1, 0] : e === 2 ? [i0 + k, j0, 0] : e === 1 ? [i1, j0 + k, 1] : [i0, j0 + k, 1]; S.world('para', g[0], Lr, g[1], { ax: g[2], geom: 'parapet', tint, hp: 120, mat }); }
-      if (w * d >= 12) { const x = (i0 + w - 1) * T + 2, z = (j0 + d - 1) * T + 2; if (!hole(floors, i0 + w - 1, j0 + d - 1)) spots.push({ x, y: Lr * H + .13, z, kind: R.chance(.5) ? 'chest' : 'floor', yaw: HP * R.int(0, 3) }); }
-    } else {
-      const rt = o.rtint ?? R.pick(ROOF), alongX = w >= d, n = alongX ? d : w, len = alongX ? w : d, half = n / 2, gm = style === 'barn' ? 'gable_barn' : 'gable_house';                                              // ridge runs along the long side
-      for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) S.world('floor', i, Lr, j, { geom: 'floor_wood', hp, mat });
-      for (let q = 0; q < n; q++) { const lo = q < half, row = lo ? q : n - 1 - q, odd = n % 2 && q === (n - 1) / 2, dy = row * 2.4; for (let k = 0; k < len; k++) { const [i, j] = alongX ? [i0 + k, j0 + q] : [i0 + q, j0 + k]; if (odd) { S.world('slope', i, Lr, j, { geom: 'roof_slope', dir: alongX ? 0 : 1, dy: dy - 2.36, tint: rt, hp: 1e9, mat, flatTop: 1, sy: .02 }); continue; } S.world('slope', i, Lr, j, { geom: 'roof_slope', dir: alongX ? (lo ? 0 : 2) : (lo ? 1 : 3), dy, tint: rt, hp, mat }); }
-        for (const end of [0, 1]) { const g = alongX ? { i: end ? i1 : i0, j: j0 + q, ax: 1 } : { i: i0 + q, j: end ? j1 : j0, ax: 0 }; if (row) S.world('fill', g.i, Lr, g.j, { ax: g.ax, flip: !end, geom: `wall_${style}_wall`, sy: row * .75, tint, hp, mat }); if (!odd) S.world('gable', g.i, Lr, g.j, { ax: g.ax, flip: (alongX ? !lo : lo), geom: gm, dy, tint, hp, mat }); } }
-      if (n % 2 === 0) for (let k = 0; k < len; k++) { const [x, z, y] = alongX ? [(i0 + k) * T + 2, (j0 + half) * T, 0] : [(i0 + half) * T, (j0 + k) * T + 2, HP]; const h = S.pieces.get(`slope:0:${alongX ? i0 + k : i0 + half - 1},${Lr},${alongX ? j0 + half - 1 : j0 + k}`); const pr = P.add('roof_ridge', x, Lr * H + half * 2.4 + .1, z, y, { tint: rt, solid: false, range: 420, host: h }); pr.mat = null; }
-      if (R.chance(.4)) spots.push({ x: (i0 + w / 2) * T - 2 * (w % 2 ? 0 : 1), y: Lr * H + .02, z: (j0 + d / 2) * T - 2 * (d % 2 ? 0 : 1), kind: 'chest', yaw: alongX ? HP : 0, attic: true });
-    }
-  }
-  function furnish(i0, j0, w, d, L, f, type, taken, K, front, doorAt) {
-    const kinds = ROOMS[type][Math.min(f, ROOMS[type].length - 1)], y = L * H, order = []; for (let i = i0; i < i0 + w; i++) for (let j = j0; j < j0 + d; j++) if (!taken.has(K(f, i, j))) order.push([i, j]);
-    let n = 0, chest = 0; const seq = {}; for (const [i, j] of order) {
-      const cx = i * T + 2, cz = j * T + 2, host = S.get('floor', i, L, j); let done = false; for (let q = 0; q < 4 && !done; q++) {
-        const s = ((q + i + j) % 4 + 4) % 4, wl = s === 0 ? S.get('wall', i, L, j + 1, 0) : s === 1 ? S.get('wall', i + 1, L, j, 1) : s === 2 ? S.get('wall', i, L, j, 0) : S.get('wall', i, L, j, 1); if (!wl || wl.open === 'door' || wl.open === 'garage' || (wl.open === 'shop')) continue; done = true; n++;
-        const yaw = (s + 2) * HP, rx = Math.cos(yaw), rz = -Math.sin(yaw); if (n % 4 === 2 && chest < 1 + (w * d > 14 ? 1 : 0) && R.chance(.62)) { chest++; spots.push({ x: cx + UX[s] * 1.35, y: y + .01, z: cz + UZ[s] * 1.35, kind: 'chest', yaw }); continue; } if (n % 5 === 4 && R.chance(.6)) { spots.push({ x: cx + UX[s] * 1.4, y: y + .01, z: cz + UZ[s] * 1.4, kind: 'ammo', yaw }); }
-        else { const room = kinds[(zone(i, j)) % kinds.length], sets = SETS[room], set = sets[(seq[room] = (seq[room] ?? R.int(0, 9)) + 1) % sets.length], tall = wl.open !== 'wall'; for (const [m, off, k = 1] of set) { const b = (geo[m]).boundingBox, dep = (b.max.z - b.min.z) * k; if (tall && ['bookshelf', 'wardrobe', 'standclock'].includes(m)) continue; const dist = 2 - .13 - dep / 2; P.add(m, cx + UX[s] * dist + rx * off, y + .005, cz + UZ[s] * dist + rz * off, yaw, { scale: k, host, range: 62, tint: '#ffffff' }); } if (room === 'living' && R.chance(.5)) P.add('rug', cx, y + .004, cz, yaw, { host, tint: '#fff', range: 50 }); }
-      }
-      if (!done && ['house', 'lodge', 'office', 'diner'].includes(type) && R.chance(.7)) { if (type === 'diner') P.add('dinertable', cx + 1.1, y + .005, cz + 1.1, HP * R.int(0, 3), { host, range: 62, scale: .7 }); else if (R.chance(.5)) { P.add('rug', cx, y + .004, cz, HP * R.int(0, 1), { host, range: 50 }); P.add('coffeetable', cx + 1.15, y + .005, cz + 1.2, 0, { host, range: 62, scale: .85 }); } else { P.add('table', cx + 1.05, y + .005, cz + 1.05, 0, { host, range: 62, scale: .75 }); P.add('chair', cx + 1.05, y + .005, cz + .1, 0, { host, range: 62, scale: .95 }); } }
-      if (!done && (type === 'shop' || type === 'store') && (i + j) % 2) P.add(type === 'shop' ? 'gondola' : 'crate', cx + 1.25, y + .005, cz + 1.2, HP, { host, range: 62 }); else if (R.chance(.17)) spots.push({ x: cx + R.range(-.6, .6), y: y + .02, z: cz + R.range(-.6, .6), kind: 'floor', yaw: 0 });
-    }
-    function zone(i, j) { return w >= d ? Math.floor((i - i0) / Math.max(2, w / 2)) : Math.floor((j - j0) / Math.max(2, d / 2)); }
-  }
-  const at = (n, x, z, yaw = 0, o = {}) => P.add(n, x + ox, (o.y ?? hts(x + ox, z + oz)) - (o.sink || 0), z + oz, yaw, o), car = (x, z, yaw) => at(R.pick(['car_sedan', 'car_pickup', 'car_van', 'car_sedan']), x, z, yaw, { tint: R.pick(CARS) });
-  const fence = (n, x0, z0, x1, z1, gap = -1, o = {}) => { const L = Math.hypot(x1 - x0, z1 - z0), c = Math.round(L / 4), yaw = -Math.atan2(z1 - z0, x1 - x0); for (let k = 0; k < c; k++) if (k !== gap) at(n, x0 + (x1 - x0) * (k + .5) / c, z0 + (z1 - z0) * (k + .5) / c, yaw, o); };
+  const S = W.structures, P = W.props, F = W.field, R = rng(20260), spots = W.spots, { hts, area, building, at, car, fence, chest, loose, covered } = kit(W, R);   // some places are drawn around another origin: area(x, z)
   // ============================================================ Meridian City
   const cityL = 1, bx = [2, 14, 26], bj = [-15, -5, 5];
   const put = (c, r, di, dj, w, d, fl, style, type, front, o = {}) => building(bx[c] + di, bj[r] + dj, w, d, cityL, fl, { style, type, front, shopfront: type === 'shop' || type === 'diner', roof: 'flat', roofAccess: fl > 1, ...o });
@@ -139,7 +72,6 @@ export function buildIsland(W) {
   for (let k = 0; k < 9; k++) { const x = 170 + (k % 3) * 9, z = 162 + Math.floor(k / 3) * 8; at('umbrella', x, z, 0, { tint: ['#ff5a5a', '#ffd23f', '#35c4e0'][k % 3] }); at('sunbed', x + 1.4, z, .1, { tint: '#fff' }); at('sunbed', x - 1.4, z, -.1, { tint: '#fff' }); }
   for (const [x, z] of [[146, 178], [160, 156], [204, 150], [204, 176], [164, 180]]) at('palm', x, z, R() * 6, { scale: 1.05, sink: .05 }); at('pool', 154, 172, HP); at('pool', 188, 178); area(0, 0);
   // ============================================================ Skyport Airfield
-  const chest = (x, z, yaw = 0, o = {}) => spots.push({ x, y: (o.y ?? hts(x, z)) + .02, z, kind: 'chest', yaw, rare: !!o.rare }), loose = (x, z, o = {}) => spots.push({ x, y: (o.y ?? hts(x, z)) + .02, z, kind: o.kind || 'floor', yaw: o.yaw || 0 });
   building(-78, -11, 6, 6, 1, 2, { style: 'metal', type: 'store', front: 3, garage: true, roof: 'flat', roofAccess: true }); building(-78, -3, 6, 6, 1, 1, { style: 'metal', type: 'store', front: 3, garage: true, roof: 'flat', tint: '#d8b27a' }); building(-78, 6, 5, 8, 1, 2, { style: 'conc', type: 'office', front: 3, shopfront: true, roof: 'flat', roofAccess: true, tint: '#cfd8e2' }); building(-77, 16, 3, 3, 1, 5, { style: 'conc', type: 'office', front: 3, roof: 'flat', roofAccess: true, tint: '#f1f1f1' });
   at('cargoplane', -318, 97, -HP, { tint: '#ff8a3a' }); at('plane', -323, -32, -HP, { tint: '#e0453a' }); at('plane', -323, 8, -HP + .2, { tint: '#3a8fe0' }); at('plane', -354, 78, .5, { tint: '#ffd23f' }); for (const z of [-46, 104]) at('windsock', -352, z, 1); for (let z = -38; z <= 102; z += 10) at('runline', -338, z); for (const z of [-44, 107]) for (let k = -2; k <= 2; k++) at('runline', -338 + k * 2.4, z, 0, { scale: .9 });
   for (const [x, z, y] of [[-290, 74, 0], [-290, 80, 0], [-296, 104, HP]]) at('container', x, z, y, { tint: R.pick(CARS) }); for (let k = 0; k < 8; k++) at(R.pick(['crate', 'barrel', 'pallet']), R.range(-296, -286), R.range(84, 100), R() * 6); fence('fence_chain', -283, -49, -283, -13); fence('fence_chain', -361, -49, -283, -49); fence('fence_chain', -361, 111, -329, 111); car(-288, 34, 0); car(-288, 52, 0); for (const z of [-20, 22, 62]) at('lamp', -319, z, -HP); chest(-316, 88, 0); loose(-338, 30);
@@ -193,7 +125,7 @@ export function buildIsland(W) {
   // ============================================================ wild growth
   const spans = ROADS.filter(r => r.span).map(r => r.span), onSpan = (x, z, m) => spans.some(([[ax, az], [bx, bz]]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1.12, Math.max(-.12, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 6.5 + m; });
   const pads = PADS, clear = (x, z, m) => { if (onSpan(x, z, m)) return false; for (const p of pads) if (x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m) return false; return F.get(3, x, z) < .15 && F.get(0, x, z) < .75; };
-  const inside = new Set(); for (const a of S.pieces.values()) if (a.kind === 'floor') inside.add(a.i * 1000 + a.j); const free = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inside.has((i + a) * 1000 + j + b)) return false; return true; };
+  const free = covered();
   const odd = W.look.decor?.trees, kindOf = n => odd === 'dead' && trees % 5 < 2 ? 'dead' : odd === 'palm' && trees % 4 < 3 ? 'palm' : n;   // some seasons have other trees
   let trees = 0; for (let k = 0; k < 16000 && trees < 2050; k++) {
     const x = R.range(-445, 445), z = R.range(-440, 440), y = hts(x, z); if (y < 2.6 || !clear(x, z, 3)) continue; const forest = fbm(x * .011 + 4, z * .011, 3, 12) + (Math.hypot(x + 174, z - 178) < 80 ? .22 : 0) + (Math.hypot(x + 60, z + 150) < 90 ? .08 : 0); if (R() > (forest - .44) * 4.2) continue; if (F.slope(x, z) > .75) continue; const high = y > 17 || (forest > .6 && noise2(x * .02, z * .02, 4) > .5), aut = noise2(x * .012, z * .012, 77) > .72; let sc = R.range(.85, 1.35); at(kindOf(high ? R.pick(['pine', 'fir', 'pine']) : aut ? 'maple' : R.pick(['oak', 'elm', 'oak'])), x, z, R() * 6.28, { scale: sc, sink: .15, tint: high && y > 34 ? '#cfe2ea' : R.pick(['#ffffff', '#f1ffe0', '#e6f7d8']) }); trees++;

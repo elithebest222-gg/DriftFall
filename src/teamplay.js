@@ -8,7 +8,7 @@ import { clamp } from './util.js';
 const HOLD = { box: .42, card: .8, revive: K.revive, reboot: K.reboot };
 const ANIM = { box: ['chestopen', { half: 'up', speed: 2.2, fade: .08, to: .75 }], card: ['cardpick', { speed: 1.1, fade: .1 }], revive: ['revive', { loop: true, fade: .16 }], reboot: ['reboot', { loop: true, fade: .16 }] };
 export class Teamplay {
-  constructor(g) { this.g = g; this.on = !!g.mode.br && g.mode.team > 1; this.cards = new Set(); this.nextCard = 1; for (const v of g.world.vans || []) { v.cool = 0; v.user = null; } }
+  constructor(g) { this.g = g; this.on = !!g.mode.br && g.mode.team > 1 && !g.mode.lives; /* with quick respawns nobody is knocked, and there are no cards or vans */ this.cards = new Set(); this.nextCard = 1; for (const v of g.world.vans || []) { v.cool = 0; v.user = null; } }
   mates(a) { return this.g.actors.filter(b => b.team === a.team && b !== a); }
   standing(team, but) { return this.g.actors.some(b => b.team === team && b !== but && b.alive && !b.downed && !b.gone); }
   canKnock(v) { return this.on && !v.downed && !v.gone && this.standing(v.team, v); }
@@ -66,7 +66,7 @@ export class Teamplay {
   }
   /** what the prompt shows for the thing in focus */
   describe(a, f) {
-    const kind = this.kind(f); if (kind === 'box') return f.kind === 'ammo' ? ['Ammo box', 'Hold to open', '#8fd36a'] : [this.g.season?.look.decor?.chest === 'gift' ? 'Gift chest' : 'Chest', 'Hold to open', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
+    const kind = this.kind(f); if (kind === 'box') return f.kind === 'ammo' ? ['Ammo box', 'Hold to open', '#8fd36a'] : [this.g.world.look.decor?.chest === 'gift' ? 'Gift chest' : 'Chest', 'Hold to open', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
   }
   progress(a) { return a.task ? clamp(a.task.t / a.task.dur) : 0; }
   dispose() { this.cards.clear(); }
