@@ -30,7 +30,7 @@ export function frame(L) {
     <div class="purse"><button class="cash" data-tab="winter" title="Winterfest stars">${`<i class="snow">${star}</i>`}${save.winter.stars}</button><button class="cash" data-tab="quests" title="Earn coins">${coin}${n0(save.coins)}<u>${ICON.plus}</u></button><button class="gear" data-a="menu" aria-label="Menu">${ICON.gear}</button></div></header>
     ${L[L.tab + 'Page']?.() ?? PAGES[L.tab](L)}
     <footer class="foot"><div>${N.rooms ? (N.rooms.guests ? F('Hosting', `${N.rooms.guests} player${N.rooms.guests > 1 ? 's' : ''}`, 'y') : '') : N.ready ? F('Online', N.players) : ''}${F('Party', `${L.mates.length + 1} / 4`)}${N.ready ? F('Ping', N.ping, N.ping > 120 ? 'y' : '') : ''}${F('Connection', N.ready ? 'yes' : N.state === 'connecting' ? 'trying' : 'offline', N.ready ? '' : 'y')}${F('AI', DIFFICULTY[save.settings.difficulty], 'y')}${F('Version', VERSION)}</div><button data-a="dance"><kbd>B</kbd>Emote</button></footer>
-    ${N.notice || (N.state === 'error' && N.error) ? `<p class="notice" role="status">${esc(N.notice || N.error)}</p>` : ''}`;
+    ${N.notice ? `<p class="notice" role="status">${esc(N.notice)}</p>` : ''}`;
 }
 
 const PAGES = {

@@ -7,7 +7,7 @@ let lib = null; const load = () => lib ??= new Promise((ok, no) => { if (!global
 /** everybody who opened the same page can meet, other copies of the game stay apart */
 const site = () => { let h = 2166136261; for (const c of (location.host + location.pathname.replace(/[^/]*$/, '')).toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); }, idOf = name => `driftfall${PROTOCOL}-${site()}-${name}`;
 function broker() { const c = document.querySelector('meta[name="driftfall-broker"]')?.content; if (!c) return {}; const u = new URL(c), secure = u.protocol === 'wss:'; return { host: u.hostname, port: +u.port || (secure ? 443 : 80), path: u.pathname, secure }; }
-async function open(name, ms = 12000) {
+async function open(name, ms = 8000) {
   const Peer = await load(); return new Promise((ok, no) => { const p = new Peer(idOf(name), { debug: 0, ...broker() }); let done = false; const end = e => { if (done) return; done = true; clearTimeout(t); p.destroy(); no(e); }, t = setTimeout(() => end(new Error('No answer')), ms); p.on('error', end); p.on('close', () => end(new Error('Closed'))); p.on('open', () => { if (done) return; done = true; clearTimeout(t); ok(p); }); });
 }
 
