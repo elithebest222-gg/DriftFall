@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// One document per player. Only the player who is logged in can read or change it.
+// players: the progress, one document per player. Only the player who is logged in can read or change it.
+// board: today's points in the tournaments. Everybody can read them, players can only change their own.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /players/{uid} {
@@ -10,6 +11,15 @@ service cloud.firestore {
         && request.resource.data.v is int
         && request.resource.data.name is string && request.resource.data.name.size() <= 20
         && request.resource.data.data is string && request.resource.data.data.size() <= 300000;
+    }
+    match /board/{uid} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['key', 'data'])
+        && request.resource.data.key is int && request.resource.data.key >= 0
+        && request.resource.data.key < (request.time.toMillis() / 86400000 + 3) * 1000000
+        && request.resource.data.data is string && request.resource.data.data.size() <= 6000;
     }
   }
 }

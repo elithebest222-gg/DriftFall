@@ -6,12 +6,12 @@ import { rankSkill } from '../ranks.js';
 import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
 
-export const PROTOCOL = 9, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 10, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
 export class Person {
-  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; this.day(); }
+  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; this.hide = false; this.watch = 0; this.day(); }
   /** which day it is where this person sits (it changes at 8 pm there): decides what a tournament gives them */
   day(n) { const t = nightOf(); this.night = Number.isInteger(n) && Math.abs(n - t) < 2 ? n : t; }
   get name() { return this.acc.profile.name; }
@@ -25,7 +25,7 @@ export class Person {
  * A connection is {open, load (bytes not sent yet), send(text), close(code, why), kill()}
  */
 export class Hub {
-  constructor(o) { Object.assign(this, { wait: 15, limit: 8, seats: Infinity, season: () => null, log: () => {} }, o); this.online = new Map(); this.parties = new Map(); this.queues = new Map(); this.matches = new Map(); this.spare = null; this.stopping = false; this.timer = setInterval(() => this.tick(), 1000); this.timer.unref?.(); }
+  constructor(o) { Object.assign(this, { wait: 15, limit: 8, seats: Infinity, season: () => null, log: () => {} }, o); this.online = new Map(); this.board = this.store.board || null; this.parties = new Map(); this.queues = new Map(); this.matches = new Map(); this.spare = null; this.stopping = false; this.timer = setInterval(() => this.tick(), 1000); this.timer.unref?.(); }
 
   // ================================================================ people
   /** a new connection. returns what to call when something arrives and when it closes */
@@ -42,14 +42,15 @@ export class Hub {
     };
   }
   arrive(sock, m) {
-    const [acc, token] = this.store.open(m.token); this.store.dress(acc, m); let p = this.online.get(acc.uid); if (p) { const old = p.sock; p.sock = sock; if (old && old !== sock) { try { old.send(JSON.stringify({ t: 'note', text: 'You connected from somewhere else' })); } catch { /* already closed */ } old.close(4002, 'Replaced'); } } else { p = new Person(acc, sock); this.online.set(acc.uid, p); } p.day(m.night);
+    const [acc, token] = this.store.open(m.token); this.store.dress(acc, m); let p = this.online.get(acc.uid); if (p) { const old = p.sock; p.sock = sock; if (old && old !== sock) { try { old.send(JSON.stringify({ t: 'note', text: 'You connected from somewhere else' })); } catch { /* already closed */ } old.close(4002, 'Replaced'); } } else { p = new Person(acc, sock); this.online.set(acc.uid, p); } p.day(m.night); p.hide = m.hide === true;
     p.match = null; for (const M of this.matches.values()) if (M.people.has(p.uid) && !M.left.has(p.uid)) p.match = M; p.send({ t: 'welcome', uid: p.uid, token, profile: acc.profile, players: this.online.size, match: p.match?.id || null }); if (p.party) this.tell(p.party); if (p.match?.up) p.match.thread.post({ t: 'join', uid: p.uid }); return p;
   }
   away(p) { p.sock = null; this.unqueue(p); if (p.party) this.leaveParty(p); this.online.delete(p.uid); if (p.match) p.match.thread.post({ t: 'off', uid: p.uid }); }
   heard(p, m, s) {
     switch (m.t) {
       case 'ping': p.send(`{"t":"pong","players":${this.online.size}}`); break;
-      case 'look': p.day(m.night); if (!p.match) { this.store.dress(p.acc, m); if (p.party) this.tell(p.party); } break;
+      case 'look': p.day(m.night); p.hide = m.hide === true; if (!p.match) { this.store.dress(p.acc, m); if (p.party) this.tell(p.party); } break;
+      case 'board': if (this.board) { const now = Date.now(), all = now > p.watch; p.watch = now + 40000; p.send({ t: 'rows', n: this.online.size, rows: all ? this.board.rows : [] }); } break;
       case 'act': { const r = this.store.act(p.acc, m.name, m.args); p.send({ t: 'did', id: Number(m.id) || 0, r, profile: p.acc.profile }); break; }
       case 'party': this.party(p, m); break;
       case 'queue': this.enqueue(p, m); break;
@@ -87,9 +88,9 @@ export class Hub {
   tick() { for (const Q of [...this.queues.values()]) { const [n, left] = this.news(Q); if (Q.hold || !n) continue; if (left <= 0 || n >= Math.min(this.seats, MODES[Q.mode].players)) { this.shut(Q); this.launch(Q); } } }
   launch(Q) {
     const m = MODES[Q.mode], teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone)) rest.push(G); else n += G.list.length; }
-    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: [...p.acc.profile.emotes], night: p.night }); }); if (!people.length) return;
+    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: [...p.acc.profile.emotes], night: p.night, hide: p.hide }); }); if (!people.length) return;
     const id = hex(8), thread = this.spare || this.fresh(), M = { id, mode: Q.mode, thread, people: new Set(people.map(p => p.uid)), left: new Set(), up: false }; this.spare = null; this.matches.set(id, M); for (const G of groups) if (!rest.includes(G)) for (const p of G.list) { p.queue = null; p.match = M; }
-    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : m.cup ? CUP_LEVEL : groups[0].difficulty, people } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
+    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : m.cup ? CUP_LEVEL : groups[0].difficulty, people, board: !!this.board } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
   }
   /** finds teams for a group. a party that is too big for one team becomes several, so friends always share the match */
   place(m, teams, list, alone) {
@@ -109,6 +110,7 @@ export class Hub {
       case 'up': M.up = true; for (const uid of M.people) if (this.online.get(uid)?.match === M) w.post({ t: 'join', uid }); break;
       case 'stats': this.stats(m.uid, m.stats); break;
       case 'result': this.result(M, m); break;
+      case 'scores': this.scores(m.rows); break;
       case 'prize': this.prize(M, m); break;
       case 'crash': console.error('match', M.id, m.error); this.end(M, 'The match stopped because of an error'); break;
       case 'closed': this.end(M); break;
@@ -116,6 +118,8 @@ export class Hub {
   }
   stats(uid, s) { this.store.stats(uid, s); }
   result(M, m) { const book = this.store.book(m.uid, m.rec, m.coins), p = this.online.get(m.uid); if (!p) return; if (p.match === M) p.send({ t: 'end', r: { ...m.r, book } }); this.profile(p); }
+  /** points of a tournament, for everybody who is looking at the leaderboard */
+  scores(rows) { const out = this.board?.put(rows); if (!out?.length) return; this.store.touch(); const now = Date.now(), s = JSON.stringify({ t: 'rows', n: this.online.size, rows: out }); for (const p of this.online.values()) if (now < p.watch) p.send(s); }
   /** a tournament is over: what one of its players has won */
   prize(M, m) { const book = this.store.cup(m.uid, m.rec), p = this.online.get(m.uid); if (!p) return; p.send({ t: 'prize', book }); this.profile(p); }
   profile(p) { p.send({ t: 'profile', profile: p.acc.profile }); }

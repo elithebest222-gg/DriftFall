@@ -62,25 +62,48 @@ The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
 ## Tournaments
 
-The tab **Compete** (the trophy) has three cups that are open every day: the **Solo Cup**, the **Duos Cup** and the **Reload Cup**. Whoever is **#1 of the table at the end wins the free character on the poster**. Every cup gives away another one each day, the day changes at 8 pm like the item shop, and tomorrow's posters are already there with a lock.
+The tab **Compete** (the trophy) has ten cups that are open every day. Whoever is **#1 of the table at the end wins the free character on the poster**. Every cup gives away another one each day, all ten are different, and the day changes at 8 pm like the item shop. **Tomorrow** shows what comes next.
 
-A cup is **three matches with the same players and the same AI players**. The points of all matches are added up:
-
-| Points | Solo Cup | Duos Cup | Reload Cup |
+| Cup | Players | What is special | Placement |
 |---|---|---|---|
-| Each elimination | +1 | +1 for the team | +1 for the squad |
-| Placement | top 10 +2, top 5 +3 | top 7 +2, top 3 +3 | top 3 +3 |
-| Victory | +7 | +7 | +7 |
+| Solo | 30 | | top 10 +20, top 5 +30 |
+| Blitz | 20, one life | small map, fast storm, good loot on the floor | top 8 +20, top 4 +30 |
+| Sniper | 30 | only sniper rifles, crossbows and revolvers | top 10 +20, top 5 +30 |
+| Shotgun | 30 | only shotguns | top 10 +20, top 5 +30 |
+| Gold | 30 | every weapon is legendary | top 10 +20, top 5 +30 |
+| No Build | 30 | nobody can build | top 10 +20, top 5 +30 |
+| Duos | 15 teams | | top 7 +20, top 3 +30 |
+| Trios | 10 teams | | top 5 +20, top 3 +30 |
+| Squads | 8 teams | | top 4 +20, top 2 +30 |
+| Reload | 6 squads | small map, respawns after 15 seconds | top 3 +30 |
+
+In every cup an **elimination is worth 10 points** (for the whole team) and a **victory 100**. In the Sniper, Shotgun, Gold and No Build Cup everybody starts with 50 shield. A cup is **three matches with the same players and the same AI players**, and the points of all matches are added up.
 
 - The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
-- After every match comes the table with all players. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button Leaderboard on the page Compete opens the last one again.
+- After every match comes the table with all players of the lobby. Real people and AI players are marked. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button **Last cup** on the page Compete opens the last one again.
 - Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
-- The Solo Cup has seven characters nobody can buy (**Champions**), one for each day of the week. The other two give away characters from the shop.
+- There are nineteen characters nobody can buy (**Champions**). Every cup goes through all of them in turn.
 - Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the character.
 - Leaving a match or closing the page counts as the place you had at that moment. AI players are always Medium in a cup.
-- A table has the people and AI players of one lobby. There is no worldwide list, because the game runs without a central server.
 
-The rules are in `src/cups.js`, the points in `src/config.js` (`c_solo`, `c_duos`, `c_reload`).
+The rules are in `src/cups.js`, the cups themselves in `src/config.js` (the lines that start with `cup(`). A new line there is a new cup, with a poster, a queue and a leaderboard of its own.
+
+### The leaderboard
+
+Next to the posters is a list of the **real people** who play the cups today, with their names and points, best first. It is live: an elimination in somebody's match is on everybody's list a moment later, and a green dot marks who is playing right now. **All cups** adds up the best result in each cup. AI players are not on it. A new day starts an empty list.
+
+How it works depends on where the game runs:
+
+| | Who keeps the list | What that means |
+|---|---|---|
+| GitHub Pages | the browsers of the players, together | Everybody has a copy. While somebody has the page Compete open or plays a cup, their browser swaps news with the others. Results of somebody who was never online at the same time as anybody else cannot reach the others |
+| GitHub Pages with [`login.json`](ACCOUNTS.md) | also Firebase, for players who are logged in | Their results are there for everybody, also when nobody else is online |
+| Your own server | the server | It counts the points itself, so nobody can make them up |
+
+- The name is the player's name in the game: Settings, Account. Whoever has not chosen one is called something like Drifter 4552. Rude names are replaced.
+- **Settings, Account, Show me on the leaderboard** switches it off. Then nothing is sent, and only the player sees the own points.
+- Without a server nobody can check what another browser says. Impossible numbers are refused, but somebody who knows how can still cheat on the list. That is why prizes never depend on it: they go to the winner of the own three matches.
+- The browsers are connected directly, like in a match, so they can see each other's internet address.
 
 ## Accounts
 
@@ -204,11 +227,22 @@ What to know about the first way:
 - The browsers find each other through [PeerJS](https://peerjs.com), a free public service this project does not control. After that they talk directly (WebRTC). If that service is down, the game says so and stays playable offline. To use your own broker, add `<meta name="driftfall-broker" content="wss://your.host/peerjs">` to `index.html`.
 - As in a video call, the computers in a match can see each other's internet address.
 - Some school, company and mobile networks block direct connections. Those players cannot join and see a message.
+- The leaderboard of the tournaments uses the same direct connections, see [above](#the-leaderboard).
 - The hosting player should have a reasonably fast computer and keep the tab open and in front.
 
 ## Put the server on the internet
 
-Any machine or service that runs Node or a Docker container and allows WebSockets will do.
+Any machine or service that runs Node or a Docker container and allows WebSockets will do. The server hands out the whole game, so its address is all your players need.
+
+**With a hosting service that reads GitHub**, for example [Render](https://render.com/docs/web-services):
+
+1. Create an account there, connect GitHub, and make a new **Web Service** from this repository.
+2. Language **Node**, build command `echo ok` (there is nothing to install), start command `npm start`, health check path `/health`.
+3. Add the variable `MAX_MATCHES` with the value `2` if the machine has 512 MB of memory. One match takes about 270 MB together with the server, two about 430 MB, three more than 512 MB.
+4. To keep coins, levels and skins, add a disk, for example at `/var/data`, and the variable `DATA_DIR` with the value `/var/data`. Without one they are gone after every restart. Free plans usually have no disk and fall asleep when nobody plays.
+5. Open the address you get. The button at the bottom left of the menu says **Online: server**.
+
+**With Docker:**
 
 ```bash
 docker build -t driftfall .
@@ -221,7 +255,7 @@ docker run -p 8080:8080 -v driftfall-data:/data driftfall
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | Where the server listens |
-| `DATA_DIR` | `server/data` | Accounts, coins and progress (`accounts.json`). Keep and back up this folder |
+| `DATA_DIR` | `server/data` | Accounts, coins, progress and the leaderboard (`accounts.json`). Keep and back up this folder |
 | `QUEUE_SECONDS` | `15` | How long matchmaking waits for more people |
 | `MAX_MATCHES` | `8` | Matches at the same time, one thread each |
 
@@ -262,6 +296,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
+| `src/net/scores.js`, `board.js` | The leaderboard of the tournaments: the list, and how browsers keep it together |
 | `server/` | Web server, accounts, match threads |
 | `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe |
 
@@ -274,9 +309,9 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
-| `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
+| `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.
 

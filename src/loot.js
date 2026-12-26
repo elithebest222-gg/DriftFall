@@ -13,7 +13,8 @@ const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10]
 /** weapons that only exist as legendary, and how often a legendary find is one of them */
 const LT = Object.keys(WEAPONS).filter(k => WEAPONS[k].only), RARE = .6;
 export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity: rarityOf(id, rarity), mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n });
-export function rollWeapon(R, tier) { const id = R.weighted(WT), r = R.weighted(RT[tier]); return r === 4 && R.chance(RARE) ? weaponItem(R.pick(LT)) : weaponItem(id, r); }
+/** m: the mode, some tournaments only have certain weapons */
+export function rollWeapon(R, tier, m = {}) { const id = R.weighted(m.guns ? WT.filter(w => m.guns.includes(w[0])) : WT), r = m.gold ? 4 : R.weighted(RT[tier]); return r === 4 && R.chance(RARE) ? weaponItem(R.pick(m.rare || LT)) : weaponItem(id, r); }
 const ammoFor = (id, k = 1) => { const a = WEAPONS[id].ammo; return a in AMMO ? [ammoItem(a, AMMO[a].drop * k | 0)] : []; };
 
 let glowTex, glowGeo, beamGeo; const glowMats = {}, beamMats = {};
@@ -32,8 +33,8 @@ export class Loot {
     }
   }
   roll(s, tier, pop) {
-    const R = this.R, k = R(), out = []; if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, this.g.mode.lives ? 'quick' : 'floor'); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(matItem(R.pick(['wood', 'stone', 'metal']), 20)); }
-    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), matItem(R.pick(['wood', 'stone', 'metal']), 30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare')); }
+    const R = this.R, M = this.g.mode, k = R(), out = [], mat = n => M.nobuild ? useItem(R.weighted(CT)) : matItem(R.pick(['wood', 'stone', 'metal']), n); if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, M.lives || M.quick ? 'quick' : 'floor', M); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(mat(20)); }
+    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier, M); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), mat(30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare', M)); }
     out.forEach((it, i) => { if (pop) { const a = (s.yaw || 0) + (i - (out.length - 1) / 2) * .62; this.drop(it, s.x + Math.sin(a) * .35, s.y + .55, s.z + Math.cos(a) * .35, Math.sin(a) * 1.5, 4.2, Math.cos(a) * 1.5); } else this.drop(it, s.x + (i ? .75 : 0), s.y, s.z + (i ? .35 : 0)); }); return out;
   }
   box(s) {

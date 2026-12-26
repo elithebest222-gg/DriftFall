@@ -6,6 +6,7 @@ import { CUPS } from '../cups.js';
 import { nightOf } from '../shop.js';
 import { save, persist } from '../save.js';
 import { season } from '../seasons.js';
+import { myName } from './board.js';
 import { HostHub } from './host.js';
 import { PROTOCOL, newCode } from './hub.js';
 import { Mesh } from './mesh.js';
@@ -13,7 +14,7 @@ import { Mesh } from './mesh.js';
 const KEEP = 'driftfall.match', STATS = new Set(['distance', 'places', 'headshots', 'elims', 'reboots', 'revives', 'builds', 'edits', 'chests', 'harvest', 'targets']), counts = k => STATS.has(k) || !!season()?.quests.some(q => q.stat === k), int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 export class Rooms {
   static possible() { return !!globalThis.RTCPeerConnection && /^https?:$/.test(location.protocol); }
-  constructor(link) { this.L = link; this.app = link.app; this.tokens = {}; this.home = this.field = this.play = null; this.run = null; this.alias = 'Drifter ' + (1000 + Math.floor(Math.random() * 9000)); }
+  constructor(link) { this.L = link; this.app = link.app; this.tokens = {}; this.home = this.field = this.play = null; this.run = null; }
   get code() { return this.mesh?.code || ''; }
   /** people who are playing a match that runs on this page */
   get guests() { return this.hub?.guests || 0; }
@@ -29,7 +30,7 @@ export class Rooms {
   local() { const hub = this.hub, l = { code: null, open: true, at: performance.now(), send: m => queueMicrotask(() => { if (l.open) end.message(JSON.stringify(m)); }), close: () => { if (!l.open) return; l.open = false; end.closed(); l.lost?.(); } }, end = hub.accept({ local: true, get open() { return l.open; }, load: 0, send: s => queueMicrotask(() => { if (l.open) l.hear?.(JSON.parse(s)); }), close: () => l.close(), kill: () => l.close() }); return l; }
   remote(code, w) { const l = { code, at: performance.now(), get open() { return w.open; }, send: m => w.send(JSON.stringify(m)), close: () => w.close() }; w.onmessage = s => { l.at = performance.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m && typeof m.t === 'string') l.hear?.(m); }; w.onclose = () => l.lost?.(); return l; }
   hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, night: nightOf(), emotes: save.emotes, ...extra }); }
-  get name() { return save.name === 'You' ? this.alias : save.name; }
+  get name() { return myName(); }
   attach(l) { l.hear = m => this.hear(l, m); l.lost = () => this.dropped(l); return l; }
   /** back to this page's own hub, without a party */
   own(text) { const old = this.home; if (old && old !== this.play) { old.done = true; old.close(); } else if (old) this.field = old; this.home = this.attach(this.local()); this.L.party = null; this.hello(this.home); if (text) this.L.say(text); this.L.changed(); }
@@ -85,7 +86,7 @@ export class Rooms {
   }
 
   /** a finished tournament: the character comes from this page's own calendar, today's or, if the cup went on past 8 pm, yesterday's */
-  prize(rec) { const n = nightOf(); if (!rec || typeof rec !== 'object' || !CUPS.includes(rec.cup) || typeof rec.id !== 'string') return null; const r = bookCup(save, { id: 'p:' + rec.id.slice(0, 60), cup: rec.cup, night: int(rec.night, n - 1, n), place: int(rec.place, 1, 40), points: int(rec.points, 0, 999), teams: int(rec.teams, 1, 40) }); persist(); return r; }
+  prize(rec) { const n = nightOf(); if (!rec || typeof rec !== 'object' || !CUPS.includes(rec.cup) || typeof rec.id !== 'string') return null; const r = bookCup(save, { id: 'p:' + rec.id.slice(0, 60), cup: rec.cup, night: int(rec.night, n - 1, n), place: int(rec.place, 1, 40), points: int(rec.points, 0, 9999), teams: int(rec.teams, 1, 40) }); persist(); return r; }
 
   // ---------------------------------------------------------------- somebody else's match
   async toField({ code, mode, ticket }) {

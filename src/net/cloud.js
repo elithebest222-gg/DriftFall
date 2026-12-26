@@ -36,9 +36,9 @@ export class Cloud {
   async token(s) { if (s.token && s.until - Date.now() > 60000) return s.token; const j = await this.call(`${RENEW}?key=${this.key}`, { form: { grant_type: 'refresh_token', refresh_token: s.refresh } }); if (!j.id_token) throw new CloudError('bad'); s.token = j.id_token; s.refresh = j.refresh_token || s.refresh; s.until = Date.now() + (+j.expires_in || 3600) * 1000; return s.token; }
   /** both ask for the password again, so an open browser is not enough to take an account away */
   async password(name, old, neu) { const s = await this.login(name, old), j = await this.call(`${LOGIN}update?key=${this.key}`, { body: { idToken: s.token, password: neu, returnSecureToken: true } }); return j.idToken && j.refreshToken ? { ...s, token: j.idToken, refresh: j.refreshToken } : this.login(name, neu); }
-  async remove(name, password) { const s = await this.login(name, password); try { await this.call(STORE + this.doc(s), { method: 'DELETE', token: s.token }); } catch (e) { if (e.code !== 'missing') throw e; } await this.call(`${LOGIN}delete?key=${this.key}`, { body: { idToken: s.token } }); return s; }
+  async remove(name, password) { const s = await this.login(name, password); try { await this.call(STORE + this.doc(s), { method: 'DELETE', token: s.token }); } catch (e) { if (e.code !== 'missing') throw e; } try { await this.call(STORE + this.doc(s, 'board'), { method: 'DELETE', token: s.token }); } catch { /* never on the leaderboard */ } await this.call(`${LOGIN}delete?key=${this.key}`, { body: { idToken: s.token } }); return s; }
   // ---------------------------------------------------------------- progress
-  doc(s) { return `projects/${this.id}/databases/(default)/documents/players/${s.uid}`; }
+  doc(s, where = 'players') { return `projects/${this.id}/databases/(default)/documents/${where}/${s.uid}`; }
   /** a request in the player's name. a token that the store no longer takes (a clock that is wrong) is renewed once */
   async signed(s, url, o = {}) { try { return await this.call(url, { ...o, token: await this.token(s) }); } catch (e) { if (e.code !== 'gone' || e.status === undefined || !s.token) throw e; s.token = null; return this.call(url, { ...o, token: await this.token(s) }); } }
   /** {text, time} or null when nothing has been saved yet */
@@ -47,4 +47,7 @@ export class Cloud {
   async store(s, name, v, text, time, last) {
     const j = await this.signed(s, `${STORE}projects/${this.id}/databases/(default)/documents:commit`, { last, body: { writes: [{ update: { name: this.doc(s), fields: { v: { integerValue: String(v) }, name: { stringValue: name }, data: { stringValue: text } } }, currentDocument: time ? { updateTime: time } : { exists: false } }] } }); const t = j.writeResults?.[0]?.updateTime; if (!t) throw new CloudError('bad'); return t;
   }
+  // ---------------------------------------------------------------- the leaderboard of the tournaments: one document per player, which everybody may read. sorted by a number that puts today first and more points higher
+  async scores() { const j = await this.call(`${STORE}projects/${this.id}/databases/(default)/documents/board?pageSize=40&orderBy=${encodeURIComponent('key desc')}&key=${this.key}`, { method: 'GET' }); return (Array.isArray(j.documents) ? j.documents : []).flatMap(d => { try { const r = JSON.parse(d.fields.data.stringValue); return Array.isArray(r) ? r.slice(0, 20) : []; } catch { return []; } }); }
+  score(s, night, points, rows) { return this.signed(s, `${STORE}projects/${this.id}/databases/(default)/documents:commit`, { body: { writes: [{ update: { name: this.doc(s, 'board'), fields: { key: { integerValue: String(night * 1e6 + Math.min(999999, points)) }, data: { stringValue: JSON.stringify(rows) } } } }] } }); }
 }

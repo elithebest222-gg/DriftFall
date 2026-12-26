@@ -13,7 +13,7 @@ export const PACE = { slow: [.3, .5], normal: [.15, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
-  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
+  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
   stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.slot = null; }
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */

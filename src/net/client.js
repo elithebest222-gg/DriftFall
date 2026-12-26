@@ -112,7 +112,7 @@ export class NetGame extends Game {
   /** the table of a tournament after one of its matches. next: seconds until the following one */
   /** points and place in the cup, as the match says */
   points(v) { if (this.cup) { this.cup.pts = Math.max(0, Math.round(+v[0]) || 0); this.cup.rank = Math.max(1, Math.round(+v[1]) || 1); } }
-  cupOver(m) { const T = cleanCup(m.table); if (!T || !this.mode.cup) return; this.table = T; this.nextAt = m.next > 0 ? performance.now() + Math.min(120, +m.next) * 1000 : 0; save.cup.last = T; persist(); const r = T.teams.find(q => q[0] === T.mine)?.[2].at(-1); if (!this.over) this.ui.result(cleanResult({ won: r?.[0] === 1, place: r?.[0], kills: this.player.kills })); this.ui.cupTable?.(); }
+  cupOver(m) { const T = cleanCup(m.table); if (!T || !this.mode.cup) return; this.table = T; this.nextAt = m.next > 0 ? performance.now() + Math.min(120, +m.next) * 1000 : 0; save.cup.last = T; persist(); this.app.board?.table(T); const r = T.teams.find(q => q[0] === T.mine)?.[2].at(-1); if (!this.over) this.ui.result(cleanResult({ won: r?.[0] === 1, place: r?.[0], kills: this.player.kills })); this.ui.cupTable?.(); }
   /** the server's clock as seen from here: the quickest message of the last seconds is the best estimate */
   clock(T) { const o = T - now(), L = this.offs; L.push(o); if (L.length > 60) L.shift(); const best = Math.max(...L); this.off = best; let late = 0; for (const q of L) late = Math.max(late, best - q); this.delay += (clamp(.075 + late * .9, .1, .28) - this.delay) * .03; }
   full(m) {

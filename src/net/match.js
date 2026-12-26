@@ -9,6 +9,7 @@ import { audio } from '../audio.js';
 import { MODE, MODE_AT, FLAG, KEY, TASKS, packInv, packItem, packRef, openRef, q2, q3 } from './wire.js';
 import { EMOTES } from '../config.js';
 import { readSeason } from '../seasons.js';
+import { standings } from '../cups.js';
 import { clamp } from '../util.js';
 export { loadModels };
 
@@ -32,7 +33,7 @@ export class Match {
     };
     this.stats = {}; this.nextShot = 1; relay.onResult = (a, r) => { const { book, ...rest } = r; void book; this.flush(); this.out.post({ t: 'result', uid: a.uid, r: rest, ...a.booking }); };
     const g = this.g = relay.g = new Game(app, o.mode, { role: 'server', id: o.id, seed: o.seed, season: readSeason(o.season), difficulty: o.difficulty, cup: o.cup, people: o.people.map(p => ({ ...p, remote: true })) });
-    this.humans = g.actors.filter(a => a.human); this.byUid = new Map(this.humans.map(a => [a.uid, a])); for (const a of this.humans) a.night = o.people.find(p => p.uid === a.uid).night; for (const a of this.humans) a.link = { queue: [], budget: .25, on: false, ready: false, ack: 0, view: 0, quiet: 0, off: 0, rev: -1, seen: new Map(), full: false };
+    this.humans = g.actors.filter(a => a.human); this.byUid = new Map(this.humans.map(a => [a.uid, a])); for (const a of this.humans) { const p = o.people.find(p => p.uid === a.uid); a.night = p.night; a.hide = p.hide === true; } for (const a of this.humans) a.link = { queue: [], budget: .25, on: false, ready: false, ack: 0, view: 0, quiet: 0, off: 0, rev: -1, seen: new Map(), full: false };
     // the closest person decides how much detail bots and effects deserve
     g.near = (x, z) => { let d = 1e6; for (const a of this.humans) if (a.link.on) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; };
     for (const a of g.actors) { a.slow = ''; a.past = back => past(a, g.time - back); a.hist = []; a.spawn = (...v) => { Actor.prototype.spawn.apply(a, v); a.hist.length = 0; a.slow = ''; relay.state(['sp', a.id, q2(a.x), q2(a.y), q2(a.z), q3(a.yaw), MODE.indexOf(a.mode)]); if (a.link) a.link.queue.length = 0; }; } relay.list.length = 0;
@@ -88,7 +89,7 @@ export class Match {
   }
   /** a tournament: once nobody who plays is left in the match its table is made and everybody sees it. after a break the next match begins with the same players, see runner.js */
   cup(dt) {
-    const g = this.g, C = g.cup, H = this.humans.filter(a => !a.gone); if (!H.length || this.next) return;
+    const g = this.g, C = g.cup, H = this.humans.filter(a => !a.gone); if (this.o.board && !(this.tick % 90)) this.scores(); if (!H.length || this.next) return;
     if (this.rest === undefined) {
       if (g.phase !== 'over' && !H.every(a => a.result)) return; if ((this.calm = (this.calm ?? 2.5) - dt) > 0) return; g.phase = 'over'; const T = C.close(), last = C.round >= C.of; this.rest = last ? 1e9 : BREAK; this.flush();
       for (const a of H) { a.cupMsg = { t: 'cup', table: { ...T, mine: a.team }, next: last ? 0 : BREAK }; this.send(a, a.cupMsg); if (last) this.out.post({ t: 'prize', uid: a.uid, rec: C.record(a) }); } return;
@@ -96,7 +97,12 @@ export class Match {
     if (this.rest > 1e6) return; this.rest -= dt; const on = H.filter(a => a.link.on); if (on.length && on.every(a => a.nextUp)) this.rest = Math.min(this.rest, .5); if (this.rest > 0 || !on.length) return;
     this.next = { ...this.o, id: `${String(this.o.id).split('.')[0]}.${C.round + 1}`, seed: Math.floor(Math.random() * 1e9), people: this.o.people.filter(p => H.some(a => a.uid === p.uid)), cup: C.series() };
   }
-  close() { if (this.closed) return; this.closed = true; for (const a of this.humans) if (!a.result && !a.gone) this.g.result(a, false, Math.max(2, this.g.lastPlace), null); this.flush(); this.out.post({ t: 'closed' }); }
+  /** the leaderboard of the server hears about every change */
+  scores() {
+    const g = this.g, C = g.cup, S = standings(C.rows(), g.mode), rows = this.humans.filter(a => !a.hide).map(a => { const r = S.find(q => q.t === a.team), live = !a.gone && this.rest === undefined; return { id: a.uid, name: a.name, skin: a.look.outfit, cup: g.mode.event, night: a.night, pts: r.pts, e: r.e, w: r.wins, n: C.round, live }; }), k = JSON.stringify(rows);
+    if (k === this.said) return; this.said = k; const t = Date.now(); this.out.post({ t: 'scores', rows: rows.map(r => ({ ...r, t })) });
+  }
+  close() { if (this.closed) return; this.closed = true; if (this.g.cup && this.o.board) this.scores(); for (const a of this.humans) if (!a.result && !a.gone) this.g.result(a, false, Math.max(2, this.g.lastPlace), null); this.flush(); this.out.post({ t: 'closed' }); }
   flush() { for (const uid in this.stats) { this.out.post({ t: 'stats', uid, stats: this.stats[uid] }); } this.stats = {}; }
 
   /** one message per player: events nearby, bodies nearby, their own state */

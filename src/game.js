@@ -64,7 +64,7 @@ export class Game {
   kit(a) { const v = a.inv; v.clear(); [weaponItem('pump', 3), weaponItem('ar', 4), weaponItem('smg', 2), weaponItem('sniper', 3), useItem('mini', 6)].forEach((it, i) => { v.slots[i] = it; }); v.mats = { wood: 500, stone: 500, metal: 500 }; for (const k in AMMO) v.ammo[k] = AMMO[k].max; }
   start() {
     const m = this.mode, w = this.world, ui = this.ui; ui.begin?.(this);
-    if (m.br) { this.loot.stock(w.spots, m.lives ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
+    if (m.br) { this.loot.stock(w.spots, m.lives || m.quick ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield && this.auth) for (const a of this.actors) a.sh = m.shield; this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
     else if (m.versus) { this.phase = 'round'; this.board(); this.round(true); ui.intro(m); audio.playMusic('music_battle', { vol: .55 }); }
     else { this.phase = 'play'; this.seats(); for (const a of this.actors) this.enter(a); this.loot.stock(w.spots); if (m.practice) this.rack(); audio.playMusic(null); ui.intro(m); }
   }
@@ -173,7 +173,7 @@ export class Game {
   }
   /** offline the cup goes on, or is over, as soon as the player is out. the table waits on this device for the next match */
   settleCup(p, r) {
-    const C = this.cup; r.cup = C.close(p.team); const last = C.round >= C.of; save.cup = { open: last ? null : C.series(save.acct.id), last: r.cup }; if (last) r.prize = bookCup(save, C.record(p)); persist();
+    const C = this.cup; r.cup = C.close(p.team); const last = C.round >= C.of; save.cup = { open: last ? null : C.series(save.acct.id), last: r.cup }; if (last) r.prize = bookCup(save, C.record(p)); persist(); this.app.board?.table(r.cup);
   }
   /** what happens on this screen when the local player's match ends */
   ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const dance = () => { if (p.alive && !p.downed && !p.emote && !this.act(p, 'emote', pick(p.emotes.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || pick(p.emotes)) && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
@@ -188,7 +188,7 @@ export class Game {
   editFx(p) { audio.play('edit_done', { at: { x: p.o.x, y: p.o.y + 1, z: p.o.z }, vol: .8, range: 40 }); this.fx.buildPuff(p.o, p.mat); }
   isWeak(a, h) { const w = a.weak; return a.human && w && w.t > 0 && w.ref === h.col.ref && Math.hypot(h.x - w.x, h.y - w.y, h.z - w.z) < .5; }
   harvest(a, mat, n, h) {
-    if (!this.auth) return; n = Math.round(n * (this.mode.harvest || 1)); a.inv.add({ type: 'mat', id: mat, n }); if (!a.human) return; this.tally(a, 'harvest', n); this.stat(a, 'harvest', n); const r = h.col.ref, t = Math.random() * 6.28, q = .32; a.weak = { ref: r, t: 5, fx: 0, x: h.x + (-h.nz) * Math.cos(t) * q + h.nx * .06, y: Math.max(a.y + .5, Math.min(a.y + 1.7, h.y + Math.sin(t) * q)), z: h.z + h.nx * Math.cos(t) * q + h.nz * .06 }; this.to(a).gain(mat, n, a.weak);
+    if (!this.auth || this.mode.nobuild) return; n = Math.round(n * (this.mode.harvest || 1)); a.inv.add({ type: 'mat', id: mat, n }); if (!a.human) return; this.tally(a, 'harvest', n); this.stat(a, 'harvest', n); const r = h.col.ref, t = Math.random() * 6.28, q = .32; a.weak = { ref: r, t: 5, fx: 0, x: h.x + (-h.nz) * Math.cos(t) * q + h.nx * .06, y: Math.max(a.y + .5, Math.min(a.y + 1.7, h.y + Math.sin(t) * q)), z: h.z + h.nx * Math.cos(t) * q + h.nz * .06 }; this.to(a).gain(mat, n, a.weak);
   }
   pieceHit(p, n, by) { if (by?.human) this.to(by).piece(p); if (this.server) this.app.pieceHp(p); }
   pieceBroke(p, by, collapse) {

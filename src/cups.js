@@ -1,27 +1,28 @@
 // Tournaments. A cup is three matches with the same players: every elimination and every good place is worth points, the points of all matches are added up,
-// and whoever leads the table at the end wins the character of the day. Three cups are open every day; like the item shop they change at 8 pm.
+// and whoever leads the table at the end wins the character of the day. All cups are open every day; like the item shop their prizes change at 8 pm.
 // Plain numbers and one small class that a match (game.js) carries along, so the browser, a hosting browser and the server use the same file.
 import { COSMETICS, MODES } from './config.js';
-import { SHOP, nightOf } from './shop.js';
+import { nightOf } from './shop.js';
 
-/** what the cups are called in a profile, in the order of the page */
-export const CUPS = ['solo', 'duos', 'reload'], cupMode = k => 'c_' + k, cupOf = mode => MODES[mode]?.cup ? MODES[mode].base : null;
+/** what the cups are called in a profile, in the order of the page: first the ones for one player, then the teams */
+export const CUPS = Object.values(MODES).filter(m => m.cup).map(m => m.event), cupMode = k => 'c_' + k, cupOf = mode => MODES[mode]?.event || null;
 /** coins: for winning again after tonight's character is won, for a character that is already in the locker, for second and third, for the best third of the table */
 export const CUP_PAY = { again: 150, twice: 500, medal: 100, good: 50 };
 /** how good the AI players are, the same for everybody */
 export const CUP_LEVEL = 'medium';
 
 // ---------------------------------------------------------------- the character of the day
-/** the Solo Cup gives away the champions, which nothing else does. the others take turns with what the shop would charge for */
-const DECK = { solo: Object.keys(COSMETICS.outfit).filter(k => COSMETICS.outfit[k].how[0] === 'cup'), duos: SHOP.filter(x => x.s === 'outfit' && x.d.set === 'sweat').map(x => x.id), reload: SHOP.filter(x => x.s === 'outfit' && x.d.set !== 'sweat').map(x => x.id) };
-{ let r = 40503; for (const k of ['duos', 'reload']) { const L = DECK[k]; for (let i = L.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [L[i], L[j]] = [L[j], L[i]]; } } }
-export const prizeOf = (cup, night = nightOf()) => { const L = DECK[cup]; return ['outfit', L[((night % L.length) + L.length) % L.length]]; };
-/** nights until a champion is the prize again. 0 is tonight, null: no cup has it */
-export function cupIn(id, night = nightOf()) { for (let i = 0; i < DECK.solo.length; i++) if (prizeOf('solo', night + i)[1] === id) return i; return null; }
+/** the champions, which nothing else gives away. every cup hands out another one, and tomorrow they all move on */
+const DECK = Object.keys(COSMETICS.outfit).filter(k => COSMETICS.outfit[k].how[0] === 'cup'); { let r = 40503; for (let i = DECK.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [DECK[i], DECK[j]] = [DECK[j], DECK[i]]; } }
+export const prizeOf = (cup, night = nightOf()) => { const n = DECK.length, k = (night * CUPS.length + CUPS.indexOf(cup)) % n; return ['outfit', DECK[(k + n) % n]]; };
+/** where a champion can be won next: {n: nights from now (0 is tonight), cup}. null: nowhere */
+export function cupIn(id, night = nightOf()) { for (let n = 0; n < DECK.length; n++) for (const cup of CUPS) if (prizeOf(cup, night + n)[1] === id) return { n, cup }; return null; }
 
 // ---------------------------------------------------------------- the table
-/** one row of a table is [team, names, matches], a match is [place, eliminations, points for the place] */
-export const sumOf = ([t, names, R], m) => { const e = R.reduce((a, r) => a + r[1], 0), p = R.reduce((a, r) => a + r[2], 0), n = R.length; return { t, names, n, e, p, kp: e * m.point, pts: e * m.point + p, wins: R.filter(r => r[0] === 1).length, place: n ? R.reduce((a, r) => a + r[0], 0) / n : 0 }; };
+/** what a place is worth on its own: a victory has passed every step on the way */
+export const worth = (m, place) => m.steps.reduce((a, [n, p]) => a + (place <= n ? p : 0), 0);
+/** one row of a table is [team, names, matches, how many of them are real people], a match is [place, eliminations, points for the place] */
+export const sumOf = ([t, names, R, real = 0], m) => { const e = R.reduce((a, r) => a + r[1], 0), p = R.reduce((a, r) => a + r[2], 0), n = R.length; return { t, names, real, n, e, p, kp: e * m.point, pts: e * m.point + p, wins: R.filter(r => r[0] === 1).length, place: n ? R.reduce((a, r) => a + r[0], 0) / n : 0 }; };
 /** more points first; then victories, eliminations and the better average place decide */
 const better = (a, b) => b.pts - a.pts || b.wins - a.wins || b.e - a.e || a.place - b.place || a.t - b.t;
 /** the whole table, best first, with everything the screens show */
@@ -29,7 +30,7 @@ export const standings = (teams, m) => teams.map(r => sumOf(r, m)).sort(better).
 const int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 /** a table that comes from somewhere else (another player's browser, storage): only numbers where numbers belong */
 export function cleanCup(o) {
-  if (!o || typeof o !== 'object' || !MODES[o.mode]?.cup || !Array.isArray(o.teams)) return null; const m = MODES[o.mode], teams = o.teams.slice(0, 40).filter(Array.isArray).map(([t, names, R]) => [int(t, 0, 99), String(names ?? '').slice(0, 90), (Array.isArray(R) ? R : []).slice(0, m.cup).filter(Array.isArray).map(r => [int(r[0], 1, 99), int(r[1], 0, 99), int(r[2], 0, 40)])]); if (!teams.length) return null;
+  if (!o || typeof o !== 'object' || !MODES[o.mode]?.cup || !Array.isArray(o.teams)) return null; const m = MODES[o.mode], teams = o.teams.slice(0, 40).filter(Array.isArray).map(([t, names, R, real]) => [int(t, 0, 99), String(names ?? '').slice(0, 90), (Array.isArray(R) ? R : []).slice(0, m.cup).filter(Array.isArray).map(r => [int(r[0], 1, 99), int(r[1], 0, 99), worth(m, int(r[0], 1, 99))]), int(real, 0, 4)]); if (!teams.length) return null;
   return { id: String(o.id || '').slice(0, 60), mode: o.mode, round: int(o.round, 1, m.cup), of: m.cup, night: int(o.night, 0, 1e6), mine: int(o.mine, 0, 99), teams };
 }
 /** the cup that waits on this device for its next match, together with the AI players in it */
@@ -40,9 +41,9 @@ export class Cup {
   /** o: the series so far, {id, night, round (matches played), teams} */
   constructor(g, o = null) { this.g = g; this.id = o?.id || g.id; this.night = o?.night ?? nightOf(); this.round = (o?.round || 0) + 1; this.of = g.mode.cup; this.before = new Map((o?.teams || []).map(r => [r[0], r[2]])); this.T = new Map(); this.steps = g.mode.steps.map(s => ({ n: s[0], pts: s[1], done: false })); this.closed = false; }
   /** everybody is there: one entry per team. e: eliminations, p: points for the place so far, at: the place, once it is known */
-  begin() { for (const a of this.g.actors) { let T = this.T.get(a.team); if (!T) this.T.set(a.team, T = { t: a.team, names: [], R: this.before.get(a.team) || [], e: 0, p: 0, at: 0 }); T.names.push(a.name); } for (const a of this.g.actors) if (a.human) a.cupAt = this.at(a.team); }
+  begin() { for (const a of this.g.actors) { let T = this.T.get(a.team); if (!T) this.T.set(a.team, T = { t: a.team, names: [], real: 0, R: this.before.get(a.team) || [], e: 0, p: 0, at: 0 }); T.names.push(a.name); if (a.human) T.real++; } for (const a of this.g.actors) if (a.human) a.cupAt = this.at(a.team); }
   /** the table as it stands: finished matches, and what has happened in this one */
-  rows() { const left = this.done ? 0 : this.g.teamsLeft().size; return [...this.T.values()].map(T => [T.t, T.names.join(', '), !this.done && (T.e || T.p || T.at) ? [...T.R, [T.at || left, T.e, T.p]] : T.R]); }
+  rows() { const left = this.done ? 0 : this.g.teamsLeft().size; return [...this.T.values()].map(T => [T.t, T.names.join(', '), !this.done && (T.e || T.p || T.at) ? [...T.R, [T.at || left, T.e, T.p]] : T.R, T.real]); }
   /** points and place in the cup right now */
   now(team) { const r = standings(this.rows(), this.g.mode).find(r => r.t === team); return [r?.pts || 0, r?.rank || 1]; }
   at(team) { return this.now(team)[1]; }
@@ -68,5 +69,5 @@ export class Cup {
   /** what the next match needs: the table and the same AI players */
   series(who = '') { return { ...this.table(), who, cast: this.g.actors.filter(a => a.bot).map(a => [a.name, a.team, { ...a.look }]) }; }
   /** the final result of one player, to be booked (progress.js) */
-  record(a) { const S = standings(this.table().teams, this.g.mode), r = S.find(r => r.t === a.team); return { id: `${this.id}:${a.uid}`, cup: this.g.mode.base, night: a.night ?? this.night, place: r.rank, points: r.pts, teams: S.length }; }
+  record(a) { const S = standings(this.table().teams, this.g.mode), r = S.find(r => r.t === a.team); return { id: `${this.id}:${a.uid}`, cup: this.g.mode.event, night: a.night ?? this.night, place: r.rank, points: r.pts, teams: S.length }; }
 }
