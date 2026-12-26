@@ -27,12 +27,14 @@ export function accountSheet(L, first) {
   const open = async v => { view = v; copied = false; if (v === 'code') { code = ''; try { code = await A.code(); } catch (e) { code = ''; draw(); say(e.message); return; } } draw(); }, say = t => { const e = el.querySelector('.err'); if (e) { e.textContent = t; e.hidden = !t; } if (t) audio.ui('ui_back'); };
   const wait = on => { busy = on; el.classList.toggle('busy', on); for (const b of el.querySelectorAll('button[type=submit]')) b.disabled = on; };
   const work = async f => { if (busy) return; say(''); wait(true); try { await f(); wait(false); if (!el.isConnected) return; audio.ui('ui_click'); draw(); } catch (e) { wait(false); if (el.isConnected) { say(e.message || 'That did not work'); el.querySelector('input[type=password]')?.select(); } if (!e.code && e.name !== 'Error') console.warn(e); } };
-  el.addEventListener('submit', e => {
-    e.preventDefault(); const f = new FormData(el), v = k => String(f.get(k) ?? ''), name = v('username').trim(), pw = v('password');
+  const send = () => {
+    const f = new FormData(el), v = k => String(f.get(k) ?? ''), name = v('username').trim(), pw = v('password');
     if (view === 'new') work(async () => { await A.create(name, pw); view = 'me'; done = 'Account created'; }); else if (view === 'in') work(async () => { await A.login(name, pw); view = 'me'; done = `Welcome back, ${A.me.name}`; }); else if (view === 'pass') work(async () => { await A.password(v('old'), pw); view = 'me'; done = 'The new password is set'; }); else if (view === 'again') work(async () => { await A.again(pw); view = 'me'; }); else if (view === 'move') work(async () => { await A.moveOnline(pw); view = 'me'; done = 'This account is online now'; });
     else if (view === 'del') work(async () => { await A.remove(pw); view = 'new'; done = 'The account is deleted'; }); else if (view === 'code') work(async () => { await A.useCode(v('enter')); view = A.me ? 'me' : 'new'; done = `Progress loaded: level ${level()}`; });
-  });
+  };
+  el.addEventListener('submit', e => { e.preventDefault(); send(); });
   el.addEventListener('click', e => {
+    const go = e.target.closest('button[type=submit]'); if (go) { e.preventDefault(); if (!go.disabled) send(); return; }   // not left to the form: pages inside a locked-down frame may not submit one. Enter arrives here as well
     const b = e.target.closest('button[type=button]'); if (!b) return; const d = b.dataset; if (d.n) { audio.ui('ui_click'); el.elements.username.value = d.n; el.elements.password.focus(); return; } if (d.v === 'eye') { const i = b.previousElementSibling, on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', on); i.focus(); return; } if (busy) return; audio.ui(d.v === 'shut' || d.v === 'back' ? 'ui_back' : 'ui_click'); typed = el.elements.username?.value ?? typed;
     if (d.v === 'shut') L.close(); else if (d.v === 'back') open(A.me ? 'me' : 'new'); else if (d.v === 'copy') { const t = el.elements.code; t.select(); const ok = () => { copied = true; b.textContent = 'Copied'; }; navigator.clipboard ? navigator.clipboard.writeText(code).then(ok, () => say('Press Ctrl+C to copy it')) : say('Press Ctrl+C to copy it'); } else if (d.v === 'out') work(async () => { const all = await A.logout(); view = 'in'; done = all ? 'Logged out' : 'Logged out. What is not online yet waits here for your next login'; }); else open(d.v);
   });
