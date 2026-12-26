@@ -56,6 +56,16 @@ export class Character {
     this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
     this.phase = Math.random(); this.t = Math.random() * 2; this.hip = 0; this.one = { lo: null, up: null }; this.air = 0; this.hold = null; this.items = {}; this.rec = 0; this.recV = 0; this.aimW = 0; this.adsW = 0; this.runW = 0; this.holdW = 0; this.crouchW = 0; this.footY = [0, 0, 0]; this.look = look; this.fl = [0, 0];
     this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
+    P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty();
+  }
+  /** people who are not in the picture cost nothing, and those whose pose stays the same for a frame or two (far away) are only moved as a whole */
+  thrifty() {
+    const G = this.group, sk = this.skeleton, base = THREE.Object3D.prototype.updateMatrixWorld, bones = THREE.Skeleton.prototype.update; let list = null, fresh = true; this.posed = true;
+    G.updateMatrixWorld = f => {
+      if (!G.visible) return; if (this.posed || !G.parent) { base.call(G, f); this.posed = false; fresh = true; list = null; return; }
+      if (!list) { list = []; G.traverse(o => { if (o.isMesh) list.push(o); }); } m1.copy(G.matrixWorld).invert(); G.updateMatrix(); G.matrixWorld.multiplyMatrices(G.parent.matrixWorld, G.matrix); G.matrixWorldNeedsUpdate = false; m1.premultiply(G.matrixWorld); for (const o of list) o.matrixWorld.premultiply(m1);
+    };
+    sk.update = () => { if (fresh) { fresh = false; bones.call(sk); } };
   }
   core() {
     this.model.updateMatrixWorld(true); const inv = this.model.matrixWorld.clone().invert(); this.order = [];
@@ -90,11 +100,11 @@ export class Character {
     // place an item so that its own axes map onto rest-pose model axes, then store relative to the hand bone
     const b = this.bones[bone], inv = b.rq.clone().invert(); parts.root.quaternion.copy(inv).multiply(q); parts.root.position.copy(off).applyQuaternion(inv); b.add(parts.root); this.items[key] = parts;
   }
-  drop(key) { const p = this.items[key]; if (p) { p.root.removeFromParent(); delete this.items[key]; } }
+  drop(key) { this.posed = true; const p = this.items[key]; if (p) { p.root.removeFromParent(); delete this.items[key]; } }
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
-    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; this.equipKey = key; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
+    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); this.hold = { type: 'pickaxe' }; }
@@ -102,7 +112,7 @@ export class Character {
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
     else if (what.type === 'build') { this.attach('main', makeItem('h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; }
   }
-  setGlider(id) { if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
+  setGlider(id) { this.posed = true; if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
   muzzle(out) { if (!this.gun) return null; this.gun.root.updateWorldMatrix(true, false); return out.copy(this.gun.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(this.gun.root.matrixWorld); }
   eject(out) { if (!this.gun) return null; return out.copy(this.gun.points.eject || t1.set(-.03, .06, .08)).applyMatrix4(this.gun.root.matrixWorld); }
   kick(k = 1) { this.recV += 9 * k; this.boltT = 0; }
@@ -116,7 +126,7 @@ export class Character {
     return sum || 1;
   }
   update(dt) {
-    const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt;
+    const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true;
     this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt);
     // --- locomotion weights
     const v = s.speed, lo = {}; let stride = 1, back = false; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;

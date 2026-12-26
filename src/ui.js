@@ -76,7 +76,7 @@ export class UI {
     // edge tints
     this.hurtA = Math.max(0, this.hurtA - dt * 1.8); const low = live && up && p.hp < 30 ? .28 + Math.sin(this.t * 5) * .1 : 0, st = g.storm && !over && v.mode !== 'bus' && g.storm.outside(v.x, v.z) > 0; sty(this.vig, 'opacity', Math.max(low, this.hurtA).toFixed(2)); sty(this.vst, 'opacity', st ? '1' : '0'); sty(this.vfi, 'opacity', live && p.burnT > 0 ? '1' : '0'); sty(this.vic, 'opacity', live && p.chillT > 0 ? '1' : '0'); for (const d of [...this.dirs.children]) { d.t -= dt; if (d.t <= 0) { d.remove(); continue; } const a = Math.atan2(d.by.x - p.x, d.by.z - p.z); d.style.transform = `rotate(${(-wrap(a - g.rig.yaw) * DEG).toFixed(1)}deg)`; d.style.opacity = Math.min(1, d.t * 1.6); }
     if (this.hmT > 0) { this.hmT -= dt; sty(this.hm, 'opacity', clamp(this.hmT * 6).toFixed(2)); } this.xpUI(dt, over);
-    if (!over) { drawCompass(this, g); if (this.f % 2 === 0) drawMini(this, g, v); if (!this.bigmap.hidden && this.f % 4 === 0) drawBig(this, this.bm, g); } this.platesUI(g, dt, live || !p.alive); this.numsUI(g, dt); if (this.hintT > 0 && (this.hintT -= bus ? 0 : dt) <= 0) vis(this.hint, false); sty(this.hint, 'opacity', bus || !p.alive || over ? '0' : '1');
+    const lite = g.quality?.lite; if (!over) { if (!lite || this.f % 2) drawCompass(this, g, lite); if (this.f % (lite ? 4 : 2) === 0) drawMini(this, g, v); if (!this.bigmap.hidden && this.f % 4 === 0) drawBig(this, this.bm, g); } this.platesUI(g, dt, live || !p.alive); this.numsUI(g, dt); if (this.hintT > 0 && (this.hintT -= bus ? 0 : dt) <= 0) vis(this.hint, false); sty(this.hint, 'opacity', bus || !p.alive || over ? '0' : '1');
     if (g.role === 'client' && this.f % 20 === 0 && this.app.net.ready) this.offline(g.lag > 1.5 && !over && !g.closed ? 'Waiting for the server' : '');
     vis(this.fpsEl, save.settings.fps); if (save.settings.fps && this.f % 20 === 0) put(this.fpsEl, `${Math.round(this.app.fps || 0)} FPS · ${this.app.drawInfo?.() || ''}${g.role === 'client' ? ` · ${this.app.net.ping} ms` : ''}`);
   }
@@ -110,7 +110,7 @@ export class UI {
 
   // ================================================================ events
   count(n, text) { const e = this.countEl; if (!this.hud) return; const s = text || (n > 0 ? String(n) : ''); vis(e, s); if (!s) return; e.textContent = s; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); clearTimeout(this.cT); if (n <= 0) this.cT = this.wait(() => vis(e, false), 750); }
-  tick(c) { if (c > 0) audio.play('count', { vol: .65, fixed: true }); this.count(c); }
+  tick(c) { if (this.g?.phase === 'count') return; /* no numbers over the bus */ if (c > 0) audio.play('count', { vol: .65, fixed: true }); this.count(c); }
   depart() { const g = this.g; this.count(0); audio.play('bus_horn', { vol: .7, fixed: true }); if (g.bus) { g.rig.yaw = g.bus.yaw; g.rig.pitch = -.32; } }
   doors() { audio.play('bus_horn', { vol: .8, fixed: true }); this.banner('Doors open', `Press ${keyLabel('jump')} to leave the Skyliner`, 'info'); }
   storm(k, r, wait) { if (k === 'move') { audio.play('storm_alert', { vol: .8, fixed: true }); this.banner('The storm is moving', r ? 'Get inside the white circle' : 'Final circle closing', 'storm'); } else this.banner(r ? 'Next safe zone marked' : 'Last safe zone', `${wait} seconds until the storm moves`, 'storm'); }

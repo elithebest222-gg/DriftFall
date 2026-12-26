@@ -32,7 +32,7 @@ export class Game {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
     this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
     const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
-    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 2; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.populate(o); if (this.player) app.attach?.(this); this.start();
+    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.populate(o); if (this.player) app.attach?.(this); this.start();
   }
   /** which screen shows something to this actor: the local interface, a remote player, or nobody */
   to(a) { return a?.local ? this.ui : a?.human && this.server ? this.app.screen(a) : NOBODY; }
@@ -85,7 +85,7 @@ export class Game {
 
   // ================================================================ frame
   update(dt) {
-    if (this.paused) { this.show?.render(0); return; } dt = Math.min(dt, .05); this.time += dt; this.frame++; this.navBudget = this.server ? 3 : 2; this.flow(dt); this.control?.update(dt); this.step(dt);
+    if (this.paused) { this.show?.render(0); return; } dt = Math.min(dt, .05); this.time += dt; this.frame++; this.navBudget = this.server ? 2400 : this.quality?.lite ? 150 : 300;   /* tiles the bots may look at in this frame */ this.flow(dt); this.control?.update(dt); this.step(dt);
     this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); if (this.auth) this.respawns(dt); this.world.clock = this.time; if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   /** countdowns, the bus and the storm */
@@ -96,7 +96,10 @@ export class Game {
     if (this.phase === 'play' && this.storm && (!this.bus || this.bus.frac > .9)) this.storm.update(dt);
   }
   get live() { return this.phase === 'play' || this.phase === 'over'; }
-  step(dt) { const live = this.live; for (const b of this.bots) if (live || b.a.mode === 'bus') b.update(dt); else { const c = b.a.ctl; c.mx = c.mz = 0; c.fire = c.fired = false; } for (const a of this.actors) { if (!a.remote) this.stepActor(a, dt, live); if (a.burnT > 0) this.burning(a, dt); } }
+  step(dt) {
+    // bots far away from the only player take every second step, twice as long. nobody can see it and it halves their work
+    const live = this.live, rest = this.role === 'local' && dt < .022, L = this.lv; for (const b of this.bots) { const a = b.a; a.span = dt + (a.owed || 0); a.owed = 0; if (rest && a.mode === 'ground' && (this.frame + a.id) % 2 && !(Math.abs(a.x - L.x) < 110 && Math.abs(a.z - L.z) < 110)) { a.owed = a.span; a.span = 0; continue; } if (live || a.mode === 'bus') b.update(a.span); else { const c = a.ctl; c.mx = c.mz = 0; c.fire = c.fired = false; } }
+    for (const a of this.actors) { if (!a.remote && a.span !== 0) this.stepActor(a, a.span ?? dt, live); if (a.burnT > 0) this.burning(a, dt); } }
   /** on fire: a little damage twice a second until it is out. water puts it out at once */
   burning(a, dt) { a.burnT -= dt; if (!a.alive || a.downed || a.mode === 'swim' || !this.live) { a.burnT = 0; return; } if (!this.auth || (a.burnN -= dt) > 0) return; a.burnN += .5; this.hurt(a, 4, a.burnBy, { weapon: a.burnW, fire: true }); }
   /** one tick of one body: the only place where input turns into movement, shots and interactions */

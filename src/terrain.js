@@ -4,6 +4,7 @@ import { STOREY, WORLD, HALF } from './config.js';
 import { Lowpoly, col } from './lowpoly.js';
 import { clamp, lerp, smooth, fbm, rng } from './util.js';
 import { U } from './materials.js';
+import { cullable } from './batch.js';
 
 export const STEP = 2, N = WORLD / STEP + 1;                 // height samples every 2 m
 const id = (i, j) => j * N + i;
@@ -99,15 +100,18 @@ export function terrainMaterial(F) {
   };
   m.customProgramCacheKey = () => 'ground' + still; return m;
 }
-/** chunked terrain with three LODs and skirts */
+const ONE = new THREE.Matrix4();
+/** chunked terrain with two levels of detail and skirts */
 export class TerrainMesh {
   constructor(F, scene) {
-    this.group = new THREE.Group(); this.chunks = []; const mat = terrainMaterial(F), C = 25;            // 25 quads = 50 m per chunk
+    // the whole ground is one draw call: every chunk in both levels of detail lives in one buffer
+    this.group = new THREE.Group(); this.chunks = []; const mat = terrainMaterial(F), C = 25, geos = [];            // 25 quads = 50 m per chunk
     for (let cj = 0; cj < (N - 1) / C; cj++) for (let ci = 0; ci < (N - 1) / C; ci++) {
       const lod = []; for (const st of [1, 5]) lod.push(this.build(F, ci * C, cj * C, C, st));
-      const m = new THREE.Mesh(lod[0], mat); m.receiveShadow = true; m.castShadow = false; m.userData = { lod, cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0 }; m.matrixAutoUpdate = false; this.group.add(m); this.chunks.push(m);
+      const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y, sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
     }
-    scene.add(this.group);
+    let v = 0, n = 0; for (const l of geos.flat()) { v += l.attributes.position.count; n += l.index.count; } const m = this.mesh = new THREE.BatchedMesh(this.chunks.length, v, n, mat); m.sortObjects = false; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1;
+    geos.forEach((l, i) => { const c = this.chunks[i], q = l.map(g => m.addGeometry(g)); l.forEach(g => g.dispose()); c.lod = q; const id = m.addInstance(q[0]); m.setMatrixAt(id, ONE); c.items = [{ ...c, id, g: q[0], vis: true }]; }); this.order = [...this.chunks]; this.cull = cullable(m, () => this.order); for (const c of this.chunks) this.cull.put(c.items[0], this.chunks.length); this.group.add(m); scene.add(this.group);
   }
   build(F, i0, j0, C, st) {
     const n = C / st + 1, pos = [], nor = [], idx = [], nm = (i, j) => { const x = F.at(i - 1, j) - F.at(i + 1, j), z = F.at(i, j - 1) - F.at(i, j + 1), L = Math.hypot(x, 2 * STEP, z); return [x / L, 2 * STEP / L, z / L]; };
@@ -118,8 +122,11 @@ export class TerrainMesh {
     if (st > 1) { const R = [...Array(n).keys()]; skirt(R.slice().reverse(), 0, 1); skirt(R.map(k => (n - 1) * n + k), 0, -1); skirt(R.map(k => k * n), 1, 0); skirt(R.slice().reverse().map(k => k * n + n - 1), -1, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
   }
-  update(x, z, far = 170) { for (const m of this.chunks) { const l = Math.max(Math.abs(m.userData.cx - x), Math.abs(m.userData.cz - z)) > far ? 1 : 0; if (l !== m.userData.l) { m.userData.l = l; m.geometry = m.userData.lod[l]; } } }
-  dispose() { for (const m of this.chunks) m.userData.lod.forEach(g => g.dispose()); this.chunks[0]?.material.dispose(); this.group.removeFromParent(); }
+  update(x, z, far = 170) {
+    if (Math.hypot(x - this.x, z - this.z) < 5 && far === this.far) return; this.x = x; this.z = z; this.far = far;
+    for (const c of this.chunks) { const l = Math.max(Math.abs(c.cx - x), Math.abs(c.cz - z)) > far ? 1 : 0; c.d = Math.hypot(c.cx - x, c.cz - z); if (l !== c.l) { c.l = l; c.items[0].g = c.lod[l]; this.mesh.setGeometryIdAt(c.items[0].id, c.lod[l]); this.cull.put(c.items[0], this.chunks.length); } } this.order.sort((a, b) => a.d - b.d); this.cull.dirty = true;
+  }
+  dispose() { this.mesh.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.group.removeFromParent(); }
 }
 
 const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
@@ -151,7 +158,7 @@ export function makeClouds(night = 0, n = 26) {
 }
 export function makeSky(kind = 'day') {
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { t: U.time, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, night: U.night },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: U.time, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, night: U.night },
     vertexShader: 'varying vec3 d;void main(){d=position;vec4 q=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=q.xyww;}',
     fragmentShader: kind === 'space' ? `uniform float t;varying vec3 d;${NOISE}
       float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -169,5 +176,5 @@ export function makeSky(kind = 'day') {
       #include <colorspace_fragment>
       }`,
   });
-  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); o.frustumCulled = false; o.renderOrder = -10; return o;
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); o.frustumCulled = false; o.renderOrder = 9; return o;   // last, so only the pixels that show the sky are worked out
 }

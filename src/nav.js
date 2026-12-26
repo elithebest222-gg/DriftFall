@@ -7,7 +7,9 @@ const UX = [0, 1, 0, -1], UZ = [1, 0, -1, 0];
 const way = p => { if (p.world && !p.edited) return p.open === 'door' || p.open === 'garage' ? 0 : null; const s = shapeOf('wall', p.mask); return s?.def?.way === undefined ? null : s.yaw ? -s.def.way : s.def.way; };
 export const passable = p => !p || way(p) !== null;
 export class Nav {
-  constructor(world) { this.w = world; this.S = world.structures; this.bad = new Map(); this.now = 0; }
+  constructor(world) { this.w = world; this.S = world.structures; this.bad = new Map(); this.now = 0; this.known = new Map(); world.navDirty = (i, j) => this.touch(i, j); }
+  /** something was built, edited or broken on this tile: look at it and its neighbours again */
+  touch(i, j) { if (this.known.size) for (let a = i - 1; a < i + 2; a++) for (let b = j - 1; b < j + 2; b++) this.known.delete(a * 4096 + b); }
   /** somebody could not get from one tile to the next: everybody prefers another way for a while */
   mark(from, to) { if (this.bad.size > 400) for (const [k, t] of this.bad) if (t < this.now) this.bad.delete(k); this.bad.set(from + '>' + to, this.now + 45); }
   wall(i, j, d, L) { const P = this.S.pieces; return P.get(d === 0 ? `w0:${i},${L},${j + 1}` : d === 1 ? `w1:${i + 1},${L},${j}` : d === 2 ? `w0:${i},${L},${j}` : `w1:${i},${L},${j}`); }
@@ -21,6 +23,11 @@ export class Nav {
     const f = Math.round(y / H); if (this.floor(i, f, j) && Math.abs(f * H - y) < 1) return this.node(i, j, 1, f, f * H); return this.node(i, j, 0, 0, this.w.heightAt(i * T + 2, j * T + 2));
   }
   node(i, j, k, L, y, dir = 0) { return { i, j, k, L, y, dir, id: `${i},${j},${k},${L}`, x: i * T + 2, z: j * T + 2, cy: k === 2 ? y + H / 2 : y }; }
+  /** every step out of n as [node, cost]. kept until something on the tile changes, because all bots together ask for the same tiles thousands of times */
+  steps(n) {
+    const key = n.i * 4096 + n.j; let c = this.breaks ? null : this.known.get(key), e = c?.get(n.id); if (e) return e; e = []; const out = []; for (let d = 0; d < 4; d++) { out.length = 0; this.step(n, d, out); for (const o of out) e.push(o); }
+    if (!this.breaks) { if (!c) this.known.set(key, c = new Map()); c.set(n.id, e); } return e;
+  }
   /** surfaces reachable by stepping out of n in direction d. doors that are not in the middle add the point where they are */
   step(n, d, out) {
     this.via = null; this.reach(n, d, out); if (this.via) for (const o of out) o[0].via = this.via;
@@ -42,14 +49,18 @@ export class Nav {
     return found;
   }
   /** returns waypoints; when the goal is out of reach the path leads to the closest tile found */
-  path(ax, ay, az, bx, by, bz, cap = 700) {
-    const s = this.locate(ax, ay, az), g = this.locate(bx, by, bz), open = [], best = new Map(), h = n => Math.hypot(n.x - bx, n.z - bz) + Math.abs(n.cy - by) * 1.4; s.g = 0; s.f = h(s); s.par = null; push(open, s); best.set(s.id, s); let near = s, nh = h(s), it = 0; const out = [];
-    while (open.length && it++ < cap) {
-      const n = pop(open); if (n.dead) continue; n.dead = true; if (n.id === g.id) { near = n; break; } const q = h(n); if (q < nh) { nh = q; near = n; }
-      for (let d = 0; d < 4; d++) { out.length = 0; this.step(n, d, out); for (const [m, c] of out) { const G = n.g + c + (this.bad.size && this.bad.get(n.id + '>' + m.id) > this.now ? 45 : 0), o = best.get(m.id); if (o && o.g <= G) continue; if (o) o.dead = true; m.g = G; m.f = G + h(m) * 1.25; m.par = n; best.set(m.id, m); push(open, m); } }
+  path(ax, ay, az, bx, by, bz, cap = 700) { return this.work(this.begin(ax, ay, az, bx, by, bz, cap)); }
+  begin(ax, ay, az, bx, by, bz, cap = 700) { const s = this.locate(ax, ay, az), J = { x: bx, y: by, z: bz, to: this.locate(bx, by, bz).id, open: [], best: new Map(), near: s, nh: 0, it: 0, cap, done: 0 }; s.g = 0; s.f = J.nh = far(s, J); s.par = null; push(J.open, s); J.best.set(s.id, s); return J; }
+  /** looks at up to n more tiles. a long way is found over several frames, so the picture never waits for it. null = not there yet */
+  work(J, n = 1e9) {
+    const { open, best } = J, it0 = J.it; let end = false;
+    while (open.length && J.it < J.cap) {
+      if (J.it - it0 >= n) { J.done = n; return null; } J.it++; const n0 = pop(open); if (n0.dead) continue; n0.dead = true; if (n0.id === J.to) { J.near = n0; end = true; break; } const q = far(n0, J); if (q < J.nh) { J.nh = q; J.near = n0; }
+      for (const [t, c] of this.steps(n0)) { const G = n0.g + c + (this.bad.size && this.bad.get(n0.id + '>' + t.id) > this.now ? 45 : 0), o = best.get(t.id); if (o && o.g <= G) continue; if (o) o.dead = true; const m = { ...t, g: G, f: G + far(t, J) * 1.25, par: n0 }; best.set(m.id, m); push(open, m); }
     }
-    const r = []; for (let n = near; n; n = n.par) { r.push({ x: n.x, y: n.cy, z: n.z, k: n.k, i: n.i, j: n.j, id: n.id, from: n.par?.id }); if (n.via && n.par) r.push({ ...n.via, k: n.k, i: n.i, j: n.j }); } r.reverse(); r.shift(); if (near.id === g.id) r.push({ x: bx, y: by, z: bz, k: g.k, end: true }); r.reached = near.id === g.id; r.cost = it; return r;
+    J.done = J.it - it0; const near = J.near, r = []; for (let n = near; n; n = n.par) { r.push({ x: n.x, y: n.cy, z: n.z, k: n.k, i: n.i, j: n.j, id: n.id, from: n.par?.id }); if (n.via && n.par) r.push({ ...n.via, k: n.k, i: n.i, j: n.j }); } r.reverse(); r.shift(); if (end) r.push({ x: J.x, y: J.y, z: J.z, k: near.k, end: true }); r.reached = end; r.cost = J.it; return r;
   }
 }
+const far = (n, J) => Math.hypot(n.x - J.x, n.z - J.z) + Math.abs(n.cy - J.y) * 1.4;
 function push(h, n) { let i = h.length; h.push(n); while (i) { const p = (i - 1) >> 1; if (h[p].f <= n.f) break; h[i] = h[p]; i = p; } h[i] = n; }
 function pop(h) { const t = h[0], n = h.pop(); if (h.length) { let i = 0; const L = h.length; for (;;) { let c = i * 2 + 1; if (c >= L) break; if (c + 1 < L && h[c + 1].f < h[c].f) c++; if (h[c].f >= n.f) break; h[i] = h[c]; i = c; } h[i] = n; } return t; }
