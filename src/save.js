@@ -3,7 +3,7 @@ import * as P from './progress.js';
 import { MILESTONES } from './config.js';
 
 const KEY = 'driftfall.save.1';
-export const settings = () => ({ quality: 'auto', sens: 1, adsSens: .65, fov: 74, master: .8, music: .5, sfx: .9, invert: false, shake: true, fps: false, holdCrouch: false, sight: true, camDist: 1, editRelease: false, fullscreen: true, difficulty: 'medium', fill: true, online: true, fpsCap: 0, res: 1, ui: 1, view: 1, shadows: true, grass: true, server: '', keys: {} });
+export const settings = () => ({ quality: 'auto', sens: 1, adsSens: .65, fov: 74, master: .8, music: .5, sfx: .9, invert: false, shake: true, fps: false, holdCrouch: false, sight: true, camDist: 1, autoEdit: true, fullscreen: true, difficulty: 'medium', fill: true, online: true, fpsCap: 0, res: 1, ui: 1, view: 1, shadows: true, grass: true, server: '', keys: {} });
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };           // storage blocked or damaged: start fresh
 function load() {
   const s = read(), p = P.migrate(s), d = settings(); if (s?.settings) for (const k in d) if (typeof s.settings[k] === typeof d[k]) d[k] = s.settings[k]; if (d.difficulty === 'normal') d.difficulty = 'medium'; p.settings = d; p.party = Array.isArray(s?.party) ? s.party : []; p.mode = typeof s?.mode === 'string' ? s.mode : 'solo'; p.uid = typeof s?.uid === 'string' ? s.uid : ''; P.unlocks(p); return p;

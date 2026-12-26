@@ -1,7 +1,7 @@
 // Every deliberate action a player can take apart from moving and shooting. Offline they run directly; online the client predicts
 // some of them and the server runs the same functions again, so each one checks its input as if it came from a stranger.
 import { BUILD_COST, CONSUMABLES, EMOTES, MATERIALS, WEAPONS } from './config.js';
-import { FULL } from './building.js';
+import { FULL, LAST, shapeOf } from './shapes.js';
 import { useItem, weaponItem } from './loot.js';
 
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, fit = a => a.alive && !a.downed;
@@ -19,9 +19,9 @@ export const ACTS = {
   },
   /** hold the edit pose, visible to everyone */
   editing(g, a, on) { if (on && fit(a)) a.char.play('trace', { half: 'up', loop: true, fade: .12 }); else if (a.char.one.up?.name === 'trace') a.char.stop('up'); return true; },
-  /** dir: which way a ramp faces after the edit */
+  /** mask: one of the shapes in shapes.js. dir: which way a ramp faces after the edit */
   edit(g, a, key, mask, dir) {
-    const S = g.world.structures, p = S.pieces.get(String(key)); if (!fit(a) || !p || p.dead || !(p.kind in FULL) || !int(mask, 1, FULL[p.kind]) || (p.world && (!g.mode.creative || p.kind === 'ramp')) || (p.owner && p.owner.team !== a.team) || Math.hypot(p.o.x - a.x, p.o.y - a.y, p.o.z - a.z) > 11) return false; if (!S.edit(p, mask, p.kind === 'ramp' && int(dir, 0, 3) ? dir : p.dir)) return false; a.char.play('build', { half: 'up', speed: 2.4, fade: .04 }); g.editFx(p); g.stat(a, 'edits'); if (g.server) g.app.pieceEdit(p); return true;
+    const S = g.world.structures, p = S.pieces.get(String(key)); if (!fit(a) || !p || p.dead || !(p.kind in FULL) || !int(mask, 1, LAST[p.kind]) || !shapeOf(p.kind, mask) || (p.world && (!g.mode.creative || p.kind === 'ramp')) || (p.owner && p.owner.team !== a.team) || Math.hypot(p.o.x - a.x, p.o.y - a.y, p.o.z - a.z) > 11) return false; if (!S.edit(p, mask, p.kind === 'ramp' && int(dir, 0, 3) ? dir : p.dir)) return false; a.char.play('build', { half: 'up', speed: 2.4, fade: .04 }); g.editFx(p); g.stat(a, 'edits'); if (g.server) g.app.pieceEdit(p); return true;
   },
   /** creative and practice item menu */
   give(g, a, type, id, r) { if (!(g.mode.creative || g.mode.practice) || !fit(a)) return -1; const it = type === 'weapon' && WEAPONS[id] ? weaponItem(id, int(r, 0, 4) ? r : 0) : CONSUMABLES[id] ? useItem(id, CONSUMABLES[id].stack) : null; if (!it) return -1; let i = a.inv.free(); if (i < 0) i = Math.max(0, a.inv.sel); a.inv.slots[i] = it; a.inv.touch(); a.switched(); if (a.inv.sel < 0) a.select(i); return i; },

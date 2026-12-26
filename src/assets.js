@@ -13,7 +13,7 @@ export const points = {};   // item name -> { muzzle: Vector3, ... }
 export const pivots = {};   // mesh name -> node position for moving parts
 export const tex = {}, anims = {};
 // models used inside houses or built by players: snow, ash and sand never settle on them
-const INDOOR = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|floorlamp|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|fireplace|standclock|teddy|shelf|gondola|pallet|bunker_lamp|ladder_hatch|arena|truss|gate|scoreboard|target|cell_|full_|skirt_|leg_)/;
+const INDOOR = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|floorlamp|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|fireplace|standclock|teddy|shelf|gondola|pallet|bunker_lamp|ladder_hatch|arena|truss|gate|scoreboard|target|ed_|full_|skirt_|leg_)/;
 const LAMPLIT = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|standclock|teddy|shelf|gondola)/;
 export function finishModels() {
   buildNature(geo); buildPieces(geo); buildExtra(geo); buildPlaces(geo); buildSeasonal(geo); buildGear2(geo, pivots, THREE.Vector3); pivots.i_card_Body = new THREE.Vector3(); points.c_gift = { hinge: new THREE.Vector3(0, .58, -.36) }; for (const n in geo) if (!geo[n].boundingBox) { geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); }

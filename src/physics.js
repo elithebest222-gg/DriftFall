@@ -2,7 +2,7 @@
 import { clamp } from './util.js';
 
 const CELL = 8, SPAN = 128, OFF = SPAN / 2;            // covers +-512 m
-export const BOX = 0, RAMP = 1, CONE = 2, CYL = 3;
+export const BOX = 0, RAMP = 1, CONE = 2, CYL = 3, FOLD = 4;
 let stamp = 1;
 
 export class Physics {
@@ -21,6 +21,8 @@ export class Physics {
   cone(x, y, z, rise, mask = 15, ref = null, mat = 'wood', half = 2) {
     return this.add({ t: CONE, x, y, z, rise, mask, half, th: .14, y0: y - .14, y1: y + rise, x0: x - half, x1: x + half, z0: z - half, z1: z + half, ref, mat, stamp: 0 });
   }
+  /** square sheet folded along a diagonal: two planes [slope x, slope z, height at the centre], a applies where (dx, dz) lies on the side of n */
+  fold(x, y, z, n, a, b, rise, ref = null, mat = 'wood', half = 2) { return this.add({ t: FOLD, x, y, z, n, a, b, rise, half, th: .14, y0: y - .14, y1: y + rise, x0: x - half, x1: x + half, z0: z - half, z1: z + half, ref, mat, stamp: 0 }); }
   cyl(x, y, z, r, h, ref = null, mat = 'wood') { return this.add({ t: CYL, x, y, z, r, y0: y, y1: y + h, x0: x - r, x1: x + r, z0: z - r, z1: z + r, ref, mat, stamp: 0 }); }
   cellsOf(c, f) {
     const a = clamp(Math.floor(c.x0 / CELL) + OFF, 0, SPAN - 1), b = clamp(Math.floor(c.x1 / CELL) + OFF, 0, SPAN - 1), d = clamp(Math.floor(c.z0 / CELL) + OFF, 0, SPAN - 1), e = clamp(Math.floor(c.z1 / CELL) + OFF, 0, SPAN - 1);
@@ -37,6 +39,7 @@ export class Physics {
     if (x < c.x0 - m || x > c.x1 + m || z < c.z0 - m || z > c.z1 + m) return null;
     const px = clamp(x, c.x0, c.x1), pz = clamp(z, c.z0, c.z1);
     if (c.t === RAMP) { const u = c.dir === 0 ? pz - c.z0 : c.dir === 1 ? px - c.x0 : c.dir === 2 ? c.z1 - pz : c.x1 - px; return c.y + c.rise * u / c.len; }
+    if (c.t === FOLD) { const dx = px - c.x, dz = pz - c.z, p = dx * c.n[0] + dz * c.n[1] >= 0 ? c.a : c.b; return c.y + p[2] + p[0] * dx + p[1] * dz; }
     const dx = px - c.x, dz = pz - c.z, q = dx >= 0 ? (dz >= 0 ? 1 : 8) : (dz >= 0 ? 2 : 4); if (!(c.mask & q)) return null;
     return c.y + c.rise * (1 - Math.max(Math.abs(dx), Math.abs(dz)) / c.half);
   }
@@ -120,6 +123,7 @@ export class Physics {
       } else {
         const plane = (gx, gz, y0, ok) => { const den = dy - gx * dx - gz * dz; if (Math.abs(den) < 1e-9) return; for (let k = 0; k < 2; k++) { const t = (y0 - (k ? c.th : 0) + gx * (ox - c.x) + gz * (oz - c.z) - oy) / den; if (t > 0 && t < best) { const x = ox + dx * t, z = oz + dz * t; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && ok(x - c.x, z - c.z)) { best = t; hit = c; const L = Math.hypot(gx, 1, gz), f = den < 0 ? 1 : -1; nx = -gx / L * f; ny = f / L; nz = -gz / L * f; } } } };
         if (c.t === RAMP) { const k = c.rise / c.len; plane([0, k, 0, -k][c.dir], [k, 0, -k, 0][c.dir], c.y + c.rise / 2, () => true); }
+        else if (c.t === FOLD) { const on = (x, z) => x * c.n[0] + z * c.n[1] >= 0; plane(c.a[0], c.a[1], c.y + c.a[2], on); plane(c.b[0], c.b[1], c.y + c.b[2], (x, z) => !on(x, z)); }
         else { const k = c.rise / c.half, q = (x, z) => c.mask & (x >= 0 ? (z >= 0 ? 1 : 8) : (z >= 0 ? 2 : 4)); plane(-k, 0, c.y + c.rise, (x, z) => x >= Math.abs(z) && q(x, z)); plane(k, 0, c.y + c.rise, (x, z) => -x >= Math.abs(z) && q(x, z)); plane(0, -k, c.y + c.rise, (x, z) => z >= Math.abs(x) && q(x, z)); plane(0, k, c.y + c.rise, (x, z) => -z >= Math.abs(x) && q(x, z)); }
       }
     };
