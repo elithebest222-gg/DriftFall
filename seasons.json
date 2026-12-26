@@ -8,14 +8,14 @@
   ],
 
   "seasons": [
-    { "on": false , "id": "winterfest",    "name": "Winterfest" },
+    { "on": true, "id": "winterfest",    "name": "Winterfest" },
     { "on": false, "id": "blossom",       "name": "Blossom Days" },
     { "on": false, "id": "heatwave",      "name": "Heatwave" },
     { "on": false, "id": "frightnights",  "name": "Fright Nights" },
     { "on": false, "id": "neonnights",    "name": "Neon Nights" },
     { "on": false, "id": "magmarising",   "name": "Magma Rising" },
     { "on": false, "id": "starfall",      "name": "Starfall" },
-    { "on": true, "id": "goldensands",   "name": "Golden Sands" },
+    { "on": false, "id": "goldensands",   "name": "Golden Sands" },
 
     {
       "on": false,
