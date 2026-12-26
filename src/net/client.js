@@ -4,6 +4,7 @@ import { Vector3 } from '../../vendor/three/three.module.js';
 import { Game } from '../game.js';
 import { ACTS } from '../acts.js';
 import { AMMO, EMOTES, MATERIALS, WEAPONS } from '../config.js';
+import { carry, flashOf, kickOf } from '../weapons.js';
 import { audio } from '../audio.js';
 import { Bus } from '../bus.js';
 import { Storm } from '../storm.js';
@@ -48,7 +49,7 @@ export class NetGame extends Game {
     for (let k = 0; k < parts; k++) {
       const step = Math.ceil(ms / (parts - k)), first = !k; ms -= step; const keys = (c.sprint ? KEY.sprint : 0) | (c.crouch ? KEY.crouch : 0) | (c.walk ? KEY.walk : 0) | (c.jump ? KEY.jump : 0) | (c.fire ? KEY.fire : 0) | (c.fired ? KEY.fired : 0) | (c.aim ? KEY.aim : 0) | (c.reload ? KEY.reload : 0) | (c.use ? KEY.use : 0) | (c.used ? KEY.used : 0);
       const seq = ++this.seq, cmd = [seq, step, c.mx, c.mz, keys, p.yaw, p.pitch, q3(at[0]), q3(at[1]), q3(at[2]), q3(this.time - this.delay), c.use || c.used ? packRef(p.task ? p.task.ref : p.focus) : 0, first && this.acts.length ? this.acts.splice(0, 10) : 0]; p.seq = seq; p.aimAt = [cmd[7], cmd[8], cmd[9]]; const t0 = p.task; this.stepActor(p, step / 1000); if (p.task && p.task !== t0) p.task.seq = seq;
-      const e = { seq, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, mode: p.mode, inv: this.invDelta(p.inv) }; this.log.push(e); if (this.log.length > 240) this.log.shift(); this.out.push(cmd);
+      const e = { seq, dt: step / 1000, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, mode: p.mode, inv: this.invDelta(p.inv) }; this.log.push(e); if (this.log.length > 240) this.log.shift(); this.out.push(cmd);
     }
     this.outT += dt; if (this.outT > .03 || this.out[this.out.length - 1][12]) { this.outT = 0; this.link.send({ t: 'c', c: this.out, v: this.view?.id || 0 }); this.out = []; }
   }
@@ -67,7 +68,7 @@ export class NetGame extends Game {
   }
   /** the server's view of this player after it processed input number ack */
   settle(ack, m) {
-    const p = this.player; while (this.log.length && this.log[0].seq < ack) this.log.shift(); const e = this.log[0]?.seq === ack ? this.log[0] : null, [x, y, z, vx, vy, vz, mi, hp, sh, tk] = m, mode = MODE[mi]; if (hp + sh < p.hp + p.sh - .5 && !p.downed) p.lastHurt = this.time; p.hp = hp; p.sh = sh;
+    const p = this.player; while (this.log.length && this.log[0].seq < ack) this.log.shift(); const e = this.log[0]?.seq === ack ? this.log[0] : null, [x, y, z, vx, vy, vz, mi, hp, sh, tk, cold, fire] = m, mode = MODE[mi]; if (hp + sh < p.hp + p.sh - .5 && !p.downed) p.lastHurt = this.time; p.hp = hp; p.sh = sh; p.chillT = cold; for (const q of this.log) if (q !== e) p.chillT = Math.max(0, p.chillT - q.dt); p.burnT = fire ? .5 : 0;
     if (this.lateInv) this.takeInv(this.lateInv, ack); if (this.guess.size) this.review(ack); if (p.task && !tk && p.task.seq + 8 <= ack) this.team.stop(p); if (!p.alive) { p.x = x; p.y = y; p.z = z; return; } if (!e && this.log.length) return; if (mode === 'bus' && p.mode === 'bus') return;
     const was = e || p; if (mode !== was.mode) { this.setMode(p, mode); for (const q of this.log) q.mode = mode; }
     const dx = x - was.x, dy = y - was.y, dz = z - was.z, d = Math.hypot(dx, dy, dz), dv = Math.hypot(vx - was.vx, vy - was.vy, vz - was.vz); if (d < .04 && dv < .6) return; const far = d > 3 || !e; this.stat_[far ? 'snapsBack' : 'fixes']++;
@@ -86,7 +87,7 @@ export class NetGame extends Game {
     a.hidden = a.alive && t - B[B.length - 1].t > 2; if (!a.alive) a.deadT += dt; this.setFlags(a, f.flags); if (a.sliding && !this.headless && (a.slideFx = (a.slideFx || 0) - dt) < 0 && this.near(a.x, a.z) < 40) { a.slideFx = .07; this.fx.step(a.x, a.y, a.z, a.surf(), 1.2); } a.sync(dt);
   }
   setFlags(a, f) {
-    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); if (!!(f & F.sliding) !== a.sliding) { a.sliding = !a.sliding; } a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.h = a.downed ? .8 : a.crouched ? 1.12 : a.sliding ? .95 : 1.62;
+    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); if (!!(f & F.sliding) !== a.sliding) { a.sliding = !a.sliding; } a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.burnT = f & F.burn ? .3 : 0; a.chillT = f & F.chill ? .3 : 0; a.h = a.downed ? .8 : a.crouched ? 1.12 : a.sliding ? .95 : 1.62;
   }
   record(r, t) { const a = this.byId.get(r[0]); if (!a || !a.remote) return; if (a.mode === 'bus') { this.setMode(a, MODE[r[9] >> MODE_AT & 7]); } a.hp = r[10]; a.sh = r[11]; const B = a.buf; B.push({ t, x: r[1] / 100, y: r[2] / 100, z: r[3] / 100, yaw: r[4] / 1000, pitch: r[5] / 100, vx: r[6] / 20, vy: r[7] / 20, vz: r[8] / 20, flags: r[9] }); if (B.length > 24) B.splice(0, B.length - 24); if (B.length > 1 && t - B[B.length - 2].t > 1.2) B.splice(0, B.length - 1); }
   /** the parts of a body that change rarely. full: joining a running match, so nothing that led here was seen */
@@ -156,9 +157,9 @@ export class NetGame extends Game {
   }
   /** somebody else fired: ends = flat list x, y, z, kind (9 person, 1 world, 0 nothing) */
   shot(a, id, rarity, ends) {
-    const w = WEAPONS[id]; if (!w) return; a.shotAt = this.time; a.lastShot = a.clock; a.char.kick(w.pellets ? 1.7 : w.scope ? 1.8 : w.hold === 'launcher' ? 1.6 : .8); audio.play(w.snd, { at: { x: a.x, y: a.y + 1.2, z: a.z }, vol: 1.5, echo: true, range: w.scope ? 320 : 210, rate: 1 }); const vis = a.char.group.visible, v = vis && a.char.gun ? a.char.muzzle(M) : null, m = v ? { x: v.x, y: v.y, z: v.z } : { x: a.x + Math.sin(a.yaw) * .7, y: a.eye() - .12, z: a.z + Math.cos(a.yaw) * .7 };
-    if (vis) this.fx.muzzle(m, Math.sin(a.yaw), Math.sin(a.pitch), Math.cos(a.yaw), w.pellets || w.scope ? 1.35 : w.hold === 'launcher' ? 1.7 : 1); const c = Math.cos(a.pitch); if (!w.projectile) this.combat.whiz(a, Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c);
-    for (let i = 0; i < ends.length; i += 4) { const x = ends[i], y = ends[i + 1], z = ends[i + 2], k = ends[i + 3]; if (!w.pellets || i % 8 === 0) this.fx.tracer(m, { x, y, z }, { w: w.pellets ? .035 : .055 }); if (k !== 1 || i > 12 || this.near(x, z) > 70) continue; const dx = x - m.x, dy = y - m.y, dz = z - m.z, d = Math.hypot(dx, dy, dz) || 1, h = this.world.physics.ray(x - dx / d * .6, y - dy / d * .6, z - dz / d * .6, dx / d, dy / d, dz / d, 1.2); if (h) this.combat.hitWorld(a, h, 0, true); }
+    const w = WEAPONS[id]; if (!w) return; a.shotAt = this.time; a.lastShot = a.clock; a.char.kick(kickOf(w)); audio.play(w.snd, { at: { x: a.x, y: a.y + 1.2, z: a.z }, vol: 1.5, echo: true, range: carry(w), rate: 1 }); const vis = a.char.group.visible, v = vis && a.char.gun ? a.char.muzzle(M) : null, m = v ? { x: v.x, y: v.y, z: v.z } : { x: a.x + Math.sin(a.yaw) * .7, y: a.eye() - .12, z: a.z + Math.cos(a.yaw) * .7 };
+    if (vis) this.fx.muzzle(m, Math.sin(a.yaw), Math.sin(a.pitch), Math.cos(a.yaw), flashOf(w), w.flash); const c = Math.cos(a.pitch); if (!w.projectile) this.combat.whiz(a, Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c);
+    for (let i = 0; i < ends.length; i += 4) { const x = ends[i], y = ends[i + 1], z = ends[i + 2], k = ends[i + 3]; if (w.pierce ? i + 4 >= ends.length : !w.pellets || i % 8 === 0) this.combat.trail(w, m, { x, y, z }, k); if (k !== 1 || i > 12 || this.near(x, z) > 70) continue; const dx = x - m.x, dy = y - m.y, dz = z - m.z, d = Math.hypot(dx, dy, dz) || 1, h = this.world.physics.ray(x - dx / d * .6, y - dy / d * .6, z - dz / d * .6, dx / d, dy / d, dz / d, 1.2); if (h) this.combat.hitWorld(a, h, 0, true); }
   }
   /** grenades, rockets and sniper bullets in flight. they only hurt on the server, here they are just seen */
   flying([, kind, by, id, x, y, z, vx, vy, vz, life]) { this.combat.show(kind, this.byId.get(by), id, x, y, z, vx, vy, vz, life); }

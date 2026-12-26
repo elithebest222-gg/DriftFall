@@ -28,6 +28,25 @@ save('shot_auto', shot(1.1, 1.1, 1.6, 1.3, .9, 141, 5.0, 155, 40, 8, 12, 50, 160
 save('shot_pump', fit(shot(1.6, 1.15, 1.9, 1.5, 1.2, 151, 6.5, 150, 36, 5.2, 7.5, 40, 1500, dbl=.009, tk=2.7), at(slide(152)*.30, .34), at(clack(153, 1500)*.34, .40), at(slide(154)*.26, .50), at(clack(155, 1750)*.38, .56)))
 save('shot_sniper', shot(2.2, 1.6, 1.5, 1.4, 1.3, 161, 5.4, 205, 34, 5.5, 10, 55, 2000, (.2, .1), taps=((.11, .5), (.21, .38), (.34, .28), (.52, .2), (.75, .13)), tk=2.3))
 t = T(.9); save('shot_launcher', fit(drive(sweep(.9, 260, 52, 14, 6)*1.2+noise(.9, 120, 900, 171)*exp(.9, 13), 2.4), noise(.9, 500, 5200, 172)*np.exp(-((t-.13)/.12)**2)*.5, clack(173, 900)*.5))
+def shards(d, n, seed, lo, hi, k, t0=0.): r = np.random.default_rng(seed); return fit(np.zeros(int(SR*d)), *[at(modes(.22, [f, f*1.52, f*2.21], k, seed+i)*r.uniform(.15, .8), t) for i in range(n) for t, f in [(t0+d*.62*r.random()**1.9, r.uniform(lo, hi))]])[:int(SR*d)]
+# the second set: six for everybody, five that only exist as legendary
+save('shot_revolver', shot(1.1, 1.5, 1.5, 1.35, .8, 601, 4.6, 200, 44, 10, 17, 62, 1900, (.16, .12), tk=4.2))
+save('shot_dmr', shot(1.2, 1.55, 1.15, 1.15, .85, 611, 3.8, 230, 48, 12, 24, 72, 2300, (.075, .24), taps=((.09, .42), (.17, .3), (.27, .2), (.41, .13)), tk=3.8))
+save('shot_lmg', fit(shot(.6, .95, 1.35, 1.2, .42, 621, 3.6, 165, 44, 15, 27, 70, 1400, (.05, .24), tk=7), at(modes(.08, [2900, 3700, 4600], 60, 627)*.1, .06)))
+save('shot_double', fit(shot(1.8, 1.3, 2.2, 1.8, 1.3, 631, 7.5, 140, 32, 4.6, 6.4, 34, 1400, dbl=.014, tk=2.4), at(sweep(.5, 95, 30, 9, 6)*.7, .01)))
+t = T(.3); save('shot_quiet', fit(noise(.3, 300, 3400, 641)*exp(.3, 34)*1.0, sweep(.2, 260, 90, 34, 30)*.75, at(clack(642, 1900)*.5, .028), at(clack(643, 1400)*.35, .055)), .62)
+save('shot_bow', fit(sweep(.35, 340, 120, 20, 13)*.55, modes(.35, [148, 297, 451, 702], 15, 651)*.8, noise(.05, 700, 5200, 652)*exp(.05, 85)*.9, at(noise(.25, 900, 6200, 653)*np.sin(np.pi*np.linspace(0, 1, int(SR*.25)))**2*.35, .02), at(clack(654, 1200)*.45, .012)), .8)
+def zap(d, seed, k, lo=70, hi=9000):
+    t = T(d); r = np.random.default_rng(seed); g = np.repeat(r.random(int(d*190)+2), int(SR/190)+1)[:len(t)]; return drive((np.sign(np.sin(2*np.pi*np.cumsum(118+60*g)/SR))*.6+noise(d, 900, hi, seed+1)*1.3)*(g > .38)*(.35+g)*exp(d, k), 1.8)
+save('shot_rail', fit(shot(1.9, 1.7, 1.2, 1.5, 1.1, 661, 5, 240, 34, 5.5, 13, 60, 2600, taps=((.12, .4), (.24, .28), (.4, .18)), tk=2.4)*.8, band(zap(1.1, 664, 4.4), 200, 9500)*.5, sweep(.7, 2400, 90, 9, 7)*.35, at(band(zap(.7, 667, 7), 900, 9000)*.22, .3)))
+t = T(1.4); save('shot_ember', fit(shot(1.4, .9, 1.9, 1.5, .8, 671, 6, 145, 36, 6, 8, 40, 1200, tk=3.2)*.85, band(noise(1.4, 90, 2200, 674)*np.exp(-((t-.12)/.2)**2)*1.5, 90, 2400)*.75, noise(1.4, 250, 1600, 677)*exp(1.4, 4.2)*.35, at(slide(678)*.24, .34), at(clack(679, 1500)*.32, .42)))
+save('shot_frost', fit(shot(.7, 1.1, .85, .8, .4, 681, 2.6, 260, 70, 22, 40, 90, 2600, (.05, .14), tk=7)*.9, modes(.6, [2790, 4180, 5630, 7440], 14, 684)*.17, shards(.5, 9, 685, 4200, 10500, 60, .01)*.2))
+save('shot_solar', fit(shot(.85, 1.15, 1.2, 1.15, .6, 691, 3.4, 205, 52, 15, 30, 78, 1900, (.056, .16))*.92, at(modes(.7, [1046, 1568, 2093, 3136], 8, 694)*.15, .004)))
+t = T(.9); save('shot_gale', fit(drive(sweep(.9, 300, 58, 11, 7)*1.2, 2.2), noise(.9, 260, 3800, 701)*np.exp(-((t-.09)/.09)**2)*.95, band(noise(.9, 200, 1500, 702)*exp(.9, 6), 180, 1500)*.5, at(clack(703, 1000)*.4, .02)))
+t = T(1.2); save('gust', fit(drive(sweep(1.2, 150, 38, 9, 5)*1.3, 2), noise(1.2, 220, 4200, 711)*np.exp(-((t-.1)/.13)**2)*1.1, band(noise(1.2, 160, 1300, 712)*exp(1.2, 3.6), 140, 1300)*.7))
+# doors in edited walls
+save('door_open', fit(clack(721, 900)*.55, at(clack(722, 620)*.5, .05), at(band(modes(.35, [310, 465, 690, 930], 10, 723), 200, 1900)*.22*np.linspace(.4, 1, int(SR*.35))**2, .05), at(noise(.22, 180, 900, 724)*np.sin(np.pi*np.linspace(0, 1, int(SR*.22)))**2*.4, .05)), .6)
+save('door_shut', fit(drive(sweep(.25, 170, 62, 24, 20), 1.6)*.9, noise(.2, 160, 1400, 731)*exp(.2, 34)*.8, at(clack(732, 780)*.6, .012), at(clack(733, 1100)*.35, .06)), .65)
 # what is left of a shot after a few hundred metres: no crack, only the boom rolling over the hills
 def far(d, f, seed, k): return fit(drive(sweep(d, f*2.4, f, 18, k)+.9*noise(d, 80, 620, seed)*exp(d, k*1.15), 1.8), *[at(noise(d*.7, 90, 480, seed+i)*exp(d*.7, k*1.1)*g, t) for i, (t, g) in enumerate(((.16, .34), (.33, .24), (.55, .16)))])
 save('far_light', far(1.0, 62, 181, 9), .8); save('far_heavy', far(1.7, 44, 187, 4.6), .9)
@@ -48,7 +67,6 @@ save('ammo', fit(*[at(modes(.1, [f, f*1.6, f*2.3], 70, 320+i)*g, t) for i, (t, f
 save('hitmark', fat(fit(noise(.02, 1800, 9000, 401)*exp(.02, 260)*1.2, sweep(.1, 720, 210, 80, 60)*.35, sweep(.1, 190, 90, 40, 34)*.8, noise(.07, 350, 2400, 402)*exp(.07, 62)*1.7), .9, 30), .9)
 save('headshot', fit(drive(fit(noise(.03, 1500, 11000, 411)*exp(.03, 190)*1.4, sweep(.16, 210, 70, 30, 24)*1.1, noise(.07, 300, 2600, 412)*exp(.07, 60)*1.4), 3.4), at(modes(.42, [2350, 3520, 4980, 6900], 13, 413)*.42, .006)), .92)
 save('elim', fit(drive(fit(sweep(.75, 150, 40, 14, 6.5)*1.4, noise(.2, 200, 3200, 421)*exp(.2, 26)*1.2, noise(.03, 2500, 12000, 422)*exp(.03, 170)), 3), at(modes(.7, [1180, 1770, 2660, 3990, 5300], 7.5, 423)*.33, .03), at(fit(saw(note(45), .42, 14, 3, 1), saw(note(52), .42, 14, 3, 2))*env(.42, .01, .3)*.0+band(saw(note(45), .42, 14, 3, 1)+saw(note(52), .42, 14, 3, 2), 80, 1300)*env(.42, .008, .34)*.33, .05)))
-def shards(d, n, seed, lo, hi, k, t0=0.): r = np.random.default_rng(seed); return fit(np.zeros(int(SR*d)), *[at(modes(.22, [f, f*1.52, f*2.21], k, seed+i)*r.uniform(.15, .8), t) for i in range(n) for t, f in [(t0+d*.62*r.random()**1.9, r.uniform(lo, hi))]])[:int(SR*d)]
 save('shieldhit', fit(noise(.03, 2500, 12000, 431)*exp(.03, 170)*.8, modes(.2, [1900, 2870, 4300, 6100], 26, 432)*.55, sweep(.12, 520, 170, 30, 30)*.7), .85)
 save('shieldbreak', drive(fit(noise(.09, 1500, 13000, 441)*exp(.09, 38)*1.5, shards(1.1, 130, 442, 2100, 9500, 55)*.42, noise(1.2, 3800, 15000, 443)*exp(1.2, 5.5)*.55, at(noise(.2, 900, 7000, 444)*exp(.2, 24)*.9, .07), sweep(1.2, 160, 34, 9, 4.6)*1.25, noise(.4, 140, 900, 445)*exp(.4, 11)*1.1), 1.7))
 save('knock', drive(fit(sweep(.9, 120, 36, 12, 5.5)*1.4, noise(.25, 120, 1500, 451)*exp(.25, 22)*1.3, at(band(saw(note(38), .7, 18, 3, 3), 60, 900)*env(.7, .02, .6)*.55, .05), at(sweep(.5, 330, 120, 6, 6)*.4, .09)), 2.4))
