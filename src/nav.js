@@ -25,8 +25,13 @@ export class Nav {
   node(i, j, k, L, y, dir = 0) { return { i, j, k, L, y, dir, id: `${i},${j},${k},${L}`, x: i * T + 2, z: j * T + 2, cy: k === 2 ? y + H / 2 : y }; }
   /** every step out of n as [node, cost]. kept until something on the tile changes, because all bots together ask for the same tiles thousands of times */
   steps(n) {
-    const key = n.i * 4096 + n.j; let c = this.breaks ? null : this.known.get(key), e = c?.get(n.id); if (e) return e; e = []; const out = []; for (let d = 0; d < 4; d++) { out.length = 0; this.step(n, d, out); for (const o of out) e.push(o); }
+    const key = n.i * 4096 + n.j; let c = this.breaks ? null : this.known.get(key), e = c?.get(n.id); if (e) return e; e = []; const out = []; for (let d = 0; d < 4; d++) { out.length = 0; this.step(n, d, out); for (const o of out) { const t = o[0]; if (n.k !== 2 && t.k !== 2 && Math.abs(t.cy - n.cy) < 2.6) { this.hit = null; o[1] += this.shut(n.x, n.cy, n.z, t.x, t.cy, t.z); o[2] = this.hit; } e.push(o); } }
     if (!this.breaks) { if (!c) this.known.set(key, c = new Map()); c.set(n.id, e); } return e;
+  }
+  /** fences, containers and rocks are not on the map of walls and floors. what they add to a step: a way around costs a little, a fence that has to be chopped down more, a closed one a lot */
+  shut(x, y, z, X, Y, Z) {
+    const d = Math.hypot(X - x, Y - y, Z - z) || 1, free = s => { const ox = s * Math.sign(Z - z) * 1.2, oz = s * Math.sign(X - x) * 1.2, h = this.w.physics.ray(x + ox, y + .75, z + oz, (X - x) / d, (Y - y) / d, (Z - z) / d, d - .05, c => c.ref?.isPiece); if (h && !s) this.hit = h.col?.ref?.isProp && h.col.ref.max <= 260 ? h.col.ref : null; return !h; };
+    if (free(0)) return 0; if (free(1) || free(-1)) { this.hit = null; return 7; } return this.hit ? 26 : 90;
   }
   /** surfaces reachable by stepping out of n in direction d. doors that are not in the middle add the point where they are */
   step(n, d, out) {
@@ -43,9 +48,9 @@ export class Nav {
     if (h < -.9 || h > ey + 2.4 || ey - h > 13) return;   // a jump of 13 m does not hurt anybody
     const mid = hgt((ex + cx) / 2, (ez + cz) / 2); if (mid - ey > 1.35 || h - mid > 1.35) return; if (n.k === 0) { const m2 = hgt((ex + n.x) / 2, (ez + n.z) / 2); if (m2 - n.y > 1.35 || ey - m2 > 1.35) return; } out.push([this.node(i, j, 0, 0, h), 4 + Math.max(0, h - n.y) * .8 + extra + (h < .1 ? 6 : 0) + (this.prop(cx, h, cz) ? 9 : 0)]);
   }
-  /** the map knows walls and floors only. fences, containers and rocks between two tiles are looked for on the way that was chosen: true when something was found, the next search then avoids it */
+  /** a last look at the way that was chosen: true when something stands across it, the next search then avoids it */
   check(P, x, y, z) {
-    let found = false; const ph = this.w.physics; for (let i = 0; i < P.length - 1 && i < 24; i++) { const w = P[i]; if (w.k === 0 && w.id !== undefined && w.from !== undefined && !P[i + 1].end) { const key = w.from + '>' + w.id; if (!(this.bad.get(key) > this.now) && !ph.clear(x, y + .75, z, w.x, w.y + .75, w.z, c => c.ref?.isPiece)) { this.bad.set(key, this.now + 90); found = true; } } x = w.x; y = w.y; z = w.z; }
+    let found = false; for (let i = 0; i < P.length - 1 && i < 24; i++) { const w = P[i]; if (w.k === 0 && w.id !== undefined && w.from !== undefined && !P[i + 1].end) { const key = w.from + '>' + w.id; if (!(this.bad.get(key) > this.now) && !w.wall && this.shut(x, y, z, w.x, w.y, w.z) > 9) { this.bad.set(key, this.now + 90); found = true; } } x = w.x; y = w.y; z = w.z; }
     return found;
   }
   /** returns waypoints; when the goal is out of reach the path leads to the closest tile found */
@@ -56,9 +61,9 @@ export class Nav {
     const { open, best } = J, it0 = J.it; let end = false;
     while (open.length && J.it < J.cap) {
       if (J.it - it0 >= n) { J.done = n; return null; } J.it++; const n0 = pop(open); if (n0.dead) continue; n0.dead = true; if (n0.id === J.to) { J.near = n0; end = true; break; } const q = far(n0, J); if (q < J.nh) { J.nh = q; J.near = n0; }
-      for (const [t, c] of this.steps(n0)) { const G = n0.g + c + (this.bad.size && this.bad.get(n0.id + '>' + t.id) > this.now ? 45 : 0), o = best.get(t.id); if (o && o.g <= G) continue; if (o) o.dead = true; const m = { ...t, g: G, f: G + far(t, J) * 1.25, par: n0 }; best.set(m.id, m); push(open, m); }
+      for (const [t, c, wall] of this.steps(n0)) { const G = n0.g + c + (this.bad.size && this.bad.get(n0.id + '>' + t.id) > this.now ? 45 : 0), o = best.get(t.id); if (o && o.g <= G) continue; if (o) o.dead = true; const m = { ...t, g: G, f: G + far(t, J) * 1.25, par: n0, wall }; best.set(m.id, m); push(open, m); }
     }
-    J.done = J.it - it0; const near = J.near, r = []; for (let n = near; n; n = n.par) { r.push({ x: n.x, y: n.cy, z: n.z, k: n.k, i: n.i, j: n.j, id: n.id, from: n.par?.id }); if (n.via && n.par) r.push({ ...n.via, k: n.k, i: n.i, j: n.j }); } r.reverse(); r.shift(); if (end) r.push({ x: J.x, y: J.y, z: J.z, k: near.k, end: true }); r.reached = end; r.cost = J.it; return r;
+    J.done = J.it - it0; const near = J.near, r = []; for (let n = near; n; n = n.par) { r.push({ x: n.x, y: n.cy, z: n.z, k: n.k, i: n.i, j: n.j, id: n.id, from: n.par?.id, wall: n.wall }); if (n.via && n.par) r.push({ ...n.via, k: n.k, i: n.i, j: n.j }); } r.reverse(); r.shift(); if (end) r.push({ x: J.x, y: J.y, z: J.z, k: near.k, end: true }); r.reached = end; r.cost = J.it; return r;
   }
 }
 const far = (n, J) => Math.hypot(n.x - J.x, n.z - J.z) + Math.abs(n.cy - J.y) * 1.4;

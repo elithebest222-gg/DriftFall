@@ -93,10 +93,12 @@ export class Physics {
   move(a, dt) {
     const sp = Math.max(Math.hypot(a.vx, a.vz), Math.abs(a.vy)), n = Math.min(12, Math.max(1, Math.ceil(sp * dt / .24))), d = dt / n; let landed = 0; a.blocked = false;
     for (let i = 0; i < n; i++) {
-      const was = a.grounded, step = was ? .55 : .38, ox = a.x, oz = a.z; a.x += a.vx * d; a.z += a.vz * d;
+      const was = a.grounded, step = was ? .55 : .38, ox = a.x, oz = a.z, oy = a.y; a.x += a.vx * d; a.z += a.vz * d;
       if (this.resolve(a, step)) a.blocked = true;
       const h0 = this.height(a.x, a.z), hp = this.height(ox, oz), run = Math.hypot(a.x - ox, a.z - oz);
       if (run > 1e-5 && hp > -500 && h0 > a.y + .02 && a.y > hp - .6 && (h0 - Math.max(hp, a.y - .3)) / run > 1.45) { a.x = ox; a.z = oz; a.blocked = true; }      // too steep
+      // a rock or a wall that pushes somebody sideways must not push them into the hill: from above the land nobody gets below it (cellars are entered through a gap in the land)
+      else if (h0 > oy + 1.1 && hp > -500 && oy >= hp - .6) { a.x = ox; a.z = oz; a.blocked = true; }
       a.y += a.vy * d; const g = this.ground(a.x, a.z, a.y, step, .24, a.floor ??= {});
       if (a.vy <= 0 && a.y <= g + (was ? .5 : 0)) { if (!was) landed = Math.max(landed, -a.vy); a.y = g; a.vy = 0; a.grounded = true; }
       else a.grounded = false;
