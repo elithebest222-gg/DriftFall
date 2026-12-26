@@ -8,6 +8,7 @@ import { ACTS } from '../acts.js';
 import { audio } from '../audio.js';
 import { MODE, MODE_AT, FLAG, KEY, TASKS, packInv, packItem, packRef, openRef, q2, q3 } from './wire.js';
 import { EMOTES } from '../config.js';
+import { readSeason } from '../seasons.js';
 import { clamp } from '../util.js';
 export { loadModels };
 
@@ -15,7 +16,7 @@ export const TICK = 1 / 30, REWIND = .32, GRACE = 60;
 const SENDS = new Set(['select', 'drop', 'swap', 'emote', 'stopuse', 'mode', 'build', 'editing', 'edit', 'give']), num = v => typeof v === 'number' && Number.isFinite(v), HISTORY = 16;
 
 export class Match {
-  /** o: {id, mode, seed, winter, difficulty, people:[{uid, name, team, look, emotes}]}. out: {send(uid, text), post(message)} */
+  /** o: {id, mode, seed, season, difficulty, people:[{uid, name, team, look, emotes}]}. out: {send(uid, text), post(message)} */
   constructor(o, out) {
     this.o = o; this.out = out; this.relay = new Relay(); this.gone = []; this.tick = 0; this.idle = 0; this.closed = false; this.started = false; this.wait = 0; const relay = this.relay, M = this;
     audio.play = (n, p) => relay.sound(n, p); audio.ui = audio.loop = audio.sources = audio.playMusic = audio.silence = () => {};
@@ -25,12 +26,12 @@ export class Match {
       shot: (a, it, ends) => { let far = 0; for (let i = 0; i < ends.length; i++) if (i % 4 < 3) ends[i] = q2(ends[i]); void far; relay.add(['s', a.id, it.id, it.rarity || 0, ends], a, 330); },
       projectile: s => { s.id = this.nextShot++; relay.add(['j', s.kind, s.a.id, s.w ? s.a.inv.current()?.id || 'launcher' : 'grenade', q2(s.p.x), q2(s.p.y), q2(s.p.z), q2(s.v.x), q2(s.v.y), q2(s.v.z), s.life], s.p, 330); },
       targetDown: i => relay.state(['tg', i]), boxOpened: b => relay.state(['bo', b.id]), itemNew: e => relay.state(['in', ...M.item(e)]), itemRest: e => relay.state(['ir', e.id, q2(e.x), q2(e.y), q2(e.z)]), itemGone: e => relay.state(['ig', e.id]),
-      pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask]), pieceHp: p => relay.hp.set(p, true),
+      pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask, p.dir]), pieceHp: p => relay.hp.set(p, true),
       pieceGone: (p, c) => { relay.hp.delete(p); const r = p.isPiece ? p.key : p.id; if (!p.isPiece || p.world) this.gone.push(r); relay.state(['g', r, c ? 1 : 0]); },
       cardNew: c => relay.state(['cn', ...M.card(c)]), cardGone: (c, s) => relay.state(['cg', c.id, s]), vanUsed: v => relay.state(['vu', v.id, q2(v.cool)]),
     };
     this.stats = {}; this.nextShot = 1; relay.onResult = (a, r) => { const { book, ...rest } = r; void book; this.flush(); this.out.post({ t: 'result', uid: a.uid, r: rest, ...a.booking }); };
-    const g = this.g = relay.g = new Game(app, o.mode, { role: 'server', id: o.id, seed: o.seed, winter: o.winter, difficulty: o.difficulty, people: o.people.map(p => ({ ...p, remote: true })) });
+    const g = this.g = relay.g = new Game(app, o.mode, { role: 'server', id: o.id, seed: o.seed, season: readSeason(o.season), difficulty: o.difficulty, people: o.people.map(p => ({ ...p, remote: true })) });
     this.humans = g.actors.filter(a => a.human); this.byUid = new Map(this.humans.map(a => [a.uid, a])); for (const a of this.humans) a.link = { queue: [], budget: .25, on: false, ready: false, ack: 0, view: 0, quiet: 0, off: 0, rev: -1, seen: new Map(), full: false };
     // the closest person decides how much detail bots and effects deserve
     g.near = (x, z) => { let d = 1e6; for (const a of this.humans) if (a.link.on) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; };
@@ -44,7 +45,7 @@ export class Match {
   slowOf(a) { const it = a.inv.current(), t = a.task; return [a.alive ? 1 : 0, a.downed ? 1 : 0, a.dummy || a.downed || a.emote || a.mode === 'glide' || a.mode === 'dive' || !a.alive ? '-' : a.building ? 'b' : it ? `${it.type[0]}:${it.id}:${it.rarity || 0}` : 'p', a.emote || 0, a.kills, t ? [TASKS.indexOf(t.kind), packRef(t.ref), t.dur] : 0, a.reviver?.id || 0, a.gone ? 1 : 0, a.away ? 1 : 0]; }
   flags(a) { const f = FLAG, u = a.use?.pose; return (a.alive ? f.alive : 0) | (a.downed ? f.downed : 0) | (a.grounded ? f.grounded : 0) | (a.crouched ? f.crouched : 0) | (a.sliding ? f.sliding : 0) | (a.sprinting ? f.sprinting : 0) | (a.ads ? f.ads : 0) | (a.clock - a.lastShot < .7 || a.ctl.fire ? f.aim : 0) | (a.building ? f.building : 0) | (u === 'drink' ? f.drink : u === 'wrap' ? f.wrap : 0) | MODE.indexOf(a.mode) << MODE_AT; }
   /** what a client needs to build the scene, before it reports ready */
-  init(a, resume) { const g = this.g; return { t: 'match', id: g.id, mode: g.mode.id, seed: g.seed, winter: g.winter, difficulty: g.difficulty, you: a.id, resume: !!resume, emotes: a.emotes, actors: g.actors.map(b => [b.id, b.name, b.team, b.human ? 1 : b.dummy ? 2 : 0, b.look]) }; }
+  init(a, resume) { const g = this.g; return { t: 'match', id: g.id, mode: g.mode.id, seed: g.seed, season: g.season?.raw || null, difficulty: g.difficulty, you: a.id, resume: !!resume, emotes: a.emotes, actors: g.actors.map(b => [b.id, b.name, b.team, b.human ? 1 : b.dummy ? 2 : 0, b.look]) }; }
   /** the complete current state */
   full(a) {
     const g = this.g, b = g.bus, S = []; for (const p of g.world.structures.pieces.values()) if (!p.world || p.edited) S.push(this.piece(p)); const { x0, z0, dx, dz, yaw, s, open } = b || {};

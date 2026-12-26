@@ -1,13 +1,7 @@
 // Original low-poly models added in the overhaul: reboot van, cards, landmarks, street dressing and everything Winterfest.
-import { MAT, col, model } from '../lowpoly.js';
+import { MAT, col, kit, model } from '../lowpoly.js';
 
 const P = Math.PI, H = P / 2;
-/** shapes given by their centre and size, which suits props better than the raw builder */
-const kit = l => ({
-  at: (...a) => l.at(...a), box: (...a) => l.box(...a), quad: (...a) => l.quad(...a),
-  cyl: (x, y, z, top, bottom, h, n, k) => l.cyl(x, y, z, bottom, h, n, k, { r2: top }), cone: (x, y, z, r, h, n, k) => l.cone(x, y - h / 2, z, r, h, n, k),
-  blob: (x, y, z, a, b, c, detail, k) => l.blob(x, y, z, 1, k, { detail, sx: a, sy: b, sz: c, bump: .05 }), beam: (x, y, z, u, v, w, r, k) => l.beam([x, y, z], [u, v, w], r, r, 5, k),
-});
 const snowCap = (l, x, y, z, w, h, d) => l.box(x, y, z, w, h, d, col('#f4f9ff', MAT.plain));
 export function buildExtra(geo) {
   const put = (n, seed, fn) => { geo[n] = model(seed, l => fn(kit(l))); };
@@ -45,4 +39,3 @@ export function buildExtra(geo) {
   put('c_gift_Body', 4150, l => { const c = col('#d8324a'), r = col('#ffd447', MAT.metal); l.box(0, .3, 0, 1.12, .6, .7, c); l.box(0, .3, 0, .22, .62, .74, r); l.box(0, .3, 0, 1.16, .62, .16, r); l.box(0, .05, 0, 1.18, .1, .76, col('#a81f36')); });
   put('c_gift_Lid', 4151, l => { const c = col('#e8465c'), r = col('#ffd447', MAT.metal); l.box(0, .1, .36, 1.2, .2, .78, c); l.box(0, .11, .36, .24, .22, .82, r); l.box(0, .11, .36, 1.24, .22, .18, r); for (const q of [-1, 1]) l.at(q * .19, .3, .36, { rz: -q * .55 }, () => l.box(0, 0, 0, .36, .13, .18, r)); l.blob(0, .27, .36, .1, .1, .1, 0, r); });
 }
-export const WINTER_PROPS = ['snowman', 'greattree', 'xmastree', 'gift1', 'gift2', 'gift3', 'candycane', 'igloo', 'icespike', 'sleigh', 'winterstall', 'lightpole', 'lights', 'wreath', 'snowpile', 'snowfort'];

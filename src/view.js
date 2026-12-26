@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { EMOTES, WEAPONS } from './config.js';
 import { audio } from './audio.js';
+import { save } from './save.js';
 import { points } from './assets.js';
 import { makeItem } from './animation.js';
 import { U } from './materials.js';
@@ -23,8 +24,8 @@ export class Show {
     else if (p.mode === 'bus' && g.bus) { const b = g.bus; r.orbit(b.x, b.y, b.z, 17, 5, dt); fx = b.x; fz = b.z; fy = 0; }
     else if (over?.won) { r.yaw = wrap(r.yaw + dt * .22); r.pitch = damp(r.pitch, -.12, 2, dt); r.orbit(v.x, v.y, v.z, 4.2, 1.05, dt, ph); fx = v.x; fy = v.y; fz = v.z; }
     else if (!p.alive) { const q = p.deadT < 2.2 || !v?.alive ? p : v; if (q !== p && !q.local) r.yaw = wrap(r.yaw + dt * .1); r.orbit(q.x, q.y, q.z, q === p ? 4.4 : 5, 1.3, dt, ph); fx = q.x; fy = q.y; fz = q.z; }
-    else { const it = p.inv.current(), w = it?.type === 'weapon' && !p.building && !p.downed ? WEAPONS[it.id] : null; r.follow(p, dt, { ads: p.ads, zoom: w?.zoom, scope: w?.scope, building: p.building, glide: p.mode === 'glide' || p.mode === 'dive', fall: p.mode === 'dive' ? clamp(-p.vy / 56) : 0, sprint: p.sprinting, physics: ph }); }
-    g.lv.set(fx, fy, fz); g.viewY = fy; U.player.value.set(fx, fy, fz); const cp = g.cam.position; audio.L.x = cp.x; audio.L.y = cp.y; audio.L.z = cp.z; audio.L.yaw = r.yaw; const cf = D.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)), scoped = p.alive && p.ads && r.ads > .55 && WEAPONS[p.inv.current()?.id]?.scope; g.scoped = !!scoped;
+    else { const it = p.inv.current(), w = it?.type === 'weapon' && !p.building && !p.downed ? WEAPONS[it.id] : null; r.follow(p, dt, { ads: p.ads, zoom: w?.zoom, scope: w?.scope, sight: w?.sight && save.settings.sight, building: p.building, glide: p.mode === 'glide' || p.mode === 'dive', fall: p.mode === 'dive' ? clamp(-p.vy / 56) : 0, sprint: p.sprinting, physics: ph }); }
+    g.lv.set(fx, fy, fz); g.viewY = fy; U.player.value.set(fx, fy, fz); const cp = g.cam.position; audio.L.x = cp.x; audio.L.y = cp.y; audio.L.z = cp.z; audio.L.yaw = r.yaw; const cf = D.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)), gun = p.alive && p.ads ? WEAPONS[p.inv.current()?.id] : null, sighted = !!gun?.sight && save.settings.sight && r.ads > .8, scoped = (gun?.scope && r.ads > .55) || sighted; g.scoped = !!scoped; g.sighted = sighted;
     for (const a of g.actors) {
       const G = a.char.group; if (a.mode === 'bus' || a.hidden) { G.visible = false; continue; } const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz, a.y - cp.y), sky = a.mode === 'dive' || a.mode === 'glide', gone = !a.alive && a.deadT > 3.2; let vis = !gone && d < (sky ? 520 : 210); const behind = dx * cf.x + dz * cf.z < -4 && d > 14; if (a === p && !cine) vis = vis && !(p.alive && (r.near || scoped)); if (vis !== G.visible) G.visible = vis; if (!vis && a !== p) { a.char.phase = Math.random(); continue; }
       a.char.setLOD(d < 24 ? 0 : d < 62 ? 1 : 2); a.acc = (a.acc || 0) + dt; const ev = a === p || (d < 32 && !behind) ? 1 : behind ? 6 : d < 90 ? 2 : 4; if ((g.frame + a.id) % ev === 0 || !dt) { a.animate(a.acc); a.acc = 0; } if (!a.alive && a.deadT > 2.4) G.position.y -= (a.deadT - 2.4) * .6;
@@ -42,7 +43,7 @@ export class Show {
   // ---------------------------------------------------------------- ambience
   sounds(dt) {
     this.amb -= dt; if (this.amb > 0) return; this.amb = .15; const g = this.g, p = g.lv, w = g.world, me = g.player, mode = me.alive ? me.mode : 'ground', bus = mode === 'bus', dive = mode === 'dive', glide = mode === 'glide', fast = me.alive && !me.grounded ? clamp((-me.vy - 8) / 34) : 0; audio.loop('l_engine', bus ? .7 : g.bus ? clamp(1 - g.near(g.bus.x, g.bus.z) / 160) * .5 : 0); if (!w.field) return;
-    const land = w.heightAt(p.x, p.z), ice = g.winter, shore = clamp(1 - Math.abs(land) / 14) * (Math.hypot(p.x, p.z) > 180 ? 1 : ice ? 0 : .35), out = g.storm ? g.storm.outside(p.x, p.z) : -999; audio.loop('l_wind', dive ? .9 + fast * .9 : glide ? .75 : Math.max(clamp(p.y / 60) * .7 + (ice ? .28 : .12), fast * 1.2), dive ? 1.15 + fast * .45 : glide ? 1.1 : 1 + fast * .4); audio.loop('l_ocean', bus || dive || glide ? 0 : shore * .8); audio.loop('l_forest', bus || dive || glide || p.y < 2 || ice ? 0 : .5); audio.loop('l_storm', g.storm ? clamp(1 + out / 45) * (g.storm.state === 'shrink' ? 1.1 : .8) : 0, g.storm?.state === 'shrink' ? 1.12 : 1);
+    const land = w.heightAt(p.x, p.z), ice = w.icy, shore = clamp(1 - Math.abs(land) / 14) * (Math.hypot(p.x, p.z) > 260 ? 1 : ice ? 0 : .35), out = g.storm ? g.storm.outside(p.x, p.z) : -999; audio.loop('l_wind', dive ? .9 + fast * .9 : glide ? .75 : Math.max(clamp(p.y / 60) * .7 + (ice ? .28 : .12), fast * 1.2), dive ? 1.15 + fast * .45 : glide ? 1.1 : 1 + fast * .4); audio.loop('l_ocean', bus || dive || glide ? 0 : shore * .8); audio.loop('l_forest', bus || dive || glide || p.y < 2 || ice ? 0 : .5); audio.loop('l_storm', g.storm ? clamp(1 + out / 45) * (g.storm.state === 'shrink' ? 1.1 : .8) : 0, g.storm?.state === 'shrink' ? 1.12 : 1);
     if (Math.random() < .018 && !bus) audio.play(shore > .5 ? 'gull' : Math.random() < .5 ? 'bird1' : 'bird2', { at: { x: p.x + (Math.random() - .5) * 40, y: p.y + 8, z: p.z + (Math.random() - .5) * 40 }, vol: ice ? .5 : 1.4, range: 70 });
   }
   dispose() { for (const { m } of this.vans) m.removeFromParent(); for (const m of this.cards.values()) m.removeFromParent(); audio.sources([]); }

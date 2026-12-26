@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { Body, makeRig, c, torso, arms, hands, legs, shoes, skirt, belt, pouches, neck, collar, scarf, cape, kneepads, shoulderpads, bracers, straps, face, HAIR, HAT } from './body.js';
 import { col, shade } from '../lowpoly.js';
+import { LOOKS2 } from './people2.js';
 
 const SKIN = { pale: c('#f3c9a8'), light: c('#e8b48c'), tan: c('#c98d5f'), brown: c('#9a6240'), dark: c('#6f4530') };
 const p = h => col(h, 'plain'), g = h => col(h, 'glow'), mt = h => col(h, 'metal'), gl = h => col(h, 'glass');
@@ -95,6 +96,7 @@ export const LOOKS = {
     l.head(() => { HAIR.long(l); for (let i = 0; i < 5; i++) { const a = (i - 2) * .42; l.at(Math.sin(a) * .115, .245, Math.cos(a) * .118 - .01, { rz: -Math.sin(a) * .35, rx: .1 }, () => l.cone(0, 0, 0, .026, .17 - Math.abs(i - 2) * .035, 4, i & 1 ? W : I)); } l.loft([[.235, .124, .13, 0, -.004], [.258, .122, .128, 0, -.005]], W, { ch: .38 }); }); } },
 };
 
+Object.assign(LOOKS, LOOKS2);
 const built = {};
 /** shared geometry for one look */
 export function personGeometry(id) { if (built[id]) return built[id]; const d = LOOKS[id], l = new Body(d.sex, 3); l.jit = .05; d.make(l, SKIN[d.skin]); const g = l.geometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.9); return built[id] = g; }

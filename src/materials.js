@@ -1,7 +1,7 @@
 // Shared shaders. Every model stores its surface type in the vertex colour alpha: floor(a*16) = surface id, +.5 = takes the instance colour, +.25 = indoors (never snowed on).
 import * as THREE from '../vendor/three/three.module.js';
 
-export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) }, snow: { value: 0 } };
+export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) }, snow: { value: 0 }, cover: { value: new THREE.Color('#f1f7ff') }, night: { value: 0 }, leafA: { value: new THREE.Color('#ffffff') }, leafB: { value: new THREE.Color('#ffffff') }, leafK: { value: 0 } };
 
 /** flat stripes, bricks, tiles and planks drawn from the surface id: detail without textures */
 const PATTERN = `
@@ -21,39 +21,50 @@ export function detailMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
   m.userData.tint = { value: new THREE.Color(o.tint ?? '#ffffff') }; m.userData.flash = { value: 0 }; const snow = !!o.snow;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTint: m.userData.tint, uFlash: m.userData.flash, uTime: U.time, uSnow: U.snow, uSunW: U.sunDir });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;uniform float uTime;\nflat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;').replace('#include <color_vertex>', `
-      { float a=color.a*16.0+.06; vMat=floor(a); float fr=fract(a),t=step(.4,fr); vIn=step(.2,mod(fr,.5)); vec3 tc=uTint;
+    Object.assign(s.uniforms, { uTint: m.userData.tint, uFlash: m.userData.flash, uTime: U.time, uSnow: U.snow, uCover: U.cover, uNight: U.night, uLA: U.leafA, uLB: U.leafB, uLK: U.leafK, uSunW: U.sunDir });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;uniform float uTime;\nflat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;varying float vLf;').replace('#include <color_vertex>', `
+      { float a=color.a*16.0+.06; vMat=floor(a); float fr=fract(a),t=step(.5,fr); vIn=step(.2,mod(fr,.5))+step(.37,mod(fr,.5)); vec3 tc=uTint;
       #ifdef USE_BATCHING_COLOR
         tc=getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
       #elif defined(USE_INSTANCING_COLOR)
         tc=instanceColor.rgb;
       #endif
-      vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.); vDuv=uv; }`).replace('#include <project_vertex>', `{ vec4 wq=vec4(transformed,1.);
+      vColor=vec4(color.rgb*mix(vec3(1.),tc,t),1.); vDuv=uv; vLf=0.; }`).replace('#include <project_vertex>', `{ vec4 wq=vec4(transformed,1.);
         #ifdef USE_BATCHING
-          wq=batchingMatrix*wq;
+          wq=batchingMatrix*wq; vLf=fract(sin(dot(floor(batchingMatrix[3].xz*2.),vec2(12.9898,78.233)))*43758.5453);
         #endif
         #ifdef USE_INSTANCING
           wq=instanceMatrix*wq;
         #endif
         wq=modelMatrix*wq; if(vMat==3.){float ph=dot(wq.xz,vec2(.21,.17)),h=clamp(transformed.y*.18,0.,1.);float sw=h*(sin(uTime*1.3+ph)*.11+sin(uTime*2.9+ph*3.1)*.035);transformed.x+=sw;transformed.z+=sw*.6;wq.x+=sw;} vWp=wq.xyz; }
         #include <project_vertex>`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uFlash,uSnow;uniform vec3 uSunW;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;int lay;vec3 wN;${PATTERN}`)
-      .replace('#include <color_fragment>', `lay=int(vMat+.5);diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv);wN=normalize(cross(dFdx(vWp),dFdy(vWp)));${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.34,wN.y+(hs(floor(vWp.xz*.7))-.5)*.16)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.95,1.),sn*.96);}' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uFlash,uSnow,uNight,uLK;uniform vec3 uSunW,uCover,uLA,uLB;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn,vLf;int lay;vec3 wN;${PATTERN}`)
+      .replace('#include <color_fragment>', `lay=int(vMat+.5);diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv);${snow ? 'if(lay==3&&uLK>0.){float lu=dot(diffuseColor.rgb,vec3(.25,.65,.1));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uLA,uLB,vLf)*clamp(.42+lu*2.1,.35,1.25),uLK);}' : ''}wN=normalize(cross(dFdx(vWp),dFdy(vWp)));${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.34,wN.y+(hs(floor(vWp.xz*.7))-.5)*.16)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,uCover,sn*.96);}' : ''}`)
       .replace('#include <emissivemap_fragment>', `if(lay==12)totalEmissiveRadiance+=vColor.rgb*1.25;
         if(lay==4||lay==13){vec3 V=normalize(cameraPosition-vWp),R=reflect(-V,wN);float g=lay==13?1.:.55;totalEmissiveRadiance+=g*(vec3(.16,.24,.32)*smoothstep(-.1,.9,R.y)*(.4+.6*vColor.rgb)+vec3(1.,.93,.8)*pow(max(dot(R,uSunW),0.),lay==13?48.:14.)*.55);}
+        ${snow ? 'if(uNight>0.){if(lay==13)totalEmissiveRadiance+=vec3(1.,.66,.28)*.55*uNight;else if(vIn>1.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.40)*uNight*.95*step(.3,hs(floor(vWp.xz*.0834+.01)));}' : ''}
         totalEmissiveRadiance+=uFlash*vec3(1.,.9,.8);`);
   };
   m.customProgramCacheKey = () => 'lowpoly' + snow; return m;
 }
-/** blueprint look: glowing grid + soft fill, used for build previews and edit tiles. */
+/** blueprint planks for the piece that is about to be placed */
 export function ghostMaterial(color) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(color) }, t: U.time, a: { value: 1 } },
-    vertexShader: 'varying vec3 p;varying vec3 n;void main(){p=(modelMatrix*vec4(position,1.)).xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader: `uniform vec3 c;uniform float t,a;varying vec3 p;varying vec3 n;
-      void main(){vec3 q=p*2.5;vec3 g=abs(fract(q-.5)-.5)/fwidth(q);vec3 w=1.-abs(n);float l=min(min(mix(9.,g.x,step(.4,w.x)),mix(9.,g.y,step(.4,w.y))),mix(9.,g.z,step(.4,w.z)));
-      float k=1.-min(l,1.);float s=.5+.5*sin(p.y*6.-t*5.);gl_FragColor=vec4(c*(1.+k*1.2)+k*.25,(.30+.08*s+k*.55)*a);
+    transparent: true, vertexColors: true, uniforms: { c: { value: new THREE.Color(color) }, t: U.time },
+    vertexShader: 'varying vec3 n;varying float b,y;void main(){vec4 p=modelMatrix*vec4(position,1.);y=p.y;b=color.r;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader: `uniform vec3 c;uniform float t;varying vec3 n;varying float b,y;
+      void main(){float e=smoothstep(.5,.9,b),l=.75+.25*abs(n.y)+.12*abs(n.x),s=.5+.5*sin(y*5.-t*6.);gl_FragColor=vec4(c*(.55+b*1.5)*l+e*.22,mix(.42+.1*s,.86,e));
+      #include <colorspace_fragment>
+      }`,
+  });
+}
+/** blue glass between the boards of a piece that is still being put together. the red part of the instance colour is how much of it is left */
+export function paneMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute vec3 instanceTint;varying vec3 p;varying vec2 k;void main(){k=instanceTint.xy;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `varying vec3 p;varying vec2 k;
+      void main(){float g=smoothstep(.93,1.,sin((p.x+p.z)*1.1+p.y*1.7));vec3 c=mix(vec3(.16,.42,.95),vec3(.25,.9,1.),k.y);gl_FragColor=vec4(c+g*.35,(.34+g*.22+k.y*.5)*k.x);
       #include <colorspace_fragment>
       }`,
   });

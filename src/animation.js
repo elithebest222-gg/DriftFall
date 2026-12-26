@@ -100,7 +100,7 @@ export class Character {
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); this.hold = { type: 'pickaxe' }; }
     else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.model, what.rarity); this.group.add(this.gun.root); this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
-    else if (what.type === 'build') { this.attach('main', makeItem('h_pencil'), 'hand_r', 'r', new V(-.1, -.045, .02), basis(t1.set(0, -1, 0), t2.set(0, 0, -1), t3.set(-1, 0, 0), new Q()).multiply(q1.setFromAxisAngle(X, -.5))); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; }
+    else if (what.type === 'build') { this.attach('main', makeItem('h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; }
   }
   setGlider(id) { if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
   muzzle(out) { if (!this.gun) return null; this.gun.root.updateWorldMatrix(true, false); return out.copy(this.gun.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(this.gun.root.matrixWorld); }
@@ -180,9 +180,9 @@ export class Character {
   arms(dt) {
     const B = this.bones, s = this.s, w = this.holdW, C = _c.copy(B.upperarm_l.mp).add(B.upperarm_r.mp).multiplyScalar(.5);
     if (this.hold?.type === 'build') {
-      // blueprint in the left hand, pencil in the right
-      const bob = Math.sin(this.t * 2) * .006; this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.23, -.2 + bob, .33).add(C), _p.set(.6, -1, -.2), this.len.arml, w); this.hand(B.hand_l, 'l', _q.setFromEuler(_e.set(-.35, -.35, 0)), 'plan', w);
-      this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.17, -.16 - bob, .36).add(C), _p.set(-.7, -1, -.1), this.len.armr, w); this.hand(B.hand_r, 'r', _q.setFromEuler(_e.set(-.2, .45, 0)), 'grip', w); return;
+      // blueprint in the left hand, wrench in the right: held up and out, so both can be seen from behind
+      const bob = Math.sin(this.t * 2) * .006; this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.5, -.0 + bob, .2).add(C), _p.set(.6, -1, -.2), this.len.arml, w); this.hand(B.hand_l, 'l', _q.setFromEuler(_e.set(-.35, -.35, 0)), 'plan', w);
+      this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.46, .02 - bob, .2).add(C), _p.set(-.7, -1, -.1), this.len.armr, w); this.hand(B.hand_r, 'r', _q.setFromEuler(_e.set(-.2, -.25, -.15)), 'grip', w); return;
     }
     if (this.hold?.type === 'item') {
       // carry at the chest; drinking tips the bottle to the mouth, bandaging works across the body
@@ -211,7 +211,7 @@ export class Character {
   }
   /** orient a hand for a grip style relative to an object rotation */
   hand(b, side, q, style, w) {
-    const T = GRIPS[side + style] ??= gripQuat(side, style); q4.copy(q).multiply(T).multiply(b.rq); if (w < 1) q4.slerpQuaternions(b.mq, q4, w); b.mq.copy(q4); this.local(b);
+    const T = GRIPS[side + style] ??= gripQuat(side, style); q4.copy(q).multiply(T).multiply(b.rq); b.mq.slerp(q4, w); this.local(b);
   }
   chopArm(w) {
     // second hand follows the pickaxe handle during swings

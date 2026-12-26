@@ -3,10 +3,12 @@ import * as THREE from '../vendor/three/three.module.js';
 import { World } from './world.js';
 import { Stage } from './stage.js';
 import { Character } from './animation.js';
-import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, WINTER, priceOf } from './config.js';
-import { save, persist, level, owns, act, winterOn } from './save.js';
+import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, priceOf } from './config.js';
+import { save, persist, level, owns, act, road } from './save.js';
+import { season } from './seasons.js';
 import { tickThumbs } from './thumbs.js';
-import { WHEEL, frame, gridOf, kindOf, partySheet, pic, track, untilMidnight, withOthers } from './pages.js';
+import { WHEEL, frame, gridOf, kindOf, partySheet, pic, track, withOthers } from './pages.js';
+import { nightOf, untilNew } from './shop.js';
 import { settingsForm } from './settings.js';
 import { audio } from './audio.js';
 import { h, ICON } from './dom.js';
@@ -14,12 +16,12 @@ import { damp, clamp, wrap } from './util.js';
 
 const ORDER = [[1.45, -.5], [-1.45, -.5], [2.75, -1.35]], TOP = .104, V = new THREE.Vector3(), PLAIN = { outfit: 'ranger', hair: 'default', back: 'none', pickaxe: 'default', glider: 'canopy' };
 // where the hero stands on each page: x = place across the screen, d = distance of the camera, y = height it looks at
-const VIEW = { play: { x: .5, d: 5.9, y: 1.04 }, pass: { x: .565, d: 7.6, y: .42 }, winter: { x: .565, d: 7.6, y: .42 }, quests: { x: .72, d: 6, y: 1.02 }, locker: { x: .745, d: 6, y: .86 }, profile: { x: .72, d: 6, y: 1.02 }, shop: { x: .47, d: 5.6, y: 1.04 }, modes: { x: .5, d: 6.4, y: 1.04 } };
+const VIEW = { play: { x: .5, d: 5.9, y: 1.04 }, pass: { x: .565, d: 7.6, y: .42 }, road: { x: .565, d: 7.6, y: .42 }, quests: { x: .72, d: 6, y: 1.02 }, locker: { x: .745, d: 6, y: .86 }, profile: { x: .72, d: 6, y: 1.02 }, shop: { x: .47, d: 5.6, y: 1.04 }, modes: { x: .5, d: 6.4, y: 1.04 } };
 
 export class Lobby {
   constructor(app) {
-    this.app = app; this.tab = 'play'; this.slot = 'outfit'; this.set = 'all'; this.sort = 'own'; this.find = ''; this.qtab = 'challenges'; this.shopSlot = 'all'; this.look1 = null; this.roads = {}; this.t = 0; this.winter = winterOn();
-    this.world = new World(app.renderer, app.scene, 'island', app.quality, { winter: this.winter }); this.stage = new Stage(this.winter, app.quality); this.scene = this.stage.scene;   // the island waits, ready for the next match
+    this.app = app; this.tab = 'play'; this.slot = 'outfit'; this.set = 'all'; this.sort = 'own'; this.find = ''; this.qtab = 'challenges'; this.night = nightOf(); this.look1 = null; this.roads = {}; this.t = 0; this.season = season();
+    this.world = new World(app.renderer, app.scene, 'island', app.quality, { season: this.season }); this.stage = new Stage(this.world.look, app.quality); this.scene = this.stage.scene;   // the island waits, ready for the next match
     this.spin = this.spinTo = 0; this.c = { d: 6, x: 0, y: 1, h: 1.3 }; this.mates = []; this.pick = null; this.next = 9; this.sec = 0;
     this.el = h('div'); this.el.id = 'lobby'; app.uiRoot.append(this.el); this.hero = this.make(save.look, 0, 0); this.el.addEventListener('click', e => this.click(e)); this.el.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && b !== this.hov) audio.ui('ui_hover'); this.hov = b; });
     this.el.addEventListener('input', e => { if (e.target.id === 'find') { this.find = e.target.value; this.el.querySelector('.grid').innerHTML = gridOf(this); } else if (e.target.id === 'sort') { this.sort = e.target.value; this.el.querySelector('.grid').innerHTML = gridOf(this); } });
@@ -27,7 +29,7 @@ export class Lobby {
     const cv = app.renderer.domElement; this.down = e => { this.dragX = e.clientX; this.moved = 0; }; this.move = e => { if (this.dragX === undefined || !(e.buttons & 1)) return; const d = e.clientX - this.dragX; this.dragX = e.clientX; this.moved += Math.abs(d); this.spinTo += d * .011; }; this.up = () => { if (this.dragX !== undefined && this.moved < 5 && this.tab === 'play') this.dance(); this.dragX = undefined; }; cv.addEventListener('pointerdown', this.down); addEventListener('pointermove', this.move); addEventListener('pointerup', this.up);
     this.netOff = app.net.listen(() => this.refresh()); this.party(); this.draw(); this.music(); audio.silence(); this.update(0);
   }
-  music() { audio.playMusic(this.winter ? 'music_winter' : 'music_lobby'); }
+  music() { audio.playMusic(this.world?.look.music || 'music_lobby'); }
   make(look, sx, sz) { const c = new Character(look); c.group.position.set(sx, TOP, sz); c.sx = sx; c.sz = sz; c.s.ground = () => 0; c.setLOD(0); this.scene.add(c.group); return c; }
   /** AI friends offline, the real party online */
   crew() { const N = this.app.net; if (N.ready) return (N.party?.members || []).filter(m => !m.me).map(m => ({ id: m.uid, name: m.name, look: m.look, lead: m.leader, side: m.side })); return save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); return f && { id, name: f.name, look: { outfit: f.outfit, hair: 'default', back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' } }; }).filter(Boolean); }
@@ -47,7 +49,6 @@ export class Lobby {
     const E = this.el, old = k => { const i = E.querySelector(k); return i && { v: i.value, on: document.activeElement === i, a: i.selectionStart }; }, f = old('#find'), top = this.drawn === this.tab ? E.querySelector('.sc')?.scrollTop : 0; E.dataset.tab = this.tab; E.classList.toggle('dimmed', this.tab === 'modes' || this.tab === 'shop' && !this.look1); E.classList.toggle('still', this.drawn === this.tab); this.drawn = this.tab; E.innerHTML = frame(this); this.names = [...E.querySelectorAll('[data-at]')]; const s = E.querySelector('.sc'); if (s && top) s.scrollTop = top; const i = E.querySelector('#find'); if (f?.on && i) { i.focus(); i.setSelectionRange(f.a, f.a); } if (this.sheet?.redraw) this.sheet.redraw(); this.place();
   }
   track(T, label, num) { return track(this, T, label, num); }
-  winterDays() { const n = new Date(), y = n.getFullYear() + (n.getMonth() === 11 ? 1 : 0), e = new Date(y, WINTER.to[0] - 1, WINTER.to[1] + 1); return save.settings.winter === 'on' && !(n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() <= WINTER.to[1])) ? 0 : Math.max(0, Math.ceil((e - n) / 864e5)); }
 
   // ---------------------------------------------------------------- sheets and drawers
   modal(el, cls = '') { this.close(); const s = this.sheet = h('div', 'modal ' + cls); s.append(el); s.addEventListener('pointerdown', e => { if (e.target === s && cls === 'side') this.close(); }); this.app.uiRoot.append(s); this.app.input.onRawKey = e => { if (e.code === 'Escape') { e.preventDefault(); el.querySelector('.wait') || this.close(); } }; audio.ui('ui_open'); return s; }
@@ -62,18 +63,20 @@ export class Lobby {
   // ---------------------------------------------------------------- actions
   click(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset, say = () => audio.ui('ui_click'), road = this.roads[this.tab]; if (d.tab) { say(); this.close(); this.go(d.tab); }
-    else if (d.slot) { say(); if (this.tab === 'shop') this.shopSlot = d.slot; else { this.slot = d.slot; this.set = 'all'; this.find = ''; this.pick = null; this.fit(); } this.drawn = ''; this.draw(); }
+    else if (d.slot) { say(); this.slot = d.slot; this.set = 'all'; this.find = ''; this.pick = null; this.fit(); this.drawn = ''; this.draw(); }
     else if (d.set) { say(); this.set = d.set; this.drawn = ''; this.draw(); } else if (d.diff) { say(); save.settings.difficulty = d.diff; persist(); this.draw(); } else if (d.q) { say(); this.qtab = d.q; this.drawn = ''; this.draw(); }
     else if (d.m) { say(); this.choose(d.m); this.go('play'); } else if (d.step) { say(); const l = kindOf(save.mode)[1]; this.choose(l[(l.indexOf(save.mode) + +d.step + l.length) % l.length]); this.draw(); }
     else if (d.pick) { say(); const [slot, id] = d.pick.split(':'); if (this.tab === 'pass') { const i = PASS.findIndex(p => p.item?.join(':') === d.pick); this.roads.pass = { sel: i, page: Math.floor(i / 10) }; } this.pick = { slot, id }; this.dress(slot, id); this.draw(); }
     else if (d.tier) { say(); this.tier(+d.tier); } else if (d.page) { say(); road.page = (road.page ?? Math.floor((road.sel ?? this.first()) / 10)) + +d.page; this.draw(); } else if (d.look) { say(); const [s, id] = d.look.split(':'); this.tab = 'shop'; this.look1 = { s, id }; this.dress(s, id); this.draw(); }
     else if (d.wear) { say(); [this.slot] = d.wear.split(':'); this.go('locker'); } else if (d.fav) { say(); const i = save.fav.indexOf(d.fav); i >= 0 ? save.fav.splice(i, 1) : save.fav.push(d.fav); this.changed(); this.draw(); } else if (d.wheel) { if (save.emotes.length > 1) { say(); save.emotes.splice(+d.wheel, 1); this.changed(); this.draw(); } }
-    else if (d.friend) { say(); save.party = save.party.includes(d.friend) ? save.party.filter(x => x !== d.friend) : [...save.party, d.friend].slice(0, 3); persist(); this.party(); this.draw(); } else if (d.quest) this.claim('claimQuest', d.quest, QUESTS.concat(WINTER.quests).find(x => x.id === d.quest)); else if (d.mile) this.claim('claimMilestone', d.mile, MILESTONES.find(x => x.id === d.mile)); else if (d.a) this.act(d.a, b);
+    else if (d.friend) { say(); save.party = save.party.includes(d.friend) ? save.party.filter(x => x !== d.friend) : [...save.party, d.friend].slice(0, 3); persist(); this.party(); this.draw(); } else if (d.quest) this.claim('claimQuest', d.quest, QUESTS.concat(this.season?.quests || []).find(x => x.id === d.quest)); else if (d.mile) this.claim('claimMilestone', d.mile, MILESTONES.find(x => x.id === d.mile)); else if (d.a) this.act(d.a, b);
   }
   choose(m) { save.mode = m; persist(); this.app.net.mode?.(m); }
-  first() { const n = this.tab === 'pass' ? save.passClaimed : save.winter.claimed, l = (this.tab === 'pass' ? PASS : WINTER.track).length; return Math.min(n, l - 1); }
+  first() { const n = this.tab === 'pass' ? save.passClaimed : road().claimed, l = this.steps.length; return Math.min(n, l - 1); }
+  /** the rewards of the page that is open */
+  get steps() { return this.tab === 'pass' ? PASS : this.season?.track || []; }
   /** look at one reward of the pass or the reward road */
-  tier(i) { const x = (this.tab === 'pass' ? PASS : WINTER.track)[i]; (this.roads[this.tab] ??= {}).sel = i; if (x.item) { this.pick = { slot: x.item[0], id: x.item[1] }; this.dress(...x.item); } else { this.pick = null; this.dress(); } this.draw(); }
+  tier(i) { const x = this.steps[i]; (this.roads[this.tab] ??= {}).sel = i; if (x.item) { this.pick = { slot: x.item[0], id: x.item[1] }; this.dress(...x.item); } else { this.pick = null; this.dress(); } this.draw(); }
   /** the locker shows what is chosen; for the emotes the first one of the wheel */
   fit() { if (this.slot === 'emote') { this.pick = { slot: 'emote', id: save.emotes[0] }; this.dress('emote', save.emotes[0]); } else this.dress(this.slot, save.look[this.slot]); }
   async claim(fn, id, q) { const l = level(), r = await act(fn, id); if (!r) return; audio.play('coins', { fixed: true }); if (!this.world) return; this.draw(); this.reward(level() > l ? `Level ${level()}` : q.text, `${r.xp ? `+${r.xp} XP, ` : ''}+${r.coins} coins${r.stars ? `, +${r.stars} stars` : ''}`, '<i class="coin big"></i>'); }
@@ -88,12 +91,12 @@ export class Lobby {
     else if (a === 'reset') { save.look = { ...PLAIN }; this.pick = null; this.changed(); this.fit(); this.draw(); } else if (a === 'equip') { save.look[this.pick.slot] = this.pick.id; this.changed(); audio.play('cloth', { fixed: true }); this.dk0 = this.lookKey(); this.draw(); }
     else if (a === 'wheel') { const id = this.pick?.id || save.emotes[0], i = save.emotes.indexOf(id); if (i >= 0) { if (save.emotes.length > 1) save.emotes.splice(i, 1); } else if (save.emotes.length < WHEEL) save.emotes.push(id); this.pick = { slot: 'emote', id }; this.changed(); this.draw(); }
     else if (a === 'buy') { const { s, id } = this.look1 || {}, d = s && COSMETICS[s][id]; if (!d || save.coins < priceOf(s, id) || owns(s, id) || !(await act('buy', s, id)) || !this.world) return; if (s !== 'emote') save.look[s] = id; this.changed(); audio.play('ui_buy', { fixed: true }); this.dk0 = this.lookKey(); this.draw(); this.reward('New in your locker', d.name, pic(s, id, d.rarity)); }
-    else if (a === 'unlook') { this.look1 = null; this.dress(); this.drawn = ''; this.draw(); } else if (a === 'tolocker') { this.slot = this.look1.s; this.go('locker'); } else if (a === 'wquests') { this.qtab = 'winter'; this.go('quests'); }
-    else if (a === 'claim' || a === 'wclaim') { const i = this.first(), r = await act(a === 'claim' ? 'claimPass' : 'claimWinter'); if (!r || !this.world) return; this.roads[this.tab] = { sel: i }; this.draw(); this.prize('Reward claimed', r); }
-    else if (a === 'wtoggle') { save.settings.winter = this.winter ? 'off' : 'on'; persist(); await this.app.winterChanged(); } else if (a === 'net') { const off = N.ready || N.state === 'connecting'; this.app.goOnline(!off); this.close(); }
+    else if (a === 'unlook') { this.look1 = null; this.dress(); this.drawn = ''; this.draw(); } else if (a === 'tolocker') { this.slot = this.look1.s; this.go('locker'); } else if (a === 'wquests') { this.qtab = 'season'; this.go('quests'); }
+    else if (a === 'claim' || a === 'wclaim') { const i = this.first(), r = await act(a === 'claim' ? 'claimPass' : 'claimRoad'); if (!r || !this.world) return; this.roads[this.tab] = { sel: i }; this.draw(); this.prize('Reward claimed', r); }
+    else if (a === 'net') { const off = N.ready || N.state === 'connecting'; this.app.goOnline(!off); this.close(); }
     else if (a === 'mkparty') N.squad('create'); else if (a === 'join') N.squad('join', this.sheet?.querySelector('#code')?.value); else if (a === 'unparty') N.squad('leave'); else if (a === 'side') N.side(b.dataset.uid, +b.dataset.to); else if (a === 'copy') navigator.clipboard?.writeText(N.party.code).then(() => N.say('Code copied')).catch(() => {}); else if (a === 'cancel') N.cancel();
   }
-  go(tab) { this.tab = tab; this.pick = null; this.look1 = null; this.set = 'all'; this.find = ''; this.drawn = ''; if (tab === 'locker') this.fit(); else if (tab === 'pass' || tab === 'winter') { this.roads[tab] = {}; this.tier(this.first()); return; } else this.dress(); this.draw(); }
+  go(tab) { this.tab = tab; this.pick = null; this.look1 = null; this.set = 'all'; this.find = ''; this.drawn = ''; if (tab === 'locker') this.fit(); else if (tab === 'pass' || tab === 'road') { this.roads[tab] = {}; this.tier(this.first()); return; } else this.dress(); this.draw(); }
 
   // ---------------------------------------------------------------- frame
   /** name tags over the heads: clear of the left column, and one steps up when two would touch */
@@ -106,7 +109,7 @@ export class Lobby {
     if (!this.world) return; this.t += dt; const cam = this.app.cam, tab = this.tab, asp = innerWidth / innerHeight, g = this.air, fov = clamp(34 / Math.min(1, asp / 1.3), 34, 58), w = VIEW[tab], n = tab === 'play' ? this.mates.length : 0, d = w.d + (g ? 3.4 : 0) + (n ? .6 + n * .5 : 0), W = { d, y: w.y + (g ? .75 : 0), x: -(w.x - .5) * 2 * asp * Math.tan(fov * Math.PI / 360) * d + (n > 2 ? .55 : 0), h: 1.3 }, k = dt ? 6 : 1e9; for (const q in W) this.c[q] = damp(this.c[q], W[q], k, dt || 1);
     this.spin = damp(this.spin, this.spinTo, 8, dt); const H = this.hero, p = H.group.position; p.y = damp(p.y, TOP + (g || 0), 6, dt || 1); H.group.rotation.y = this.spin; if (this.pop > 0) { this.pop = Math.max(0, this.pop - dt); H.group.scale.setScalar(BODY * (1 + Math.sin(this.pop / .35 * Math.PI) * .05)); } if (this.emoting && !H.busy('up')) { this.emoting = false; H.s.emote = null; } if (tab === 'play' && (this.next -= dt) < 0) { this.next = 16 + Math.random() * 10; this.dance(); } audio.sources(this.tune ? [{ key: 'lobby', n: this.tune, at: null, vol: .4 }] : []);
     const alone = tab === 'shop' && !this.look1 || tab === 'modes'; H.group.visible = this.stage.plinth.visible = !alone; H.update(dt); for (const m of this.mates) { m.group.rotation.y = wrap(-m.sx * .13); m.group.visible = m.disc.visible = tab === 'play'; if (m.group.visible) m.update(dt); }
-    const c = this.c, s = Math.sin(this.t * .22) * .1; cam.position.set(c.x + s, c.h + Math.sin(this.t * .31) * .03, c.d); cam.up.set(0, 1, 0); cam.lookAt(c.x, c.y, 0); cam.yaw = Math.PI; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); this.stage.update(dt, cam, this.app.renderer.domElement.height); this.place(); if ((this.sec += dt) > 1) { this.sec = 0; const q = this.el.querySelector('#clock'); if (q) q.textContent = untilMidnight(); }
+    const c = this.c, s = Math.sin(this.t * .22) * .1; cam.position.set(c.x + s, c.h + Math.sin(this.t * .31) * .03, c.d); cam.up.set(0, 1, 0); cam.lookAt(c.x, c.y, 0); cam.yaw = Math.PI; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); this.stage.update(dt, cam, this.app.renderer.domElement.height); this.place(); if ((this.sec += dt) > 1) { this.sec = 0; const q = this.el.querySelector('#clock'); if (q) q.textContent = untilNew(); const n = nightOf(); if (n !== this.night) { this.night = n; if ((tab === 'shop' || tab === 'play') && !this.look1) { this.drawn = ''; this.draw(); } this.app.net.say('The item shop has new items'); } }
     tickThumbs(1);
   }
   /** hands the already built island to a match */

@@ -31,12 +31,62 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | Left / right mouse | Shoot or place / aim | F | Edit a piece; again to confirm |
 | Space | Jump, leave the bus, open or cut the parachute | R | Reload; rotate a piece; right mouse resets an edit |
 | Shift | Sprint | G | Change building material |
-| Ctrl | Crouch; slide while sprinting | E (hold) | Open, revive, collect a card, use a van |
+| Ctrl | Crouch; slide while running | E (hold) | Open, revive, collect a card, use a van |
 | T, 1-5 | Pickaxe, item slots | E | Pick up |
 | Hold B | Emote wheel | Tab / M | Inventory / map |
 | Alt | Walk quietly | H | Drop item |
 
 All keys can be changed in Settings.
+
+**Building:** a blue blueprint shows where the piece goes, red means blocked. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** press F, drag over the tiles, let go. Dragging over a ramp's tiles halves it or turns it in the direction of the stroke. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+
+## Seasons: switch them on and off
+
+Everything is in the file `seasons.json`. Nothing about it can be changed in the game's menu.
+
+1. Open [`seasons.json`](seasons.json) on GitHub and press the pencil (**Edit this file**).
+2. Change `"on": true` of the running season to `"on": false`. For another season, change its `"on": false` to `"on": true`.
+3. Press **Commit changes**. The site updates by itself after a minute or two; players see it after reloading the page.
+
+**If every season is off, the regular island is used.** That is the setting for the time after Winterfest. If two are on, the first one counts. A typing mistake in the file never breaks the game: it uses the regular island and says so in the browser's console.
+
+| Season | What it brings |
+|---|---|
+| `winterfest` | Snow, frozen lakes, gifts, snowmen, a giant tree |
+| `blossom` | Spring: blossom trees, tulips, painted eggs |
+| `heatwave` | High summer: beach things, ice cream carts, a huge sandcastle |
+| `frightnights` | Autumn evening, pumpkins, ghosts, graves |
+| `neonnights` | Night with neon signs, arcade machines, speakers |
+| `magmarising` | Ash, glowing cracks, rivers of cooled lava |
+| `starfall` | Meteors, star shards, alien plants, a saucer |
+| `goldensands` | Desert, ruins, camels, a sphinx |
+| `my-season` | The template for your own |
+
+Every season has its own music, seven challenges and a reward road.
+
+### Make your own season
+
+Copy the block of `my-season`, paste it behind a comma, give it a new `id` and change what you like. Fields you leave out keep a sensible value.
+
+| Field | Meaning |
+|---|---|
+| `on` | `true` or `false` |
+| `id` | Short name without spaces. Progress is stored under it, so a new `id` starts from zero |
+| `name`, `text` | Title and one line for the menu |
+| `look` | What to start from: `regular`, `winterfest`, `blossom`, `heatwave`, `frightnights`, `neonnights`, `magmarising`, `starfall`, `goldensands` |
+| `colors` | `#rrggbb` for `grass`, `grassLight`, `sand`, `dirt`, `rock`, `field`, `leaves`, `leavesLight`, `water`, `deepWater`, `sky`, `horizon`, `fog`, `sun`, `cover` (a layer on top of everything, like snow) |
+| `night` | 0 is day, 1 is night with lit windows and lamps |
+| `sunlight`, `haze` | Brightness of the sun (0.5 to 5), thickness of the haze (0.3 to 3) |
+| `weather` | `snow`, `petals`, `sparkle`, `leaves`, `motes`, `embers`, `dust` or `none` |
+| `music` | `music_lobby`, `music_winter`, `music_breeze`, `music_night`, `music_neon`, `music_dunes` |
+| `props` | `landmark` (one, in the middle), `find` (players search for it), `big`, `stalls`, `small`, `posts`, `wild`, `eaves` (on the houses). The names are in `PROP_NAMES` and `EAVES` in `src/seasons.js` |
+| `finds` | What the thing to find is called in the challenge |
+| `xpBoost` | 1 to 2 |
+| `rewards` | Up to eleven steps. A number is coins, a text is an item, for example `"outfit:nova"` |
+
+## Item shop
+
+Twelve items are on sale every night: four outfits, two pickaxes, two back blings, two emotes, a glider and a hairstyle. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
 
 ## Modes
 
@@ -94,10 +144,10 @@ docker run -p 8080:8080 -v driftfall-data:/data driftfall
 | `DATA_DIR` | `server/data` | Accounts, coins and progress (`accounts.json`). Keep and back up this folder |
 | `QUEUE_SECONDS` | `15` | How long matchmaking waits for more people |
 | `MAX_MATCHES` | `8` | Matches at the same time, one thread each |
-| `WINTER` | `auto` | Winterfest: `auto` (1 December to 15 January), `on` or `off` |
 
 - Use HTTPS in front of it (a reverse proxy or your host's own). The page then switches to `wss://` by itself. The proxy must pass WebSocket upgrades for `/ws`.
 - Run one instance. Parties, queues and accounts live in that process and in `DATA_DIR`, not in a shared database.
+- The server notices a change of `seasons.json` by itself; matches that start afterwards use it. In Docker, build the image again or mount the file: `-v ./seasons.json:/app/seasons.json`.
 - `GET /health` answers with the number of players and matches.
 - A page hosted somewhere else can join your server: enter its address in Settings, Network, Game server.
 
@@ -119,7 +169,9 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/teamplay.js`, `storm.js`, `bus.js` | Knock, revive, reboot; storm; bus |
 | `src/ai.js`, `nav.js` | Bots and path finding |
 | `src/progress.js`, `config.js` | Accounts, XP, coins, quests, rewards; all numbers and content |
-| `src/world.js`, `terrain.js`, `island.js`, `winter.js`, `props.js`, `batch.js` | The island, Winterfest and rendering |
+| `src/world.js`, `terrain.js`, `island.js`, `props.js`, `batch.js` | The island and rendering |
+| `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
+| `src/shop.js` | The nightly item shop |
 | `src/models/` | Low-poly characters, trees and props, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
@@ -127,7 +179,7 @@ Accounts on a server are anonymous: the browser keeps a random token and the ser
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
 | `server/` | Web server, accounts, match threads |
-| `tools/` | Blender and Python scripts that made the files in `assets/` |
+| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song |
 
 ## Tests
 
@@ -137,8 +189,8 @@ npm test
 
 | Part | What it does |
 |---|---|
-| `npm run test:physics` | Collision tests in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, building, loot, team play, air, Winterfest, bots |
+| `npm run test:physics` | Collisions, the season file and the shop, in Node |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, building, loot, team play, air, every season, bots |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.
