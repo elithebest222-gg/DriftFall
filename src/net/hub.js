@@ -3,12 +3,12 @@
 import { MODES } from '../config.js';
 import { SKILL } from '../ai.js';
 
-export const PROTOCOL = 2, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 3, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
 export class Person {
-  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; }
+  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; }
   get name() { return this.acc.profile.name; }
   send(m) { const s = this.sock; if (!s?.open) return; if (s.load > 2e6) { s.kill(); return; } s.send(typeof m === 'string' ? m : JSON.stringify(m)); }
   note(text) { this.send({ t: 'note', text }); }
@@ -54,19 +54,21 @@ export class Hub {
 
   // ================================================================ parties
   code() { let c; do c = newCode(); while (this.parties.has(c)); return c; }
-  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, leader: !i, busy: !!m.match || m.out })) } }; }
+  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, mode: P.mode || null, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, side: m.side, leader: !i, busy: !!m.match || m.out })) } }; }
   tell(P) { const s = this.show(P); for (const m of P.list) m.send(s); }
   leaveParty(p) { const P = p.party; if (!P) return; this.unqueue(p); p.party = null; P.list.splice(P.list.indexOf(p), 1); p.send({ t: 'party', party: null }); if (P.list.length) this.tell(P); else this.parties.delete(P.code); }
   party(p, m) {
-    if (m.op === 'leave') { this.leaveParty(p); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p] }; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
-    if (m.op === 'join') { const P = this.parties.get(String(m.code || '').toUpperCase().slice(0, 8)); if (!P) { p.note('No party has that code'); return; } if (P === p.party) return; if (P.list.length >= 4) { p.note('That party is full'); return; } if (P.list[0].queue) { p.note('That party is already looking for a match'); return; } this.leaveParty(p); this.unqueue(p); P.list.push(p); p.party = P; this.tell(P); }
+    if (m.op === 'leave') { this.leaveParty(p); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p], mode: null }; p.side = 0; if (Object.hasOwn(MODES, m.mode)) P.mode = m.mode; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
+    if (m.op === 'join') { const P = this.parties.get(String(m.code || '').toUpperCase().slice(0, 8)); if (!P) { p.note('No party has that code'); return; } if (P === p.party) return; if (P.list.length >= 4) { p.note('That party is full'); return; } if (P.list[0].queue) { p.note('That party is already looking for a match'); return; } this.leaveParty(p); this.unqueue(p); p.side = P.list.filter(q => q.side).length * 2 < P.list.length ? 1 : 0; P.list.push(p); p.party = P; this.tell(P); return; }
+    const P = p.party; if (!P) return; if (m.op === 'side') { const q = P.list.find(x => x.uid === m.uid); if (!q || (q !== p && P.list[0] !== p) || (m.side !== 0 && m.side !== 1)) return; q.side = m.side; this.tell(P); }   // everybody picks their own side, the leader anybody's
+    else if (m.op === 'mode' && P.list[0] === p && Object.hasOwn(MODES, m.mode) && P.mode !== m.mode) { P.mode = m.mode; this.tell(P); }
   }
 
   // ================================================================ matchmaking
   /** one queue per mode. the first group starts the clock; when it runs out the match starts and bots take the empty places */
   enqueue(p, m) {
-    const M = Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null; if (!M?.online || p.match || p.queue) return; const P = p.party, list = P ? P.list : [p]; if (P && P.list[0] !== p) { p.note('The party leader starts the match'); return; } if (list.length > M.team) { p.note(`${M.name} is for ${M.team === 1 ? 'one player' : `teams of ${M.team}`}. Your party has ${list.length}`); return; }
-    if (list.some(q => q.match || q.out)) { p.note('Someone in the party is still in a match'); return; } if (this.matches.size >= this.limit) { p.note('All matches are full right now. Try again in a minute'); return; } this.line(m.mode, [...list], m.difficulty, m.bots === true ? p.uid : '');
+    const M = Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null; if (!M?.online || p.match || p.queue) return; const P = p.party, list = P ? P.list : [p]; if (P && P.list[0] !== p) { p.note('The party leader starts the match'); return; } if (M.friends && list.length < 2) { p.note(`${M.name}: nobody else is in your party yet`); return; }
+    if (list.some(q => q.match || q.out)) { p.note('Someone in the party is still in a match'); return; } if (this.matches.size >= this.limit) { p.note('All matches are full right now. Try again in a minute'); return; } this.line(m.mode, [...list], m.difficulty, m.bots === true || (!M.br && list.length > 1) ? p.uid : '');   // friends who want to play against each other get a match of their own
   }
   /** puts a group into the queue of a mode. alone: a queue of their own that nobody else can join, so bots fill the match */
   line(mode, list, difficulty, alone = '') { let Q = this.queues.get(mode + alone); if (!Q) Q = this.open(mode, alone); const G = { list, difficulty: Object.hasOwn(SKILL, difficulty) ? difficulty : 'medium' }; Q.groups.push(G); for (const q of list) q.queue = Q; this.news(Q); return G; }
@@ -77,10 +79,15 @@ export class Hub {
   news(Q) { const n = this.count(Q), left = Math.max(0, Math.ceil((Q.until - Date.now()) / 1000)), s = { t: 'queue', queue: { mode: Q.mode, n, left: Q.hold ? 0 : left, max: MODES[Q.mode].players } }; for (const G of Q.groups) for (const p of G.list) p.send(s); return [n, left]; }
   tick() { for (const Q of [...this.queues.values()]) { const [n, left] = this.news(Q); if (Q.hold || !n) continue; if (left <= 0 || n >= Math.min(this.seats, MODES[Q.mode].players)) { this.shut(Q); this.launch(Q); } } }
   launch(Q) {
-    const m = MODES[Q.mode], teams = Array.from({ length: Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Math.min(this.seats, m.players); let n = 0; for (const G of groups) { const T = n + G.list.length <= most ? teams.filter(t => t.length && t.length + G.list.length <= m.team).sort((a, b) => b.length - a.length)[0] || teams.find(t => !t.length) : null; if (!T) { rest.push(G); continue; } T.push(...G.list); n += G.list.length; }
+    const m = MODES[Q.mode], teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone)) rest.push(G); else n += G.list.length; }
     if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: [...p.acc.profile.emotes] }); }); if (!people.length) return;
     const id = hex(8), thread = this.spare || this.fresh(), M = { id, mode: Q.mode, thread, people: new Set(people.map(p => p.uid)), left: new Set(), up: false }; this.spare = null; this.matches.set(id, M); for (const G of groups) if (!rest.includes(G)) for (const p of G.list) { p.queue = null; p.match = M; }
     thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), winter: this.winter(), difficulty: groups[0].difficulty, people } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
+  }
+  /** finds teams for a group. a party that is too big for one team becomes several, so friends always share the match */
+  place(m, teams, list, alone) {
+    if (m.versus) { for (const p of list) (alone ? teams[p.side] : teams[teams[1].length < teams[0].length ? 1 : 0]).push(p); return true; } const did = [];
+    for (let i = 0; i < list.length; i += m.team) { const L = list.slice(i, i + m.team), T = teams.filter(t => t.length && t.length + L.length <= m.team).sort((a, b) => b.length - a.length)[0] || teams.find(t => !t.length); if (!T) { for (const [t, n] of did) t.splice(-n); return false; } T.push(...L); did.push([T, L.length]); } return true;
   }
   /** a match has begun */
   launched() {}

@@ -3,10 +3,10 @@ import * as THREE from '../vendor/three/three.module.js';
 import { World } from './world.js';
 import { Stage } from './stage.js';
 import { Character } from './animation.js';
-import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, MODES, PASS, QUESTS, WINTER, priceOf } from './config.js';
+import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, WINTER, priceOf } from './config.js';
 import { save, persist, level, owns, act, winterOn } from './save.js';
 import { tickThumbs } from './thumbs.js';
-import { WHEEL, frame, gridOf, kindOf, partySheet, pic, track, untilMidnight } from './pages.js';
+import { WHEEL, frame, gridOf, kindOf, partySheet, pic, track, untilMidnight, withOthers } from './pages.js';
 import { settingsForm } from './settings.js';
 import { audio } from './audio.js';
 import { h, ICON } from './dom.js';
@@ -30,8 +30,8 @@ export class Lobby {
   music() { audio.playMusic(this.winter ? 'music_winter' : 'music_lobby'); }
   make(look, sx, sz) { const c = new Character(look); c.group.position.set(sx, TOP, sz); c.sx = sx; c.sz = sz; c.s.ground = () => 0; c.setLOD(0); this.scene.add(c.group); return c; }
   /** AI friends offline, the real party online */
-  crew() { const N = this.app.net; if (N.ready) return (N.party?.members || []).filter(m => !m.me).map(m => ({ id: m.uid, name: m.name, look: m.look, lead: m.leader })); return save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); return f && { id, name: f.name, look: { outfit: f.outfit, hair: 'default', back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' } }; }).filter(Boolean); }
-  party() { const L = this.crew().slice(0, 3), k = JSON.stringify(L); if (k === this.pk) return; this.pk = k; for (const m of this.mates) { m.dispose(); m.disc.removeFromParent(); } this.mates = L.map((f, i) => { const c = this.make(f.look, ...ORDER[i]); c.friend = f; c.disc = this.stage.put(this.stage.plinth.geometry, ORDER[i][0], 0, ORDER[i][1]); c.disc.scale.set(.72, 1, .72); return c; }); }
+  crew() { const N = this.app.net; if (N.ready) return (N.party?.members || []).filter(m => !m.me).map(m => ({ id: m.uid, name: m.name, look: m.look, lead: m.leader, side: m.side })); return save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); return f && { id, name: f.name, look: { outfit: f.outfit, hair: 'default', back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' } }; }).filter(Boolean); }
+  party() { const L = this.crew().slice(0, 3), k = JSON.stringify(L.map(({ side, ...f }) => f)); L.forEach((f, i) => { if (this.mates[i]) this.mates[i].friend = f; }); if (k === this.pk) return; this.pk = k; for (const m of this.mates) { m.dispose(); m.disc.removeFromParent(); } this.mates = L.map((f, i) => { const c = this.make(f.look, ...ORDER[i]); c.friend = f; c.disc = this.stage.put(this.stage.plinth.geometry, ORDER[i][0], 0, ORDER[i][1]); c.disc.scale.set(.72, 1, .72); return c; }); }
   /** the server told us something new: party, queue or profile */
   refresh() { if (!this.world) return; this.party(); if (this.lookKey() !== this.dk0) this.redress(); this.draw(); }
   lookKey() { return JSON.stringify(save.look); }
@@ -79,8 +79,8 @@ export class Lobby {
   async claim(fn, id, q) { const l = level(), r = await act(fn, id); if (!r) return; audio.play('coins', { fixed: true }); if (!this.world) return; this.draw(); this.reward(level() > l ? `Level ${level()}` : q.text, `${r.xp ? `+${r.xp} XP, ` : ''}+${r.coins} coins${r.stars ? `, +${r.stars} stars` : ''}`, '<i class="coin big"></i>'); }
   /** look, emotes or favourites changed */
   changed() { persist(); this.app.net.sync(); }
-  async act(a) {
-    const N = this.app.net; if (a === 'play') { audio.play('ui_play', { fixed: true, vol: .8 }); if (N.ready && MODES[save.mode].online) { N.go(save.mode); return; } this.app.play(save.mode); return; } audio.ui(a === 'shut' ? 'ui_back' : 'ui_click');
+  async act(a, b) {
+    const N = this.app.net; if (a === 'play') { audio.play('ui_play', { fixed: true, vol: .8 }); if (withOthers(this)) { N.go(save.mode); return; } this.app.play(save.mode); return; } audio.ui(a === 'shut' ? 'ui_back' : 'ui_click');
     if (a === 'menu') this.menu(); else if (a === 'shut') this.close(); else if (a === 'settings') this.settings(); else if (a === 'keys') this.settings('keyboard'); else if (a === 'network') this.settings('network'); else if (a === 'party') this.drawer(() => partySheet(this)); else if (a === 'dance') this.dance();
     else if (a === 'full') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => N.say('This page may not use the full screen')); this.close(); } else if (a === 'fill') { save.settings.fill = !save.settings.fill; persist(); this.draw(); }
     else if (a === 'online') this.text('How online play works', N.rooms || !N.url ? '<p>There is no game server behind this page. One player\'s browser runs the match and the others connect to it directly, with bots filling the empty places.</p><p>A free public service (PeerJS) introduces the browsers to each other. Direct connections mean that the computers in a match can see each other\'s internet address, as in a video call.</p><p>If the player who hosts closes the page, the match ends. Some school and company networks block direct connections; everything can still be played offline.</p><p>Coins, levels and items are kept in this browser.</p>' : '<p>You are connected to a game server. It runs every match and keeps your profile, so nobody can change damage, coins or experience on their own computer.</p>');
@@ -91,7 +91,7 @@ export class Lobby {
     else if (a === 'unlook') { this.look1 = null; this.dress(); this.drawn = ''; this.draw(); } else if (a === 'tolocker') { this.slot = this.look1.s; this.go('locker'); } else if (a === 'wquests') { this.qtab = 'winter'; this.go('quests'); }
     else if (a === 'claim' || a === 'wclaim') { const i = this.first(), r = await act(a === 'claim' ? 'claimPass' : 'claimWinter'); if (!r || !this.world) return; this.roads[this.tab] = { sel: i }; this.draw(); this.prize('Reward claimed', r); }
     else if (a === 'wtoggle') { save.settings.winter = this.winter ? 'off' : 'on'; persist(); await this.app.winterChanged(); } else if (a === 'net') { const off = N.ready || N.state === 'connecting'; this.app.goOnline(!off); this.close(); }
-    else if (a === 'mkparty') N.squad('create'); else if (a === 'join') N.squad('join', this.sheet?.querySelector('#code')?.value); else if (a === 'unparty') N.squad('leave'); else if (a === 'copy') navigator.clipboard?.writeText(N.party.code).then(() => N.say('Code copied')).catch(() => {}); else if (a === 'cancel') N.cancel();
+    else if (a === 'mkparty') N.squad('create'); else if (a === 'join') N.squad('join', this.sheet?.querySelector('#code')?.value); else if (a === 'unparty') N.squad('leave'); else if (a === 'side') N.side(b.dataset.uid, +b.dataset.to); else if (a === 'copy') navigator.clipboard?.writeText(N.party.code).then(() => N.say('Code copied')).catch(() => {}); else if (a === 'cancel') N.cancel();
   }
   go(tab) { this.tab = tab; this.pick = null; this.look1 = null; this.set = 'all'; this.find = ''; this.drawn = ''; if (tab === 'locker') this.fit(); else if (tab === 'pass' || tab === 'winter') { this.roads[tab] = {}; this.tier(this.first()); return; } else this.dress(); this.draw(); }
 

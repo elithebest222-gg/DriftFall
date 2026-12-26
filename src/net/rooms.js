@@ -73,9 +73,9 @@ export class Rooms {
   }
   /** rewards of a hosted match, worked out here from the record: only possible values count */
   book(rec) {
-    if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const place = int(rec.place, 1, 30), won = rec.won === true && place === 1, kills = int(rec.kills, 0, 29), xp = []; let left = 8000;
+    if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const M = MODES[rec.mode], place = int(rec.place, 1, M.br ? 30 : 2), won = rec.won === true && place === 1 && (M.br || !!M.versus), kills = int(rec.kills, 0, M.br ? 29 : 60), xp = []; let left = 8000;
     for (const e of Array.isArray(rec.xp) ? rec.xp.slice(0, 30) : []) { if (!Array.isArray(e) || !Object.hasOwn(XP, e[0])) continue; const n = int(e[1], 0, 200), v = Math.min(left, int(e[2], 0, n * XP[e[0]][0] * 2)); left -= v; if (v > 0) xp.push([e[0], n, v]); }
-    const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: true, place, won, kills, winter: rec.winter === true, xp }, matchCoins(MODES[rec.mode], kills, won, place)); unlocks(save); persist(); return r;
+    const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: !!M.br, place, won, kills, winter: rec.winter === true && !!M.br, xp }, matchCoins(M, kills, won, place)); unlocks(save); persist(); return r;
   }
 
   // ---------------------------------------------------------------- somebody else's match

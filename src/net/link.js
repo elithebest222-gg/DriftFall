@@ -33,7 +33,11 @@ export class Link {
   call(name, args) { return new Promise(r => { if (!this.ready) { r(null); return; } const id = ++this.n; this.calls.set(id, r); this.send({ t: 'act', id, name, args }); setTimeout(() => { if (this.calls.delete(id)) r(null); }, 6000); }); }
   // ---------------------------------------------------------------- lobby
   sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav }); }
-  squad(op, code) { this.send({ t: 'party', op, code: String(code || '').trim().toUpperCase() }); }
+  squad(op, code) { this.send({ t: 'party', op, code: String(code || '').trim().toUpperCase(), mode: save.mode }); }
+  /** red or blue, for the modes with two sides */
+  side(uid, side) { this.send({ t: 'party', op: 'side', uid, side }); }
+  /** the party sees which mode its leader has in mind */
+  mode(mode = save.mode) { if (this.party?.leader === this.uid) this.send({ t: 'party', op: 'mode', mode }); }
   /** fill off: only this party and bots */
   go(mode) { this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill }); }
   cancel() { this.send({ t: 'unqueue' }); }
@@ -43,7 +47,7 @@ export class Link {
       case 'welcome': this.uid = m.uid; this.tok = m.token; try { localStorage.setItem('driftfall.token.' + this.url, m.token); } catch { /* storage blocked: the account lasts for this visit */ } this.state = 'on'; this.tries = 0; this.players = m.players; this.matchId = m.match; useProfile(m.profile); this.sync(); this.app.netDown?.(false); this.changed(); break;
       case 'profile': useProfile(m.profile); persist(); this.changed(); break;
       case 'did': { const f = this.calls.get(m.id); this.calls.delete(m.id); if (m.profile) useProfile(m.profile); f?.(m.r); break; }
-      case 'party': this.party = m.party ? { ...m.party, members: m.party.members.map(p => ({ ...p, me: p.uid === this.uid })) } : null; this.changed(); break;
+      case 'party': this.party = m.party ? { ...m.party, members: m.party.members.map(p => ({ ...p, me: p.uid === this.uid })) } : null; if (this.party && this.party.mode !== save.mode) this.mode(); this.changed(); break;
       case 'queue': this.queue = m.queue; this.changed(); break;
       case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) this.changed(); } break; }
       case 'note': this.error = m.text; this.say(m.text); break;

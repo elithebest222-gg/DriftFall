@@ -150,16 +150,21 @@ export const WINTER = {
 
 export const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
+/** the two sides of a versus match */
+export const SIDES = [{ name: 'Blue', color: '#2f7dff', soft: '#7db4ff' }, { name: 'Red', color: '#ff3d47', soft: '#ff8c92' }];
 
+/** br: battle royale. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
+ *  online: strangers meet in it. friends: online only together with a party, alone it runs in this browser */
 export const MODES = {
   solo: { name: 'Solo', sub: '30 players, last one standing', map: 'island', team: 1, players: 30, br: true, online: true },
   duos: { name: 'Duos', sub: '15 teams of two, revives and reboots', map: 'island', team: 2, players: 30, br: true, online: true },
   trios: { name: 'Trios', sub: '10 teams of three, revives and reboots', map: 'island', team: 3, players: 30, br: true, online: true },
   squads: { name: 'Squads', sub: '8 teams of four, revives and reboots', map: 'island', team: 4, players: 32, br: true, online: true },
-  arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
-  boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, goal: 5, infinite: true, respawn: 2 },
-  practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 1, players: 5, infinite: true, respawn: 2, practice: true },
-  creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 1, players: 1, infinite: true, respawn: 1.5, creative: true },
+  redblue: { name: 'Red vs Blue', sub: '4v4 between two forts, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
+  arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
+  boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
+  practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 4, players: 4, infinite: true, respawn: 2, practice: true, online: true, friends: true },
+  creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, online: true, friends: true },
 };
 /** knocked and rebooted: every number in one place */
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
