@@ -5,7 +5,13 @@ import { Character, makeItem } from '../src/animation.js';
 import { Storm } from '../src/storm.js';
 import { PadLights } from '../src/pads.js';
 import { FULL } from '../src/shapes.js';
-import { EMOTES } from '../src/config.js';
+import { EMOTES, OUTFITS, PICKAXES, BACKBLING, WEAPONS } from '../src/config.js';
+import { LOOKS } from '../src/models/people.js';
+import { madeLook, PLAIN } from '../src/models/made.js';
+
+/** Who plays in the trailer: the same hood in eight colours, no faces. The characters of the game are in custom/skins.json, they change and belong to whoever put them there, so they are not in a film that stays */
+export const CREW = { blue: ['#2f8df5', '#14306b'], red: ['#ee3d48', '#5b1424'], yellow: ['#ffc42e', '#6b4208'], green: ['#35c86a', '#0f4a34'], purple: ['#9355f0', '#321a6b'], white: ['#eef2fa', '#3a4666'], teal: ['#2fd0d6', '#0c4a55'], orange: ['#ff8a2e', '#6b2c08'] };
+Object.entries(CREW).forEach(([k, [a, b]], i) => { LOOKS[k] = madeLook({ ...PLAIN, body: i % 2 ? 'f' : 'm', skin: '#20242e', hairColor: '#20242e', topColor: a, topColor2: '#ffffff', top: 'hoodie', pantsColor: '#20283f', pantsColor2: a, shoes: 'chunky', shoesColor: '#ffffff', soleColor: a, gloves: '#14182a', hat: 'hood', hatColor: a, hatColor2: b, face: 'mask', extras: ['straps'], extrasColor: a, extrasColor2: b }); OUTFITS[k] = { name: k, rarity: 0, sex: i % 2 ? 'f' : 'm', custom: true }; });
 
 export class Studio {
   constructor(G, map = 'island') {
@@ -32,6 +38,15 @@ export class Studio {
   /** a finished piece on the 4 m grid */
   build(kind, i, L, j, o = {}) { const a = this.world.structures.insert({ kind, i, L, j, ax: o.ax ?? 0, dir: o.dir ?? 0, mask: o.mask ?? FULL[kind], max: 200, hp: o.hp ?? 200, mat: o.mat || 'wood', owner: null, anchor: true }); if (a && o.t !== undefined) { a.t = o.t; this.world.structures.anim.push(a); } return a; }
   thing(model, x, y, z, yaw = 0, k = 1) { const p = makeItem(model); p.root.position.set(x, y, z); p.root.rotation.y = yaw; p.root.scale.setScalar(k); this.scene.add(p.root); this.things.push(p); return p; }
+  /** a gun, pickaxe, chest or anything else from gear.glb, big and turned the way the picture needs it */
+  gear(model, x, y, z, { yaw = 0, pitch = 0, roll = 0, k = 1, rarity = 4 } = {}) { const p = makeItem(model, rarity), R = p.root; R.position.set(x, y, z); R.rotation.set(pitch, yaw, roll, 'YXZ'); R.scale.setScalar(k); R.traverse(q => { q.frustumCulled = false; }); this.scene.add(R); this.things.push(p); return p; }
+  gun(id, x, y, z, o) { return this.gear(WEAPONS[id].model, x, y, z, o); }
+  /** what a player has put down: the pickaxe stuck in the ground, the pack next to it, the gun leaning on it */
+  camp(x, z, { pick = 'default', back = 'pack', gun = 'ar', rarity = 4, yaw = 0, k = 1.5 } = {}) {
+    const h = (a, b) => this.h(x + a, z + b), P = this.gear(PICKAXES[pick].model, x, h(0, 0) + .62 * k, z, { yaw: yaw + .5, roll: 3.02, k }); if (back) this.gear(BACKBLING[back].model, x + .5 * k, h(.5 * k, .1) + (o => o ? .3 : .22)(back === 'drone') * k, z + .12, { yaw: yaw - .35, pitch: -.12, k }); if (gun) this.gun(gun, x - .34 * k, h(-.34 * k, .2) + .46 * k, z + .2, { yaw: yaw + 1.35, pitch: -1.02, k, rarity }); return P;
+  }
+  /** somebody shoots, nobody is seen */
+  tracer(a, b) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A).normalize(); this.fx.muzzle(A, d.x, d.y, d.z, 1.6); this.fx.tracer(A, B, {}); }
   storm(x, z, r) { const g = { mode: { map: 'island' }, world: this.world, scene: this.scene, auth: false }, s = new Storm(g, Math.random); s.far = 1e4; s.x = x; s.z = z; s.r = r; s.draw(); return s; }
   shoot(c, to) { const a = c.muzzle(new THREE.Vector3()); if (!a) return; const d = to.clone().sub(a).normalize(); this.fx.muzzle(a, d.x, d.y, d.z, 1.3); this.fx.tracer(a, to, {}); }
   look(from, to, fov = 50, roll = 0) { const C = this.cam; C.position.set(...from); C.up.set(Math.sin(roll), Math.cos(roll), 0); C.lookAt(...to); C.fov = fov; C.updateProjectionMatrix(); C.yaw = Math.atan2(from[0] - to[0], from[2] - to[2]); this.lv.x = from[0]; this.lv.z = from[2]; this.focus = new THREE.Vector3(...to); }
