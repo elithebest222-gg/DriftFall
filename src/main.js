@@ -8,7 +8,7 @@ import { loadAssets } from './assets.js';
 import { audio } from './audio.js';
 import { CONSUMABLES, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
 import { Game } from './game.js';
-import { Character } from './animation.js';
+import { Character, worn } from './animation.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { Control } from './control.js';
@@ -37,6 +37,8 @@ const PRESET = {
 /** Chromebooks and other small laptops: few cores, little memory and a graphics chip that shares it. They start on the light picture instead of finding out after seconds of stutter */
 const NAV = globalThis.navigator || {}, CORES = NAV.hardwareConcurrency || 8, MEM = NAV.deviceMemory || 8, WEAK = MEM <= 2 || CORES <= 2 || (/\bCrOS\b/.test(NAV.userAgent || '') ? CORES <= 4 || MEM <= 4 : CORES <= 4 && MEM <= 4);
 const SMALL = /mali|adreno|powervr|videocore|\b(hd|uhd) graphics (4|5|6)0\d\b|\((bxt|apl|glk|jsl|ehl|adl-n|byt|bsw|chv)\b/i;
+/** the test version: movements and a character from test.html, never online */
+const TEST = /[?&]test\b/.test(location.search);
 const $ = id => document.getElementById(id), frame = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 250); });
 
 class App {
@@ -67,6 +69,7 @@ class App {
   // ---------------------------------------------------------------- what a match needs from the page
   makeFx() { return new Effects(this.scene, this.quality); }
   makeChar(look) { return new Character(look); }
+  worn(look) { return worn(look); }
   /** camera, controls and presentation for the player on this screen. called once the match knows who that is */
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
   note(t) { if (this.game) this.ui.toast(t); }
@@ -81,7 +84,7 @@ class App {
 
   // ---------------------------------------------------------------- flow
   async boot() {
-    initThumbs(this.renderer); $('hint').textContent = tip(); const hints = setInterval(() => { $('hint').textContent = tip(); }, 5000), news = Promise.all([loadSeasons(), this.accounts.read(), loadCustom()]); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; let told = 0; const tell = () => { for (const p of customProblems().slice(told)) { console.warn(p); told++; } }; await loadMoves(() => { if (this.ready && customProblems().length > told) this.net.say(customProblems()[told]); tell(); trimSave(); }); trimSave(); this.poster(); tell(); for (const p of [seasonProblem(), customProblem()]) if (p) { if (p === seasonProblem()) console.warn(p); this.net.say(p); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); this.accounts.start().then(() => { if (this.accounts.problem) this.net.say(this.accounts.problem); }); await this.warm(); if (save.settings.online && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
+    initThumbs(this.renderer); $('hint').textContent = tip(); const hints = setInterval(() => { $('hint').textContent = tip(); }, 5000), news = Promise.all([loadSeasons(), this.accounts.read(), loadCustom()]); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; let told = 0; const tell = () => { for (const p of customProblems().slice(told)) { console.warn(p); told++; } }; await loadMoves(() => { if (this.ready && customProblems().length > told) this.net.say(customProblems()[told]); tell(); trimSave(); }); trimSave(); if (TEST) await (await import('./testset.js')).startTest(this); this.poster(); tell(); for (const p of [seasonProblem(), customProblem()]) if (p) { if (p === seasonProblem()) console.warn(p); this.net.say(p); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); this.accounts.start().then(() => { if (this.accounts.problem) this.net.say(this.accounts.problem); }); await this.warm(); if (save.settings.online && !TEST && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
     for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); clearInterval(hints); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true; if (save.settings.stats && !navigator.globalPrivacyControl) setTimeout(() => this.accounts.cloud?.stats(true), 3000);   // after everything else, so that starting takes no longer
   }
   /** build shader programs before anything is shown */

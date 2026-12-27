@@ -46,7 +46,7 @@ export class Game {
   join(o) { const a = new Actor(this, o); this.actors.push(a); this.byId.set(a.id, a); a.slot = this.actors.filter(b => b.team === a.team).length - 1; a.color = this.mode.versus ? SIDES[a.team === 1 ? 1 : 0].soft : TEAM_COLORS[a.slot % 4]; return a; }
   bot(o, b = {}) { const a = this.join(o); a.bot = new Bot(this, a, { difficulty: this.difficulty, ...b }); this.bots.push(a.bot); return a; }
   populate(o) {
-    const m = this.mode, names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...save.look }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
+    const m = this.mode, names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...(this.app.worn?.(save.look) || save.look) }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
     if (m.br) {
       const teams = Math.ceil(m.players / T), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean).slice(0, T - 1);
       const cast = o.cup?.cast || [], used = new Set(cast.map(c => c[0])); if (used.size) names.splice(0, 99, ...names.filter(q => !used.has(q)));   // later matches of a tournament: the same AI players in the same teams

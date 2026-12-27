@@ -7,6 +7,10 @@ import { LOOKS, makePerson } from './models/people.js';
 import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
+/** the other movement set (moves.js) and a character that is only tried on. nothing but the test version (testset.js) ever switches them on */
+export const STYLE = { fresh: false, skin: null }, worn = look => STYLE.skin ? { ...look, outfit: STYLE.skin } : look;
+const DIRS = ['n', 'nw', 'w', 'sw', 's', 'se', 'e', 'ne'], N = 't:';
+
 const V = THREE.Vector3, Q = THREE.Quaternion;
 const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1);
 const LOWER = /^(root|pelvis|thigh|calf|foot|ball)/;
@@ -24,6 +28,8 @@ function clipFor(sex, name, half) {
   if (half === 'lo') tr.push(new THREE.VectorKeyframeTrack('pelvis.position', c.times, c.pelvis));
   return clipCache[k] = new THREE.AnimationClip(k, c.dur, tr);
 }
+/** new clips under old names: what was built from the old ones goes */
+export function forgetMoves() { for (const k in clipCache) if (k.includes(':' + N)) delete clipCache[k]; }
 const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), t6 = new V(), t7 = new V(), t8 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4();
 const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z));
 
@@ -87,11 +93,14 @@ export class Character {
   spin(b, q) { b.mq.premultiply(q); this.local(b); }
   local(b) { b.quaternion.copy(b.par ? b.par.mq : this.topQ).invert().multiply(b.mq); }
   action(half, name) { let a = this.act[half][name]; if (!a) { a = this.act[half][name] = this.mixer.clipAction(clipFor(this.sex, name, half)); a.play(); a.paused = false; a.setEffectiveWeight(0); } return a; }
-  meta(name) { return this.pack.clips[name]; }
+  meta(name) { return this.pack.clips[this.named(name)]; }
+  get fresh() { return STYLE.fresh && !!this.pack.moves; }
+  /** the clip behind a name: the test version has its own for some of them */
+  named(name) { return this.fresh && N + name in this.pack.clips ? N + name : name; }
 
   /** play a clip once over one or both layers. opts: {speed, from, to, half, fade, loop} */
   play(name, o = {}) {
-    const m = this.meta(name), one = { name, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
+    if (this.fresh && this.fluid(name, o)) return {}; const m = this.meta(name), one = { name, clip: this.named(name), k: o.k ?? 1, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
     for (const h of o.half ? [o.half] : ['lo', 'up']) this.one[h] = one; return one;
   }
   stop(half) { for (const h of half ? [half] : ['lo', 'up']) if (this.one[h]) this.one[h].dying = true; }
@@ -131,26 +140,26 @@ export class Character {
     const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true;
     this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt);
     // --- locomotion weights
-    const v = s.speed, lo = {}; let stride = 1, back = false; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
-    if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
+    const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
+    if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
     else {
       const c = this.crouchW, mv = clamp(v / .8), rw = smooth(1.6, 4.6, v), sw = smooth(5.9, 7.4, v) * (Math.abs(d) < 1.2 ? 1 : 0); lo.idle = (1 - mv) * (1 - c); lo.crouch = (1 - mv) * c; lo.crouchwalk = mv * c; lo.walk = mv * (1 - rw) * (1 - c); lo.run = mv * rw * (1 - sw) * (1 - c); lo.sprint = mv * sw * (1 - c);
       const ahead = clamp(Math.cos(s.dir)); let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * lerp(1, GAIT[n] || 1, ahead) * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
     }
     // hips face the travel direction; past ~100 degrees run backwards instead
-    let hip = 0, legs = 0; if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
+    let hip = 0, legs = 0; if (moving && T) back = false; else if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
     // standing still the feet stay planted while the torso turns; past the limit the owner steps them round (s.stepping)
-    this.hip = damp(this.hip, hip, moving ? 12 : 60, dt); this.legs = damp(this.legs || 0, legs, 12, dt); const st = this.stepW = damp(this.stepW || 0, !moving && s.stepping ? 1 : 0, 14, dt); if (st > .02 && !moving && s.grounded) { lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] = (lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] || 0) + st * 1.1; }
-    this.phase = (this.phase + (moving ? v / stride * dt * (back ? -1 : 1) : st * dt * 1.9) + 1) % 1;
-    const up = { ...lo }; if (s.swim && this.hold?.type === 'gun') up.swimidle = 1;
-    if (s.glide) { for (const k in up) delete up[k]; up.fall = 1; } if (s.skydive) { for (const h of [lo, up]) { for (const k in h) delete h[k]; h.swimidle = 1; } }
+    this.hip = damp(this.hip, hip, moving ? 12 : 60, dt); this.legs = damp(this.legs || 0, legs, 12, dt); const st = this.stepW = damp(this.stepW || 0, !moving && s.stepping ? 1 : 0, 14, dt); if (T) { if (st > .02 && !moving && s.grounded) this.add(lo, 'step', st * 1.6); } else if (st > .02 && !moving && s.grounded) { lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] = (lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] || 0) + st * 1.1; }
+    this.phase = (this.phase + (T ? this.beat * dt + (moving ? 0 : st * dt * 1.25) : moving ? v / stride * dt * (back ? -1 : 1) : st * dt * 1.9) + 1) % 1;
+    const up = { ...lo }; if (T) this.carry(up); if (s.swim && this.hold?.type === 'gun') up.swimidle = 1;
+    if (T) { /* flow() has it all */ } else if (s.glide) { for (const k in up) delete up[k]; up.fall = 1; } if (s.skydive && !T) { for (const h of [lo, up]) { for (const k in h) delete h[k]; h.swimidle = 1; } }
     for (const half of ['lo', 'up']) {
       const o = this.one[half]; let ow = 0;
-      if (o) { if (half === 'lo' || this.one.lo !== o) o.t += dt * o.speed; if (o.t >= o.end) { if (o.loop) o.t = o.start + (o.t - o.end) % Math.max(.01, o.end - o.start); else { o.t = o.end; if (!o.hold) o.dying = true; } } o['w' + half] = toward1(o['w' + half] || 0, o.dying ? 0 : 1, dt / o.fade); ow = o['w' + half]; if (o.dying && ow <= 0) { this.one[half] = null; ow = 0; } }
+      if (o) { if (half === 'lo' || this.one.lo !== o) o.t += dt * o.speed; if (o.t >= o.end) { if (o.loop) o.t = o.start + (o.t - o.end) % Math.max(.01, o.end - o.start); else { o.t = o.end; if (!o.hold) o.dying = true; } } o['w' + half] = toward1(o['w' + half] || 0, o.dying ? 0 : 1, dt / o.fade); ow = o['w' + half] * o.k; if (o.dying && ow <= 0) { this.one[half] = null; ow = 0; } }
       const sum = this.blend(half, half === 'lo' ? lo : up, 1 - Math.exp(-13 * dt)), W = this.w[half], e = ow * ow * (3 - 2 * ow);
-      for (const n in this.act[half]) if (!(n in W) && (!o || n !== o.name)) this.act[half][n].setEffectiveWeight(0);
-      for (const n in W) { const w = W[n] / sum * (1 - e) + (o && this.one[half] && o.name === n ? e : 0); if (w <= 0 && !this.act[half][n]) continue; const a = this.action(half, n), m = M[n]; a.setEffectiveWeight(w); a.time = m.speed ? ((this.phase + m.steps[0]) % 1) * m.dur : (this.t % m.dur); }
-      if (o && this.one[half]) { const a = this.action(half, o.name); if (!(o.name in W)) a.setEffectiveWeight(e); a.time = Math.min(o.t, M[o.name].dur - .001); }
+      for (const n in this.act[half]) if (!(n in W) && (!o || n !== o.clip)) this.act[half][n].setEffectiveWeight(0);
+      for (const n in W) { const w = W[n] / sum * (1 - e) + (o && this.one[half] && o.clip === n ? e : 0); if (w <= 0 && !this.act[half][n]) continue; const a = this.action(half, n), m = M[n]; a.setEffectiveWeight(w); a.time = m.speed ? ((this.phase + m.steps[0]) % 1) * m.dur : this.at?.[n] ?? this.t % m.dur; }
+      if (o && this.one[half]) { const a = this.action(half, o.clip); if (!(o.clip in W)) a.setEffectiveWeight(e); a.time = Math.min(o.t, M[o.clip].dur - .001); }
     }
     // the mixer only rewrites values that changed, so hand it back its own output before evaluating
     for (const b of this.order) if (b.mixQ) b.quaternion.copy(b.mixQ); if (this.mixP) B.pelvis.position.copy(this.mixP);
@@ -167,14 +176,15 @@ export class Character {
       if (Math.abs(this.legs) > .005) for (const b of [B.thigh_l, B.thigh_r]) { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); this.spin(b, q1.setFromAxisAngle(Y, this.legs)); }
       // upper body always faces the aim direction; the pitch is shared along the spine
       const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' ? this.aimW * .42 : 0, pw = lerp(.35, .72, this.aimW) * (this.hold ? 1 : .6);
-      spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip - stance) / 3); q2.setFromAxisAngle(X, -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); this.spin(b, q1.premultiply(q2)); });
+      if (T) { this.fk(this.chain); this.square(); }
+      spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip * (T ? 1 - this.aimW : 1) - stance) / 3); q2.setFromAxisAngle(X, T ? -this.head * pw / 3 + this.push.x : -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); q1.premultiply(q2); if (T) q1.multiply(_sq).premultiply(q2.setFromAxisAngle(Z, this.push.z)); this.spin(b, q1); });
       this.fk([B.neck_01, B.Head]); q1.setFromAxisAngle(Y, stance * .92 + clamp(s.turn, -.5, .5)); q2.setFromAxisAngle(X, -this.head * (1 - pw) * .8 + this.adsW * .06); q3.setFromAxisAngle(Z, this.adsW * -.12); this.spin(B.Head, q1.premultiply(q2).premultiply(q3));
     }
-    if (s.skydive) { q1.setFromAxisAngle(X, 1.15); this.spin(pelvis, q1); }
-    this.fk(this.chain);
+    if (s.skydive && !T) { q1.setFromAxisAngle(X, 1.15); this.spin(pelvis, q1); }
+    this.fk(this.chain); if (T && full && s.grounded && !s.slide && !s.swim && !s.climb && !(this.lod > 1)) this.soles(dt, far, d);
     if (s.climb) this.holdW = 0; if (this.holdW > .01) this.arms(dt); else if (this.gun) this.gun.root.visible = false;
     if (s.climb) this.grab(s.climb); if (s.glide) this.hang(dt); if (this.hold?.type === 'pickaxe' && this.one.up?.name === 'chop') this.chopArm(this.one.up.wup || 0);
-    if (s.grounded && s.ground && full && !s.slide && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
+    if (T) { /* soles() did it */ } else if (s.grounded && s.ground && full && !s.slide && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
     this.pose();
     if (this.back?.root && this.back.root.name === 'b_drone') this.back.root.position.y += Math.sin(this.t * 3) * .0006;
   }
@@ -217,10 +227,13 @@ export class Character {
       }
     } else { if (g.mag) { g.mag.position.copy(g.mag.userData.home); g.mag.rotation.z = 0; g.mag.visible = true; } const b = this.boltT; if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - (def.bolt ? .09 * smooth(.35, .5, b) * (1 - smooth(.62, .78, b)) : .045 * Math.max(0, 1 - b / .07)); if (g.pump) { const p = smooth(.32, .44, b) * (1 - smooth(.5, .66, b)); g.pump.position.z = g.pump.userData.home.z - .1 * p; k = p; if (p > 0) hl = _h.copy(gl).setZ(gl.z - .1 * p); } }
     _q.setFromEuler(_e.set(-(aimP + pitch + this.rec * .10 + rx), yaw + ry, roll + rz, 'YXZ')); _qa.setFromAxisAngle(X, -aimP);
-    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); g.root.position.copy(_g); g.root.quaternion.copy(_q);
+    _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); const free = this.fresh ? run * (1 - aim) * (1 - k) : 0; if (this.fresh && !free) this.sway(1 - aim);
+    // sprinting in the test version: the hand of the clip carries the gun, instead of the gun leading the hand
+    if (free > .01) { const h = B.hand_r; _qh.copy(GRIPS.rgrip ??= gripQuat('r', 'grip')).multiply(h.rq).invert().premultiply(h.mq); _v5.set(-.012, -.028, -.082).applyQuaternion(_qh).negate().add(h.mp); _q.slerp(_qh, free); _g.lerp(_v5, free); }
+    g.root.position.copy(_g); g.root.quaternion.copy(_q);
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, w); this.hand(B.hand_r, 'r', _q, 'grip', w);
-    const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, w); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', w);
+    const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); const wl = pist ? w * (1 - free) : w; if (wl > .01) { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, wl); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', wl); }
   }
   /** orient a hand for a grip style relative to an object rotation */
   hand(b, side, q, style, w) {
@@ -244,10 +257,43 @@ export class Character {
     if (Math.abs(y[0]) + Math.abs(y[1]) + Math.abs(y[2]) < .004) return; const p = B.pelvis; _v.set(0, y[2], 0).applyQuaternion(q1.copy(p.par ? p.par.mq : this.topQ).invert()); p.position.add(_v); const goal = ['l', 'r'].map((f, i) => { const m = B['foot_' + f]; return m.mp.clone().add(_v2.set(0, y[i], 0)); }), keep = ['l', 'r'].map(f => B['foot_' + f].mq.clone());
     this.fk(this.chain); ['l', 'r'].forEach((f, i) => { const kn = _p.set(0, 0, 1).applyAxisAngle(Y, this.hip); this.ik(B['thigh_' + f], B['calf_' + f], B['foot_' + f], goal[i], kn.clone(), this.len['leg' + f], 1); const b = B['foot_' + f]; b.mq.copy(keep[i]); this.local(b); });
   }
+  // ------------------------------------------------------------ the movement set of the test version (moves.js)
+  add(o, n, w) { if (w > .001) o[N + n] = (o[N + n] || 0) + w; }
+  /** starts that the new set does in its own way. @returns true: nothing is left to play */
+  fluid(name, o) {
+    if (name === 'jump') { this.air = 1e-6; this.hop = 0; if (this.one.lo) this.one.lo.dying = true; return true; } if (name === 'slidestart' || name === 'slideexit') return true;
+    if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run); o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); } return false;
+  }
+  /** which clips play and how fast. @returns how much longer the steps have to be than they are in the clips */
+  flow(dt, lo, v, d) {
+    const s = this.s, M = this.pack.clips, at = this.at ??= {}, P = this.push ??= { x: 0, z: 0, vx: 0, vz: 0 }, go = s.grounded && !s.slide && !s.swim && !s.down, vx = go ? v * Math.sin(d) : 0, vz = go ? v * Math.cos(d) : 0; this.beat = 0;
+    // the body leans into a start and back when it stops
+    P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
+    const flies = !s.grounded || this.hop !== null && this.hop !== undefined && this.hop < .2; if (!flies || s.swim || s.down) { this.air = 0; this.hop = null; } else { if (!this.air) this.air = .42; this.air += dt; if (this.hop !== null) this.hop += dt; }
+    if (s.skydive) { const f = smooth(-38, -50, s.vy); this.add(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.add(lo, 'glide', 1); return 1; } if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; return 1; }
+    if (s.down) { const mv = clamp(v / .5), c = M[N + 'crawl']; this.add(lo, 'crawl', mv); this.add(lo, 'downed', 1 - mv); this.beat = v / (c.speed * c.dur); return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
+    if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1); return 1; }
+    const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
+    for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); this.add(L, 'jog_' + q, w * (1 - c) * jog * (1 - run)); } this.add(L, 'sprint', (1 - c) * jog * run);
+    let sp = 0, dur = 0, sum = 0; for (const n in L) { sp += L[n] * M[n].speed; dur += L[n] * M[n].dur; sum += L[n]; lo[n] = L[n] * mv; } const k = v / (sp / sum), far = clamp(k ** .45, .75, Math.abs(d) > 1.75 ? 1.5 : 1.3); this.beat = Math.min(1.8, k / far) / (dur / sum); return this.far = damp(this.far || 1, far, 12, dt);
+  }
+  /** arms of a sprint: they carry what is in the hands */
+  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
+  /** aiming: the chest looks where the gun looks, whatever the clip does with it. into _sq, a third for each part of the spine */
+  square() { _sq.identity(); if (this.aimW < .01) return; const b = this.bones.spine_03; q3.copy(b.rq).invert().premultiply(b.mq).invert().premultiply(q4.setFromAxisAngle(X, .1 + this.crouchW * .12)); _sq.slerp(q3, this.aimW / 3); }
+  /** a gun that is not aimed moves with the steps */
+  sway(w) { const m = w * clamp(this.s.speed / 6) * (this.s.grounded ? 1 : 0), a = (this.phase - .05) * Math.PI * 2; if (m < .01) return; _g.x += Math.cos(a) * .014 * m; _g.y += Math.cos(a * 2 + .6) * .012 * m; _q.premultiply(q1.setFromAxisAngle(Y, Math.sin(a) * .07 * m)).multiply(q2.setFromAxisAngle(Z, Math.cos(a) * .05 * m)); }
+  /** longer steps when the game is faster than the clip, and soles on the real ground. the knees keep the way they bend in the clip */
+  soles(dt, far, d) {
+    const B = this.bones, g = this.lod > 0 ? null : this.s.ground, y = this.footY, p = B.pelvis, ux = Math.sin(d), uz = Math.cos(d), k = 1 - Math.exp(-16 * dt), calm = 1 - smooth(3, 6.5, this.s.speed) * .75; let drop = 0; if (far === 1 && !g) return;
+    ['l', 'r'].forEach((f, i) => { const m = B['foot_' + f].mp, along = ((m.x - p.mp.x) * ux + (m.z - p.mp.z) * uz) * (far - 1), G = _s[i].set(m.x + ux * along, m.y, m.z + uz * along); y[i] = lerp(y[i], g ? clamp(g(G), -.42, .42) * calm : 0, k); G.y += y[i]; const h = B['thigh_' + f].mp, L = (this.len['leg' + f][0] + this.len['leg' + f][1]) * .995, flat = (h.x - G.x) ** 2 + (h.z - G.z) ** 2; if (G.y < this.footRest + .1 + Math.max(0, y[i])) drop = Math.max(drop, h.y - G.y - Math.sqrt(Math.max(.05, L * L - flat))); });
+    y[2] = lerp(y[2], clamp(drop, 0, .42), k); if (far === 1 && Math.abs(y[0]) + Math.abs(y[1]) + y[2] < .004) return; _v.set(0, -y[2], 0).applyQuaternion(q1.copy(p.par ? p.par.mq : this.topQ).invert()); const keep = ['l', 'r'].map(f => B['foot_' + f].mq.clone()), toe = ['l', 'r'].map(f => B['ball_' + f].mq.clone()); p.position.add(_v); this.fk(this.chain);
+    ['l', 'r'].forEach((f, i) => { const a = B['thigh_' + f], c = B['calf_' + f], e = B['foot_' + f], b = B['ball_' + f]; _pole.copy(Z).applyQuaternion(q2.copy(e.rq).invert().premultiply(keep[i])).setY(0).multiplyScalar(.05).add(c.mp).sub(t7.lerpVectors(a.mp, e.mp, .5)); this.ik(a, c, e, _s[i], _pole, this.len['leg' + f], 1); e.mq.copy(keep[i]); this.local(e); b.mq.copy(toe[i]); this.local(b); });
+  }
   dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); this.group.removeFromParent(); this.skeleton.dispose(); }
 }
 const toward1 = (a, b, d) => a < b ? Math.min(b, a + d) : Math.max(b, a - d);
-const _a = new V(), _p = new V(), _c = new V(), _g = new V(), _h = new V(), _v = new V(), _v2 = new V(), _v3 = new V(), _v4 = new V(), _v5 = new V(), _q = new Q(), _qa = new Q(), _e = new THREE.Euler();
+const _a = new V(), _p = new V(), _c = new V(), _g = new V(), _h = new V(), _v = new V(), _v2 = new V(), _v3 = new V(), _v4 = new V(), _v5 = new V(), _q = new Q(), _qa = new Q(), _qh = new Q(), _sq = new Q(), _s = [new V(), new V()], _pole = new V(), _e = new THREE.Euler();
 const GRIPS = {};
 /** rotation taking the rest-pose hand (fingers f, palm p, thumb t) to a grip described by where fingers and palm should point */
 function gripQuat(side, style) {

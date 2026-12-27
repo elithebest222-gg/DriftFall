@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeRig } from './models/body.js';
 import { pair } from './retarget.js';
-import { open3d, write3d } from './files3d.js';
+import { MASK, open3d, write3d } from './files3d.js';
 
 /** what a skin may have: triangles up close and from far away, size of a picture, number of pictures */
 export const LIMIT = { near: 9000, far: 2000, px: 1024, maps: 5 };
@@ -59,6 +59,17 @@ class Press {
   }
   end() { this.g.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
+/** colours for a body that came without its colour picture. games often keep a mask next to it: shadows in red, folds and seams in green, bare skin in blue. with the tone of the face, two colours for the clothes, and leather and metal where the surface is smooth, that is a person again.
+ * @returns false if the picture is something else */
+const DYE = { top: '#5d7391', legs: '#7a705d' };
+function natural(pic, rough, tone, base) {
+  const d = pic.data, n = d.length / 4; let soft = 0, sum = 0; for (let i = 0; i < n; i++) { const b = d[i * 4 + 2]; if (b > 50 && b < 205) soft++; sum += d[i * 4 + 1]; } if (soft > n * .12) return false;
+  const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, out = v => { v = clamp(v, 0, 1); return Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255); }, skin = tone.map(lin), cloth = base, hide = new THREE.Color('#4b3626').toArray(), steel = new THREE.Color('#9aa0a8').toArray(), mean = sum / n / 255;
+  for (let i = 0; i < n; i++) {
+    const o = i * 4, dark = d[o] / 255, fold = d[o + 1] / 255, bare = sm(.3, .7, d[o + 2] / 255), r = rough ? pixel(rough, (i % pic.w + .5) / pic.w, ((i / pic.w | 0) + .5) / pic.h) : 0, smooth = rough ? 1 - sm(.36, .62, rough.data[r + 1] / 255) : 0, metal = rough ? sm(.4, .7, rough.data[r + 2] / 255) : 0, a = clamp(.62 + (fold - mean) * 1.35, .22, 1.5) * (.62 + .38 * dark), b = clamp(1 + (fold - .5) * .55, .7, 1.25);
+    for (let j = 0; j < 3; j++) { const c = mix(mix(cloth[j], hide[j], smooth), steel[j], metal) * a * 1.35; d[o + j] = out(mix(c, skin[j] * b, bare)); } d[o + 3] = Math.round(255 * (1 - Math.max(bare, smooth, metal)));   // only cloth is dyed
+  } return true;
+}
 const wrap = v => v - Math.floor(v), pixel = (m, u, v) => (Math.min(m.h - 1, Math.floor(wrap(v) * m.h)) * m.w + Math.min(m.w - 1, Math.floor(wrap(u) * m.w))) * 4;
 const texture = m => { const t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = m.pixels ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
 
@@ -101,7 +112,7 @@ export async function fit(F, o = {}) {
   for (const k in o.paint || {}) { const t = paint[k] = new THREE.Texture(await createImageBitmap(o.paint[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = !!F.fbx; }
   const kindOf = mat => {
     const map0 = paint[mat.name] || (mat.map?.image ? mat.map : null), glow = mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > .02 ? mat.emissive : null, gm = glow && mat.emissiveMap?.image ? mat.emissiveMap : null, key = [map0?.source.uuid || '', gm?.source.uuid || '', glow ? glow.getHexString() : '', mat.side, mat.transparent || mat.alphaTest > 0].join(); let k = kinds.find(q => q.key === key);
-    if (!k) kinds.push(k = { key, map: map0, glowMap: gm, glow, double: mat.side !== THREE.FrontSide, soft: mat.transparent || mat.alphaTest > 0, name: mat.name, tris: 0 }); if (map0 && /[_. -](m|masks?|orm|mra|rma|mrao|n|normal)(\.\w+)?$/i.test(map0.name)) odd.add(mat.name); return k;
+    if (!k) kinds.push(k = { key, map: map0, glowMap: gm, glow, double: mat.side !== THREE.FrontSide, soft: mat.transparent || mat.alphaTest > 0, name: mat.name, tris: 0, mask: !paint[mat.name] && !!map0 && MASK.test(map0.name), rough: mat.metalnessMap?.image ? mat.metalnessMap : null }); if (map0 && /[_. -](m|masks?|orm|mra|rma|mrao|n|normal)(\.\w+)?$/i.test(map0.name)) odd.add(mat.name); return k;
   };
   for (const m of fine) {
     const g = m.geometry, A = g.attributes, idx = g.index, n = idx ? idx.count : A.position.count, mats = Array.isArray(m.material) ? m.material : [m.material], groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; if (!A.normal) g.computeVertexNormals();
@@ -118,8 +129,14 @@ export async function fit(F, o = {}) {
   if (corners.length < 90) throw new Error('there is hardly anything to see in it');
 
   // the biggest pictures stay pictures, what is left over is painted onto the corners
-  const order = kinds.filter(k => k.map).sort((a, b) => b.tris - a.tris), shrink = (t, px) => { if (!pics.has(t.source.uuid)) pics.set(t.source.uuid, press.run(t, px)); return pics.get(t.source.uuid); }; order.forEach((k, i) => { k.pic = shrink(k.map, i < 2 ? LIMIT.px : LIMIT.px / 2); k.flat = !k.pic || i >= LIMIT.maps; if (k.glowMap) k.glowPic = shrink(k.glowMap, LIMIT.px / 2); }); press.end();
-  for (const k of order) if (k.soft && k.pic) {
+  const order = kinds.filter(k => k.map).sort((a, b) => b.tris - a.tris), shrink = (t, px) => { if (!pics.has(t.source.uuid)) pics.set(t.source.uuid, press.run(t, px)); return pics.get(t.source.uuid); }; order.forEach((k, i) => { k.pic = shrink(k.map, i < 2 ? LIMIT.px : LIMIT.px / 2); k.flat = !k.pic || i >= LIMIT.maps; if (k.glowMap) k.glowPic = shrink(k.glowMap, LIMIT.px / 2); });
+  // a mask instead of colours: the clothes get the colours of o.dye, bare skin that of the face
+  const dye = { ...DYE, ...o.dye }, masks = order.filter(k => k.mask && k.pic); if (masks.length) {
+    let tone = [196, 146, 118]; const face = order.find(k => !k.mask && k.pic && /head|face/i.test(k.name + k.map.name)); if (face) { const S = [[], [], []]; for (let i = 0; i < corners.length; i += 5) if (corners[i].k === face) { const p = pixel(face.pic, corners[i].u, corners[i].t); for (let j = 0; j < 3; j++) S[j].push(face.pic.data[p + j]); } if (S[0].length > 20) tone = S.map(l => l.sort((a, b) => a - b)[l.length >> 1]); }
+    const C = [dye.top, dye.legs, '#5a4433'].map(h => new THREE.Color(h).toArray()), base = [0, 1, 2].map(j => Math.max(.004, ...C.map(c => c[j]))), [top, legs, hide] = C.map(c => c.map((v, j) => v / base[j]));   // the picture gets the brightest of the three, the corners only ever make it darker: files cannot keep more than white
+     for (const k of masks) { if (!natural(k.pic, k.rough && press.run(k.rough, 512), tone, base)) continue; k.dyed = true; for (const c of corners) if (c.k === k && k.pic.data[pixel(k.pic, c.u, c.t) + 3] > 127) { const w = raw[c.v].w; let l = 0, h = 0; for (const b in w) if (/^(thigh|calf)/.test(b)) l += w[b]; else if (!/^(spine|clavicle|upperarm|neck|Head)/.test(b)) h += w[b]; if (h > .5) c.c = hide; else c.c = l > .3 || (w.spine > .5 && raw[c.v].p.y < .03) ? legs : top; } }
+  } press.end();
+  for (const k of order) if (k.soft && k.pic && !k.dyed) {
     // some files keep something else in the alpha: if hardly anything of a part were visible, it is not transparency
     let see = 0, sum = 0, n = 0; for (let i = 0; i < corners.length; i += 3) { if (corners[i].k !== k) continue; const [a, b, c] = [corners[i], corners[i + 1], corners[i + 2]], v = k.pic.data[pixel(k.pic, (a.u + b.u + c.u) / 3, (a.t + b.t + c.t) / 3) + 3]; n++; sum += v; if (v >= 128) see++; } const small = n < corners.length / 3 * .06; if (see / n < .3 && small && sum / n > 3) k.gone = true; else k.cut = see / n >= .3 && see < n * .995;
   }
