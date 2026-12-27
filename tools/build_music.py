@@ -270,6 +270,120 @@ def e_robot():
         if b % 2: s.d(b, snare(), .8, wet=.3); s.d(b, clap(), .45)
         for q in range(4): s.d(b+q*.25, hat(.03), .35 if q % 2 == 0 else .2, .3)
     return s.done('e_robot', loud=.17, br='96k')
+def e_cruise():
+    """for the dance Cruise Control: a slow night drive in E minor, 16 beats at 100 bpm"""
+    s = Song(16, 100); C = ((40, (59, 62, 66, 67)), (36, (59, 62, 64, 67)), (33, (57, 60, 64, 67)), (35, (57, 61, 63, 66)))
+    for q, (r, c) in enumerate(C):
+        b = q*4
+        for k, g in ((0, 1), (1.75, .6), (2.5, .9)) if q < 3 else ((0, 1), (.75, .7), (2, .95)): s.k(b+k, g); s.add(b+k, boom808(r-12, .75*s.b), g*.6, bus='low')
+        for k, o, d in ((.5, 12, .2), (1.25, 7, .2), (1.5, 10, .2), (3, 12, .3), (3.5, 7, .3)): s.add(b+k, bass(r+o-12, d*s.b*1.5, 1100, 2.4), .5, bus='low')
+        for k in (1, 3): s.d(b+k, snare(), .62, wet=.25); s.d(b+k, clap(), .5, .1, wet=.2)
+        for i in range(8): s.d(b+i*.5+(.06 if i % 2 else 0), hat(.12 if i == 5 else .035), (.4, .3)[i % 2], .3); s.d(b+i*.5+.25, shaker(i % 3), .2, -.4)
+        for n in c: s.add(b, supersaw(n, 3.8*s.b, 700, 1900, .9, .06, .4), .11, (n % 3-1)*.7, wet=.4)
+        for k, n, d in (((.5, 78, .4), (1, 79, .4), (1.75, 74, .8), (3, 71, .7)), ((.5, 76, .4), (1, 79, .4), (1.75, 83, .8), (3, 78, .7)), ((.5, 76, .4), (1, 72, .4), (1.75, 74, .4), (2.25, 76, .4), (3, 79, .7)), ((.25, 78, .3), (.75, 75, .3), (2, 71, .4), (2.5, 75, .4), (3, 78, .8)))[q]: s.add(b+k, bell(n, d*s.b*1.8, 1.2), .24, .3, wet=.45); s.add(b+k, lead(n-12, d*s.b, .005, 2600), .14, -.2, wet=.35)
+    s.add(12.4, riser(1.35*s.b), .3, 0, wet=.2); s.d(14, crash(), .26, -.2); [s.d(15.5+i/8, tom(150-i*18, .3), .4, (i-1.5)/3, wet=.2) for i in range(4)]   # the spin and the landing
+    return s.done('e_cruise', loud=.17, br='96k')
+# The songs for the recorded dances (DANCES in build_anims.py). Each has the speed of the steps: seconds of the loop / steps in it
+def e_break():
+    """Floor Breaker: breakbeat with brass, 20 beats in 10.067 s"""
+    s = Song(20, 20*60/(302/30)); R = (41, 41, 44, 46, 39)
+    for q, r in enumerate(R):
+        b = q*4
+        for k, g in ((0, 1), (.5, .7), (2.25, .85), (2.75, .6)) if q % 2 == 0 else ((0, 1), (1.5, .7), (2.5, .95), (3.75, .6)): s.k(b+k, g)
+        for k, g in ((1, .95), (1.75, .3), (2.25, .22), (3, .95), (3.75, .35)): s.d(b+k, snare(), g*.9, wet=.12)
+        for i in range(8): s.d(b+i*.5, hat(.14 if i == 7 else .035, i % 3), (.42, .3)[i % 2], .3); s.d(b+i*.5+.25, shaker(i % 3), .2, -.4)
+        for k, o, d in ((0, 0, .4), (.75, 0, .2), (1, 12, .2), (1.75, 10, .3), (2.5, 7, .3), (3.25, 3, .25), (3.5, 5, .3)): s.add(b+k, bass(r+o-12, d*s.b*1.6, 1700, 3), .72, bus='low')
+        for k, d in (((.5, .2), (2, .2), (2.5, .5)), ((1.5, .2), (1.75, .2), (3.5, .4)))[q % 2]: [s.add(b+k, brass(r+n, d*s.b*1.7, 4600), .25, p, wet=.2) for n, p in ((24, -.3), (27, 0), (31, .3), (34, .1))]
+        for k, n in ((.25, 82), (1.25, 80), (3, 77)) if q % 2 else ((1.5, 77), (2.25, 80), (3.25, 82)): s.add(b+k, string_pluck(n-12, .3, .8), .4, -.35, wet=.2)
+    s.d(0, crash(), .3, -.3); [s.d(19+i/6, tom(170-i*18, .25), .4, (i-2.5)/4) for i in range(6)]; return s.done('e_break', loud=.17, br='96k')
+def e_hand():
+    """Upside Down: bouncy, everything a bit the wrong way round, 4 beats in 2.4 s"""
+    s = Song(16, 100); C = ((45, (69, 72, 76)), (41, (69, 72, 77)), (48, (67, 72, 76)), (43, (67, 71, 74)))
+    for q, (r, c) in enumerate(C):
+        b = q*4
+        for k, g in ((0, 1), (1.5, .75), (2.5, .85)): s.k(b+k, g); s.add(b+k, boom808(r-12, .7*s.b, 5 if k == 2.5 else 0), .62*g, bus='low')
+        for k in (1, 3): s.d(b+k, clap(), .75, .1, wet=.2); s.d(b+k, snare(), .4)
+        for i in range(16): s.d(b+i*.25, hat(.03, i % 2), (.36, .14, .28, .2)[i % 4], .35-.05*(i % 8))
+        for i, k in enumerate((0, .75, 1.5, 2, 2.75, 3.5)): n = (c[2]+12, c[0], c[1]+12, c[0]+12, c[2], c[1])[(i+q) % 6]; s.add(b+k, marimba(n, .5), .55, (-1)**i*.45, wet=.3); s.add(b+k+.125, marimba(n+12, .3), .2, -(-1)**i*.45, wet=.4)
+        for k, n in ((.5, c[1]), (2.25, c[2])): x = np.asarray(bell(n+12, .7*s.b, 1.3))[::-1]; s.add(b+k, x, .22, .2, wet=.4)      # bells played backwards
+        for n in c: s.add(b+.5, supersaw(n-12, .18, 700, 3600, 14, .003, .04), .2, (n % 3-1)*.6, wet=.2); s.add(b+2, supersaw(n-12, .18, 700, 3600, 14, .003, .04), .2, (n % 3-1)*.6, wet=.2)
+    s.add(14.5, riser(1.4*s.b), .28, 0, wet=.2); s.d(0, crash(), .24, .3); return s.done('e_hand', loud=.17, br='96k')
+def e_fest():
+    """Festival Steps: hand drums, flute and plucked strings, 16 beats in 8.333 s"""
+    s = Song(16, 16*60/(250/30)); r = 38
+    for b in range(0, 16, 4):
+        for k, g in ((0, 1), (1.5, .8), (2, .9), (3.25, .6)): s.d(b+k, dum(), g*.95, -.1, wet=.12); s.add(b+k, boom808(r-12, .4*s.b), .35*g, bus='low')
+        for i in range(16):
+            if i not in (0, 6, 8, 13): s.d(b+i*.25, tek(i % 3), (.5, .22, .38, .26)[i % 4], .3-.04*(i % 5), wet=.12)
+        for i in range(8): s.d(b+i*.5+.25, shaker(i % 3), .22, -.45); s.add(b+i*.5, string_pluck(r+(0, 12, 7, 12)[i % 4], .6, .6), .3, -.35, wet=.2)
+        for k in (1, 3): s.d(b+k, clap(), .5, .15, wet=.25)
+    for k, n, d in ((0, 74, .75), (.75, 75, .25), (1, 78, .9), (2, 79, .4), (2.5, 78, .4), (3, 75, .9), (4, 74, .4), (4.5, 75, .4), (5, 78, .4), (5.5, 79, .4), (6, 81, 1.8), (8, 82, .7), (8.75, 81, .25), (9, 79, .9), (10, 81, .4), (10.5, 79, .4), (11, 78, .9), (12, 79, .4), (12.5, 78, .4), (13, 75, .4), (13.5, 78, .4), (14, 74, 1.6)):
+        s.add(k, ney(n, d*s.b), .34, .12, wet=.45); s.add(k, string_pluck(n, .7, .7), .3, -.2, wet=.25)
+    for n in (50, 57): s.add(0, strings(n, 15.6*s.b, .3, .4, 1500), .09, (n-53)/8, wet=.3)
+    s.d(0, crash(), .2, .3); return s.done('e_fest', loud=.17, br='96k')
+def e_stomp():
+    """Big Stomp: big drums and a choir, 4 beats in 2.6 s"""
+    s = Song(16, 4*60/2.6)
+    for q, r in enumerate((40, 40, 43, 38)):
+        b = q*4
+        for k, g in ((0, 1), (1, .9), (2, 1), (2.5, .6), (3, .9)): s.d(b+k, taiko(58, 1.1), g*.85, -.1, wet=.25); s.add(b+k, boom808(r-12, .5*s.b), .4*g, bus='low')
+        for k in (.5, 1.5, 3.5, 3.75): s.d(b+k, taiko(105, .6), .4, .35, wet=.2)
+        for k in (1, 3): s.d(b+k, clap(), .8, .1, wet=.35); s.d(b+k, snare(), .35)
+        for i in range(8): s.d(b+i*.5, shaker(i % 3), .28, -.35)
+        for k, d in ((0, .8), (1.5, .4), (2, .8)): [s.add(b+k, choir(r+n, d*s.b, .02, .12), .3, p, wet=.4) for n, p in ((12, -.4), (19, .4), (24, 0))]; s.add(b+k, brass(r+12, d*s.b, 2200), .34, 0, wet=.3)
+        for k, n in ((3, 27), (3.25, 26), (3.5, 24), (3.75, 22)): s.add(b+k, brass(r+n, .2*s.b, 3800), .22, .25, wet=.3)
+    s.add(0, braam(28, 2.2), .25, 0, wet=.3); return s.done('e_stomp', loud=.17, br='96k')
+def e_whirl():
+    """Whirlwind: turning string figures over a light dance beat, 16 beats in 7.633 s"""
+    s = Song(16, 16*60/(229/30)); C = ((45, (57, 60, 64, 69)), (41, (57, 60, 65, 69)), (48, (55, 60, 64, 67)), (43, (55, 59, 62, 67)))
+    for q, (r, c) in enumerate(C):
+        b = q*4
+        for i in range(4): s.k(b+i, .9); s.d(b+i+.5, hat(.13), .42, .25); s.add(b+i+.5, bass(r-12, .4*s.b, 1200, 2.2), .6, bus='low'); s.d(b+i+.25, shaker(i), .2, -.4); s.d(b+i+.75, shaker(i+1), .2, -.4)
+        for k in (1, 3): s.d(b+k, clap(), .55, .1, wet=.25)
+        for i in range(16): n = c[(0, 1, 2, 3, 2, 1)[i % 6]]+12; s.add(b+i*.25, spicc(n, .15), .4 if i % 4 else .55, .6*np.sin(i*np.pi/8), wet=.3)
+        for n in c[:3]: s.add(b, strings(n, 3.9*s.b, .25, .3, 2600), .13, (n % 3-1)*.6, wet=.4)
+        for k, n, d in (((0, 88, 1), (1.5, 84, .5), (2, 81, 1.5)), ((0, 84, 1), (1.5, 81, .5), (2, 89, 1.5)), ((0, 88, .5), (.5, 86, .5), (1, 84, 1), (2.5, 79, 1)), ((0, 86, .5), (.5, 83, .5), (1, 79, 1), (2.5, 83, .5), (3, 86, 1)))[q]: s.add(b+k, bell(n, d*s.b*2, .8), .22, -.2, wet=.5); s.add(b+k, strings(n-12, d*s.b, .05, .2, 4200), .16, .2, wet=.4)
+    s.add(14, riser(1.9*s.b), .22, 0, wet=.2); s.d(0, crash(), .25, -.3); return s.done('e_whirl', loud=.17, br='96k')
+def e_salsa():
+    """Salsa Night: piano montuno, clave, congas and trumpets, 28 steps in 9.1 s"""
+    s = Song(32, 28*60/9.1); C = ((45, (69, 72, 76)), (50, (69, 74, 77)), (52, (68, 71, 74)), (45, (69, 72, 76)))
+    for q in range(4):
+        r, c = C[q]; b = q*8; n2 = C[(q+1) % 4][0]
+        for k in (1, 2, 4, 5.5, 7): s.d(b+k, modes(.09, (2350, 3900, 5200), 42, 71), .75, .35, wet=.2)                                             # clave
+        for h in (0, 4):
+            for k, f, g in ((0, 190, .25), (1, 330, .55), (2, 190, .3), (3, 215, .7), (3.5, 215, .6)): s.d(b+h+k, tom(f, .16 if f != 215 else .3), g*.8, -.35, wet=.12)
+            s.k(b+h, .5, duck=False); s.d(b+h+2, kick(1.4), .25)
+            for i in range(8): s.d(b+h+i*.5, shaker(i % 3), .3 if i % 2 == 0 else .18, -.5); i in (0, 2, 3, 4, 6, 7) and s.d(b+h+i*.5, modes(.07, (540, 845, 1300), 30, 72), .3 if i % 4 == 0 else .16, .2)
+            s.add(b+h+1.5, bass(r-12+7, 1.3*s.b, 800, 1.8), .7, bus='low'); s.add(b+h+3, bass((r if h == 0 else n2)-12, 2.2*s.b, 800, 1.8), .8, bus='low')
+        for k, n in ((0, 0), (1, 1), (1.5, 2), (2.5, 0), (3.5, 1), (4.5, 2), (5.5, 0), (6, 1), (6.5, 2), (7.5, 0)):
+            x = (c[0], c[1], c[2])[n]; s.add(b+k, piano(x, .55*s.b*1.6), .3, -.2, wet=.15); s.add(b+k, piano(x+12, .55*s.b*1.6), .26, .2, wet=.15); n != 1 and s.add(b+k, piano(x-12, .5*s.b*1.6), .2, 0)
+        for k, n, d in (((0, 81, 1.4), (2, 79, .8), (3, 77, .8), (4, 76, 2.6)), ((0, 77, .8), (1, 81, .8), (2, 86, 2.4), (5.5, 84, .4), (6, 81, 1.6)), ((0, 83, 1.4), (2, 80, .8), (3, 76, .8), (4, 86, 1.2), (5.5, 83, 1.8)), ((0, 84, .8), (1, 81, .8), (2, 76, 2.2)))[q]: s.add(b+k, brass(n-12, d*s.b, 4800), .24, .15, wet=.25); s.add(b+k, brass([x for x in range(n-11, n) if x % 12 in ((0, 2, 4, 5, 7, 9, 11), (2, 4, 5, 8, 9, 11))[q == 2]][1], d*s.b, 4200), .13, -.25, wet=.25)      # second trumpet a third above
+    s.d(0, crash(), .2, .3); [s.d(30+i/3, tom(300-i*14, .2), .4, (i-2.5)/4, wet=.15) for i in range(6)]; return s.done('e_salsa', loud=.17, br='96k')
+def e_swing():
+    """Roaring Steps: a small jazz band of the twenties, 8 steps in 2.333 s"""
+    s = Song(32, 8*60/(70/30)); C = ((48, (64, 67, 72)), (45, (64, 67, 73)), (50, (66, 69, 72)), (43, (65, 71, 74))); w = 2/3
+    for q in range(8):
+        r, c = C[q//2] if q < 6 else ((48, (64, 67, 72)), (43, (65, 71, 74)))[q-6]; b = q*4
+        for k, o in ((0, 0), (2, -5)): s.add(b+k, piano(r+o-12, .8*s.b*1.5), .5, -.15, bus='low'); s.add(b+k, bass(r+o-12, .7*s.b, 600, 1.4), .5, bus='low'); s.k(b+k, .55, duck=False)
+        for k in (1, 3): [s.add(b+k, piano(n, .4*s.b*1.6), .24, .2, wet=.12) for n in c]; [s.add(b+k, string_pluck(n-12, .16, .9), .22, -.4) for n in c]; s.d(b+k, noise(.12, 1500, 7500, 73)*exp(.12, 30), .3)
+        for k in (0, 1, 1+w, 2, 3, 3+w): s.d(b+k, hat(.09, 1), .32 if k % 1 == 0 else .2, .35)
+    for b0, L in ((0, ((0, 76, .6), (w, 77, .3), (1, 79, .9), (2+w, 84, .3), (3, 81, .9), (4+w, 79, .3), (5, 76, 1.6))), (8, ((0, 73, .6), (w, 74, .3), (1, 76, .9), (2+w, 81, .3), (3, 79, .9), (4+w, 76, .3), (5, 73, 1.6))), (16, ((0, 78, .6), (w, 79, .3), (1, 81, .9), (2+w, 84, .3), (3, 86, .9), (4, 83, .6), (4+w, 81, .3), (5, 79, .6), (5+w, 77, .3), (6, 74, 1))), (24, ((0, 76, .6), (w, 77, .3), (1, 78, .6), (1+w, 79, .3), (2, 84, 1.2), (4, 83, .6), (4+w, 81, .3), (5, 79, .6), (6, 74, .5), (6+w, 77, .3), (7, 79, .5)))):
+        for k, n, d in L: s.add(b0+k, brass(n-12, d*s.b, 3600), .3, .15, wet=.2); s.add(b0+k+(.02 if k else 0), lead(n, d*s.b, .009, 2400), .14, -.3, wet=.25)
+    s.d(0, crash(1.2), .18, .3); s.d(31, crash(.5), .16, -.3); return s.done('e_swing', loud=.17, br='96k')
+def e_slide():
+    """Backslide: smooth night funk, 4 steps in 2 s"""
+    s = Song(16, 120); C = ((38, (65, 69, 72, 76)), (43, (65, 69, 71, 76)), (36, (64, 67, 71, 74)), (45, (64, 67, 73, 77)))
+    for q, (r, c) in enumerate(C):
+        b = q*4
+        for k, g in ((0, 1), (1.75, .5), (2, .9), (3.5, .5)): s.k(b+k, g)
+        for k in (1, 3): s.d(b+k, snare(), .7, wet=.22); s.d(b+k, clap(), .45, .1, wet=.2)
+        for i in range(16): s.d(b+i*.25, hat(.1 if i == 14 else .028, i % 3), (.36, .14, .3, .2)[i % 4], .3); i % 4 == 2 and s.d(b+i*.25, shaker(1), .25, -.4)
+        for k, o, d in ((0, 0, .6), (1, 12, .2), (1.5, 7, .25), (2.25, 9 if q == 2 else 10, .25), (2.75, 12, .3), (3.5, 7, .4)): s.add(b+k, bass(r+o, d*s.b*1.5, 1300, 2.2), .6, bus='low')
+        for n in c:
+            s.add(b, supersaw(n, 3.6*s.b, 500, 1500, .8, .1, .4), .1, (n % 3-1)*.7, wet=.4)
+            for k in (.5, 2.5, 3.25): s.add(b+k, string_pluck(n, .16, .9), .22, -.35, wet=.2); s.add(b+k, supersaw(n, .12, 900, 4200, 16, .003, .03), .1, .35, wet=.2)
+        for k, n, d in (((.5, 81, .5), (1, 84, .5), (1.75, 83, 1)), ((.5, 81, .5), (1, 79, .5), (1.75, 76, 1.4)), ((.5, 79, .5), (1, 83, .5), (1.75, 86, 1)), ((.5, 85, .5), (1, 81, .5), (1.75, 79, .5), (2.5, 76, 1)))[q]: s.add(b+k, lead(n-12, d*s.b, .006, 2800), .2, .1, wet=.4); s.add(b+k, bell(n, d*s.b*2, .9), .12, -.2, wet=.5)
+    s.add(14.5, riser(1.4*s.b), .2, 0, wet=.2); s.d(0, crash(), .2, .3); return s.done('e_slide', loud=.17, br='96k')
 def e_guitar():
     s = Song(8, 126); D = lambda n, d: drive(wave(band(drive(saw(note(n), d, 7, 3, 1)+saw(note(n+7), d, 7, 3, 2)+saw(note(n+12), d, 7, 2, 3)*.7, 6), 130, 4600)), 1.6)*env(d, .003, .05)
     for b, k, d in ((0, 40, .8), (1, 40, .3), (1.5, 43, .4), (2, 45, .9), (3.5, 43, .4), (4, 40, .8), (5, 40, .3), (5.5, 46, .4), (6, 45, .8), (7, 43, .8)): s.add(b, D(k, d*s.b), .34, -.4, wet=.15); s.add(b, D(k, d*s.b)[::1]*.98, .34, .4, wet=.15); s.add(b, bass(k-12, d*s.b, 900, 2.6), .6, bus='low')

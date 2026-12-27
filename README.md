@@ -302,7 +302,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
 | `src/net/scores.js`, `board.js` | The leaderboard of the tournaments: the list, and how browsers keep it together |
 | `server/` | Web server, accounts, match threads |
-| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe |
+| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`) |
 
 ## Tests
 

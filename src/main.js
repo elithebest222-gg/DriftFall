@@ -75,7 +75,7 @@ class App {
   /** is this the account of an admin? then it owns everything (admin.js) */
   rights() {
     const me = this.accounts.me, id = me?.online ? me.id : ''; if (id !== this.adminOf) { this.adminOf = id; this.admin = false; this.powers = {}; if (id) isAdmin(me).then(y => { if (!y || this.adminOf !== id || this.accounts.me?.id !== id) return; this.admin = true; this.accountChanged(); }, () => {}); }
-    else if (this.admin) { const n = gift(); if (n) this.net.say(`Admin: ${n} new skins and items for you`); }
+    else if (this.admin) { const n = gift(); if (n) this.net.say(n > 1 ? `Admin: ${n} new skins and items for you` : 'Admin: one new item for you'); }
   }
 
   // ---------------------------------------------------------------- flow
