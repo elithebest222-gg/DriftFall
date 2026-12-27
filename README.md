@@ -189,7 +189,7 @@ The easy way is the **Maker**: add `maker.html` to the end of your page's addres
 
 - **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or are a skin of the game in other colours.
 - **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
-- **Animations** change how everybody moves, the bots too: put a `.glb` into `custom/animations` and write its name into `custom/animations.json`, for example `{ "on": true, "file": "my-run.glb", "for": "jog_n" }`. The game only loads the part of the file with the moves in it, so a big file does not slow anybody down.
+- **Animations** change how everybody moves, the bots too. All of them in one file: call it `my-animations.dfmoves` and put it into `custom/animations`, that is all (the Maker makes this file, under **Animations**). The game looks at every movement in it, uses what is there and fits, and keeps its own for the rest. Or one by one: put a `.glb` into the same folder and write its name into `custom/animations.json`, for example `{ "on": true, "file": "my-run.glb", "for": "jog_n" }`. The game only loads the part of the file with the moves in it, so a big file does not slow anybody down.
 - **Loading screens** are pictures.
 
 A mistake never breaks the game: what cannot be used is left out, and the Maker says in plain words what is wrong. [custom/README.md](custom/README.md) explains every field.
@@ -337,6 +337,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/shop.js` | The nightly item shop |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
+| `src/sift.js` | Looks at every movement of a `.dfmoves` file on its own: is it there, is it whole, is it what its name says |
 | `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |

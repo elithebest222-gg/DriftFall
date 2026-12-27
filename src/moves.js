@@ -234,7 +234,7 @@ function from(b, i, c, at) { const n = c.frames, rot = {}, A = new Q(), B = new 
 /** puts the whole set into the game: files where there are some, own moves everywhere else. files: { m: { slot: clip }, f: {...} }, who: for which bodies */
 let PAGE = {};
 /** what the page itself has instead of our own moves, for everybody (custom.js: loadSteps). somebody's private files go before it */
-export function standard(files) { PAGE = files || {}; }
+export function standard(files) { const was = PAGE; PAGE = files || {}; return was; }
 /** which clips of a file are for which moves. to: somebody said it. @returns [[number of the clip or -1 for the longest one, slot], ...] */
 export function assign(file, inside, to) {
   if (to) return [[-1, to]]; if (slotOf(file)) { const [at, id] = pick(file, inside); return [[at, id]]; } const seen = new Set(); return inside.map((n, i) => [i, slotOf(n.split('|').pop())]).filter(([, id]) => id && !seen.has(id) && seen.add(id));
