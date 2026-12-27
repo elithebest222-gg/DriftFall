@@ -21,7 +21,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- setting the scene
   populate(o) {
     const I = this.init = o.init, S = this.world.structures; S.passive = true; this.link = this.app.net; this.seq = 0; this.acts = []; this.log = []; this.out = []; this.outT = 0; this.carry = 0; this.guess = new Map(); this.synced = false; this.off = null; this.offs = []; this.delay = .12; this.base = null; this.lateInv = null; this.lastSnap = now(); this.stat_ = { snaps: 0, fixes: 0, snapsBack: 0, reverts: 0, bytes: 0 };
-    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: human === 1, dummy: human === 2, look: cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
+    for (const [id, name, team, human, look] of I.actors) { const me = id === I.you, a = this.join({ id, name: String(name).slice(0, 24), team, human: human === 1, dummy: human === 2, look: me ? this.app.worn?.(cleanLook(look)) || cleanLook(look) : cleanLook(look), local: me, remote: !me, emotes: me ? I.emotes : [], uid: 'p' + id }); a.buf = []; if (me) this.player = this.view = a; }
     if (this.mode.cup) { const [round, of, pts, rank] = (Array.isArray(I.cup) ? I.cup : []).map(v => Math.max(0, Math.round(+v) || 0)); this.cup = { round: round || 1, of: of || this.mode.cup, pts: pts || 0, rank: rank || 1 }; }
   }
   start() {
