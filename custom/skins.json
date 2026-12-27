@@ -29,12 +29,12 @@
     },
 
     {
-      "on": false,
-      "id": "my-model",
-      "name": "My Model",
-      "text": "My own 3D model",
+      "on": true,
+      "id": "chun-li",
+      "name": "Chun Li",
+      "text": "she is Chun Li",
       "rarity": "legendary",
-      "file": "my-model.glb",
+      "file": "chun-li.glb",
       "body": "m",
       "bright": 1
     },
