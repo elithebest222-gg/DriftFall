@@ -193,6 +193,17 @@ The easy way is the **Maker**: add `maker.html` to the end of your page's addres
 
 A mistake never breaks the game: what cannot be used is left out, and the Maker says in plain words what is wrong. [custom/README.md](custom/README.md) explains every field.
 
+## Test version: your own movements
+
+Add `test.html` to the end of your page's address. There you can try other movements for running, sprinting, crouching, jumping and so on, without changing the game for anybody else.
+
+1. Drop in your animation files (`.glb`, `.fbx` or `.bvh`), all at once. What each one is for is read from its name: `jog_ne`, `sprinting_shotgun`, `jump_to_fall`, `crouch_e`. One with another name gets a list to choose from.
+2. Every movement without a file is there too, in the same style: 42 altogether. The left side is made from the right one if only one of them is there.
+3. If the files contain a character, you can play as it. If its cloth has only a mask and no colours, you choose the colours, or drop in the picture as well.
+4. Press **Play the test version**, or add `?test` to the address of the game. **O** switches between the old and the new movements while you play.
+
+Only the rotations of the bones are used, so no bone can stretch or bulge. The files stay in this browser and are never uploaded: friends see the normal game, and the test version is always offline. **Save as one small file** makes one file out of all of them for another computer.
+
 ## Item shop
 
 Twelve items are on sale every night: four outfits (two of them **Sweats**: slim and sporty), two pickaxes, two back blings, two emotes, a glider and a loading screen. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
@@ -317,6 +328,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/shop.js` | The nightly item shop |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
+| `test.html`, `src/test.js`, `testset.js`, `moves.js` | The test version: its page, keeping the files in the browser, all 42 movements and fitting files to them |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
@@ -339,7 +351,7 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, skins from 3D files of ten different programs, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, skins from 3D files of ten different programs, the test version with its movements, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 

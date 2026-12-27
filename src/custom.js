@@ -18,7 +18,7 @@ const fileAt = (dir, v, kinds) => { const s = String(v).trim().replace(/^(\.?\/)
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i;
 
 /** who stands there while the 3D file of a skin is still on its way, and on servers, which never see it */
-const PLAIN = { hair: 'none', hat: 'none', face: 'none', top: 'shirt', pattern: 'plain', sleeves: 'long', pants: 'long', shoes: 'boots', logo: 'none', extras: [], ...COLORS, skin: '#8fa3cf', hairColor: '#8fa3cf', topColor: '#8fa3cf', pantsColor: '#7b8fbd', shoesColor: '#6a7dab', soleColor: '#5b6c97', gloves: '#7b8fbd' };
+export const PLAIN = { hair: 'none', hat: 'none', face: 'none', top: 'shirt', pattern: 'plain', sleeves: 'long', pants: 'long', shoes: 'boots', logo: 'none', extras: [], ...COLORS, skin: '#8fa3cf', hairColor: '#8fa3cf', topColor: '#8fa3cf', pantsColor: '#7b8fbd', shoesColor: '#6a7dab', soleColor: '#5b6c97', gloves: '#7b8fbd' };
 /** one skin of the file -> { id, outfit, look } or an error text. file: the 3D model it is made of, if it is not put together here */
 export function readSkin(o) {
   const name = words(o.name, 24, 'My Skin'), bad = []; const pick = (k, v, L) => { if (!isText(v)) return L[0]; const x = v.trim().toLowerCase(); if (L.includes(x)) return x; bad.push(`${k} "${words(v, 20, '')}" is not known. Use one of: ${list(L)}`); return L[0]; };
