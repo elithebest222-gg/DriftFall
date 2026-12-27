@@ -8,8 +8,8 @@
   ],
 
   "seasons": [
-    { "on": true, "id": "winterfest",    "name": "Winterfest" },
-    { "on": false, "id": "blossom",       "name": "Blossom Days" },
+    { "on": false, "id": "winterfest",    "name": "Winterfest" },
+    { "on": true, "id": "blossom",       "name": "Blossom Days" },
     { "on": false, "id": "heatwave",      "name": "Heatwave" },
     { "on": false, "id": "frightnights",  "name": "Fright Nights" },
     { "on": false, "id": "neonnights",    "name": "Neon Nights" },
