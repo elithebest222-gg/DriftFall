@@ -38,6 +38,16 @@
       "body": "m",
       "bright": 1
     },
+        {
+      "on": true,
+      "id": "Po",
+      "name": "Po",
+      "text": "he is the dragon warior",
+      "rarity": "legendary",
+      "file": "po.glb",
+      "body": "l",
+      "bright": 1
+    },
 
     {
       "on": false,
