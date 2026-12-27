@@ -11,7 +11,7 @@ import { clamp } from './util.js';
 import { cupPage } from './cupview.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 
-export const VERSION = '3.8.2', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
+export const VERSION = '3.9.0', WHEEL = 8, GEAR = ['outfit', 'hair', 'back', 'pickaxe', 'glider', 'emote'], ONE = { outfit: 'Character', hair: 'Hairstyle', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', hair: 'hair', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
@@ -53,7 +53,7 @@ export function frame(L) {
 }
 
 /** whose progress this is and whether it is safe: opens the account window */
-const acctChip = L => { const A = L.app.accounts, me = A.me, [t, k] = A.status; return `<button class="acct ${online() ? 'ok' : k}" data-a="account">${ICON[!me ? 'lock' : k === 'ok' ? 'check' : k === 'wait' ? 'spin' : 'info']}<span>${me ? `<b>${esc(me.name)}</b>${esc(t)}` : online() ? `<b>Account</b>${esc(t)}` : '<b>Save your progress</b>Create an account or log in'}</span></button>`; };
+const acctChip = L => { const A = L.app.accounts, me = A.me, [t, k] = A.status; return `<button class="acct ${online() ? 'ok' : k}" data-a="account">${ICON[!me ? 'lock' : k === 'ok' ? 'check' : k === 'wait' ? 'spin' : 'info']}<span>${me ? `<b>${esc(me.name)}${L.app.admin ? ' <em>Admin</em>' : ''}</b>${esc(t)}` : online() ? `<b>Account</b>${esc(t)}` : '<b>Save your progress</b>Create an account or log in'}</span></button>`; };
 
 const PAGES = {
   // -------------------------------------------------------------- home
