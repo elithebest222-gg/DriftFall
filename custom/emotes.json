@@ -5,7 +5,6 @@
     "\"sound\": your own song (.mp3) from the folder custom/sounds, or the name of an emote of the game, or \"none\".",
     "Only use animations and songs you are allowed to use: everybody can see this page. Every field is explained in custom/README.md."
   ],
-
   "emotes": [
     {
       "on": false,
@@ -14,11 +13,14 @@
       "icon": "🎉",
       "kind": "dance",
       "rarity": "epic",
-      "moves": ["Old School Twist", "Side Pump", "Big Stomp"],
+      "moves": [
+        "Old School Twist",
+        "Side Pump",
+        "Big Stomp"
+      ],
       "speed": 1,
       "sound": "Boogie Down"
     },
-
     {
       "on": false,
       "id": "my-dance",
@@ -27,12 +29,26 @@
       "kind": "dance",
       "rarity": "legendary",
       "file": "my-dance.fbx",
-      "from": 0, "to": 0,
+      "from": 0,
+      "to": 0,
       "speed": 1,
       "turn": 0,
       "loop": true,
       "walk": false,
       "sound": "my-song.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-feel-the-flow",
+      "name": "FEEL THE FLOW",
+      "icon": "🔥",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "FEEL THE FLOW.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 10.3,
+      "sound": "FEEL THE FLOW.mp3"
     }
   ]
 }
