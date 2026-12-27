@@ -10,7 +10,7 @@
   "seasons": [
     { "on": false, "id": "winterfest",    "name": "Winterfest" },
     { "on": false, "id": "blossom",       "name": "Blossom Days" },
-    { "on": true, "id": "heatwave",      "name": "Heatwave" },
+    { "on": false, "id": "heatwave",      "name": "Heatwave" },
     { "on": false, "id": "frightnights",  "name": "Fright Nights" },
     { "on": false, "id": "neonnights",    "name": "Neon Nights" },
     { "on": false, "id": "magmarising",   "name": "Magma Rising" },
