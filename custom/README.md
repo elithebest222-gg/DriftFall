@@ -112,7 +112,7 @@ With this you change how **everybody** moves: every player with every skin, and 
 
 - **One file with everything in it** works too. If its animations are called like in the table, write only `{ "on": true, "file": "all-my-moves.glb" }`.
 - **How big may it be?** A `.glb` can have a whole character in it: the game only loads the part with the moves. It is ready to use after the first visit.
-- **Try it first** on `test.html` (the address of the game with `test.html` at the end): drop your files there, see every movement, play with them. *Give the movements to every player* on that page saves all of them as one small file for this folder.
+- **Try it first** on `test.html` (the address of the game with `test.html` at the end): drop your files there, see every movement, play with them. *Give the movements to every player* on that page saves them as one small file for this folder (movements that came out of a whole folder without file endings are not in it, those are only for yourself).
 - **Left and right:** if there is only one side, such as `jog_e`, the game makes the other one out of it.
 - Something is wrong? The Maker says it under **In the game now**.
 

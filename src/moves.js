@@ -11,10 +11,15 @@ export const DIRS = ['n', 'nw', 'w', 'sw', 's', 'se', 'e', 'ne'], ANGLE = Object
 /** left foot in the middle of its step at this moment of every cycle, so that all of them fit together */
 const BEAT = .05;
 
+/** moves the game gets along without: they are only there if somebody has a file for them */
+const MORE = [
+  ['glide_left', 'Gliding to the left', 'loop', /(glid|parachut).*left/i], ['glide_right', 'Gliding to the right', 'loop', /(glid|parachut).*right/i], ['dive_left', 'Skydiving to the left', 'loop', /^(?!.*(glid|parachut)).*div(e|ing).*left/i], ['dive_right', 'Skydiving to the right', 'loop', /^(?!.*(glid|parachut)).*div(e|ing).*right/i],
+  ['fall_aim', 'Falling while aiming', 'loop', /(fall|apex).*(ards|aim|(^|[_ -])ads([_ -]|$))/i], ['death_down', 'Out after being knocked', 'once', /(death|dying|eliminat).*(dbno|knock|downed)|(dbno|knock|downed).*(death|dying|eliminat)/i], ['reload', 'Reloading a rifle', 'once', /reload/i],
+];
 /** which moves there are. re: how a file for it is called, kind: cycle (steps), loop or once, half: only the arms and chest of it are used */
 export const SLOTS = [
   ['stand', 'Standing', 'loop', /stand|idle/i], ...DIRS.map(d => ['jog_' + d, 'Jog ' + d.toUpperCase(), 'cycle', new RegExp(`(jog|run)[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|(^|[_ -])(jog|run)(ging|ning)?$' : ''}`, 'i')]),
-  ['sprint', 'Sprint', 'cycle', /sprint/i], ['sprint_ar', 'Sprint, rifle', 'cycle', /sprint.*(ar|rifle)(?![a-z])/i], ['sprint_shotgun', 'Sprint, shotgun', 'cycle', /sprint.*shotgun/i], ['sprint_pistol', 'Sprint, pistol', 'cycle', /sprint.*(pistol|smg)/i],
+  ['sprint', 'Sprint', 'cycle', /sprint/i], ['sprint_ar', 'Sprint, rifle', 'cycle', /sprint.*((ar|rifle)(?![a-z])|arforward)/i], ['sprint_shotgun', 'Sprint, shotgun', 'cycle', /sprint.*shotgun/i], ['sprint_pistol', 'Sprint, pistol', 'cycle', /sprint.*(pistol|smg)/i],
   ['jump', 'Jump', 'once', /ju?mp(ing)?(up)?[_ -]?(ar|up|start)?/i], ['jump_fall', 'Jump to fall', 'once', /ju?mp?(ing)?[_ -]?to[_ -]?fall/i], ['fall', 'Falling', 'loop', /fall/i], ['land', 'Landing', 'once', /land/i],
   ['crouch', 'Crouching', 'loop', /crouch[_ -]?(idle|stand)/i], ...DIRS.map(d => ['crouch_' + d, 'Crouch ' + d.toUpperCase(), 'cycle', new RegExp(`crouch[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|crouch(ed|ing)?[_ -]?walk(ing)?$' : ''}`, 'i')]), ...DIRS.map(d => ['walk_' + d, 'Walk ' + d.toUpperCase(), 'cycle', new RegExp(`walk[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|^(?!.*crouch)(.*[_ -])?walk(ing)?$' : ''}`, 'i')]),
   ['plan', 'Blueprint in hand', 'loop', /(blueprint|build)[a-z]*[_ -]?(idle|hold|loop)/i], ['plan_equip', 'Blueprint out', 'once', /(blueprint|build).*equip/i], ['plan_place', 'Placing a piece', 'once', /(blueprint|build).*place/i], ['plan_edit', 'Editing', 'loop', /(blueprint|build).*edit(?!.*(check|confirm))/i], ['plan_confirm', 'Edit done', 'once', /(blueprint|build).*edit.*(check|confirm)/i],
@@ -22,11 +27,11 @@ export const SLOTS = [
   ['dive', 'Skydiving', 'loop', /skydiv|freefall|div(e|ing)(?![_ -]?down)/i], ['dive_down', 'Diving down', 'loop', /dive[_ -]?down/i], ['glide', 'Gliding', 'loop', /glid|parachut/i], ['downed', 'Knocked', 'loop', /downed|dbno|knock/i], ['crawl_n', 'Crawl N', 'cycle', /crawl(?![a-z_ -]*[_ -][esw]([_ .-]|$))/i], ...['w', 's', 'e'].map(d => ['crawl_' + d, 'Crawl ' + d.toUpperCase(), 'cycle', new RegExp(`crawl[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]),
   ['roll', 'Rolling', 'once', /roll/i], ['mantle', 'Climbing up', 'once', /mantl|climb|vault/i], ['swim', 'Swimming', 'loop', /swim/i], ['swimidle', 'Treading water', 'loop', /swim.*(idle|stand)|tread/i], ['throw', 'Throwing', 'once', /throw|toss/i], ['pickup', 'Picking up', 'once', /pick[_ -]?up/i], ['chestopen', 'Opening a chest', 'once', /(chest|crate|container).*(open|search)|open.*(chest|crate|container)/i], ['cardpick', 'Taking a card', 'once', /card/i],
   ['revive', 'Helping a teammate up', 'loop', /reviv/i], ['reboot', 'At the reboot van', 'loop', /reboot/i], ['hit', 'Hit', 'once', /(^|[_ -])hit|flinch/i], ['hithead', 'Hit on the head', 'once', /hit.*head|head.*(hit|shot)/i], ['knock', 'Going down', 'once', /knock(ed)?[_ -]?down|to[_ -]?dbno|dbno[_ -]?(enter|start|intro)|(^|[_ -])dbno$/i], ['getup', 'Getting up', 'once', /get(ting)?[_ -]?up|stand(ing)?[_ -]?up|dbno[_ -]?(exit|end|outro)/i], ['death', 'Out', 'once', /death|dead|dying|eliminat/i],
-].map(([id, name, kind, re]) => ({ id, name, kind, re, air: /^(jump|fall|dive|glide|roll|mantle|swim)/.test(id) }));
+].concat(MORE).map(([id, name, kind, re]) => ({ id, name, kind, re, more: MORE.some(m => m[0] === id), air: /^(jump|fall|dive|glide|roll|mantle|swim)/.test(id) }));
 /** the move a file is meant for. the more exact name wins: "sprinting_ar" is not just "sprint" */
 export const slotOf = file => { const n = file.replace(/\.\w+$/, ''); const hit = SLOTS.filter(s => s.re.test(n)); return (hit.find(s => /_/.test(s.id)) || hit.at(-1))?.id || null; };
 /** only the upper body does it, the legs go on */
-export const UPPER = /^(plan|chop|pick|throw|chestopen|hit)/;
+export const UPPER = /^(plan|chop|pick|throw|chestopen|hit|reload)/;
 /** a file can hold several movements, or another one than its name says. inside: the names of the clips in it. @returns [which clip, the slot it is for] */
 export function pick(file, inside) {
   const id = slotOf(file), kin = inside.map(n => slotOf(n.split('|').pop())), at = kin.indexOf(id), like = /^(plan|chop)/.exec(id)?.[0]; if (!id || at >= 0 || !like) return [at, id]; const k = kin.findLastIndex(s => s?.startsWith(like)); return k < 0 ? [-1, id] : [k, kin[k]];   // swings and blueprints: the name inside says more
@@ -214,12 +219,14 @@ function arrives(c, sex) {
   const P = new Puppet(sex), n = c.frames, at = i => { const { X } = P.read(c, i); return ['pelvis', 'hand_l', 'hand_r', 'Head'].map(b => X[b].clone()); }, end = at(n - 1); let i = n - 1; while (i > 1 && at(i - 1).every((v, k) => v.distanceTo(end[k]) < (k ? .14 : .07))) i--; const to = Math.min(n - 1, i + Math.round(n * .04)) / (n - 1); return to > .9 ? c : repace(c, u => u * to, c.dur * to, Math.max(12, Math.round(n * to)));
 }
 /** a clip out of a file (retarget.js) gets ready for its place */
-export function settle(id, c, sex) { const S = SLOTS.find(s => s.id === id); c = { ...c }; if (S.kind === 'loop') close(c); if (S.kind === 'cycle') { const g = gauge(c, sex); shift(c, g.beat - BEAT); Object.assign(c, { speed: Math.max(.05, g.speed), dir: g.dir, beat: BEAT }); } if (/^chop/.test(id) && id !== 'chop_rest') c = strikes(c, sex); if (id === 'knock') c = arrives(c, sex); c.loop = S.kind !== 'once'; c.own = true; return c; }
+/** a body that leans hangs far away from its own middle in most files: here it stays where it is */
+function centred(c, sex) { const P = new Puppet(sex), n = c.frames, L = [], m = new V(), pelvis = new Float32Array(n * 3); for (let i = 0; i < n; i++) { L.push(P.read(c, i).X.pelvis.clone()); m.add(L[i]); } m.multiplyScalar(1 / n).y -= P.T.pelvis.p.y; L.forEach((h, i) => h.sub(m).sub(P.T.root.p).applyQuaternion(P.rootInv).toArray(pelvis, i * 3)); return { ...c, pelvis }; }
+export function settle(id, c, sex) { const S = SLOTS.find(s => s.id === id); c = { ...c }; if (/_(left|right)$/.test(id)) c = centred(c, sex); if (S.kind === 'loop') close(c); if (S.kind === 'cycle') { const g = gauge(c, sex); shift(c, g.beat - BEAT); Object.assign(c, { speed: Math.max(.05, g.speed), dir: g.dir, beat: BEAT }); } if (/^chop/.test(id) && id !== 'chop_rest') c = strikes(c, sex); if (id === 'knock') c = arrives(c, sex); c.loop = S.kind !== 'once'; c.own = true; return c; }
 
 /** a crouched swing for somebody who stands: a and b are the same moment, standing and crouched. what c ends with is where a and b start */
 function upright(c, a, b) { const n = c.frames, rot = {}, E = new Q(), S = new Q(), A = new Q(), B = new Q(), d = (k, last, out) => { const p = a.rot[k], q = b.rot[k]; A.fromArray(p, last ? p.length - 4 : 0); B.fromArray(q, last ? q.length - 4 : 0).invert(); return out.multiplyQuaternions(A, B); }; for (const k in c.rot) { const v = c.rot[k]; if (!a.rot[k] || !b.rot[k]) { rot[k] = v; continue; } d(k, true, S); d(k, false, E); if (S.dot(E) < 0) E.set(-E.x, -E.y, -E.z, -E.w); const o = rot[k] = new Float32Array(n * 4); for (let i = 0; i < n; i++) A.fromArray(v, v.length > 4 ? i * 4 : 0).premultiply(B.copy(S).slerp(E, i / (n - 1))).normalize().toArray(o, i * 4); smoothSigns(o); } return { ...c, rot }; }
 
-const MADE = {}, HALF = /^(clavicle|upperarm|lowerarm|hand)/, PAIR = { e: 'w', w: 'e', ne: 'nw', nw: 'ne', se: 'sw', sw: 'se' };
+const MADE = {}, HALF = /^(clavicle|upperarm|lowerarm|hand)/, PAIR = { e: 'w', w: 'e', ne: 'nw', nw: 'ne', se: 'sw', sw: 'se', left: 'right', right: 'left' };
 /** clip a with the arms of clip b */
 function lend(a, b) { const n = a.frames, rot = { ...a.rot }; for (const k in rot) if (HALF.test(k)) { const v = rot[k] = new Float32Array(n * 4); for (let i = 0; i < n; i++) for (let x = 0; x < 4; x++) v[i * 4 + x] = b.rot[k][Math.round(i / (n - 1) * (b.frames - 1)) * 4 + x]; } return { ...a, rot }; }
 /** the same gesture, starting from another pose: clip c moves away from its moment at, so does the answer from moment i of clip b */
@@ -236,7 +243,7 @@ export function install(files = {}, who = ['m', 'f']) {
   for (const sex of who) {
     const made = MADE[sex] ??= madeMoves(sex), F = { ...PAGE[sex], ...files[sex] }, all = { ...made, ...F };
     // one side is there, the other is not: the same steps the other way round
-    for (const id in F) { const m = /^(jog|walk|crouch|crawl)_(\w+)$/.exec(id), o = m && PAIR[m[2]] && `${m[1]}_${PAIR[m[2]]}`; if (o && !F[o]) all[o] = { ...settle(o, mirrored(F[id], sex), sex), own: 'half' }; }
+    for (const id in F) { const m = /^(jog|walk|crouch|crawl|dive|glide)_(\w+)$/.exec(id), o = m && PAIR[m[2]] && `${m[1]}_${PAIR[m[2]]}`; if (o && !F[o]) all[o] = { ...settle(o, mirrored(F[id], sex), sex), own: 'half' }; }
     // a sprint without the right arms takes them from here
     if (F.sprint) for (const id of ['sprint_ar', 'sprint_shotgun', 'sprint_pistol']) if (!F[id]) all[id] = { ...lend(F.sprint, made[id]), own: 'half' };
     // files are made for somebody with a rifle: with the pickaxe or empty hands the arms swing
