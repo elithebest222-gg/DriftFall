@@ -51,9 +51,16 @@ const HOLD = {
 };
 // ---- the pickaxe is always in both hands. the same frame: where the right hand is, which way the handle points, which way the spike points. RH, LH: how far up the handle the hands are
 const RH = .07, LH = -.13, PALM = .08, grip = (hand, up, spike, o) => { const y = new V(...up).normalize(), z = new V(...spike); z.addScaledVector(y, -z.dot(y)).normalize(); return { p: new V(...hand), q: basis(new V().crossVectors(y, z), y, z, new Q()), ...o }; };
+/** SWING: how long a swing takes. HEWS: clips in which the pickaxe is moved. HAND: how long one swing needs to take over from another */
+const SWING = .54, HEWS = /^(t:)?(chop|pick_equip)/, HAND = .1;
 const TOOL = {
   ready: grip([-.15, -.2, .28], [-.42, .88, .2], [.15, -.1, 1]), run: grip([-.1, -.2, .29], [-.74, .62, .24], [.2, -.1, 1]),
   // at: how much of the swing has passed. the hit counts at .43. ease: over 1 it speeds up, under 1 it slows down. turn, bend: the back
+  chop: [grip([-.24, .08, .18], [-.42, .72, -.5], [0, .64, .77], { at: 0 }), grip([-.24, .13, .12], [-.4, .62, -.68], [0, .74, .67], { at: .2, ease: .7 }), grip([-.16, -.05, .38], [-.3, .16, .94], [.25, -.95, .25], { at: .43, ease: 1.7 }), grip([.08, -.26, .36], [.78, -.42, .46], [.05, -.8, -.6], { at: .64, ease: .75 }), grip([.06, .02, .26], [.56, .66, -.5], [0, .64, .77], { at: 1 })],
+  chop_2: [grip([.06, .02, .26], [.56, .66, -.5], [0, .64, .77], { at: 0 }), grip([.05, .08, .2], [.52, .56, -.64], [0, .74, .67], { at: .2, ease: .7 }), grip([-.08, -.05, .4], [.22, .16, .96], [-.25, -.95, .2], { at: .43, ease: 1.7 }), grip([-.26, -.27, .24], [-.78, -.42, .46], [-.05, -.8, -.6], { at: .64, ease: .75 }), grip([-.24, .08, .18], [-.42, .72, -.5], [0, .64, .77], { at: 1 })],
+  chop_rest: [grip([-.24, .08, .18], [-.42, .72, -.5], [0, .64, .77], { at: 0 }), { at: 1 }],
+  pick_equip: [grip([-.24, .15, -.06], [.1, .2, -.97], [0, .95, .3], { at: 0 }), grip([-.24, .12, .24], [-.35, .9, -.25], [.1, .2, .97], { at: .42, ease: 1.3 }), { at: 1 }],
+  // the swing of the movements from before
   swing: [{ at: 0, turn: 0, bend: 0 }, grip([-.23, .1, .16], [-.5, .68, -.54], [0, .64, .77], { at: .22, ease: .7, turn: -.36, bend: -.08 }), grip([-.2, -.04, .36], [-.36, .16, .92], [.25, -.95, .25], { at: .43, ease: 1.7, turn: .12, bend: .16 }), grip([.1, -.25, .37], [.78, -.42, .46], [.05, -.8, -.6], { at: .64, ease: .75, turn: .42, bend: .22 }), { at: 1, turn: 0, bend: 0 }],
 };
 
@@ -126,9 +133,11 @@ export class Character {
 
   /** play a clip once over one or both layers. opts: {speed, from, to, half, fade, loop} */
   play(name, o = {}) {
-    if (this.fresh && this.fluid(name, o)) return {}; const id = this.fresh ? this.gesture(name, o) : name, m = this.meta(id), one = { name, clip: this.named(id), k: o.k ?? 1, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
-    for (const h of o.half ? [o.half] : ['lo', 'up']) { if (this.fresh && this.one[h]?.clip === one.clip) one['w' + h] = this.one[h]['w' + h]; this.one[h] = one; } return one;
+    if (this.fresh && this.fluid(name, o)) return {}; const id = this.fresh ? this.gesture(name, o) : name, m = this.meta(id), one = { name, clip: this.named(id), k: o.k ?? 1, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, out: o.out ?? o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
+    for (const h of o.half ? [o.half] : ['lo', 'up']) { const was = this.fresh ? this.one[h] : null; if (was && (was.clip === one.clip || h === 'up' && HEWS.test(was.clip) && this.keep(name))) one['w' + h] = was.clip === one.clip ? was['w' + h] : 1; this.one[h] = one; } return one;
   }
+  /** a swing that starts out of another one goes on from the pose of this moment. @returns true: it does */
+  keep(name) { if (name !== 'chop' || !this.mixP) return false; const K = this.kept ??= { q: new Map(), p: new V(), r: new Q() }; for (const b of this.order) if (b.mixQ && !LOWER.test(b.name)) { let q = K.q.get(b); if (!q) K.q.set(b, q = new Q()); q.copy(b.mixQ); } K.t = 0; K.p.copy(this.toolP || TOOL.ready.p); K.r.copy(this.toolQ || TOOL.ready.q); return true; }
   stop(half) { for (const h of half ? [half] : ['lo', 'up']) if (this.one[h]) this.one[h].dying = true; }
   busy(half = 'up') { return !!this.one[half] && !this.one[half].dying; }
 
@@ -144,7 +153,7 @@ export class Character {
     const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
-    if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; }
+    if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
     else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.model, what.rarity); this.group.add(this.gun.root); this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
     else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
@@ -181,7 +190,7 @@ export class Character {
     if (T) { /* flow() has it all */ } else if (s.glide) { for (const k in up) delete up[k]; up.fall = 1; } if (s.skydive && !T) { for (const h of [lo, up]) { for (const k in h) delete h[k]; h.swimidle = 1; } }
     for (const half of ['lo', 'up']) {
       const o = this.one[half]; let ow = 0;
-      if (o) { if (half === 'lo' || this.one.lo !== o) o.t += dt * o.speed; if (o.t >= o.end) { if (o.loop) o.t = o.start + (o.t - o.end) % Math.max(.01, o.end - o.start); else { o.t = o.end; if (!o.hold) o.dying = true; } } o['w' + half] = toward1(o['w' + half] || 0, o.dying ? 0 : 1, dt / o.fade); ow = o['w' + half] * o.k; if (o.dying && ow <= 0) { this.one[half] = null; ow = 0; } }
+      if (o) { if (half === 'lo' || this.one.lo !== o) o.t += dt * o.speed; if (o.t >= o.end) { if (o.loop) o.t = o.start + (o.t - o.end) % Math.max(.01, o.end - o.start); else { o.t = o.end; if (!o.hold && !(T && o.name === 'chop' && this.rests(o, dt))) o.dying = true; } } o['w' + half] = toward1(o['w' + half] || 0, o.dying ? 0 : 1, dt / (o.dying ? o.out : o.fade)); ow = o['w' + half] * o.k; if (o.dying && ow <= 0) { this.one[half] = null; ow = 0; } }
       const sum = this.blend(half, half === 'lo' ? lo : up, 1 - Math.exp(-13 * dt)), W = this.w[half], e = ow * ow * (3 - 2 * ow);
       for (const n in this.act[half]) if (!(n in W) && (!o || n !== o.clip)) this.act[half][n].setEffectiveWeight(0);
       for (const n in W) { const w = W[n] / sum * (1 - e) + (o && this.one[half] && o.clip === n ? e : 0); if (w <= 0 && !this.act[half][n]) continue; const a = this.action(half, n), m = M[n]; a.setEffectiveWeight(w); a.time = m.speed ? ((this.phase + m.steps[0]) % 1) * m.dur : this.at?.[n] ?? this.t % m.dur; }
@@ -190,12 +199,13 @@ export class Character {
     // the mixer only rewrites values that changed, so hand it back its own output before evaluating
     for (const b of this.order) if (b.mixQ) b.quaternion.copy(b.mixQ); if (this.mixP) B.pelvis.position.copy(this.mixP);
     this.mixer.update(0);
+    if (this.kept?.t < HAND) { const K = this.kept, k = smooth(0, 1, (K.t += dt) / HAND); for (const [b, q] of K.q) b.quaternion.copy(q1.copy(q).slerp(b.quaternion, k)); }
     for (const b of this.order) (b.mixQ ??= new Q()).copy(b.quaternion); (this.mixP ??= new V()).copy(B.pelvis.position);
     // --- procedural pass in model space
     this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     for (let t = Math.min(dt, .5); t > 1e-6; t -= 1 / 60) { const h = Math.min(t, 1 / 60); this.rec += this.recV * h; this.recV += (-this.rec * 420 - this.recV * 26) * h; }   // in small steps: people far away or behind the camera are animated every few frames only, and a spring grows without end when its step is too long
     this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
-    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive && !s.climb; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && this.one.up.name === 'chop') ? 1 : 0), 16, dt); this.stroke();
+    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive && !s.climb; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
     if (full && !s.skydive) {
       const lean = clamp(s.lean, -1, 1); if (Math.abs(this.hip) > .005 || lean) { q1.setFromAxisAngle(Y, this.hip); q2.setFromAxisAngle(Z, -lean * .13); this.spin(pelvis, q1.premultiply(q2)); }
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground
@@ -269,14 +279,15 @@ export class Character {
   }
   /** where the pickaxe is in its swing. hew.w: how much of the pose belongs to the swing, own: the swing comes from a file and leads the right hand itself */
   stroke() {
-    const o = this.one.up, H = this.hew, w = this.hold?.type === 'pickaxe' && o?.name === 'chop' ? o.wup || 0 : 0; H.w = w * w * (3 - 2 * w) * this.holdW; H.own = w > 0 && this.fresh && this.meta('chop').own === true; if (H.own) H.w = 0; if (!H.w) return;
-    const S = TOOL.swing, u = clamp(o.t / this.pack.clips[o.clip].dur); let i = 1; while (i < S.length - 1 && u > S[i].at) i++; const a = S[i - 1], b = S[i], t = (u - a.at) / (b.at - a.at); H.i = i; H.t = b.ease > 1 ? t ** b.ease : b.ease ? 1 - (1 - t) ** (1 / b.ease) : smooth(0, 1, t); H.turn = lerp(a.turn, b.turn, H.t) * H.w; H.bend = lerp(a.bend, b.bend, H.t) * H.w;
+    const o = this.one.up, H = this.hew, c = o && this.pack.clips[o.clip], w = this.hold?.type === 'pickaxe' && o && HEWS.test(o.clip) ? o.wup || 0 : 0; H.w = w * w * (3 - 2 * w) * this.holdW; H.own = w > 0 && this.fresh && !!c.own; if (H.own) H.w = 0; if (!H.w) return;
+    const S = H.S = TOOL[o.clip.startsWith(N) ? o.clip.slice(N.length).replace('_crouch', '') : 'swing'], u = clamp(o.t / c.dur); let i = 1; while (i < S.length - 1 && u > S[i].at) i++; const a = S[i - 1], b = S[i], t = (u - a.at) / (b.at - a.at); H.i = i; H.t = b.ease > 1 ? t ** b.ease : b.ease ? 1 - (1 - t) ** (1 / b.ease) : smooth(0, 1, t); H.turn = lerp(a.turn || 0, b.turn || 0, H.t) * H.w; H.bend = lerp(a.bend || 0, b.bend || 0, H.t) * H.w;
   }
   /** the pickaxe in both hands: across the body, or over the shoulder and down */
   haft(dt, C, w) {
     const B = this.bones, s = this.s, H = this.hew, r = B.hand_r, l = B.hand_l, go = this.haftW = damp(this.haftW || 0, s.grounded ? smooth(2.6, 6.4, s.speed) : .4, 9, dt), up = this.head * lerp(.3, .8, H.w), m = clamp(s.speed / 6) * (s.grounded ? 1 : 0) * (1 - H.w), a = (this.phase - .05) * Math.PI * 2;
     _g.lerpVectors(TOOL.ready.p, TOOL.run.p, go); _q.copy(TOOL.ready.q).slerp(TOOL.run.q, go);
-    if (H.w) { const S = TOOL.swing, k0 = S[H.i - 1], k1 = S[H.i]; _v.lerpVectors(k0.p || _g, k1.p || _g, H.t); _qa.copy(k0.q || _q).slerp(k1.q || _q, H.t); _g.lerp(_v, H.w); _q.slerp(_qa, H.w); }
+    if (H.w) { const S = H.S, k0 = S[H.i - 1], k1 = S[H.i]; _v.lerpVectors(k0.p || _g, k1.p || _g, H.t); _qa.copy(k0.q || _q).slerp(k1.q || _q, H.t); _g.lerp(_v, H.w); _q.slerp(_qa, H.w); }
+    const K = this.kept; if (K && K.t < HAND) { const k = smooth(0, 1, K.t / HAND); _g.lerpVectors(K.p, _v.copy(_g), k); _q.copy(q1.copy(K.r).slerp(_q, k)); } (this.toolP ??= new V()).copy(_g); (this.toolQ ??= new Q()).copy(_q);
     _g.x += Math.cos(a) * .014 * m; _g.y += Math.cos(a * 2 + .6) * .013 * m + Math.sin(this.t * 1.9) * .004; _q.premultiply(q1.setFromAxisAngle(Y, Math.sin(a) * .08 * m)); _qa.setFromAxisAngle(X, -up); _g.applyQuaternion(_qa).add(C); _q.premultiply(_qa);
     // the right hand carries it, the left one goes where the handle really is
     const lead = H.own ? w * (1 - (this.one.up?.wup || 0)) : w; if (lead > .01) { this.ik(B.upperarm_r, B.lowerarm_r, r, _g, _p.set(-.8, -.8, -.15), this.len.armr, lead); this.hand(r, 'r', _q, 'haft', lead); }
@@ -312,7 +323,11 @@ export class Character {
     if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run); o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); } return false;
   }
   /** building and editing have movements of their own: placing, drawing on the blueprint, the tick at the end */
-  gesture(name, o) { const id = name === 'build' && this.one.up?.name === 'trace' ? 'plan_confirm' : ALIAS[name] || name, T = { plan_place: .34, plan_confirm: .5 }[id]; if (T) { o.speed = this.meta(id).dur / T; o.fade = .06; } return id; }
+  gesture(name, o) { const id = name === 'build' && this.one.up?.name === 'trace' ? 'plan_confirm' : ALIAS[name] || name, T = { plan_place: .34, plan_confirm: .5, knock: .72, getup: .95 }[id]; if (name === 'chop') return this.hewing(o); if (/^(knock|getup)$/.test(id)) { o.speed = this.meta(id).dur / T; o.to = 1; o.fade = .08; o.out = .22; } else if (T) { o.speed = this.meta(id).dur / T; o.fade = .06; } return id; }
+  /** one swing goes from right to left, the next one back again. somebody who crouches has their own two */
+  hewing(o) { const was = this.one.up, back = was && was.name === 'chop' && !/_2$/.test(was.clip) && !was.rest, id = 'chop' + (this.crouchW > .5 ? '_crouch' : '') + (back ? '_2' : ''); o.speed = this.meta(id).dur / SWING; o.fade = was ? .07 : .1; o.out = .2; return id; }
+  /** after a swing: wait a moment for the next one, then the way back to rest. @returns true: not over yet */
+  rests(o, dt) { if (o.rest) return false; o.wait = (o.wait || 0) + dt; if (o.wait < .06) return true; if (!/_2$/.test(o.clip) || this.crouchW > .5) return false; this.keep('chop'); const m = this.meta('chop_rest'); Object.assign(o, { rest: true, clip: N + 'chop_rest', t: 0, start: 0, end: m.dur, speed: m.dur / .4, out: .14 }); return true; }
   /** after an edit the blueprint stays in the hands until the tick is drawn, unless somebody shoots. @returns true: later */
   linger(what, key) { const o = this.one.up; this.next = null; if (!this.fresh || !what || this.hold?.type !== 'build' || what.type === 'build' || o?.clip !== N + 'plan_confirm' || o.dying) return false; this.next = { what, t: .42 }; this.equipKey = key; return true; }
   now() { const n = this.next; if (!n) return; this.next = null; this.equipKey = '-'; this.hold = null; this.equip(n.what); }
@@ -323,7 +338,7 @@ export class Character {
     P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; this.turnW = 0; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
     const flies = !s.grounded || this.hop !== null && this.hop !== undefined && this.hop < .2; if (!flies || s.swim || s.down) { this.air = 0; this.hop = null; } else { if (!this.air) this.air = .42; this.air += dt; if (this.hop !== null) this.hop += dt; }
     if (s.skydive) { const f = smooth(-38, -50, s.vy); this.add(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.add(lo, 'glide', 1); return 1; } if (s.swim) { this.add(lo, v > .6 ? 'swim' : 'swimidle', 1); return 1; }
-    if (s.down) { const mv = clamp(v / .5), c = M[N + 'crawl']; this.add(lo, 'crawl', mv); this.add(lo, 'downed', 1 - mv); this.beat = v / (c.speed * c.dur); return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
+    if (s.down) { const mv = clamp(v / .5), f = (d / (Math.PI / 2) % 4 + 4) % 4, i = Math.floor(f); let len = 0; for (const [q, w] of [[i % 4, 1 - f + i], [(i + 1) % 4, f - i]]) { const id = 'crawl_' + 'nwse'[q], c = M[N + id]; this.add(lo, id, w * mv); len += w * c.speed * c.dur; } this.add(lo, 'downed', 1 - mv); this.beat = v / len; return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
     if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1); return 1; }
     const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
     for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); const j = w * (1 - c) * jog * (1 - run), k = q === 'n' ? w * dash : 0; this.add(L, 'jog_' + q, j - k); this.add(L, 'sprint', k); } const sprint = (1 - c) * jog * run; this.add(L, 'sprint', sprint); this.dash = (L[N + 'sprint'] || 0) * mv; this.turnW = sprint;

@@ -189,13 +189,14 @@ The easy way is the **Maker**: add `maker.html` to the end of your page's addres
 
 - **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or are a skin of the game in other colours.
 - **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
+- **Animations** change how everybody moves, the bots too: put a `.glb` into `custom/animations` and write its name into `custom/animations.json`, for example `{ "on": true, "file": "my-run.glb", "for": "jog_n" }`. The game only loads the part of the file with the moves in it, so a big file does not slow anybody down.
 - **Loading screens** are pictures.
 
 A mistake never breaks the game: what cannot be used is left out, and the Maker says in plain words what is wrong. [custom/README.md](custom/README.md) explains every field.
 
 ## Movements, and your own ones
 
-The game has 62 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, sliding, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, swinging the pickaxe, getting hit, knocked down, revived and back up. Everybody has them, the bots as well.
+The game has 70 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, sliding, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, revived and back up. Everybody has them, the bots as well.
 
 Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else.
 
@@ -206,7 +207,9 @@ Add `test.html` to the end of your page's address to try other movements or char
 5. Press **Play the test version**, or add `?test` to the address of the game. **O** switches between the old and the new movements while you play.
 6. Tick **Use my files in the normal game too** and the normal game shows them as well, online too. Only you see them: for everybody else you wear your normal skin. The bar at the bottom left of the lobby changes the character or leads back to the files.
 
-The pickaxe is always in both hands. A file for the swing (`pickaxe_swing`) leads the right hand, and the left one stays on the handle.
+The pickaxe is always in both hands. Files for the swings (`pickaxe_swing`, `pickaxe_swing_2` for the way back, `pickaxe_swing_crouch`, `pickaxe_swing_idle` for the end, `pickaxe_equip`) lead the right hand, and the left one stays on the handle. The game moves the moment of the strike to where the hit counts.
+
+To give your movements to **every** player, open *Give the movements to every player* on that page, or see [custom/README.md](custom/README.md).
 
 Only the rotations of the bones are used, so no bone can stretch or bulge. The files stay in this browser and are never uploaded, and the test version itself is always offline. **Save as one small file** makes one file out of all of them for another computer.
 
@@ -332,7 +335,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
-| `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
+| `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
 | `test.html`, `src/test.js`, `testset.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, keeping those in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |

@@ -13,22 +13,23 @@ const BEAT = .05;
 
 /** which moves there are. re: how a file for it is called, kind: cycle (steps), loop or once, half: only the arms and chest of it are used */
 export const SLOTS = [
-  ['stand', 'Standing', 'loop', /stand|idle/i], ...DIRS.map(d => ['jog_' + d, 'Jog ' + d.toUpperCase(), 'cycle', new RegExp(`(jog|run)[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]),
+  ['stand', 'Standing', 'loop', /stand|idle/i], ...DIRS.map(d => ['jog_' + d, 'Jog ' + d.toUpperCase(), 'cycle', new RegExp(`(jog|run)[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|(^|[_ -])(jog|run)(ging|ning)?$' : ''}`, 'i')]),
   ['sprint', 'Sprint', 'cycle', /sprint/i], ['sprint_ar', 'Sprint, rifle', 'cycle', /sprint.*(ar|rifle)(?![a-z])/i], ['sprint_shotgun', 'Sprint, shotgun', 'cycle', /sprint.*shotgun/i], ['sprint_pistol', 'Sprint, pistol', 'cycle', /sprint.*(pistol|smg)/i],
   ['jump', 'Jump', 'once', /ju?mp(ing)?(up)?[_ -]?(ar|up|start)?/i], ['jump_fall', 'Jump to fall', 'once', /ju?mp?(ing)?[_ -]?to[_ -]?fall/i], ['fall', 'Falling', 'loop', /fall/i], ['land', 'Landing', 'once', /land/i],
-  ['crouch', 'Crouching', 'loop', /crouch[_ -]?(idle|stand)/i], ...DIRS.map(d => ['crouch_' + d, 'Crouch ' + d.toUpperCase(), 'cycle', new RegExp(`crouch[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]), ...DIRS.map(d => ['walk_' + d, 'Walk ' + d.toUpperCase(), 'cycle', new RegExp(`walk[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]),
+  ['crouch', 'Crouching', 'loop', /crouch[_ -]?(idle|stand)/i], ...DIRS.map(d => ['crouch_' + d, 'Crouch ' + d.toUpperCase(), 'cycle', new RegExp(`crouch[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|crouch(ed|ing)?[_ -]?walk(ing)?$' : ''}`, 'i')]), ...DIRS.map(d => ['walk_' + d, 'Walk ' + d.toUpperCase(), 'cycle', new RegExp(`walk[a-z_ -]*[_ -]${d}([_ .-]|$)${d === 'n' ? '|^(?!.*crouch)(.*[_ -])?walk(ing)?$' : ''}`, 'i')]),
   ['plan', 'Blueprint in hand', 'loop', /(blueprint|build)[a-z]*[_ -]?(idle|hold|loop)/i], ['plan_equip', 'Blueprint out', 'once', /(blueprint|build).*equip/i], ['plan_place', 'Placing a piece', 'once', /(blueprint|build).*place/i], ['plan_edit', 'Editing', 'loop', /(blueprint|build).*edit(?!.*(check|confirm))/i], ['plan_confirm', 'Edit done', 'once', /(blueprint|build).*edit.*(check|confirm)/i],
-  ['step', 'Turning', 'cycle', /turn/i], ['slide', 'Slide', 'loop', /slid/i], ['chop', 'Pickaxe', 'once', /chop|swing|pickaxe|harvest/i], ['dive', 'Skydiving', 'loop', /skydiv|freefall|div(e|ing)(?![_ -]?down)/i], ['dive_down', 'Diving down', 'loop', /dive[_ -]?down/i], ['glide', 'Gliding', 'loop', /glid|parachut/i], ['downed', 'Knocked', 'loop', /downed|dbno|knock/i], ['crawl', 'Crawling', 'cycle', /crawl/i],
+  ['step', 'Turning', 'cycle', /turn/i], ['slide', 'Slide', 'loop', /slid/i], ['chop', 'Pickaxe, first swing', 'once', /chop|swing|pick?axe|harvest/i], ['chop_2', 'Pickaxe, second swing', 'once', /(swing|chop)[_ -]?2(?!.*(idle|rest|crouch))/i], ['chop_crouch', 'Crouched, first swing', 'once', /(swing|chop)(?![_ -]?2).*crouch/i], ['chop_crouch_2', 'Crouched, second swing', 'once', /(swing|chop)[_ -]?2.*crouch/i], ['chop_rest', 'Pickaxe back to rest', 'once', /(swing|chop).*(idle|rest)/i], ['pick_equip', 'Pickaxe out', 'once', /(pick?axe|melee).*equip|equip.*(pick?axe|melee)/i],
+  ['dive', 'Skydiving', 'loop', /skydiv|freefall|div(e|ing)(?![_ -]?down)/i], ['dive_down', 'Diving down', 'loop', /dive[_ -]?down/i], ['glide', 'Gliding', 'loop', /glid|parachut/i], ['downed', 'Knocked', 'loop', /downed|dbno|knock/i], ['crawl_n', 'Crawl N', 'cycle', /crawl(?![a-z_ -]*[_ -][esw]([_ .-]|$))/i], ...['w', 's', 'e'].map(d => ['crawl_' + d, 'Crawl ' + d.toUpperCase(), 'cycle', new RegExp(`crawl[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]),
   ['roll', 'Rolling', 'once', /roll/i], ['mantle', 'Climbing up', 'once', /mantl|climb|vault/i], ['swim', 'Swimming', 'loop', /swim/i], ['swimidle', 'Treading water', 'loop', /swim.*(idle|stand)|tread/i], ['throw', 'Throwing', 'once', /throw|toss/i], ['pickup', 'Picking up', 'once', /pick[_ -]?up/i], ['chestopen', 'Opening a chest', 'once', /(chest|crate|container).*(open|search)|open.*(chest|crate|container)/i], ['cardpick', 'Taking a card', 'once', /card/i],
-  ['revive', 'Helping a teammate up', 'loop', /reviv/i], ['reboot', 'At the reboot van', 'loop', /reboot/i], ['hit', 'Hit', 'once', /(^|[_ -])hit|flinch/i], ['hithead', 'Hit on the head', 'once', /hit.*head|head.*(hit|shot)/i], ['knock', 'Going down', 'once', /knock(ed)?[_ -]?down|to[_ -]?dbno|dbno[_ -]?(enter|start)/i], ['getup', 'Getting up', 'once', /get(ting)?[_ -]?up|stand(ing)?[_ -]?up/i], ['death', 'Out', 'once', /death|dead|dying|eliminat/i],
+  ['revive', 'Helping a teammate up', 'loop', /reviv/i], ['reboot', 'At the reboot van', 'loop', /reboot/i], ['hit', 'Hit', 'once', /(^|[_ -])hit|flinch/i], ['hithead', 'Hit on the head', 'once', /hit.*head|head.*(hit|shot)/i], ['knock', 'Going down', 'once', /knock(ed)?[_ -]?down|to[_ -]?dbno|dbno[_ -]?(enter|start|intro)|(^|[_ -])dbno$/i], ['getup', 'Getting up', 'once', /get(ting)?[_ -]?up|stand(ing)?[_ -]?up|dbno[_ -]?(exit|end|outro)/i], ['death', 'Out', 'once', /death|dead|dying|eliminat/i],
 ].map(([id, name, kind, re]) => ({ id, name, kind, re, air: /^(jump|fall|dive|glide|roll|mantle|swim)/.test(id) }));
 /** the move a file is meant for. the more exact name wins: "sprinting_ar" is not just "sprint" */
 export const slotOf = file => { const n = file.replace(/\.\w+$/, ''); const hit = SLOTS.filter(s => s.re.test(n)); return (hit.find(s => /_/.test(s.id)) || hit.at(-1))?.id || null; };
 /** only the upper body does it, the legs go on */
-export const UPPER = /^(plan|chop|throw|pickup|chestopen|hit)/;
+export const UPPER = /^(plan|chop|pick|throw|chestopen|hit)/;
 /** a file can hold several movements, or another one than its name says. inside: the names of the clips in it. @returns [which clip, the slot it is for] */
 export function pick(file, inside) {
-  const id = slotOf(file), kin = inside.map(n => slotOf(n.split('|').pop())), at = kin.indexOf(id); if (!id || at >= 0 || !id.startsWith('plan')) return [at, id]; const k = kin.findLastIndex(s => s?.startsWith('plan')); return k < 0 ? [-1, id] : [k, kin[k]];
+  const id = slotOf(file), kin = inside.map(n => slotOf(n.split('|').pop())), at = kin.indexOf(id), like = /^(plan|chop)/.exec(id)?.[0]; if (!id || at >= 0 || !like) return [at, id]; const k = kin.findLastIndex(s => s?.startsWith(like)); return k < 0 ? [-1, id] : [k, kin[k]];   // swings and blueprints: the name inside says more
 }
 
 // ---------------------------------------------------------------- the puppet
@@ -109,6 +110,13 @@ const LOW = { hip: [0, .56, -.07], pel: [.3, .2, 0], chest: [.4, 0, 0], head: [.
 /** the blueprint lies on the left hand, the pencil waits in the right one */
 const PLAN = { ...STAND, chest: [.06, -.04, 0], head: [.08, .03, 0], hl: [.12, -.14, .4], hr: [-.33, -.12, .2], el: [.9, -1, -.1], er: [-1, -.8, -.4], wl: { t: [1, .25, .1], p: [-.1, .8, -.55] }, wr: { t: [.35, .7, .6], p: [.85, -.1, -.3] } };
 
+/** the pickaxe across the body, and the two swings with it. low: how much further the back is bent */
+const HEW = { hip: [0, .87, -.04], pel: [.08, .1, 0], chest: [.12, -.1, 0], head: [.05, 0, 0], fl: [.17, .015, .2], fr: [-.17, .015, -.12], pl: 0, pr: .3, yl: .1, yr: -.4, hl: [.03, -.28, .34], hr: [-.17, -.2, .3], el: [.9, -.9, 0], er: [-1, -.8, -.2] };
+const hew = (id, low) => { const at = (x, y, z, o) => ({ ...HEW, chest: [x + low, y, z], head: [.05 + low * .3, y * .25, 0], ...o }), right = at(-.04, -.6, .04, { hl: [-.12, 0, .3], hr: [-.33, .1, .1], er: [-1, .1, -.6] }), left = at(-.02, .62, -.04, { hl: [.14, -.02, .3], hr: [.12, .08, .26], el: [1, .1, -.4], er: [-1, .1, .1] }); return {
+  ['chop' + id]: [.9, keys([[0, right], [.2, at(-.1, -.85, .06, { hl: [-.12, .02, .32], hr: [-.34, .12, .06], er: [-1, .1, -.6] })], [.43, at(.42, .28, -.04, { hl: [.05, -.2, .42], hr: [-.08, -.14, .46], er: [-1, -.4, -.2] })], [.64, at(.4, .72, -.06, { hl: [.24, -.38, .28], hr: [.06, -.36, .38] })], [1, left]]), { loop: false }],
+  ['chop' + id + '_2']: [.9, keys([[0, left], [.2, at(-.08, .84, -.06, { hl: [.18, 0, .28], hr: [.16, .12, .22], el: [1, .1, -.4], er: [-1, .1, .1] })], [.43, at(.42, -.2, .04, { hl: [-.02, -.2, .42], hr: [-.12, -.14, .46], er: [-1, -.4, -.2] })], [.64, at(.4, -.62, .06, { hl: [-.1, -.36, .3], hr: [-.28, -.36, .26], er: [-1, -.3, -.6] })], [1, right]]), { loop: false }],
+}; };
+
 const POSES = {
   stand: [4, u => ({ ...STAND, hip: [.01 + .006 * wave(u), .925 - .004 * wave(u, 1, .2), -.045], chest: [.05 + .018 * wave(u, 1, .1), .05 + .02 * wave(u, 1, .4), 0], head: [.01 * wave(u, 1, .3), .05 * wave(u, 1, .6), 0], hl: [.27, -.45 + .006 * wave(u, 1, .1), .1], hr: [-.27, -.45 + .006 * wave(u, 1, .1), .08], sl: .02 * wave(u, 1, .1), sr: .02 * wave(u, 1, .1) }), { fps: 24 }],
   crouch: [3.2, u => ({ ...LOW, hip: [.005 * wave(u), .56 - .005 * wave(u, 1, .2), -.07], chest: [.4 + .018 * wave(u, 1, .1), .02 * wave(u, 1, .4), 0], ...guard(0, .02)(0, wave(u, 1, .1), 0) }), { fps: 24 }],
@@ -125,10 +133,13 @@ const POSES = {
   plan_place: [.42, keys([[0, { ...PLAN }], [.3, { chest: [.12, .22, 0], hl: [.18, -.1, .34], hr: [-.12, .06, .5], wr: { t: [.2, .3, 1], p: [.9, -.3, -.1] } }], [.5, { chest: [.13, .26, 0], hl: [.18, -.1, .34], hr: [-.08, .02, .52], wr: { t: [.25, .1, 1], p: [.9, -.35, -.1] } }], [1, { ...PLAN }]]), { loop: false }],
   plan_edit: [1.6, u => ({ ...PLAN, chest: [.1, .03 * wave(u), 0], head: [.16, .03 * wave(u, 1, .1), 0], hl: [.13, -.12, .37], hr: [-.1 + .045 * Math.cos(2 * PI * u * 2), -.03 + .03 * wave(u, 3), .4 + .02 * wave(u, 2)] }), {}],
   plan_confirm: [.6, keys([[0, { ...PLAN, hr: [-.24, .02, .34] }], [.3, { chest: [.1, .06, 0], hr: [-.14, -.1, .4] }], [.62, { chest: [.03, -.12, 0], hr: [-.4, .14, .36] }], [1, { ...PLAN, hr: [-.24, .02, .34] }]]), { loop: false }],
-  chop: [.9, keys([[0, { hip: [0, .87, -.04], pel: [.08, .1, 0], chest: [.12, -.1, 0], head: [.05, 0, 0], fl: [.17, .015, .2], fr: [-.17, .015, -.12], pl: 0, pr: .3, yl: .1, yr: -.4, hl: [.03, -.28, .34], hr: [-.17, -.2, .3], el: [.9, -.9, 0], er: [-1, -.8, -.2], wr: { t: [.15, .85, .5], p: [1, 0, -.1] } }], [.26, { hip: [-.03, .88, -.09], pel: [0, -.3, .03], chest: [-.1, -.85, .06], hl: [-.12, .02, .32], hr: [-.34, .12, .06], el: [.7, -.9, .3], er: [-1, .1, -.6], wr: { t: [-.35, .7, -.65], p: [.9, .1, -.4] } }], [.44, { hip: [.02, .8, .02], pel: [.2, .3, 0], chest: [.42, .3, -.04], pr: .6, hl: [.05, -.2, .42], hr: [-.08, -.14, .46], el: [.8, -1, 0], er: [-1, -.4, -.2], wr: { t: [.1, .05, 1], p: [1, -.25, 0] } }], [.62, { hip: [.03, .79, .02], pel: [.2, .45, 0], chest: [.4, .75, -.06], hl: [.24, -.38, .28], hr: [.06, -.36, .38], wr: { t: [.65, -.6, .5], p: [.7, .6, -.2] } }], [1, { hip: [0, .87, -.04], pel: [.08, .1, 0], chest: [.12, -.1, 0], pr: .3, hl: [.03, -.28, .34], hr: [-.17, -.2, .3], el: [.9, -.9, 0], er: [-1, -.8, -.2], wr: { t: [.15, .85, .5], p: [1, 0, -.1] } }]]), { loop: false }],
+  // two swings that follow each other: from the right shoulder down to the left, and back. where the pickaxe is in them stands in animation.js (TOOL)
+  ...hew('', 0), ...hew('_crouch', .24),
+  chop_rest: [.6, keys([[0, { ...HEW, chest: [.02, -.5, .03], hr: [-.3, .04, .16], hl: [-.12, -.06, .3] }], [1, { ...HEW }]]), { loop: false }],
+  pick_equip: [.62, keys([[0, { ...HEW, chest: [.02, -.3, .05], head: [.06, .1, 0], hl: [.24, -.36, .16], hr: [-.22, .16, -.12], er: [-1, .5, .2], wr: { t: [-.3, .3, -.9], p: [.8, -.4, -.4] } }], [.42, { chest: [.1, -.06, 0], hl: [.12, -.3, .28], hr: [-.24, .14, .28], er: [-1, .2, -.3], wr: { t: [-.35, .9, -.1], p: [.95, .3, -.1] } }], [.72, { chest: [.16, -.06, 0], hl: [.05, -.32, .32], hr: [-.16, -.24, .32], er: [-1, -.8, -.2], wr: { t: [-.42, .84, .3], p: [.9, .4, -.1] } }], [1, { ...HEW, wr: { t: [-.42, .88, .2], p: [.9, .42, -.1] } }]]), { loop: false }],
 };
-/** on hands and knees. move: 0 rests, 1 crawls */
-const four = move => u => { const f = at => { const t = (u + at) % 1, D = .6, A = .42; return !move ? [0, 0] : t < D ? [A * (.5 - t / D), 0] : [A * (-.5 + sm(D, 1, t)), .07 * Math.sin(PI * (t - D) / (1 - D))]; }, [a, ah] = f(.25), [b, bh] = f(.75), w = wave(u); return { hip: [.02 * w * move, .47 + (move ? .008 * wave(u, 2) : .008 * w), -.32], pel: [1.18, 0, .05 * w * move], chest: [1.28 + (move ? 0 : .03 * w), .1 * w * move, 0], head: [.35 + (move ? 0 : .08 * w), 0, 0], fl: [.13, .035 + bh, -.84 + b * .8], fr: [-.13, .035 + ah, -.84 + a * .8], pl: 1.2, pr: 1.2, yl: 0, yr: 0, pole: [0, -1, .35], world: true, hl: [.22, .05 + ah, .3 + a], hr: [-.22, .05 + bh, .3 + b], el: [.4, .1, -1], er: [-.4, .1, -1], wl: { t: [-1, 0, .3], p: [0, -1, 0] }, wr: { t: [1, 0, .3], p: [0, -1, 0] } }; };
+/** on hands and knees. move: 0 rests, 1 crawls. a: which way, sideways the steps are shorter so that nothing crosses */
+const SIDE = .26, four = (move, a0 = 0) => u => { const sx = Math.sin(a0), sz = Math.cos(a0); const f = at => { const t = (u + at) % 1, D = .6, A = Math.abs(sx) > .5 ? SIDE : .42; return !move ? [0, 0] : t < D ? [A * (.5 - t / D), 0] : [A * (-.5 + sm(D, 1, t)), .07 * Math.sin(PI * (t - D) / (1 - D))]; }, [a, ah] = f(.25), [b, bh] = f(.75), w = wave(u); return { hip: [.02 * w * move, .47 + (move ? .008 * wave(u, 2) : .008 * w), -.32], pel: [1.18, 0, .05 * w * move], chest: [1.28 + (move ? 0 : .03 * w), .1 * w * move, 0], head: [.35 + (move ? 0 : .08 * w), 0, 0], fl: [.13 + b * sx, .035 + bh, -.8 + b * sz], fr: [-.13 + a * sx, .035 + ah, -.8 + a * sz], pl: 1.2, pr: 1.2, yl: 0, yr: 0, pole: [0, -1, .35], world: true, hl: [.22 + a * sx, .05 + ah, .3 + a * sz], hr: [-.22 + b * sx, .05 + bh, .3 + b * sz], el: [.4, .1, -1], er: [-.4, .1, -1], wl: { t: [-1, 0, .3], p: [0, -1, 0] }, wr: { t: [1, 0, .3], p: [0, -1, 0] } }; };
 
 // what does not repeat: rolling, climbing, going down and up again, and everything the hands do
 /** soles that stand on the ground, for a body whose feet hang on the hips: seen from the hips, bent forward by a */
@@ -166,7 +177,7 @@ export function madeMoves(sex) {
   }
   const run = { a: 0, T: .58, v: 5.5, D: .28, H: .27, y: .87, wide: .05, lean: .32, bob: .03, sway: .012, twist: .26, push: 1, kick: .75, strike: -.12, follow: .6, look: .08 }; steps('sprint', { ...run, arms: pump(1) }); steps('sprint_pistol', { ...run, arms: pump(1, 1) });
   const carry = (l, r, t) => (ph, c, s) => ({ hl: [l[0] + .03 * s, l[1] + .012 * c, l[2] + .03 * s], hr: [r[0] + .03 * s, r[1] + .012 * c, r[2] + .02 * s], el: [.8, -1, -.3], er: [-1, -.6, -.5], wr: { t: [t[0], t[1] + .06 * c, t[2] + .05 * s], p: [.75, -.1, .5] } }); steps('sprint_ar', { ...run, arms: carry([.18, -.24, .3], [-.13, -.31, .16], [.1, 1, .25]) }); steps('sprint_shotgun', { ...run, arms: carry([.14, -.2, .34], [-.15, -.33, .14], [.1, 1, .3]) });
-  steps('step', { a: 0, T: .8, v: .02, D: .6, H: .06, y: .905, wide: .12, lean: .05, bob: .008, sway: .025, twist: .02, push: .4, strike: 0, kick: .1, arms: swing }); add('downed', [2.6, four(0), { fps: 24 }]); add('crawl', [1.1, four(1), {}]); Object.assign(out.crawl, { speed: .42 / .6 / 1.1, beat: 0 }); return out;
+  steps('step', { a: 0, T: .8, v: .02, D: .6, H: .06, y: .905, wide: .12, lean: .05, bob: .008, sway: .025, twist: .02, push: .4, strike: 0, kick: .1, arms: swing }); add('downed', [2.6, four(0), { fps: 24 }]); for (const d of ['n', 'w', 's', 'e']) { const A = /[we]/.test(d) ? SIDE : .42, T = /[we]/.test(d) ? .85 : 1.1; add('crawl_' + d, [T, four(1, ANGLE[d]), {}]); Object.assign(out['crawl_' + d], { speed: A / .6 / T, beat: 0 }); } return out;
 }
 
 // ---------------------------------------------------------------- moves from files
@@ -187,8 +198,26 @@ export function mirrored(c, sex) {
 }
 /** the ends of a loop that do not meet are drawn together */
 function close(c) { const n = c.frames, e = Math.min(24, n >> 2), A = new Q(), B = new Q(); let gap = 0; for (const b in c.rot) gap = Math.max(gap, A.fromArray(c.rot[b], 0).angleTo(B.fromArray(c.rot[b], (n - 1) * 4))); if (gap < .03) return c; for (let j = 0; j < e; j++) { const i = n - e + j, w = sm(0, 1, (j + 1) / e); for (const b in c.rot) { A.fromArray(c.rot[b], i * 4); B.fromArray(c.rot[b], 0); A.slerp(B, w).toArray(c.rot[b], i * 4); } for (let x = 0; x < 3; x++) c.pelvis[i * 3 + x] += (c.pelvis[x] - c.pelvis[i * 3 + x]) * w; } for (const b in c.rot) smoothSigns(c.rot[b]); return c; }
+/** the same movement at another pace. f: moment 0..1 of the new one -> moment 0..1 of the old one */
+function repace(c, f, dur = c.dur, n = c.frames) {
+  const rot = {}, pelvis = new Float32Array(n * 3), A = new Q(), B = new Q(), at = Array.from({ length: n }, (_, i) => clamp(f(i / (n - 1))) * (c.frames - 1)), cut = x => { const i = Math.min(c.frames - 2, Math.floor(x)); return [i, x - i]; }; for (const k in c.rot) { const v = c.rot[k]; if (v.length === 4) { rot[k] = v; continue; } const o = rot[k] = new Float32Array(n * 4); at.forEach((x, j) => { const [i, t] = cut(x); A.fromArray(v, i * 4).slerp(B.fromArray(v, i * 4 + 4), t).toArray(o, j * 4); }); }
+  at.forEach((x, j) => { const [i, t] = cut(x); for (let y = 0; y < 3; y++) pelvis[j * 3 + y] = mix(c.pelvis[i * 3 + y], c.pelvis[i * 3 + 3 + y], t); }); return { ...c, dur, frames: n, rot, pelvis, times: Float32Array.from({ length: n }, (_, i) => i / (n - 1) * dur) };
+}
+/** the game counts the hit of a swing at this part of it: there the hands of every file are furthest in front */
+const HIT = .43;
+function strikes(c, sex) {
+  const P = new Puppet(sex), z = Array.from({ length: c.frames }, (_, i) => { const { X } = P.read(c, i); return X.hand_r.z - X.pelvis.z; }), h = z.indexOf(Math.max(...z)) / (c.frames - 1); if (h < .04 || h > .75) return c;
+  const a = h / HIT, b = (1 - h) / (1 - HIT), m = 2 * a * b / (a + b), curve = (t, w, p, q, u, v) => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p + (t3 - 2 * t2 + t) * w * u + (3 * t2 - 2 * t3) * q + (t3 - t2) * w * v; }; return repace(c, u => u < HIT ? curve(u / HIT, HIT, 0, h, a, m) : curve((u - HIT) / (1 - HIT), 1 - HIT, h, 1, m, b));
+}
+/** going down: what comes after the body has arrived on hands and knees is not needed, there the resting goes on */
+function arrives(c, sex) {
+  const P = new Puppet(sex), n = c.frames, at = i => { const { X } = P.read(c, i); return ['pelvis', 'hand_l', 'hand_r', 'Head'].map(b => X[b].clone()); }, end = at(n - 1); let i = n - 1; while (i > 1 && at(i - 1).every((v, k) => v.distanceTo(end[k]) < (k ? .14 : .07))) i--; const to = Math.min(n - 1, i + Math.round(n * .04)) / (n - 1); return to > .9 ? c : repace(c, u => u * to, c.dur * to, Math.max(12, Math.round(n * to)));
+}
 /** a clip out of a file (retarget.js) gets ready for its place */
-export function settle(id, c, sex) { const S = SLOTS.find(s => s.id === id); c = { ...c }; if (S.kind === 'loop') close(c); if (S.kind === 'cycle') { const g = gauge(c, sex); shift(c, g.beat - BEAT); Object.assign(c, { speed: Math.max(.05, g.speed), dir: g.dir, beat: BEAT }); } c.loop = S.kind !== 'once'; c.own = true; return c; }
+export function settle(id, c, sex) { const S = SLOTS.find(s => s.id === id); c = { ...c }; if (S.kind === 'loop') close(c); if (S.kind === 'cycle') { const g = gauge(c, sex); shift(c, g.beat - BEAT); Object.assign(c, { speed: Math.max(.05, g.speed), dir: g.dir, beat: BEAT }); } if (/^chop/.test(id) && id !== 'chop_rest') c = strikes(c, sex); if (id === 'knock') c = arrives(c, sex); c.loop = S.kind !== 'once'; c.own = true; return c; }
+
+/** a crouched swing for somebody who stands: a and b are the same moment, standing and crouched. what c ends with is where a and b start */
+function upright(c, a, b) { const n = c.frames, rot = {}, E = new Q(), S = new Q(), A = new Q(), B = new Q(), d = (k, last, out) => { const p = a.rot[k], q = b.rot[k]; A.fromArray(p, last ? p.length - 4 : 0); B.fromArray(q, last ? q.length - 4 : 0).invert(); return out.multiplyQuaternions(A, B); }; for (const k in c.rot) { const v = c.rot[k]; if (!a.rot[k] || !b.rot[k]) { rot[k] = v; continue; } d(k, true, S); d(k, false, E); if (S.dot(E) < 0) E.set(-E.x, -E.y, -E.z, -E.w); const o = rot[k] = new Float32Array(n * 4); for (let i = 0; i < n; i++) A.fromArray(v, v.length > 4 ? i * 4 : 0).premultiply(B.copy(S).slerp(E, i / (n - 1))).normalize().toArray(o, i * 4); smoothSigns(o); } return { ...c, rot }; }
 
 const MADE = {}, HALF = /^(clavicle|upperarm|lowerarm|hand)/, PAIR = { e: 'w', w: 'e', ne: 'nw', nw: 'ne', se: 'sw', sw: 'se' };
 /** clip a with the arms of clip b */
@@ -196,15 +225,24 @@ function lend(a, b) { const n = a.frames, rot = { ...a.rot }; for (const k in ro
 /** the same gesture, starting from another pose: clip c moves away from its moment at, so does the answer from moment i of clip b */
 function from(b, i, c, at) { const n = c.frames, rot = {}, A = new Q(), B = new Q(), D = new Q(), pelvis = new Float32Array(n * 3); for (const k in c.rot) { const s = b.rot[k], v = c.rot[k], o = rot[k] = new Float32Array(n * 4); if (!s) { o.set(v.length > 4 ? v : Array.from(o, (_, x) => v[x % 4])); continue; } A.fromArray(s, s.length > 4 ? i * 4 : 0); B.fromArray(v, v.length > 4 ? at * 4 : 0).invert(); for (let f = 0; f < n; f++) D.fromArray(v, v.length > 4 ? f * 4 : 0).premultiply(B).premultiply(A).normalize().toArray(o, f * 4); } for (let f = 0; f < n; f++) for (let x = 0; x < 3; x++) pelvis[f * 3 + x] = b.pelvis[i * 3 + x]; return { ...c, rot, pelvis }; }
 /** puts the whole set into the game: files where there are some, own moves everywhere else. files: { m: { slot: clip }, f: {...} }, who: for which bodies */
+let PAGE = {};
+/** what the page itself has instead of our own moves, for everybody (custom.js: loadSteps). somebody's private files go before it */
+export function standard(files) { PAGE = files || {}; }
+/** which clips of a file are for which moves. to: somebody said it. @returns [[number of the clip or -1 for the longest one, slot], ...] */
+export function assign(file, inside, to) {
+  if (to) return [[-1, to]]; if (slotOf(file)) { const [at, id] = pick(file, inside); return [[at, id]]; } const seen = new Set(); return inside.map((n, i) => [i, slotOf(n.split('|').pop())]).filter(([, id]) => id && !seen.has(id) && seen.add(id));
+}
 export function install(files = {}, who = ['m', 'f']) {
   for (const sex of who) {
-    const made = MADE[sex] ??= madeMoves(sex), F = files[sex] || {}, all = { ...made, ...F };
+    const made = MADE[sex] ??= madeMoves(sex), F = { ...PAGE[sex], ...files[sex] }, all = { ...made, ...F };
     // one side is there, the other is not: the same steps the other way round
-    for (const id in F) { const m = /^(jog|walk|crouch)_(\w+)$/.exec(id), o = m && PAIR[m[2]] && `${m[1]}_${PAIR[m[2]]}`; if (o && !F[o]) all[o] = { ...settle(o, mirrored(F[id], sex), sex), own: 'half' }; }
+    for (const id in F) { const m = /^(jog|walk|crouch|crawl)_(\w+)$/.exec(id), o = m && PAIR[m[2]] && `${m[1]}_${PAIR[m[2]]}`; if (o && !F[o]) all[o] = { ...settle(o, mirrored(F[id], sex), sex), own: 'half' }; }
     // a sprint without the right arms takes them from here
     if (F.sprint) for (const id of ['sprint_ar', 'sprint_shotgun', 'sprint_pistol']) if (!F[id]) all[id] = { ...lend(F.sprint, made[id]), own: 'half' };
     // files are made for somebody with a rifle: with the pickaxe or empty hands the arms swing
     for (const id in F) if (/^(jog|walk|crouch)_/.test(id)) all[id + '_free'] = lend(F[id], made[id]); for (const id in all) if (all[id].own === 'half' && /^(jog|walk|crouch)_\w+$/.test(id) && !/free/.test(id)) all[id + '_free'] = lend(all[id], made[id]);
+    // swinging the pickaxe: files for standing also serve somebody who crouches, and the other way round
+    if (!F.chop && F.chop_crouch) all.chop = { ...(F.chop_2 && F.chop_crouch_2 ? upright(F.chop_crouch, F.chop_2, F.chop_crouch_2) : F.chop_crouch), own: 'half' }; if (!F.chop_2 && F.chop_crouch_2) all.chop_2 = { ...F.chop_crouch_2, own: 'half' }; for (const n of ['', '_2']) if (!F['chop_crouch' + n] && F['chop' + n]) all['chop_crouch' + n] = { ...F['chop' + n], own: 'half' };
     // the blueprint: what is missing starts out of the pose in which the files hold it
     const E = F.plan_equip, K = F.plan_confirm || F.plan_edit, hold = F.plan ? [F.plan, 0] : E ? [E, E.frames - 1] : K ? [K, 0] : null; if (hold) for (const id of ['plan', 'plan_equip', 'plan_place', 'plan_edit', 'plan_confirm']) if (!F[id]) all[id] = { ...from(...(/edit|confirm/.test(id) && K ? [K, 0] : hold), made[id], id === 'plan_equip' ? made[id].frames - 1 : 0), own: 'half' };
     { const P = new Puppet(sex); all.plan = { ...all.plan, pel: P.read(all.plan, 0).W.pelvis.multiply(P.T.pelvis.q.clone().invert()) }; }

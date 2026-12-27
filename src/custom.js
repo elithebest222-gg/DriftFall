@@ -1,4 +1,4 @@
-// The custom folder: skins, emotes and loading screens that whoever owns the page adds on GitHub, without touching the code (custom/README.md).
+// The custom folder: skins, emotes, animations and loading screens that whoever owns the page adds on GitHub, without touching the code (custom/README.md).
 // Everything in the files is checked. What cannot be used is left out and said in plain words, the rest works. Servers and match workers read the same files.
 import { EMOTES, EMOTE_CATS, LOADINGS, OUTFITS, RARITY } from './config.js';
 import { LOOKS, SKIN } from './models/people.js';
@@ -6,7 +6,9 @@ import { COLOR, COLORS, PARTS, SKINS, madeLook, tinted } from './models/made.js'
 import { setStandard } from './loading.js';
 
 const NODE = !!globalThis.process?.versions?.node, HOME = new URL('../custom/', import.meta.url), MOST = 60;
-export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json' };
+export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json' };
+/** on github.io the address says whose repository this is */
+export const HUB = (() => { const L = globalThis.location, m = /^([\w-]+)\.github\.io$/i.exec(L?.hostname || ''); if (!m) return null; const r = L.pathname.split('/')[1]; return `https://github.com/${m[1]}/${r && !r.includes('.') ? r : m[1] + '.github.io'}`; })();
 /** the length of every emote from the folder, for servers that never see it move: clip -> { dur } */
 export const made = {};
 let problems = [], hints = []; export const customHints = () => hints, customProblem = () => problems.length ? problems[0] + (problems.length > 1 ? ` (and ${problems.length - 1} more, see the console)` : '') : null, customProblems = () => problems;
@@ -15,7 +17,7 @@ const isText = v => typeof v === 'string' && v.trim() !== '', words = (v, n, d) 
 const rank = v => { const i = RARITY.findIndex(r => r.id === String(v || '').toLowerCase()); return i < 0 ? 3 : i; };
 /** a file name inside the custom folder, never anywhere else */
 const fileAt = (dir, v, kinds) => { const s = String(v).trim().replace(/^(\.?\/)?(custom\/)?/, '').replace(new RegExp(`^${dir}/`), ''); return /^[\w .()&'+-]+(\/[\w .()&'+-]+)*$/.test(s) && !s.includes('..') && kinds.test(s) ? `${dir}/${s}` : null; };
-export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i;
+export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i, STEPS = /\.(fbx|glb|bvh|dfmoves)$/i;
 
 /** who stands there while the 3D file of a skin is still on its way, and on servers, which never see it */
 export const PLAIN = { hair: 'none', hat: 'none', face: 'none', top: 'shirt', pattern: 'plain', sleeves: 'long', pants: 'long', shoes: 'boots', logo: 'none', extras: [], ...COLORS, skin: '#8fa3cf', hairColor: '#8fa3cf', topColor: '#8fa3cf', pantsColor: '#7b8fbd', shoesColor: '#6a7dab', soleColor: '#5b6c97', gloves: '#7b8fbd' };
@@ -47,6 +49,11 @@ export function readEmote(o) {
   const n = (v, a, b, d) => v !== undefined && v !== '' && Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d, loop = o.loop === undefined ? moves ? moves.length > 1 || moves[0].loop : true : o.loop !== false, icon = isText(o.icon) ? [...o.icon.trim().replace(/[<>&"]/g, '')].slice(0, 5).join('') : '✨';
   return { emote: { name, cat: Object.hasOwn(EMOTE_CATS, kind) ? kind : 'dance', icon, rarity: rank(o.rarity), price: 0, snd, loop, custom: true, how: ['custom'], ...(o.walk === true ? { move: true } : {}) }, moves: moves?.map(m => m.clip) || null, file, sound, o: { from: n(o.from, 0, 600, 0), to: n(o.to, 0, 600, 0), speed: n(o.speed, .25, 3, 1), turn: n(o.turn, -360, 360, 0), loop }, dur: n(o.seconds, .3, 60, 0), bad: bad.map(b => `"${name}": ${b}`) };
 }
+/** a movement of the game made out of a file: { file, to: which one, if somebody says it, clip: which animation of the file } or an error text */
+export function readStep(o) {
+  const file = isText(o.file) ? fileAt('animations', o.file, STEPS) : null; if (!file) return { error: `${isText(o.file) ? `file "${words(o.file, 60, '')}" cannot be used` : 'an entry has no "file"'}. Put a .glb, .fbx or .bvh file into custom/animations and write its name` };
+  return { file, to: isText(o.for) ? words(o.for, 40, '') : '', clip: isText(o.clip) || Number.isInteger(o.clip) ? o.clip : null };
+}
 export function readScreen(o) {
   const name = words(o.name, 28, 'My Loading Screen'), image = isText(o.image) ? fileAt('images', o.image, IMAGE) : null; if (!image) return { error: `"${name}": ${isText(o.image) ? `image "${words(o.image, 40, '')}" cannot be used` : 'it has no "image"'}. Put a .png, .jpg or .webp into custom/images and write its name` };
   return { screen: { name, rarity: rank(o.rarity), price: 0, how: ['custom'], custom: true, img: new URL(image.split('/').map(encodeURIComponent).join('/'), HOME).href }, image };
@@ -58,6 +65,11 @@ function entries(text, file, key, say) {
   for (const o of J[key]) { if (!o || typeof o !== 'object' || o.on !== true) continue; if (out.length >= MOST) { say(`custom/${file}: only the first ${MOST} are used`); break; } let id = 'my-' + String(o.id || o.name || '').toLowerCase().replace(/^my[- ]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28); if (id === 'my-') { say(`custom/${file}: an entry has no "id"`); continue; } if (seen.has(id)) { say(`custom/${file}: the id "${id}" is there twice, only the first one is used`); continue; } seen.add(id); out.push([id, o]); }
   return [out, J];
 }
+/** animations have no names of their own, the file is enough: "run.glb" in the list means the same as { "on": true, "file": "run.glb" } */
+function stepsOf(text, say) {
+  const f = FILES.animations; let J; try { J = typeof text === 'string' ? JSON.parse(text) : text; } catch { say(`custom/${f} has a typing mistake, so nothing in it is used. Look at line ${lineOf(String(text))} and the end of the line above it: a comma, a quote or a bracket is missing or too much`); return []; } if (!Array.isArray(J?.animations)) { say(`custom/${f} has no list called "animations"`); return []; }
+  const out = []; for (const o of J.animations) { const e = isText(o) ? { file: o } : o; if (!e || typeof e !== 'object' || e.on === false) continue; const r = readStep(e); if (r.error) { say(`custom/${f}, ${r.error}`); continue; } if (out.length < 120) out.push(r); } return out;
+}
 /** browsers name the place of a typing mistake in different ways or not at all, people want the line: walks through the text until something does not fit */
 export function lineOf(text) {
   let i = 0; const ws = () => { while (/\s/.test(text[i] ?? 'x')) i++; }, bad = () => { throw 0; }, str = () => { const m = /^"(?:[^"\\\n]|\\.)*"/.exec(text.slice(i, i + 5000)); if (!m) bad(); i += m[0].length; }, list = (end, one) => { i++; ws(); if (text[i] === end) { i++; return; } for (;;) { ws(); one(); ws(); if (text[i] === ',') i++; else if (text[i] === end) { i++; return; } else bad(); } };
@@ -67,16 +79,18 @@ export function lineOf(text) {
 
 /** puts what the three files say into the lists of the game. @returns the emotes whose moves and the files that still have to be loaded */
 export function readCustom(T) {
-  problems = []; const say = t => { if (problems.length < 40) problems.push(t); }, todo = { emotes: [], skins: [], files: [] }; hints = [];
+  problems = []; const say = t => { if (problems.length < 40) problems.push(t); }, todo = { emotes: [], skins: [], files: [], steps: [] }; hints = [];
   for (const D of [OUTFITS, LOOKS, EMOTES, LOADINGS]) for (const k in D) if (D[k].custom) delete D[k]; for (const k in made) delete made[k]; setStandard('drop');
   const each = (file, key, read, put) => { const [L, J] = entries(T[file] ?? `{"${key}":[]}`, file, key, say); for (const [id, o] of L) { const r = read(o); if (r.error) { say(`custom/${file}, ${r.error}`); continue; } for (const b of r.bad || []) say(`custom/${file}, ${b}`); put(id, r); } return J; };
   each(FILES.skins, 'skins', readSkin, (id, r) => { OUTFITS[id] = r.outfit; LOOKS[id] = r.look; if (r.file) { todo.skins.push([id, r]); todo.files.push([r.file, () => { delete OUTFITS[id]; delete LOOKS[id]; }]); } });
   each(FILES.emotes, 'emotes', readEmote, (id, r) => { EMOTES[id] = { ...r.emote, clip: id }; made[id] = { dur: r.dur || (r.o.to > r.o.from ? (r.o.to - r.o.from) / r.o.speed : 4) }; todo.emotes.push([id, r]); if (r.file) todo.files.push([r.file, () => { delete EMOTES[id]; delete made[id]; }]); if (r.sound) { EMOTES[id].snd = id; todo.files.push([r.sound, () => { if (EMOTES[id]) EMOTES[id].snd = null; }]); } });
+  if (T[FILES.animations] !== undefined) { todo.steps = stepsOf(T[FILES.animations], say); for (const s of todo.steps) todo.files.push([s.file, () => { s.gone = true; }, t => { s.tag = t; }]); }
   const J = each(FILES.screens, 'screens', readScreen, (id, r) => { LOADINGS[id] = r.screen; todo.files.push([r.image, () => { delete LOADINGS[id]; }]); });
   if (isText(J.everybody)) { const v = J.everybody.trim(), id = [v, 'my-' + v.replace(/^my[- ]/, '')].find(k => Object.hasOwn(LOADINGS, k)); if (id) todo.standard = id; else say(`custom/${FILES.screens}: "everybody" names the screen "${words(v, 28, '')}", but there is none with that id switched on`); }
   return todo;
 }
 const address = f => new URL(f.split('/').map(encodeURIComponent).join('/'), HOME);
+async function movesOf(f) { return (await import('./files3d.js')).fetchMoves(address(f)); }
 async function bytes(f) { const q = await fetch(address(f)); if (!q.ok) throw new Error('gone'); return q.arrayBuffer(); }
 async function textOf(f) { if (NODE) { try { return await (await import('node:fs/promises')).readFile(new URL(f, HOME), 'utf8'); } catch { return undefined; } } const r = await fetch(new URL(f, HOME), { cache: 'no-cache' }); if (r.status === 404) return undefined; if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
 const missing = f => `custom/${f} is not there. Check the name: capital letters count, and it must be exactly the same`;
@@ -84,10 +98,32 @@ const missing = f => `custom/${f} is not there. Check the name: capital letters 
 /** reads the folder. bare: only names and lengths, for a server or a match worker */
 export async function loadCustom(bare = false) {
   const T = {}, late = []; await Promise.all(Object.values(FILES).map(async f => { try { T[f] = await textOf(f); } catch (e) { late.push(`custom/${f} could not be loaded: ${e.message}`); } })); const todo = readCustom(T); problems.push(...late); if (bare || NODE) { setStandard(todo.standard || 'drop'); return; }
-  await Promise.all(todo.files.map(async ([f, gone]) => { let ok = false; try { const q = await fetch(address(f), { method: 'HEAD' }), mb = +q.headers.get('content-length') / 1048576; ok = q.ok; if (ok && mb > 4 && (MODEL.test(f) || MOVES.test(f))) hints.push(`custom/${f} is ${Math.round(mb)} MB, and every player has to load it. Pick it here under ${f.startsWith('skins') ? 'Skin' : 'Emote'}, save the small file and use that one instead`); } catch { /* offline */ } if (!ok) { gone(); problems.push(missing(f)); } })); setStandard(todo.standard || 'drop');
+  await Promise.all(todo.files.map(async ([f, gone, tag]) => { let ok = false; try { const q = await fetch(address(f), { method: 'HEAD' }), mb = +q.headers.get('content-length') / 1048576; ok = q.ok; tag?.([q.headers.get('etag') || q.headers.get('last-modified') || '', mb]); if (ok && mb > 4 && (f.startsWith('skins') || /\.(fbx|bvh)$/i.test(f)) && (MODEL.test(f) || MOVES.test(f))) hints.push(`custom/${f} is ${Math.round(mb)} MB, and every player has to load it. ${f.startsWith('animations') ? 'Save it as .glb, then the game only loads the part it needs' : `Pick it here under ${f.startsWith('skins') ? 'Skin' : 'Emote'}, save the small file and use that one instead`}`); } catch { /* offline */ } if (!ok) { gone(); problems.push(missing(f)); } })); setStandard(todo.standard || 'drop'); steps = todo.steps.filter(s => !s.gone);
   if (todo.emotes.length) { const { OWN } = await import('./audio.js'); for (const [id, r] of todo.emotes) if (EMOTES[id]?.snd === id) OWN[id] = address(r.sound).href; moving = todo.emotes.filter(e => EMOTES[e[0]]); for (const [id, r] of moving) if (r.file) EMOTES[id].clip = 'twist'; } for (const [id, r] of todo.skins) if (LOOKS[id]) fromFile(id, r);
 }
-let moving = [], line = Promise.resolve();
+let moving = [], steps = [], line = Promise.resolve();
+/** the page's own movements (custom/animations.json): from now on the game has them instead of its own, for everybody. call it when the animations of the game are there and before moves.js puts its set together. say(i, n): how far it is. what was made out of the files stays in this browser until one of them changes, so only the first visit has to wait. @returns { slot: file name } */
+export async function loadSteps(say) {
+  const L = steps; steps = []; if (!L.length) return {}; const [{ SLOTS, assign, settle, standard }, { isSet, keepPage, keptPage, readSet }, { readFile, retarget }, { fetchMoves }] = await Promise.all([import('./moves.js'), import('./testset.js'), import('./retarget.js'), import('./files3d.js')]);
+  const key = JSON.stringify([KIND, L.map(s => [s.file, s.to, s.clip, s.tag])]), tagged = L.every(s => s.tag?.[0]); let set = tagged ? await keptPage(key) : null; const notes = [], tell = (s, t) => notes.push(`custom/${s.file}: ${t}`);
+  if (!set) {
+    set = { files: { m: {}, f: {} }, names: {}, skins: [] }; let whole = true; const known = v => { const x = v.toLowerCase(); return SLOTS.find(s => s.id === x || s.name.toLowerCase() === x)?.id; };
+    const have = (s, id) => { if (set.names[id] === undefined) return false; if (set.names[id] !== s.file) tell(s, `${set.names[id].replace('animations/', '')} is for "${id}" already, so this one is not used`); return true; };
+    for (const [i, s] of L.entries()) {
+      say?.(i + 1, L.length); await new Promise(r => setTimeout(r)); const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000); try {
+        const to = s.to ? known(s.to) : null; if (s.to && !to) { tell(s, `"for": "${s.to}" is not known. The names are in custom/README.md, for example stand, jump or jog_n`); continue; }
+        const buf = await fetchMoves(address(s.file), { signal: stop.signal }); if (isSet(buf)) { const q = readSet(buf); for (const id in q.files.m) if (!have(s, id)) { set.names[id] = s.file; for (const x of 'mf') if (q.files[x][id]) set.files[x][id] = q.files[x][id]; } continue; }
+        const name = s.file.split('/').pop(), d = await readFile(buf, name), inside = d.clips.map(c => c.name), n = s.clip === null ? -1 : Number.isInteger(s.clip) ? s.clip - 1 : inside.findIndex(x => x.split('|').pop().toLowerCase() === s.clip.toLowerCase()); if (s.clip !== null && !d.clips[n]) { tell(s, `there is no animation "${s.clip}" in it, only: ${list(inside.slice(0, 6))}`); continue; }
+        let hits = assign(name, inside, to); if (n >= 0) hits = hits.length && (to || hits.length === 1) ? [[n, hits[0][1]]] : assign(inside[n], [inside[n]]).map(([, id]) => [n, id]); if (!hits.length) { tell(s, `the game cannot tell what it is for. Write "for" next to it, for example { "file": "${name}", "for": "jog_n" }`); continue; }
+        for (const [at, id] of hits) { if (have(s, id)) continue; const C = retarget({ root: d.root, clip: at >= 0 ? d.clips[at] : d.clip }, { move: SLOTS.find(q => q.id === id).air ? 'air' : 'ground' }); for (const x of 'mf') set.files[x][id] = settle(id, C[x], x); set.names[id] = s.file; }
+      } catch (e) { whole = false; notes.push(e.message === 'gone' ? missing(s.file) : e.name === 'AbortError' ? `custom/${s.file} took too long to load` : `custom/${s.file} cannot be used: ${e.message}`); } finally { clearTimeout(t); }
+    }
+    if (whole && tagged && !notes.length) keepPage(key, set).catch(e => console.warn(e));
+  }
+  for (const n of notes) if (problems.length < 40) problems.push(n); standard(set.files); return set.names;
+}
+/** goes up when files are turned into moves in another way than before */
+const KIND = 1;
 const broken = (e, f) => { problems.push(e.message === 'gone' ? missing(f) : `custom/${f} cannot be used: ${e.message}`); console.warn(problems.at(-1)); };
 /** a skin made of a 3D file. it is loaded when somebody puts it on for the first time, one file after the other, and everybody who wears it changes as soon as it is there */
 function fromFile(id, r) {
@@ -100,6 +136,6 @@ export const loadSkins = () => Promise.all(Object.values(LOOKS).filter(l => l.cu
 /** the moves of the emotes, once the game's own animations are there. what cannot be read is taken out again. later: called when the files are there; without it, it waits for them. until then an emote from a file shows a dance of the game */
 export async function loadMoves(later) {
   if (!moving.length) return; const [{ medley, readFile, retarget }, { anims }] = await Promise.all([import('./retarget.js'), import('./assets.js')]), L = moving; moving = [];
-  const one = async ([id, r]) => { try { const C = r.moves ? medley(r.moves, r.o) : retarget(await readFile(await bytes(r.file), r.file), r.o); for (const s of ['m', 'f']) anims[s].clips[id] = { ...C[s], loop: r.o.loop }; EMOTES[id].clip = id; if (!r.o.loop && r.dur && Math.abs(r.dur - C.m.dur) > .5) problems.push(`custom/${FILES.emotes}, "${EMOTES[id].name}": write "seconds": ${C.m.dur.toFixed(1)}, that is how long it lasts`); } catch (e) { delete EMOTES[id]; delete made[id]; broken(e, r.file || FILES.emotes); } };
+  const one = async ([id, r]) => { try { const C = r.moves ? medley(r.moves, r.o) : retarget(await readFile(await movesOf(r.file), r.file), r.o); for (const s of ['m', 'f']) anims[s].clips[id] = { ...C[s], loop: r.o.loop }; EMOTES[id].clip = id; if (!r.o.loop && r.dur && Math.abs(r.dur - C.m.dur) > .5) problems.push(`custom/${FILES.emotes}, "${EMOTES[id].name}": write "seconds": ${C.m.dur.toFixed(1)}, that is how long it lasts`); } catch (e) { delete EMOTES[id]; delete made[id]; broken(e, r.file || FILES.emotes); } };
   for (const e of L) if (e[1].moves) await one(e); const rest = (async () => { for (const e of L) if (!e[1].moves) await one(e); later?.(); })(); if (!later) await rest;
 }

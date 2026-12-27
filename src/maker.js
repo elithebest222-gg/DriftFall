@@ -5,15 +5,15 @@ import { anims, assetURL, loadAssets } from './assets.js';
 import { Character } from './animation.js';
 import { LOOKS } from './models/people.js';
 import { COLORS, PARTS, SKINS } from './models/made.js';
-import { FILES, customHints, customProblems, lineOf, loadCustom, loadMoves, loadSkins, readEmote, readSkin } from './custom.js';
+import { FILES, HUB, customHints, customProblems, lineOf, loadCustom, loadSteps, loadMoves, loadSkins, readEmote, readSkin } from './custom.js';
 import { medley, readFile, retarget } from './retarget.js';
 import { dropSkin, packSkin, readSkinFile } from './skinfile.js';
 import { write3d } from './files3d.js';
 import { makeRig } from './models/body.js';
+import { SLOTS } from './moves.js';
 
 const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), slug = s => 'my-' + String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^(my-)+|^-+|-+$/g, '').slice(0, 28);
-/** on github.io the address says whose repository this is */
-const REPO = (() => { const m = /^([\w-]+)\.github\.io$/i.exec(location.hostname); if (!m) return null; const r = location.pathname.split('/')[1]; return `${m[1]}/${r && !r.includes('.') ? r : m[1] + '.github.io'}`; })(), HUB = REPO && `https://github.com/${REPO}`;
+const REPO = HUB?.slice(19);
 const TITLES = { hair: 'Hair', hat: 'Hat', face: 'Face', top: 'Top', pattern: 'Pattern', sleeves: 'Sleeves', pants: 'Pants', shoes: 'Shoes', logo: 'Logo on the chest', skin: 'Skin', hairColor: 'Hair', hatColor: 'Hat', hatColor2: 'Hat, second', eyes: 'Eyes', topColor: 'Top', topColor2: 'Top, second', sleeveColor: 'Sleeves', pantsColor: 'Pants', pantsColor2: 'Pants, stripe', shoesColor: 'Shoes', soleColor: 'Soles', gloves: 'Gloves', logoColor: 'Logo', extrasColor: 'Extras', extrasColor2: 'Extras, second' };
 const RARE = RARITY.map(r => r.id), pickOf = L => L[Math.floor(Math.random() * L.length)], NONE = new Set(['sleeveColor', 'pantsColor2', 'gloves']);
 /** what is being made right now */
@@ -95,10 +95,10 @@ const PAGE = {
   screen() { const s = now.screen; return `<p>Pick a picture: .png, .jpg or .webp, best 1920 x 1080. The lower part gets a little darker, so that the text can be read.</p><input type="file" id="pic" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" aria-label="Picture"><div class="duo">${F('Name', txt('name', s.name, 28))}${F('Rarity', sel('rarity', RARE, s.rarity))}</div><div class="chips">${box('all', s.all, 'Show it to everybody who has not picked another one')}</div>${send([up('images', `your picture${s.image ? ` <b>${esc(s.image)}</b>` : ''}`)])}`; },
   mine() {
     const L = (t, D, tab) => { const K = Object.keys(D).filter(k => D[k].custom); return `<h2>${t}</h2>${K.length ? `<div class="chips">${K.map(k => `<button class="b q" data-see="${tab}:${k}">${esc(D[k].name)}</button>`).join('')}</div>` : '<p>Nothing yet.</p>'}`; }, P = customProblems(), S = customHints(); if (!looked) { looked = true; loadSkins().then(() => { if (now.tab === 'mine' && customProblems().length !== P.length) draw(); }); }
-    return `<p>This is what the game reads from the folder <b>custom</b> right now. GitHub needs a minute or two after a change.</p>${P.length ? `<div class="put"><h2>To fix</h2><ol>${P.map(p => `<li class="bad">${esc(p)}</li>`).join('')}</ol></div>` : '<p class="ok">No mistakes found.</p>'}${S.length ? `<div class="put"><h2>Big files</h2><ol>${S.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div>` : ''}${L('Skins', OUTFITS, 'skin')}${L('Emotes', EMOTES, 'emote')}${L('Loading screens', LOADINGS, 'screen')}${HUB ? `<div class="row">${Object.values(FILES).map(f => `<a class="b q" target="_blank" rel="noopener" href="${HUB}/edit/main/custom/${f}">Edit ${f}</a>`).join('')}</div>` : ''}<p>To take something out, open its file and change <b>"on": true</b> to <b>"on": false</b>. Every field is explained in <a href="${HUB ? HUB + '/blob/main/custom/README.md' : 'custom/README.md'}" target="_blank" rel="noopener">custom/README.md</a>.</p>`;
+    return `<p>This is what the game reads from the folder <b>custom</b> right now. GitHub needs a minute or two after a change.</p>${P.length ? `<div class="put"><h2>To fix</h2><ol>${P.map(p => `<li class="bad">${esc(p)}</li>`).join('')}</ol></div>` : '<p class="ok">No mistakes found.</p>'}${S.length ? `<div class="put"><h2>Big files</h2><ol>${S.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div>` : ''}${L('Skins', OUTFITS, 'skin')}${L('Emotes', EMOTES, 'emote')}${L('Loading screens', LOADINGS, 'screen')}<h2>Animations</h2>${Object.keys(steps).length ? `<ul>${SLOTS.filter(s => steps[s.id]).map(s => `<li>${esc(s.name)}: <b>${esc(steps[s.id].replace('animations/', ''))}</b></li>`).join('')}</ul>` : '<p>Nothing yet.</p>'}${HUB ? `<div class="row">${Object.values(FILES).map(f => `<a class="b q" target="_blank" rel="noopener" href="${HUB}/edit/main/custom/${f}">Edit ${f}</a>`).join('')}</div>` : ''}<p>To take something out, open its file and change <b>"on": true</b> to <b>"on": false</b>. Every field is explained in <a href="${HUB ? HUB + '/blob/main/custom/README.md' : 'custom/README.md'}" target="_blank" rel="noopener">custom/README.md</a>.</p>`;
   },
 };
-let looked = false;
+let looked = false, steps = {};
 function draw() {
   for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.t === now.tab); $('#form').innerHTML = PAGE[now.tab](); $('#poster').hidden = now.tab !== 'screen'; $('.turn').hidden = now.tab === 'screen'; hush(); if (!ready) return; if (now.tab !== 'emote') still(); if (now.tab === 'skin') dress(); else if (now.tab === 'emote') move(); else say(now.tab === 'screen' ? (now.screen.image ? '' : 'Pick a picture') : ''); write();
 }
@@ -153,4 +153,4 @@ $('#body').onclick = () => { if (now.tab === 'skin' && now.skin.way === 'file' &
 $('#walk').onclick = e => { run = !run; e.target.textContent = run ? 'Stand' : 'Run'; if (man && !man.s.emote) man.s.speed = run ? 6.4 : 0; };
 
 const first = location.hash.slice(1); if (PAGE[first]) now.tab = first;
-draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); ready = true; wear('nova'); draw(); globalThis.MAKER = { now, man: () => man, model: () => model, entry, merged, draw, take, save }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();
+draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); steps = await loadSteps((i, n) => say(`Reading your animations, ${i} of ${n}`)); ready = true; wear('nova'); draw(); globalThis.MAKER = { now, man: () => man, model: () => model, entry, merged, draw, take, save }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();
