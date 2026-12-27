@@ -13,6 +13,7 @@ Everything not listed here (characters, outfits, weapons, pickaxes, gliders, van
 | Three.js (`vendor/three`) | Three.js authors | MIT, see `vendor/three/LICENSE` |
 | PeerJS (`vendor/peerjs`) | Michelle Bu, Eric Zhang and contributors | MIT, see `vendor/peerjs/LICENSE` |
 | Firebase JavaScript SDK 13.5.1 (`vendor/firebase`) | Google LLC | Apache 2.0, see `vendor/firebase/LICENSE`. The three files come from the npm package `firebase`; only the address from which they load each other was changed |
+| meshoptimizer 1.3.0, takes triangles out of custom models that have too many (`vendor/meshopt`) | Arseny Kapoulkine | MIT, see `vendor/meshopt/LICENSE` |
 | `ws` WebSocket library (`vendor/ws`) | Einar Otto Stangvik and contributors | MIT, see `vendor/ws/LICENSE` |
 | Montserrat font | The Montserrat Project Authors | SIL OFL 1.1, see `assets/fonts/OFL.txt` |
 

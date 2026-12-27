@@ -2,27 +2,38 @@
 import * as THREE from 'three';
 import { makeRig } from './models/body.js';
 import { anims } from './assets.js';
+import { open3d } from './files3d.js';
 
 const FPS = 30, V = THREE.Vector3, Q = THREE.Quaternion, M = THREE.Matrix4, Y = new V(0, 1, 0), LONGEST = 40;
 /** the bones of both skeletons in one language: 'thigh_l' and so on */
-const PART = [['clavicle', /^(clavicle|collar)/], ['shoulder', /^(shoulder|shldr)/], ['lowerarm', /^(forearm|lowerarm|elbow)/], ['upperarm', /^(arm|upperarm|uparm)/], ['hand', /^(hand|wrist)$/], ['thigh', /^(upleg|upperleg|thigh|hip)$/], ['calf', /^(leg|lowerleg|calf|shin|knee)$/], ['foot', /^(foot|ankle)$/], ['ball', /^(toebase|toe|toes|ball)$/]];
+const PART = [['clavicle', /^(clavicle|collar(bone)?)\d*$/], ['shoulder', /^(shoulder|shldr)(bend)?\d*$/], ['lowerarm', /^(forearm|lowerarm|elbow)(bend)?\d*$/], ['upperarm', /^(arm|upperarm|uparm)(bend)?\d*$/], ['hand', /^(hand|wrist)$/], ['thigh', /^(upleg|upperleg|thigh|hip)(bend)?$/], ['calf', /^(leg|lowerleg|calf|shin|knee)$/], ['foot', /^(foot|ankle)$/], ['ball', /^(toebase|toes?|ball)0?$/]];
+const FINGERS = { thumb: 'thumb', index: 'index', mid: 'middle', middle: 'middle', ring: 'ring', pinky: 'pinky', little: 'pinky', finger0: 'thumb', finger1: 'index', finger2: 'middle', finger3: 'ring', finger4: 'pinky' };
 function nameOf(raw) {
-  const s = raw.replace(/^.*[:|]/, '').replace(/^mixamorig\d*/i, '').replace(/^(bip\d*|def|org|jnt|bone|cc_base)[ _.-]+/i, '').replace(/[ _.-]?0*1$/, ''), l = s.toLowerCase(); let m, side = null, rest = l;
+  const tidy = raw.replace(/^.*[:|]/, '').replace(/^mixamorig\d*/i, '').replace(/^(j_bip_c|j_bip|bip\d*|def|org|jnt|bone|cc_base)[ _.-]+/i, '').replace(/\.\d{3}$/, ''); let m, side = null;
+  if (/thumb|index|mid|ring|pinky|little|finger/i.test(tidy)) { if (/meta|twist|tip|end|nub|leaf/i.test(tidy)) return null; const [s, r] = sideOf(tidy); if (!s) return null; if ((m = /^finger([0-4])([12]?)$/.exec(r))) return `${FINGERS['finger' + m[1]]}_0${+m[2] + 1}_${s}`; return (m = /^(?:hand|f)?(thumb|index|middle|mid|ring|pinky|little)(?:finger)?0*([123])$/.exec(r)) ? `${FINGERS[m[1]]}_0${m[2]}_${s}` : null; }
+  const [sd, rest] = sideOf(tidy.replace(/[ _.-]?0*1$/, '')); side = sd; if (side) { const p = PART.find(q => q[1].test(rest)); return p ? `${p[0]}_${side}` : null; }
+  return /^(hips?|pelvis)$/.test(rest) ? 'pelvis' : /^head$/.test(rest) ? 'Head' : /^neck(twist|lower|upper)?\d*$/.test(rest) ? 'neck' : /^(spine|chest|upperchest|torso|abdomen|lowerback|waist)(base|lower|mid|middle|upper|top)?\d*$/.test(rest) ? 'spine' : null;
+}
+/** 'LeftArm', 'arm.L', 'L_Arm' and 'lArm' -> ['l', 'arm'] */
+function sideOf(s) {
+  const l = s.toLowerCase(); let m, side = null, rest = l;
   if ((m = /^(left|right)[ _.-]?(.+)$/.exec(l)) || (m = /^(.+?)[ _.-]?(left|right)$/.exec(l))) { side = /^(left|right)$/.test(m[1]) ? m[1] : m[2]; rest = side === m[1] ? m[2] : m[1]; } else if ((m = /^([lr])[ _.-](.+)$/.exec(l)) || (m = /^(.+?)[ _.-]([lr])$/.exec(l))) { side = m[1].length === 1 ? m[1] : m[2]; rest = m[1].length === 1 ? m[2] : m[1]; } else if ((m = /^([lr])([A-Z].+)$/.exec(s))) { side = m[1]; rest = m[2].toLowerCase(); }
-  rest = rest.replace(/[ _.-]/g, ''); if (side) { const p = PART.find(q => q[1].test(rest)); return p ? `${p[0]}_${side[0]}` : null; } return /^(hips?|pelvis)$/.test(rest) ? 'pelvis' : /^head$/.test(rest) ? 'Head' : /^neck/.test(rest) ? 'neck' : /^(spine|chest|upperchest|torso|abdomen|lowerback)/.test(rest) ? 'spine' : null;
+  return [side && side[0], rest.replace(/[ _.-]/g, '')];
 }
 /** which bone of the file moves which of ours. the back can have any number of bones: they are spread over our three */
-function pair(root) {
-  const map = {}, spine = []; let neck = null; root.traverse(o => { if (o.isMesh || o.isLight || o.isCamera) return; const n = nameOf(o.name); if (!n) return; if (n === 'spine') spine.push(o); else if (n === 'neck') neck ||= o; else map[n] ||= o; }); if (neck) map.neck_01 = neck;
+export function pair(root) {
+  const map = {}, all = []; let spine = [], neck = null; const called = o => o.userData.name || o.userData.originalName || o.name; root.traverse(o => { if (!o.isMesh && !o.isLight && !o.isCamera && called(o)) all.push(o); });
+  // some websites number every bone: 'LeftArm_012'
+  const bones = all.filter(o => o.isBone), numbered = bones.length > 9 && new Set(bones.map(o => /_(\d+)$/.exec(called(o))?.[1]).filter(Boolean)).size > bones.length * .7;
+  for (const o of all) { const n = nameOf(numbered ? called(o).replace(/_\d+$/, '') : called(o)); if (!n) continue; if (n === 'spine') spine.push(o); else if (n === 'neck') neck ||= o; else map[n] ||= o; } const under = (o, top) => { for (let p = o; p; p = p.parent) if (p === top) return true; return false; };
+  // only what lies between hip and head is the back, a plate of armour is not
+  const top = map.Head || neck; if (top && spine.some(b => under(top, b))) spine = spine.filter(b => under(top, b)); if (!map.pelvis && spine.length > 2) map.pelvis = spine.shift(); if (!map.Head && !neck && spine.length === 6) { map.Head = spine[5]; neck = spine[3]; spine.length = 3; } if (neck) map.neck_01 = neck;
   for (const s of ['_l', '_r']) { const o = map['shoulder' + s]; delete map['shoulder' + s]; if (o) { if (!map['upperarm' + s]) map['upperarm' + s] = o; else map['clavicle' + s] ||= o; } }
   if (spine.length) { map.spine_03 = spine.at(-1); if (spine.length > 1) map.spine_01 = spine[0]; if (spine.length > 2) map.spine_02 = spine[Math.floor((spine.length - 1) / 2)]; }
-  const miss = ['pelvis', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'].filter(k => !map[k]); if (miss.length) throw new Error('its skeleton is not a person I know (missing: ' + miss.join(', ').replace(/_l/g, ' left').replace(/_r/g, ' right') + ')'); return map;
+  const miss = ['pelvis', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'].filter(k => !map[k]); if (miss.length) throw new Error((bones.length ? 'its skeleton is not a person I know' : 'it has no skeleton') + ' (missing: ' + miss.join(', ').replace(/_l/g, ' left').replace(/_r/g, ' right') + ')'); return map;
 }
 export async function readFile(buf, name) {
-  const kind = name.toLowerCase().split('.').pop(); let root, clips;
-  if (kind === 'bvh') { const { BVHLoader } = await import('three/addons/loaders/BVHLoader.js'), r = new BVHLoader().parse(new TextDecoder().decode(buf)); root = new THREE.Group(); root.add(r.skeleton.bones[0]); clips = [r.clip]; }
-  else if (kind === 'fbx') { const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js'); root = new FBXLoader().parse(buf, ''); clips = root.animations; }
-  else { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), g = await new GLTFLoader().parseAsync(buf, ''); root = g.scene; clips = g.animations; }
+  const { root, clips } = await open3d(buf, name, { moves: true });
   if (!clips?.length) throw new Error('there is no animation in it'); return { root, clip: clips.reduce((a, b) => b.duration * b.tracks.length > a.duration * a.tracks.length ? b : a) };
 }
 const pos = o => new V().setFromMatrixPosition(o.matrixWorld), rot = o => { const q = new Q(); o.matrixWorld.decompose(new V(), q, new V()); return q; };
@@ -38,7 +49,7 @@ const NEXT = b => ({ clavicle: 'upperarm', upperarm: 'lowerarm', lowerarm: 'hand
 
 /** o: { from, to: seconds of the file, speed, loop, turn: degrees }. @returns { m, f }: one clip for each body, in the layout of assets.js */
 export function retarget({ root, clip }, o = {}) {
-  const map = pair(root), R0 = restOf(root, map), from = Math.min(o.from || 0, clip.duration), to = Math.min(o.to || clip.duration, clip.duration), speed = o.speed || 1, len = Math.min(LONGEST, (to > from ? to : clip.duration) - (to > from ? from : 0)), start = to > from ? from : 0, n = Math.max(2, Math.round(len / speed * FPS) + 1), dur = len / speed;
+  const map = pair(root); for (const k in map) if (/^(thumb|index|middle|ring|pinky)_/.test(k)) delete map[k]; const R0 = restOf(root, map), from = Math.min(o.from || 0, clip.duration), to = Math.min(o.to || clip.duration, clip.duration), speed = o.speed || 1, len = Math.min(LONGEST, (to > from ? to : clip.duration) - (to > from ? from : 0)), start = to > from ? from : 0, n = Math.max(2, Math.round(len / speed * FPS) + 1), dur = len / speed;
   // which way is up and forward in the file
   const up0 = (R0.neck_01 || R0.Head || R0.spine_03 || R0.upperarm_l).p.clone().sub(R0.pelvis.p), ax = ['x', 'y', 'z'].reduce((a, b) => Math.abs(up0[b]) > Math.abs(up0[a]) ? b : a), up = new V(); up[ax] = Math.sign(up0[ax]); const left = R0.thigh_l.p.clone().sub(R0.thigh_r.p).addScaledVector(up, -R0.thigh_l.p.clone().sub(R0.thigh_r.p).dot(up)).normalize(), fwd = left.clone().cross(up), F = new Q().setFromRotationMatrix(new M().makeBasis(left, up, fwd)).invert();
   // the whole dance in the file, as turns away from the resting pose

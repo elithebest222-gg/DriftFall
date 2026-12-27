@@ -187,7 +187,7 @@ The folder [`custom`](custom) is yours. Three files in it, `skins.json`, `emotes
 
 The easy way is the **Maker**: add `maker.html` to the end of your page's address (admins also find it in the **Locker** under **Make your own**). It shows the character live, you choose everything with the mouse, and it writes the text for the file. Copy it, press **Open on GitHub**, paste, commit. A minute or two later it is in the locker of every player.
 
-- **Skins** are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or they are a skin of the game in other colours.
+- **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or are a skin of the game in other colours.
 - **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
 - **Loading screens** are pictures.
 
@@ -315,7 +315,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
-| `custom/`, `src/custom.js`, `retarget.js`, `models/made.js` | Skins, emotes and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation to our skeleton, characters out of parts |
+| `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
@@ -339,7 +339,7 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, skins from 3D files of ten different programs, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 

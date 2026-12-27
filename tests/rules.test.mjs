@@ -113,8 +113,12 @@ test('4.0: hairstyles and the old emotes are paid back once, everything else sta
   assert.equal(p.v, 4); assert.equal(p.look.hair, undefined); assert.equal(p.owned.hair, undefined); assert.ok(p.emotes.length && p.emotes.every(k => EMOTES[k])); assert.ok(p.ledger.some(e => e.type === 'refund' && e.amount === 500), JSON.stringify(p.ledger)); assert.equal(p.ledger.filter(e => /copper/.test(e.id)).length, 0, 'nothing for what was never paid'); const c = p.coins; assert.equal(migrate(structuredClone(p)).coins, c, 'only once');
 });
 const CU = await import('../src/custom.js'), { OUTFITS } = await import('../src/config.js');
-test('custom folder: the files as they are have no mistakes and add nothing', async () => {
-  const before = Object.keys(OUTFITS).length; await CU.loadCustom(); assert.deepEqual(CU.customProblems(), []); assert.equal(Object.keys(OUTFITS).length, before);
+test('custom folder: the files as they are have no mistakes, only what is switched on is in the game', async () => {
+  const before = Object.keys(OUTFITS).length, on = JSON.parse(readFileSync(new URL('../custom/skins.json', import.meta.url))).skins.filter(s => s.on === true).length; await CU.loadCustom(); assert.deepEqual(CU.customProblems(), []); assert.equal(Object.keys(OUTFITS).length, before + on); CU.readCustom({});
+});
+test('custom folder: a skin from a 3D file works on a server that never sees the file', async () => {
+  const { LOOKS } = await import('../src/models/people.js'), on = { on: true }; CU.readCustom({ 'skins.json': JSON.stringify({ skins: [{ ...on, id: 'a', name: 'A', file: 'my robot.GLB', body: 'f' }, { ...on, id: 'b', name: 'B', file: 'custom/skins/b.vrm', bright: 9 }, { ...on, id: 'c', name: 'C', file: '../secret.glb' }, { ...on, id: 'd', name: 'D', file: 'https://x.y/a.glb' }, { ...on, id: 'e', name: 'E', file: 'code.js' }] }) });
+  assert.deepEqual(Object.keys(OUTFITS).filter(k => OUTFITS[k].custom), ['my-a', 'my-b']); assert.equal(LOOKS['my-a'].sex, 'f'); assert.equal(LOOKS['my-b'].sex, 'm'); assert.equal(typeof LOOKS['my-a'].make, 'function'); assert.equal(LOOKS['my-a'].dress, undefined); const P = CU.customProblems(); assert.equal(P.filter(t => /cannot be used/.test(t)).length, 3); assert.ok(P.some(t => /bright/.test(t))); CU.readCustom({});
 });
 test('custom folder: what is switched on belongs to everybody, is never sold, and nonsense stays out', () => {
   const on = { on: true }; CU.readCustom({ 'skins.json': JSON.stringify({ skins: [{ ...on, id: 'a', name: 'A' }, { ...on, id: 'a', name: 'twice' }, { id: 'off', name: 'Off' }, null, 5, { ...on, id: '__proto__', name: 'P' }, { ...on, copy: 'Nova', id: 'n', hue: 90 }, { ...on, id: 'x', copy: 'Nobody' }] }), 'emotes.json': JSON.stringify({ emotes: [{ ...on, id: 'm', moves: ['Big Stomp'] }, { ...on, id: 'f', file: '../../login.json' }, { ...on, id: 'h', file: 'https://x.y/a.fbx' }] }), 'loading-screens.json': '{ "screens": [\n { "on": true,, } ] }' });

@@ -56,8 +56,10 @@ export class Character {
     this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
     this.phase = Math.random(); this.t = Math.random() * 2; this.hip = 0; this.one = { lo: null, up: null }; this.air = 0; this.hold = null; this.items = {}; this.rec = 0; this.recV = 0; this.aimW = 0; this.adsW = 0; this.runW = 0; this.holdW = 0; this.crouchW = 0; this.footY = [0, 0, 0]; this.look = look; this.fl = [0, 0];
     this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
-    P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty();
+    P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty(); def.dress?.(this);
   }
+  /** a skin from a 3D file (skinfile.js): the same bones, another body */
+  suit(s) { const m = this.full[0]; this.shape = s; m.geometry = this.lod > 0 ? s.far : s.near; m.material = s.materials; this.posed = true; }
   /** people who are not in the picture cost nothing, and those whose pose stays the same for a frame or two (far away) are only moved as a whole */
   thrifty() {
     const G = this.group, sk = this.skeleton, base = THREE.Object3D.prototype.updateMatrixWorld, bones = THREE.Skeleton.prototype.update; let list = null, fresh = true; this.posed = true;
@@ -119,7 +121,7 @@ export class Character {
   startReload(dur, def) { this.reload = { t: 0, dur, def }; }
 
   // ------------------------------------------------------------ per-frame
-  setLOD(l) { if (l === this.lod) return; this.lod = l; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  setLOD(l) { if (l === this.lod) return; this.lod = l; if (this.shape) this.full[0].geometry = l > 0 ? this.shape.far : this.shape.near; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
     for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }

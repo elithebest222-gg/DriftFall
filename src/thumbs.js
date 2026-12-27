@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { AMMO, BACKBLING, CONSUMABLES, GLIDERS, MATERIALS, PICKAXES, RARITY, WEAPONS } from './config.js';
 import { Character, makeItem } from './animation.js';
+import { LOOKS } from './models/people.js';
 
 const S = 224, cache = new Map(), queue = []; let R = null, rt, scene, cam, buf, cv, cx;
 export function initThumbs(renderer) {
@@ -11,8 +12,10 @@ export function initThumbs(renderer) {
 export function thumb(kind, id, rarity = 0) { const k = `${kind}:${id}:${rarity}`; const v = cache.get(k); if (v) return v; if (!cache.has(k)) { cache.set(k, null); queue.push([k, kind, id, rarity]); } return null; }
 /** <img> that fills itself in when ready */
 export function img(kind, id, rarity = 0) { const u = thumb(kind, id, rarity); return `<img alt="" data-th="${kind}:${id}:${rarity}" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`; }
-/** takes the next n pictures. what is on the screen right now goes first */
-export function tickThumbs(n = 1) { while (n-- > 0 && queue.length) { let at = 0; if (queue.length > 1) { const want = new Set(Array.from(document.querySelectorAll('img[data-th]:not([src])'), e => e.dataset.th)); if (want.size) at = Math.max(0, queue.findIndex(q => want.has(q[0]))); } const [k, kind, id, r] = queue.splice(at, 1)[0]; const u = shoot(kind, id, r); cache.set(k, u); for (const e of document.querySelectorAll(`img[data-th="${k}"]`)) { e.src = u; e.style.visibility = ''; } } return queue.length; }
+/** a skin from a 3D file has to be loaded before its picture can be taken */
+const slow = ([, kind, id]) => (kind === 'outfit' || kind === 'body') && /^(new|loading)$/.test(LOOKS[id]?.state || '');
+/** takes the next n pictures. what is on the screen right now goes first. @returns how many could be taken right now */
+export function tickThumbs(n = 1) { let open = queue.filter(q => !slow(q)); while (n-- > 0 && queue.length) { const want = new Set(Array.from(document.querySelectorAll('img[data-th]:not([src])'), e => e.dataset.th)); for (const q of queue) if (want.has(q[0]) && slow(q)) { LOOKS[q[2]].load(); break; } if (!open.length) return 0; const at = queue.indexOf(open.find(q => want.has(q[0])) || open[0]); const [k, kind, id, r] = queue.splice(at, 1)[0]; const u = shoot(kind, id, r); cache.set(k, u); for (const e of document.querySelectorAll(`img[data-th="${k}"]`)) { e.src = u; e.style.visibility = ''; } open = queue.filter(q => !slow(q)); } return open.length; }
 function shoot(kind, id, rarity) {
   let root, ch = null; const pv = new THREE.Group(); if (kind === 'outfit' || kind === 'body') { ch = new Character({ outfit: id, back: 'none' }); for (let i = 0; i < 12; i++) ch.update(.05); root = ch.group; } else { const model = kind === 'weapon' ? WEAPONS[id].model : kind === 'item' ? CONSUMABLES[id].model : kind === 'ammo' ? AMMO[id].model : kind === 'mat' ? MATERIALS[id].model : kind === 'pickaxe' ? PICKAXES[id].model : kind === 'back' ? BACKBLING[id].model : GLIDERS[id].model; if (!model) return blank(); root = makeItem(model, rarity, false).root; }
   pv.add(root); scene.add(pv); if (ch) { const y = kind === 'body' ? .93 : 1.36, d = kind === 'body' ? 5 : 2.25; pv.rotation.y = -.32; cam.position.set(0, y + .06, d); cam.lookAt(0, y, 0); }
