@@ -7,9 +7,9 @@ import { LOOKS, makePerson } from './models/people.js';
 import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
-/** the other movement set (moves.js) and a character that is only tried on. nothing but the test version (testset.js) ever switches them on */
-export const STYLE = { fresh: false, skin: null }, worn = look => STYLE.skin ? { ...look, outfit: STYLE.skin } : look;
-const DIRS = ['n', 'nw', 'w', 'sw', 's', 'se', 'e', 'ne'], N = 't:';
+/** the other movement set (moves.js), a character that is only tried on, and whether running ahead looks like sprinting. nothing but the test version (testset.js) ever switches them on */
+export const STYLE = { fresh: false, skin: null, dash: true }, worn = look => STYLE.skin ? { ...look, outfit: STYLE.skin, back: look.back === 'pack' ? 'none' : look.back } : look;   // the plain backpack would only hide it
+const DIRS = ['n', 'nw', 'w', 'sw', 's', 'se', 'e', 'ne'], N = 't:', ALIAS = { build: 'plan_place', trace: 'plan_edit' };
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
 const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1);
@@ -100,8 +100,8 @@ export class Character {
 
   /** play a clip once over one or both layers. opts: {speed, from, to, half, fade, loop} */
   play(name, o = {}) {
-    if (this.fresh && this.fluid(name, o)) return {}; const m = this.meta(name), one = { name, clip: this.named(name), k: o.k ?? 1, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
-    for (const h of o.half ? [o.half] : ['lo', 'up']) this.one[h] = one; return one;
+    if (this.fresh && this.fluid(name, o)) return {}; const id = this.fresh ? this.gesture(name, o) : name, m = this.meta(id), one = { name, clip: this.named(id), k: o.k ?? 1, t: (o.from ?? 0) * m.dur, end: (o.to ?? 1) * m.dur, start: (o.from ?? 0) * m.dur, speed: o.speed ?? 1, w: 0, fade: o.fade ?? .1, loop: !!o.loop, hold: !!o.hold, id: Math.random() };
+    for (const h of o.half ? [o.half] : ['lo', 'up']) { if (this.fresh && this.one[h]?.clip === one.clip) one['w' + h] = this.one[h]['w' + h]; this.one[h] = one; } return one;
   }
   stop(half) { for (const h of half ? [half] : ['lo', 'up']) if (this.one[h]) this.one[h].dying = true; }
   busy(half = 'up') { return !!this.one[half] && !this.one[half].dying; }
@@ -115,19 +115,19 @@ export class Character {
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
-    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
+    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); this.hold = { type: 'pickaxe' }; }
     else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.model, what.rarity); this.group.add(this.gun.root); this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
-    else if (what.type === 'build') { this.attach('main', makeItem('h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; }
+    else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }
   setGlider(id) { this.posed = true; if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
-  muzzle(out) { if (!this.gun) return null; this.gun.root.updateWorldMatrix(true, false); return out.copy(this.gun.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(this.gun.root.matrixWorld); }
+  muzzle(out) { this.now(); if (!this.gun) return null; this.gun.root.updateWorldMatrix(true, false); return out.copy(this.gun.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(this.gun.root.matrixWorld); }
   eject(out) { if (!this.gun) return null; return out.copy(this.gun.points.eject || t1.set(-.03, .06, .08)).applyMatrix4(this.gun.root.matrixWorld); }
-  kick(k = 1) { this.recV += 9 * k; this.boltT = 0; }
-  startReload(dur, def) { this.reload = { t: 0, dur, def }; }
+  kick(k = 1) { this.now(); this.recV += 9 * k; this.boltT = 0; }
+  startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; }
 
   // ------------------------------------------------------------ per-frame
   setLOD(l) { if (l === this.lod) return; this.lod = l; if (this.shape) this.full[0].geometry = l > 0 ? this.shape.far : this.shape.near; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
@@ -137,8 +137,8 @@ export class Character {
     return sum || 1;
   }
   update(dt) {
-    const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true;
-    this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt);
+    const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true; if (this.next && ((this.next.t -= dt) <= 0 || s.aim || !this.fresh)) this.now();
+    this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, this.fresh ? s.aim ? 0 : this.dash || 0 : s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
     // --- locomotion weights
     const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
     if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
@@ -147,7 +147,7 @@ export class Character {
       const ahead = clamp(Math.cos(s.dir)); let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * lerp(1, GAIT[n] || 1, ahead) * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
     }
     // hips face the travel direction; past ~100 degrees run backwards instead
-    let hip = 0, legs = 0; if (moving && T) back = false; else if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
+    let hip = 0, legs = 0; if (moving && T) hip = d * this.turnW; else if (moving) { back = Math.abs(d) > 1.75; hip = back ? wrap(d - Math.PI) : d; const full = hip; hip = clamp(hip, -1.12, 1.12); legs = full - hip; } else hip = clamp(s.twist || 0, -1.2, 1.2);
     // standing still the feet stay planted while the torso turns; past the limit the owner steps them round (s.stepping)
     this.hip = damp(this.hip, hip, moving ? 12 : 60, dt); this.legs = damp(this.legs || 0, legs, 12, dt); const st = this.stepW = damp(this.stepW || 0, !moving && s.stepping ? 1 : 0, 14, dt); if (T) { if (st > .02 && !moving && s.grounded) this.add(lo, 'step', st * 1.6); } else if (st > .02 && !moving && s.grounded) { lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] = (lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] || 0) + st * 1.1; }
     this.phase = (this.phase + (T ? this.beat * dt + (moving ? 0 : st * dt * 1.25) : moving ? v / stride * dt * (back ? -1 : 1) : st * dt * 1.9) + 1) % 1;
@@ -177,7 +177,7 @@ export class Character {
       // upper body always faces the aim direction; the pitch is shared along the spine
       const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' ? this.aimW * .42 : 0, pw = lerp(.35, .72, this.aimW) * (this.hold ? 1 : .6);
       if (T) { this.fk(this.chain); this.square(); }
-      spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip * (T ? 1 - this.aimW : 1) - stance) / 3); q2.setFromAxisAngle(X, T ? -this.head * pw / 3 + this.push.x : -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); q1.premultiply(q2); if (T) q1.multiply(_sq).premultiply(q2.setFromAxisAngle(Z, this.push.z)); this.spin(b, q1); });
+      spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip * (T ? 1 - Math.max(this.aimW, this.planW) : 1) - stance) / 3); q2.setFromAxisAngle(X, T ? -this.head * pw / 3 + this.push.x : -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); q1.premultiply(q2); if (T) q1.multiply(_sq).premultiply(q2.setFromAxisAngle(Z, this.push.z)); this.spin(b, q1); });
       this.fk([B.neck_01, B.Head]); q1.setFromAxisAngle(Y, stance * .92 + clamp(s.turn, -.5, .5)); q2.setFromAxisAngle(X, -this.head * (1 - pw) * .8 + this.adsW * .06); q3.setFromAxisAngle(Z, this.adsW * -.12); this.spin(B.Head, q1.premultiply(q2).premultiply(q3));
     }
     if (s.skydive && !T) { q1.setFromAxisAngle(X, 1.15); this.spin(pelvis, q1); }
@@ -203,6 +203,7 @@ export class Character {
   arms(dt) {
     const B = this.bones, s = this.s, w = this.holdW, C = _c.copy(B.upperarm_l.mp).add(B.upperarm_r.mp).multiplyScalar(.5);
     if (this.hold?.type === 'build') {
+      if (this.fresh) return;   // the clips do it
       // blueprint in the left hand, wrench in the right: held up and out, so both can be seen from behind
       const bob = Math.sin(this.t * 2) * .006; this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.5, -.0 + bob, .2).add(C), _p.set(.6, -1, -.2), this.len.arml, w); this.hand(B.hand_l, 'l', _q.setFromEuler(_e.set(-.35, -.35, 0)), 'plan', w);
       this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.46, .02 - bob, .2).add(C), _p.set(-.7, -1, -.1), this.len.armr, w); this.hand(B.hand_r, 'r', _q.setFromEuler(_e.set(-.2, -.25, -.15)), 'grip', w); return;
@@ -264,23 +265,28 @@ export class Character {
     if (name === 'jump') { this.air = 1e-6; this.hop = 0; if (this.one.lo) this.one.lo.dying = true; return true; } if (name === 'slidestart' || name === 'slideexit') return true;
     if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run); o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); } return false;
   }
+  /** building and editing have movements of their own: placing, drawing on the blueprint, the tick at the end */
+  gesture(name, o) { const id = name === 'build' && this.one.up?.name === 'trace' ? 'plan_confirm' : ALIAS[name] || name, T = { plan_place: .34, plan_confirm: .5 }[id]; if (T) { o.speed = this.meta(id).dur / T; o.fade = .06; } return id; }
+  /** after an edit the blueprint stays in the hands until the tick is drawn, unless somebody shoots. @returns true: later */
+  linger(what, key) { const o = this.one.up; this.next = null; if (!this.fresh || !what || this.hold?.type !== 'build' || what.type === 'build' || o?.clip !== N + 'plan_confirm' || o.dying) return false; this.next = { what, t: .42 }; this.equipKey = key; return true; }
+  now() { const n = this.next; if (!n) return; this.next = null; this.equipKey = '-'; this.hold = null; this.equip(n.what); }
   /** which clips play and how fast. @returns how much longer the steps have to be than they are in the clips */
   flow(dt, lo, v, d) {
     const s = this.s, M = this.pack.clips, at = this.at ??= {}, P = this.push ??= { x: 0, z: 0, vx: 0, vz: 0 }, go = s.grounded && !s.slide && !s.swim && !s.down, vx = go ? v * Math.sin(d) : 0, vz = go ? v * Math.cos(d) : 0; this.beat = 0;
     // the body leans into a start and back when it stops
-    P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
+    P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; this.turnW = 0; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
     const flies = !s.grounded || this.hop !== null && this.hop !== undefined && this.hop < .2; if (!flies || s.swim || s.down) { this.air = 0; this.hop = null; } else { if (!this.air) this.air = .42; this.air += dt; if (this.hop !== null) this.hop += dt; }
     if (s.skydive) { const f = smooth(-38, -50, s.vy); this.add(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.add(lo, 'glide', 1); return 1; } if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; return 1; }
     if (s.down) { const mv = clamp(v / .5), c = M[N + 'crawl']; this.add(lo, 'crawl', mv); this.add(lo, 'downed', 1 - mv); this.beat = v / (c.speed * c.dur); return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
     if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1); return 1; }
-    const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
-    for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); this.add(L, 'jog_' + q, w * (1 - c) * jog * (1 - run)); } this.add(L, 'sprint', (1 - c) * jog * run);
+    const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
+    for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); const j = w * (1 - c) * jog * (1 - run), k = q === 'n' ? w * dash : 0; this.add(L, 'jog_' + q, j - k); this.add(L, 'sprint', k); } const sprint = (1 - c) * jog * run; this.add(L, 'sprint', sprint); this.dash = (L[N + 'sprint'] || 0) * mv; this.turnW = sprint;
     let sp = 0, dur = 0, sum = 0; for (const n in L) { sp += L[n] * M[n].speed; dur += L[n] * M[n].dur; sum += L[n]; lo[n] = L[n] * mv; } const k = v / (sp / sum), far = clamp(k ** .45, .75, Math.abs(d) > 1.75 ? 1.5 : 1.3); this.beat = Math.min(1.8, k / far) / (dur / sum); return this.far = damp(this.far || 1, far, 12, dt);
   }
   /** arms of a sprint: they carry what is in the hands */
-  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
+  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (h?.type === 'build' && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'plan', 1); return; } if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
   /** aiming: the chest looks where the gun looks, whatever the clip does with it. into _sq, a third for each part of the spine */
-  square() { _sq.identity(); if (this.aimW < .01) return; const b = this.bones.spine_03; q3.copy(b.rq).invert().premultiply(b.mq).invert().premultiply(q4.setFromAxisAngle(X, .1 + this.crouchW * .12)); _sq.slerp(q3, this.aimW / 3); }
+  square() { _sq.identity(); if (this.planW > .01) { const p = this.bones.pelvis; q3.copy(p.rq).invert().premultiply(p.mq).invert().premultiply(this.pack.clips[N + 'plan'].pel).premultiply(q4.setFromAxisAngle(X, clamp(this.s.speed / 9) * .16 + this.crouchW * .15)); _sq.slerp(q3, this.planW / 3); return; } if (this.aimW < .01) return; const b = this.bones.spine_03; q3.copy(b.rq).invert().premultiply(b.mq).invert().premultiply(q4.setFromAxisAngle(X, .1 + this.crouchW * .12)); _sq.slerp(q3, this.aimW / 3); }
   /** a gun that is not aimed moves with the steps */
   sway(w) { const m = w * clamp(this.s.speed / 6) * (this.s.grounded ? 1 : 0), a = (this.phase - .05) * Math.PI * 2; if (m < .01) return; _g.x += Math.cos(a) * .014 * m; _g.y += Math.cos(a * 2 + .6) * .012 * m; _q.premultiply(q1.setFromAxisAngle(Y, Math.sin(a) * .07 * m)).multiply(q2.setFromAxisAngle(Z, Math.cos(a) * .05 * m)); }
   /** longer steps when the game is faster than the clip, and soles on the real ground. the knees keep the way they bend in the clip */

@@ -34,7 +34,7 @@ export function pair(root) {
 }
 export async function readFile(buf, name) {
   const { root, clips } = await open3d(buf, name, { moves: true });
-  if (!clips?.length) throw new Error('there is no animation in it'); return { root, clip: clips.reduce((a, b) => b.duration * b.tracks.length > a.duration * a.tracks.length ? b : a) };
+  if (!clips?.length) throw new Error('there is no animation in it'); return { root, clips, clip: clips.reduce((a, b) => b.duration * b.tracks.length > a.duration * a.tracks.length ? b : a) };
 }
 const pos = o => new V().setFromMatrixPosition(o.matrixWorld), rot = o => { const q = new Q(); o.matrixWorld.decompose(new V(), q, new V()); return q; };
 /** where the bones are while nobody moves: from the skin if there is one, because exported files often start in the first pose of the dance */

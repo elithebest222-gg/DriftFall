@@ -17,10 +17,17 @@ export const SLOTS = [
   ['sprint', 'Sprint', 'cycle', /sprint/i], ['sprint_ar', 'Sprint, rifle', 'cycle', /sprint.*(ar|rifle)(?![a-z])/i], ['sprint_shotgun', 'Sprint, shotgun', 'cycle', /sprint.*shotgun/i], ['sprint_pistol', 'Sprint, pistol', 'cycle', /sprint.*(pistol|smg)/i],
   ['jump', 'Jump', 'once', /ju?mp(ing)?(up)?[_ -]?(ar|up|start)?/i], ['jump_fall', 'Jump to fall', 'once', /ju?mp?(ing)?[_ -]?to[_ -]?fall/i], ['fall', 'Falling', 'loop', /fall/i], ['land', 'Landing', 'once', /land/i],
   ['crouch', 'Crouching', 'loop', /crouch[_ -]?(idle|stand)/i], ...DIRS.map(d => ['crouch_' + d, 'Crouch ' + d.toUpperCase(), 'cycle', new RegExp(`crouch[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]), ...DIRS.map(d => ['walk_' + d, 'Walk ' + d.toUpperCase(), 'cycle', new RegExp(`walk[a-z_ -]*[_ -]${d}([_ .-]|$)`, 'i')]),
-  ['step', 'Turning', 'cycle', /turn/i], ['slide', 'Slide', 'loop', /slid/i], ['chop', 'Pickaxe', 'once', /chop|swing|pickaxe|harvest/i], ['dive', 'Skydiving', 'loop', /skydiv|freefall/i], ['dive_down', 'Diving down', 'loop', /dive[_ -]?down/i], ['glide', 'Gliding', 'loop', /glid|parachut/i], ['downed', 'Knocked', 'loop', /downed|dbno|knock/i], ['crawl', 'Crawling', 'cycle', /crawl/i],
+  ['plan', 'Blueprint in hand', 'loop', /(blueprint|build)[a-z]*[_ -]?(idle|hold|loop)/i], ['plan_equip', 'Blueprint out', 'once', /(blueprint|build).*equip/i], ['plan_place', 'Placing a piece', 'once', /(blueprint|build).*place/i], ['plan_edit', 'Editing', 'loop', /(blueprint|build).*edit(?!.*(check|confirm))/i], ['plan_confirm', 'Edit done', 'once', /(blueprint|build).*edit.*(check|confirm)/i],
+  ['step', 'Turning', 'cycle', /turn/i], ['slide', 'Slide', 'loop', /slid/i], ['chop', 'Pickaxe', 'once', /chop|swing|pickaxe|harvest/i], ['dive', 'Skydiving', 'loop', /skydiv|freefall|div(e|ing)(?![_ -]?down)/i], ['dive_down', 'Diving down', 'loop', /dive[_ -]?down/i], ['glide', 'Gliding', 'loop', /glid|parachut/i], ['downed', 'Knocked', 'loop', /downed|dbno|knock/i], ['crawl', 'Crawling', 'cycle', /crawl/i],
 ].map(([id, name, kind, re]) => ({ id, name, kind, re, air: /^(jump|fall|dive|glide)/.test(id) }));
 /** the move a file is meant for. the more exact name wins: "sprinting_ar" is not just "sprint" */
 export const slotOf = file => { const n = file.replace(/\.\w+$/, ''); const hit = SLOTS.filter(s => s.re.test(n)); return (hit.find(s => /_/.test(s.id)) || hit.at(-1))?.id || null; };
+/** only the upper body does it, the legs go on */
+export const UPPER = /^(plan|chop)/;
+/** a file can hold several movements, or another one than its name says. inside: the names of the clips in it. @returns [which clip, the slot it is for] */
+export function pick(file, inside) {
+  const id = slotOf(file), kin = inside.map(n => slotOf(n.split('|').pop())), at = kin.indexOf(id); if (!id || at >= 0 || !id.startsWith('plan')) return [at, id]; const k = kin.findLastIndex(s => s?.startsWith('plan')); return k < 0 ? [-1, id] : [k, kin[k]];
+}
 
 // ---------------------------------------------------------------- the puppet
 const eul = (e = [0, 0, 0]) => new Q().setFromEuler(new THREE.Euler(e[0], e[1], e[2] || 0, 'YXZ')), v3 = a => new V(a[0], a[1], a[2]);
@@ -97,6 +104,9 @@ const wave = (u, n = 1, at = 0) => Math.sin(2 * PI * (u * n + at));
 const STAND = { hip: [.01, .925, -.045], pel: [.02, .28, 0], chest: [.05, .05, 0], head: [0, 0, 0], fl: [.17, .015, .17], fr: [-.16, .015, -.05], pl: 0, pr: 0, yl: .2, yr: -.55, hl: [.27, -.45, .1], hr: [-.27, -.45, .08], el: [.7, -.4, -1], er: [-.7, -.4, -1] };
 const LOW = { hip: [0, .56, -.07], pel: [.3, .2, 0], chest: [.4, 0, 0], head: [.02, 0, 0], fl: [.17, .015, .3], fr: [-.17, .015, -.2], pl: 0, pr: .75, yl: .12, yr: -.3 };
 
+/** the blueprint lies on the left hand, the pencil waits in the right one */
+const PLAN = { ...STAND, chest: [.06, -.04, 0], head: [.08, .03, 0], hl: [.12, -.14, .4], hr: [-.33, -.12, .2], el: [.9, -1, -.1], er: [-1, -.8, -.4], wl: { t: [1, .25, .1], p: [-.1, .8, -.55] }, wr: { t: [.35, .7, .6], p: [.85, -.1, -.3] } };
+
 const POSES = {
   stand: [4, u => ({ ...STAND, hip: [.01 + .006 * wave(u), .925 - .004 * wave(u, 1, .2), -.045], chest: [.05 + .018 * wave(u, 1, .1), .05 + .02 * wave(u, 1, .4), 0], head: [.01 * wave(u, 1, .3), .05 * wave(u, 1, .6), 0], hl: [.27, -.45 + .006 * wave(u, 1, .1), .1], hr: [-.27, -.45 + .006 * wave(u, 1, .1), .08], sl: .02 * wave(u, 1, .1), sr: .02 * wave(u, 1, .1) }), { fps: 24 }],
   crouch: [3.2, u => ({ ...LOW, hip: [.005 * wave(u), .56 - .005 * wave(u, 1, .2), -.07], chest: [.4 + .018 * wave(u, 1, .1), .02 * wave(u, 1, .4), 0], ...guard(0, .02)(0, wave(u, 1, .1), 0) }), { fps: 24 }],
@@ -108,6 +118,11 @@ const POSES = {
   dive: [2, u => ({ air: true, hip: [0, .93, 0], pel: [1.3 + .04 * wave(u), .06 * wave(u, 1, .2), .07 * wave(u, 1, .5)], chest: [1.12 + .05 * wave(u, 1, .3), .05 * wave(u, 1, .6), .06 * wave(u, 1, .7)], head: [.45, 0, 0], fl: [.26, .34 + .05 * wave(u, 2, .1), -.36], fr: [-.26, .36 + .05 * wave(u, 2, .6), -.34], pl: 1, pr: 1, yl: .2, yr: -.2, kl: .35, kr: -.35, hl: [.55, .12 + .04 * wave(u, 2, .2), .06 + .04 * wave(u, 1, .1)], hr: [-.55, .12 + .04 * wave(u, 2, .7), .06 + .04 * wave(u, 1, .6)], el: [1, .1, -.5], er: [-1, .1, -.5] }), { fps: 30 }],
   dive_down: [1.2, u => ({ air: true, hip: [0, .95, 0], pel: [2.15 + .02 * wave(u, 2), .05 * wave(u), 0], chest: [2.2 + .02 * wave(u, 2, .2), .04 * wave(u, 1, .4), .03 * wave(u)], head: [1.75, 0, 0], fl: [.09, -.09 + .02 * wave(u, 3), -.06], fr: [-.09, -.05 + .02 * wave(u, 3, .5), -.13], pl: 1.05, pr: 1.05, yl: 0, yr: 0, hl: [.3 + .012 * wave(u, 4), -.42, -.2], hr: [-.3, -.42 + .012 * wave(u, 4, .3), -.2], el: [.8, -.3, -1], er: [-.8, -.3, -1] }), { fps: 30 }],
   glide: [2.4, u => ({ air: true, hip: [0, .95, 0], pel: [.1 + .05 * wave(u), .05 * wave(u, 1, .3), .03 * wave(u, 1, .1)], chest: [.02 + .02 * wave(u, 1, .2), 0, .02 * wave(u)], head: [.12, 0, 0], fl: [.12, .11 + .03 * wave(u, 1, .2), .13 + .06 * wave(u, 1, .1)], fr: [-.12, .05 + .03 * wave(u, 1, .7), -.14 + .06 * wave(u, 1, .45)], pl: .55, pr: .75, yl: .1, yr: -.1, hl: [.27, .42, .06], hr: [-.27, .42, .06], el: [.8, -.4, -.5], er: [-.8, -.4, -.5] }), { fps: 30 }],
+  plan: [3, u => ({ ...PLAN, hip: [.01 + .005 * wave(u), .925 - .004 * wave(u, 1, .2), -.045], chest: [.06 + .015 * wave(u, 1, .1), -.04 + .015 * wave(u, 1, .4), 0], hl: [.12, -.14 + .008 * wave(u, 1, .15), .4], hr: [-.33, -.12 + .01 * wave(u, 1, .3), .2 + .01 * wave(u, 1, .1)] }), { fps: 24 }],
+  plan_equip: [.55, keys([[0, { ...PLAN, chest: [.14, .12, 0], hl: [.26, -.46, .06], hr: [-.27, -.46, .02] }], [.55, { chest: [.05, -.08, 0], hl: [.05, -.02, .45], hr: [-.2, -.22, .26] }], [1, { ...PLAN }]]), { loop: false }],
+  plan_place: [.42, keys([[0, { ...PLAN }], [.3, { chest: [.12, .22, 0], hl: [.18, -.1, .34], hr: [-.12, .06, .5], wr: { t: [.2, .3, 1], p: [.9, -.3, -.1] } }], [.5, { chest: [.13, .26, 0], hl: [.18, -.1, .34], hr: [-.08, .02, .52], wr: { t: [.25, .1, 1], p: [.9, -.35, -.1] } }], [1, { ...PLAN }]]), { loop: false }],
+  plan_edit: [1.6, u => ({ ...PLAN, chest: [.1, .03 * wave(u), 0], head: [.16, .03 * wave(u, 1, .1), 0], hl: [.13, -.12, .37], hr: [-.1 + .045 * Math.cos(2 * PI * u * 2), -.03 + .03 * wave(u, 3), .4 + .02 * wave(u, 2)] }), {}],
+  plan_confirm: [.6, keys([[0, { ...PLAN, hr: [-.24, .02, .34] }], [.3, { chest: [.1, .06, 0], hr: [-.14, -.1, .4] }], [.62, { chest: [.03, -.12, 0], hr: [-.4, .14, .36] }], [1, { ...PLAN, hr: [-.24, .02, .34] }]]), { loop: false }],
   chop: [.9, keys([[0, { hip: [0, .87, -.04], pel: [.08, .1, 0], chest: [.12, -.1, 0], head: [.05, 0, 0], fl: [.17, .015, .2], fr: [-.17, .015, -.12], pl: 0, pr: .3, yl: .1, yr: -.4, hl: [.03, -.28, .34], hr: [-.17, -.2, .3], el: [.9, -.9, 0], er: [-1, -.8, -.2], wr: { t: [.15, .85, .5], p: [1, 0, -.1] } }], [.26, { hip: [-.03, .88, -.09], pel: [0, -.3, .03], chest: [-.1, -.85, .06], hl: [-.12, .02, .32], hr: [-.34, .12, .06], el: [.7, -.9, .3], er: [-1, .1, -.6], wr: { t: [-.35, .7, -.65], p: [.9, .1, -.4] } }], [.44, { hip: [.02, .8, .02], pel: [.2, .3, 0], chest: [.42, .3, -.04], pr: .6, hl: [.05, -.2, .42], hr: [-.08, -.14, .46], el: [.8, -1, 0], er: [-1, -.4, -.2], wr: { t: [.1, .05, 1], p: [1, -.25, 0] } }], [.62, { hip: [.03, .79, .02], pel: [.2, .45, 0], chest: [.4, .75, -.06], hl: [.24, -.38, .28], hr: [.06, -.36, .38], wr: { t: [.65, -.6, .5], p: [.7, .6, -.2] } }], [1, { hip: [0, .87, -.04], pel: [.08, .1, 0], chest: [.12, -.1, 0], pr: .3, hl: [.03, -.28, .34], hr: [-.17, -.2, .3], el: [.9, -.9, 0], er: [-1, -.8, -.2], wr: { t: [.15, .85, .5], p: [1, 0, -.1] } }]]), { loop: false }],
 };
 /** on hands and knees. move: 0 rests, 1 crawls */
@@ -149,6 +164,8 @@ export function settle(id, c, sex) { const S = SLOTS.find(s => s.id === id); c =
 const MADE = {}, HALF = /^(clavicle|upperarm|lowerarm|hand)/, PAIR = { e: 'w', w: 'e', ne: 'nw', nw: 'ne', se: 'sw', sw: 'se' };
 /** clip a with the arms of clip b */
 function lend(a, b) { const n = a.frames, rot = { ...a.rot }; for (const k in rot) if (HALF.test(k)) { const v = rot[k] = new Float32Array(n * 4); for (let i = 0; i < n; i++) for (let x = 0; x < 4; x++) v[i * 4 + x] = b.rot[k][Math.round(i / (n - 1) * (b.frames - 1)) * 4 + x]; } return { ...a, rot }; }
+/** the same gesture, starting from another pose: clip c moves away from its moment at, so does the answer from moment i of clip b */
+function from(b, i, c, at) { const n = c.frames, rot = {}, A = new Q(), B = new Q(), D = new Q(), pelvis = new Float32Array(n * 3); for (const k in c.rot) { const s = b.rot[k], v = c.rot[k], o = rot[k] = new Float32Array(n * 4); if (!s) { o.set(v.length > 4 ? v : Array.from(o, (_, x) => v[x % 4])); continue; } A.fromArray(s, s.length > 4 ? i * 4 : 0); B.fromArray(v, v.length > 4 ? at * 4 : 0).invert(); for (let f = 0; f < n; f++) D.fromArray(v, v.length > 4 ? f * 4 : 0).premultiply(B).premultiply(A).normalize().toArray(o, f * 4); } for (let f = 0; f < n; f++) for (let x = 0; x < 3; x++) pelvis[f * 3 + x] = b.pelvis[i * 3 + x]; return { ...c, rot, pelvis }; }
 /** puts the whole set into the game: files where there are some, own moves everywhere else. files: { m: { slot: clip }, f: {...} } */
 export function install(files = {}) {
   for (const sex of ['m', 'f']) {
@@ -159,6 +176,9 @@ export function install(files = {}) {
     if (F.sprint) for (const id of ['sprint_ar', 'sprint_shotgun', 'sprint_pistol']) if (!F[id]) all[id] = { ...lend(F.sprint, made[id]), own: 'half' };
     // files are made for somebody with a rifle: with the pickaxe or empty hands the arms swing
     for (const id in F) if (/^(jog|walk|crouch)_/.test(id)) all[id + '_free'] = lend(F[id], made[id]); for (const id in all) if (all[id].own === 'half' && /^(jog|walk|crouch)_\w+$/.test(id) && !/free/.test(id)) all[id + '_free'] = lend(all[id], made[id]);
+    // the blueprint: what is missing starts out of the pose in which the files hold it
+    const E = F.plan_equip, K = F.plan_confirm || F.plan_edit, hold = F.plan ? [F.plan, 0] : E ? [E, E.frames - 1] : K ? [K, 0] : null; if (hold) for (const id of ['plan', 'plan_equip', 'plan_place', 'plan_edit', 'plan_confirm']) if (!F[id]) all[id] = { ...from(...(/edit|confirm/.test(id) && K ? [K, 0] : hold), made[id], id === 'plan_equip' ? made[id].frames - 1 : 0), own: 'half' };
+    { const P = new Puppet(sex); all.plan = { ...all.plan, pel: P.read(all.plan, 0).W.pelvis.multiply(P.T.pelvis.q.clone().invert()) }; }
     const C = anims[sex].clips; for (const id in C) if (id.startsWith('t:')) delete C[id]; for (const id in all) C['t:' + id] = { ...all[id], steps: [0] }; anims[sex].moves = true;
   }
   forgetMoves(); return anims;

@@ -8,20 +8,23 @@ import { SLOTS, install } from './moves.js';
 import { readSkinFile } from './skinfile.js';
 
 const MAGIC = 'DFMOVES1', CORE = /^(root|pelvis|spine_0\d|neck_01|Head|(clavicle|upperarm|lowerarm|hand|thigh|calf|foot|ball)_[lr])$/, enc = new TextEncoder(), dec = new TextDecoder();
-export const SKIN = 'test-skin';
+export const SKIN = 'test-skin', MOST = 12;
 
-/** a set = { files: { m: { slot: clip }, f: {...} }, names: { slot: file name }, skin: { sex, name, bytes } | null } -> one small file */
+/** a set = { files: { m: { slot: clip }, f: {...} }, names: { slot: file name }, skins: [{ sex, name, bytes, own: it came as a file of its own, from: which file }], at: the one that is worn or -1, dash: running ahead looks like sprinting } -> one small file */
 export function packSet(set) {
-  const parts = [], J = { v: 1, names: set.names || {}, clips: [], skin: null }; let at = 0; const put = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), o = at; parts.push([o, b]); at += b.length + 3 & ~3; return o; }, short = v => Int16Array.from(v, x => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
+  const parts = [], J = { v: 1, names: set.names || {}, clips: [], skins: [], at: set.at ?? -1, dash: set.dash !== false }; let at = 0; const put = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), o = at; parts.push([o, b]); at += b.length + 3 & ~3; return o; }, short = v => Int16Array.from(v, x => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
   for (const sex of ['m', 'f']) for (const id in set.files[sex] || {}) { const c = set.files[sex][id], b = []; for (const k in c.rot) { if (!CORE.test(k)) continue; const v = c.rot[k]; let still = true; for (let i = 4; i < v.length && still; i++) if (Math.abs(v[i] - v[i % 4]) > 2e-4) still = false; b.push([k, put(short(still ? v.subarray(0, 4) : v)), still ? 1 : 0]); } J.clips.push({ sex, id, dur: c.dur, frames: c.frames, loop: c.loop, speed: c.speed, dir: c.dir, beat: c.beat, p: put(new Float32Array(c.pelvis)), b }); }
-  if (set.skin) J.skin = { sex: set.skin.sex, name: set.skin.name, at: put(new Uint8Array(set.skin.bytes)), size: set.skin.bytes.byteLength }; const head = enc.encode(JSON.stringify(J)), start = 12 + head.length + 3 & ~3, out = new Uint8Array(start + at); out.set(enc.encode(MAGIC)); new DataView(out.buffer).setUint32(8, head.length, true); out.set(head, 12); for (const [o, b] of parts) out.set(b, start + o); return out;
+  for (const s of set.skins || []) J.skins.push({ sex: s.sex, name: s.name, at: put(new Uint8Array(s.bytes)), size: s.bytes.byteLength, own: !!s.own, from: s.from || '' }); const head = enc.encode(JSON.stringify(J)), start = 12 + head.length + 3 & ~3, out = new Uint8Array(start + at); out.set(enc.encode(MAGIC)); new DataView(out.buffer).setUint32(8, head.length, true); out.set(head, 12); for (const [o, b] of parts) out.set(b, start + o); return out;
 }
+/** the character of a set that is worn */
+export const chosen = set => set?.skins[set.at] || null;
 export const isSet = buf => buf.byteLength > 12 && dec.decode(new Uint8Array(buf, 0, 8)) === MAGIC;
 export function readSet(buf) {
   const wrong = () => { throw new Error('this file is damaged'); }; if (!isSet(buf)) wrong(); const size = new DataView(buf).getUint32(8, true), start = 12 + size + 3 & ~3; if (start > buf.byteLength) wrong(); let J; try { J = JSON.parse(dec.decode(new Uint8Array(buf, 12, size))); } catch { wrong(); } if (J?.v !== 1 || !Array.isArray(J.clips)) wrong();
-  const cut = (T, at, n) => { const o = start + at, b = n * T.BYTES_PER_ELEMENT; if (!(Number.isInteger(at) && at >= 0 && n > 0 && o + b <= buf.byteLength)) wrong(); return new T(buf.slice(o, o + b)); }, set = { files: { m: {}, f: {} }, names: {}, skin: null };
+  const cut = (T, at, n) => { const o = start + at, b = n * T.BYTES_PER_ELEMENT; if (!(Number.isInteger(at) && at >= 0 && n > 0 && o + b <= buf.byteLength)) wrong(); return new T(buf.slice(o, o + b)); }, set = { files: { m: {}, f: {} }, names: {}, skins: [], at: -1, dash: J.dash !== false };
   for (const c of J.clips) { const S = SLOTS.find(s => s.id === c.id); if (!S || !/^[mf]$/.test(c.sex) || !(c.frames > 1 && c.frames < 20000 && c.dur > 0) || !Array.isArray(c.b) || S.kind === 'cycle' && !(c.speed > 0)) wrong(); const rot = {}; for (const [k, at, still] of c.b) { if (!CORE.test(k)) wrong(); rot[k] = Float32Array.from(cut(Int16Array, at, still ? 4 : c.frames * 4), v => v / 32767); } set.files[c.sex][c.id] = { dur: c.dur, frames: c.frames, loop: !!c.loop, times: Float32Array.from({ length: c.frames }, (_, i) => i / (c.frames - 1) * c.dur), rot, pelvis: cut(Float32Array, c.p, c.frames * 3), own: true, ...(c.speed > 0 ? { speed: c.speed, dir: +c.dir || 0, beat: +c.beat || 0 } : {}) }; if (typeof J.names?.[c.id] === 'string') set.names[c.id] = J.names[c.id].slice(0, 80); }
-  if (J.skin) set.skin = { sex: J.skin.sex === 'f' ? 'f' : 'm', name: String(J.skin.name || '').slice(0, 40), bytes: cut(Uint8Array, J.skin.at, J.skin.size).buffer }; return set;
+  const L = Array.isArray(J.skins) ? J.skins.slice(0, MOST) : J.skin ? [J.skin] : [];   // earlier files had room for one
+  for (const s of L) set.skins.push({ sex: s.sex === 'f' ? 'f' : 'm', name: String(s.name || '').slice(0, 40), bytes: cut(Uint8Array, s.at, s.size).buffer, own: !!s.own, from: String(s.from || '').slice(0, 120) }); set.at = Array.isArray(J.skins) ? Number.isInteger(J.at) && J.at >= 0 && J.at < set.skins.length ? J.at : -1 : set.skins.length - 1; return set;
 }
 
 // ---------------------------------------------------------------- kept in this browser
@@ -37,7 +40,7 @@ export async function wearable(skin) {
 }
 /** called by the game when its address ends with ?test */
 export async function startTest(app) {
-  const set = await keptSet(), n = Object.keys(set?.files.m || {}).length; install(set?.files); STYLE.fresh = true; let text = n ? `New movements, ${n} of them yours` : 'New movements'; if (set?.skin) try { await wearable(set.skin); STYLE.skin = SKIN; } catch (e) { console.warn(e); app.net.say('The test character cannot be used: ' + e.message); }
-  const el = document.createElement('div'), b = document.createElement('b'), i = document.createElement('span'), a = document.createElement('a'); el.className = 'testing'; b.textContent = 'Test'; a.href = 'test.html'; a.textContent = 'Files'; el.append(b, i, a); app.uiRoot.before(el); const show = () => { i.textContent = STYLE.fresh ? `${text}. O: old` : 'Old movements. O: new'; }; show();
+  const set = await keptSet(), skin = chosen(set), n = Object.keys(set?.files.m || {}).length; install(set?.files); STYLE.fresh = true; STYLE.dash = set?.dash !== false; let text = n ? `New movements, ${n} of them yours` : 'New movements'; if (skin) try { await wearable(skin); STYLE.skin = SKIN; } catch (e) { console.warn(e); app.net.say('The test character cannot be used: ' + e.message); }
+  const el = document.createElement('div'), b = document.createElement('b'), i = document.createElement('span'), a = document.createElement('a'), c = document.createElement('button'); el.className = 'testing'; b.textContent = 'Test'; a.href = 'test.html'; a.textContent = 'Files'; el.append(b, i, a); if (set?.skins.length) { c.textContent = `Character: ${skin?.name || 'normal'}`; c.title = 'The next one'; c.onclick = async () => { if (app.game) { app.note('You can change the character in the lobby'); return; } set.at = set.at + 1 < set.skins.length ? set.at + 1 : -1; await keepSet(set); location.reload(); }; el.append(c); } app.uiRoot.before(el); const show = () => { i.textContent = STYLE.fresh ? `${text}. O: old` : 'Old movements. O: new'; }; show();
   addEventListener('keydown', e => { if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; STYLE.fresh = !STYLE.fresh; show(); });
 }
