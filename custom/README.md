@@ -95,6 +95,22 @@ Good places for free animations: [Mixamo](https://www.mixamo.com) (choose FBX, "
 
 With this you change how **everybody** moves: every player with every skin, and the bots. What you do not change stays as it is.
 
+#### All of them in one file: `my-animations.dfmoves`
+
+You do not have to write anything into a list for this.
+
+1. Open the Maker (`maker.html`), **Animations**, and pick your `.dfmoves` file, or your `.glb`, `.fbx` and `.bvh` files. The game looks at every movement: *yours* is used, *from yours* is made out of yours, *the game* stays as it was. Click one to see it.
+2. Press **Save the file**. You get `my-animations.dfmoves`, with only the movements in it. If your file has skins in it as well, the Maker names them, and **Take the skins out** is ticked already. Without the tick you get the file for yourself, for the test page.
+3. Put it into the folder [`animations/`](animations): **Add file**, **Upload files**, drop it, **Commit changes**. It takes the place of the empty one that is there. The name has to stay the same.
+
+After a minute or two reload the game. To change it, upload a new one with the same name. To go back, delete the file, or write `{ "on": false, "file": "my-animations.dfmoves" }` into [`animations.json`](animations.json).
+
+- **Not everything is in your file?** That is fine. For every movement that is missing, the game has its own.
+- **Something is in the wrong place?** The game sees where the steps go and whether somebody stands, crouches or lies. Running to the left under the name `jog_e` is used for `jog_w`. What is broken is left out, the rest still works. The Maker tells you about all of it.
+- Files for single movements (below) go before the one with everything.
+
+#### One file for one movement: `animations.json`
+
 1. Put your `.glb` into the folder [`animations/`](animations): **Add file**, **Upload files**, drop it, **Commit changes**. GitHub takes files up to 25 MB there.
 2. Open [`animations.json`](animations.json), press the pencil and write the file into the list:
 
@@ -112,7 +128,7 @@ With this you change how **everybody** moves: every player with every skin, and 
 
 - **One file with everything in it** works too. If its animations are called like in the table, write only `{ "on": true, "file": "all-my-moves.glb" }`.
 - **How big may it be?** A `.glb` can have a whole character in it: the game only loads the part with the moves. It is ready to use after the first visit.
-- **Try it first** on `test.html` (the address of the game with `test.html` at the end): drop your files there, see every movement, play with them. *Give the movements to every player* on that page saves them as one small file for this folder (movements that came out of a whole folder without file endings are not in it, those are only for yourself).
+- **Try it first** on `test.html` (the address of the game with `test.html` at the end): drop your files there, see every movement, play with them. *Give the movements to every player* on that page saves them as `my-animations.dfmoves` for this folder (movements that came out of a whole folder without file endings are not in it, those are only for yourself).
 - **Left and right:** if there is only one side, such as `jog_e`, the game makes the other one out of it.
 - Something is wrong? The Maker says it under **In the game now**.
 
