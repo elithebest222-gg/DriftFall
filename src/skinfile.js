@@ -1,16 +1,20 @@
 // Puts a character from a 3D file on our skeleton, whoever it was made for: GLB, VRM or FBX with bones. Afterwards it runs, holds weapons and dances like every other skin.
-// The model is turned into our resting pose, its joints are moved onto ours, and it is made small enough for a Chromebook: fewer triangles, smaller pictures, nothing the game does not show.
+// The model keeps the pose it was made in, its shoulders, hips and arms: our skeleton goes into that pose and gets that build, so nothing is bent that was not bent before.
+// It is made small enough for a Chromebook: fewer triangles, smaller pictures, nothing the game does not show.
 import * as THREE from 'three';
 import { makeRig } from './models/body.js';
 import { pair } from './retarget.js';
 import { MASK, open3d, write3d } from './files3d.js';
 
 /** what a skin may have: triangles up close and from far away, size of a picture, number of pictures */
-export const LIMIT = { near: 9000, far: 2000, px: 1024, maps: 5 };
+export const LIMIT = { near: 14000, far: 2000, px: 1024, maps: 5 };
 const V = THREE.Vector3, Q = THREE.Quaternion, M = THREE.Matrix4, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const at = m => new V().setFromMatrixPosition(m), SIDES = ['_l', '_r'], FINGER = /^(thumb|index|middle|ring|pinky)_0(\d)_(l|r)$/;
 const NEXT = b => { const m = FINGER.exec(b); return m ? m[2] === '3' ? null : `${m[1]}_0${+m[2] + 1}_${m[3]}` : ({ upperarm: 'lowerarm', lowerarm: 'hand', thigh: 'calf', calf: 'foot' })[b.slice(0, -2)] + b.slice(-2); };
-const rests = {}; function rig(sex) { if (rests[sex]) return rests[sex]; const bones = makeRig(sex), id = {}, T = {}; bones[0].updateMatrixWorld(true); bones.forEach((b, i) => { id[b.name] = i; T[b.name] = at(b.matrixWorld); }); return rests[sex] = { id, T }; }
+const rests = {}; function rig(sex) { if (rests[sex]) return rests[sex]; const bones = makeRig(sex), id = {}, T = {}, R = {}, up = {}; bones[0].updateMatrixWorld(true); bones.forEach((b, i) => { id[b.name] = i; T[b.name] = at(b.matrixWorld); R[b.name] = new Q().setFromRotationMatrix(b.matrixWorld); up[b.name] = b.parent?.name; }); return rests[sex] = { id, T, R, up }; }
+/** our bones the way a body was put on them. J: [{ p, q }] place and turn of every bone in the one above it, nothing: our own rest pose */
+function posed(sex, J) { const bones = makeRig(sex); if (J) bones.forEach((b, i) => { b.position.copy(J[i].p); b.quaternion.copy(J[i].q); }); bones[0].updateMatrixWorld(true); return bones; }
+const bound = (sex, J) => { const B = posed(sex, J); return { joints: B.map(b => ({ p: b.position.clone(), q: b.quaternion.clone() })), inv: B.map(b => b.matrixWorld.clone().invert()), at: Object.fromEntries(B.map(b => [b.name, at(b.matrixWorld)])) }; };
 
 /** every bone of the file in the pose in which the skin was put on it, all in one frame */
 function joints(root, skins, map) {
@@ -22,6 +26,16 @@ function joints(root, skins, map) {
 /** how well the proportions fit: the body that has to be stretched the least */
 function strain(x, T) { let e = 0; const L = (a, b) => x[a] && x[b] ? Math.abs(Math.log(Math.max(1e-4, x[a].distanceTo(x[b])) / T[a].distanceTo(T[b]))) : 0; for (const [a, b] of [['upperarm_l', 'upperarm_r'], ['upperarm_l', 'upperarm_r'], ['thigh_l', 'thigh_r'], ['upperarm_l', 'lowerarm_l'], ['lowerarm_l', 'hand_l'], ['thigh_l', 'calf_l'], ['calf_l', 'foot_l']]) e += L(a, b); return e; }
 
+/** where our joints go for this model: shoulders and hips as broad as its own, arms and neck as long. the rest stays, so that every movement still fits */
+function build(x, T) {
+  const o = {}, H = T.thigh_l.clone().add(T.thigh_r).multiplyScalar(.5), xN = x.neck_01 || x.upperarm_l.clone().add(x.upperarm_r).multiplyScalar(.5), up = (T.neck_01.y - H.y) / Math.max(.05, xN.y), lean = (T.neck_01.z - H.z - xN.z) / Math.max(.05, xN.y), about = (p, q, a, b, c) => new V(clamp(p.x, q.x - a, q.x + a), clamp(p.y, q.y - b, q.y + b), clamp(p.z, q.z - c, q.z + c)), on = p => new V(p.x, H.y + p.y * up, H.z + p.z + lean * p.y);
+  for (const b in T) o[b] = T[b].clone(); if (x.Head && x.neck_01) { const d = about(x.Head.clone().sub(x.neck_01).add(T.neck_01), T.Head, .03, .05, .05).sub(T.Head); for (const b in o) if (/^head/i.test(b)) o[b].add(d); }
+  for (const s of SIDES) {
+    const shift = (re, d) => { for (const b in o) if (b.endsWith(s) && re.test(b)) o[b].add(d); }, u = 'upperarm' + s, l = 'lowerarm' + s, h = 'hand' + s; shift(/^(thigh|calf|foot|ball)/, new V(clamp(x['thigh' + s].x, T['thigh' + s].x - .05, T['thigh' + s].x + .05) - T['thigh' + s].x, 0, 0)); if (x['clavicle' + s]) o['clavicle' + s] = about(on(x['clavicle' + s]), T['clavicle' + s], .05, .08, .11);
+    const long = (a, b) => { const d = T[b].clone().sub(T[a]); return x[a] && x[b] ? d.multiplyScalar(clamp(x[a].distanceTo(x[b]) / d.length(), .8, 1.25)) : d; }; o[u] = about(on(x[u]), T[u], .06, .06, .06); o[l] = o[u].clone().add(long(u, l)); const w = o[l].clone().add(long(l, h)); shift(/^(hand|thumb|index|middle|ring|pinky)/, w.sub(T[h]));
+  }
+  return o;
+}
 /** the way from the pose and proportions of the file to ours: for every bone a function that moves a point, and its turn */
 function plan(x, T, low) {
   const move = {}, turn = {}, H = T.thigh_l.clone().add(T.thigh_r).multiplyScalar(.5), N = T.neck_01, xN = x.neck_01 || x.upperarm_l.clone().add(x.upperarm_r).multiplyScalar(.5), up = (N.y - H.y) / Math.max(.05, xN.y), lean = (N.z - H.z - xN.z) / Math.max(.05, xN.y), foot = x.foot_l || x.calf_l, legs = (H.y - (x.foot_l ? T.foot_l : T.calf_l).y) / Math.max(.05, -foot.y), wide = clamp(T.thigh_l.x / Math.max(.01, x.thigh_l.x), .85, 1.2), broad = clamp(T.upperarm_l.x / Math.max(.01, x.upperarm_l.x), .85, 1.25);
@@ -64,14 +78,33 @@ function brows(k, tris, isle, raw) {
   const d = k.pic.data, B = new Map(); for (const t of tris) { if (!t.every(c => { const p = pixel(k.pic, c.u, c.t); return d[p] > 110 && d[p + 2] < 90; })) continue; const b = isle(t[0]); if (!B.has(b)) B.set(b, { x: [9, -9], y: [9, -9], T: [] }); const e = B.get(b); for (const c of t) { const p = raw[c.v].p; for (const a of 'xy') { e[a][0] = Math.min(e[a][0], p[a]); e[a][1] = Math.max(e[a][1], p[a]); } } e.T.push(t); }
   return new Set([...B.values()].filter(e => e.x[1] - e.x[0] > (e.y[1] - e.y[0]) * 1.7).flatMap(e => e.T));
 }
+/** the eyeballs of a head: two round pieces of the same size, side by side. @returns [{ T: triangles, c: centre, r }] */
+function eyeballs(tris, raw) {
+  const boss = new Map(), top = v => { while (boss.get(v) !== v) { boss.set(v, boss.get(boss.get(v))); v = boss.get(v); } return v; }, key = c => { const p = raw[c.v].p; return `${Math.round(p.x * 5e3)} ${Math.round(p.y * 5e3)} ${Math.round(p.z * 5e3)}`; }, B = new Map(), all = new THREE.Box3(); for (const t of tris) { const K = t.map(key); for (const k of K) if (!boss.has(k)) boss.set(k, k); boss.set(top(K[1]), top(K[0])); boss.set(top(K[2]), top(K[0])); }
+  for (const t of tris) { const k = top(key(t[0])); if (!B.has(k)) B.set(k, { T: [], b: new THREE.Box3() }); const e = B.get(k); e.T.push(t); for (const c of t) { e.b.expandByPoint(raw[c.v].p); all.expandByPoint(raw[c.v].p); } }
+  const tall = all.max.y - all.min.y, L = [...B.values()].filter(e => { const s = e.s = e.b.getSize(new V()); return e.T.length > 30 && Math.max(s.x, s.y) < Math.min(s.x, s.y) * 1.3 && s.z > s.x * .45 && s.z < s.x * 1.4 && s.x > tall * .03 && s.x < tall * .2; }).map(e => { const c = e.b.getCenter(new V()), r = (e.s.x + e.s.y) / 4; c.z = e.b.max.z - r; return { T: e.T, c, r }; });
+  for (const a of L) for (const b of L) if (a.c.x > b.c.x && Math.abs(a.c.y - b.c.y) < a.r && Math.abs(a.c.z - b.c.z) < a.r && Math.abs(a.r - b.r) < a.r * .25 && a.c.x - b.c.x > a.r * 2) return [a, b]; return [];
+}
+/** draws eyes that look straight ahead: white, a coloured ring that is darker at its edge, and the pupil */
+function gaze(pic, eyes, color) {
+  const { w, h, data } = pic, C = new THREE.Color(color).convertLinearToSRGB().toArray().map(v => v * 255), white = [226, 224, 220], p = new V(); for (const { T, c, r } of eyes) for (const t of T) {
+    const P = t.map(k => t.raw[k.v].p), x = t.map(k => k.u * w), y = t.map(k => k.t * h), area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (Math.abs(area) < 1e-6) continue;
+    for (let q = Math.floor(Math.min(...y)) - 1; q <= Math.ceil(Math.max(...y)); q++) for (let o = Math.floor(Math.min(...x)) - 1; o <= Math.ceil(Math.max(...x)); o++) {
+      const X = o + .5, Y = q + .5, a = ((x[1] - X) * (y[2] - Y) - (x[2] - X) * (y[1] - Y)) / area, b = ((x[2] - X) * (y[0] - Y) - (x[0] - X) * (y[2] - Y)) / area, g = 1 - a - b, soft = -.7 / Math.sqrt(Math.abs(area)) - .02; if (Math.min(a, b, g) < soft) continue;
+      p.set(0, 0, 0).addScaledVector(P[0], a).addScaledVector(P[1], b).addScaledVector(P[2], g).sub(c).normalize(); const d = Math.acos(clamp(p.z, -1, 1)), ring = 1 - sm(.5, .56, d), hole = 1 - sm(.2, .25, d), edge = .55 + .45 * (1 - sm(.36, .54, d)) + .25 * sm(.1, -.45, p.y), i = (((q % h + h) % h) * w + (o % w + w) % w) * 4, lid = 1 - .35 * sm(.1, .75, p.y); for (let j = 0; j < 3; j++) data[i + j] = clamp(mix(mix(white[j] * lid, C[j] * edge, ring), 12, hole), 0, 255);
+    }
+  }
+}
 /** which cloth is where in the picture of a part: a number of CLOTH for every pixel. the pieces that hang together in the picture were sewn from the same cloth, so they get one colour */
-const CLOTH = ['', 'top', 'sleeves', 'legs', 'leather', 'hair', 'pale', 'ink'];
+const CLOTH = ['', 'top', 'sleeves', 'legs', 'leather', 'hair', 'pale', 'ink', 'hair'], SCALP = 8;
 function cloths(k, corners, raw, kind) {
   const { w, h, data } = k.pic, map = new Uint8Array(w * h), boss = new Map(), top = v => { while (boss.get(v) !== v) { boss.set(v, boss.get(boss.get(v))); v = boss.get(v); } return v; }, names = new Map(), key = c => { let n = names.get(c); if (n === undefined) { const p = raw[c.v].p; names.set(c, n = `${Math.round(p.x * 2e3)} ${Math.round(p.y * 2e3)} ${Math.round(p.z * 2e3)} ${Math.round(c.u * 2048)} ${Math.round(c.t * 2048)}`); } return n; }, tris = []; for (let i = 0; i + 2 < corners.length; i += 3) if (corners[i].k === k) tris.push([corners[i], corners[i + 1], corners[i + 2]]);
   for (const t of tris) { for (const c of t) if (!boss.has(key(c))) boss.set(key(c), key(c)); boss.set(top(key(t[1])), top(key(t[0]))); boss.set(top(key(t[2])), top(key(t[0]))); }
   const isle = c => top(key(c)), brow = kind === 'head' ? brows(k, tris, isle, raw) : null, of = new Map(), sort = t => { const S = { a: 0, l: 0, t: 0, n: 0 }; let y = 0; for (const c of t) { const v = raw[c.v]; y += v.p.y / 3; for (const b in v.w) S[/^(clavicle|upperarm|neck|Head)/.test(b) ? 'n' : /^(thigh|calf)/.test(b) ? 'l' : /^spine/.test(b) ? 't' : 'a'] += v.w[b] / 3; } return { S, y }; };
   if (!kind) for (const t of tris) { const { S, y } = sort(t), b = isle(t[0]); if (!of.has(b)) of.set(b, { V: [0, 0, 0, 0, 0], n: 0, arm: 0, bare: 0 }); const e = of.get(b); e.n++; e.arm += S.n; e.bare += t.reduce((s, c) => s + data[pixel(k.pic, c.u, c.t) + 2], 0) / 765; e.V[S.a > .5 ? 4 : S.l > .3 || S.t > .5 && y < .03 ? 3 : 1]++; }
-  const one = t => { if (kind === 'hair') return 5; if (kind === 'head') return brow.has(t) ? 5 : 6; const e = of.get(isle(t[0])); if (e.bare / e.n > .5) return 7; const m = e.V.indexOf(Math.max(...e.V)); if (e.V[m] > e.n * .6) return m === 1 && e.arm / e.n > .22 ? 2 : m; const { S, y } = sort(t); return S.a > .5 ? 4 : S.l > .3 || S.t > .5 && y < .03 ? 3 : 1; };
+  // short hair is only a shadow on the head: from the ears up, wherever the mask is dark there
+  let nape = 1e9; if (kind === 'head') { let a = 1e9, b = -1e9; for (const t of tris) for (const c of t) { const y = raw[c.v].p.y; a = Math.min(a, y); b = Math.max(b, y); } nape = b - (b - a) * .5; }
+  const one = t => { if (kind === 'hair') return 5; if (kind === 'head') return brow.has(t) ? 5 : t.reduce((s, c) => s + raw[c.v].p.y, 0) / 3 > nape && t.every(c => data[pixel(k.pic, c.u, c.t) + 2] > 200) ? SCALP : 6; const e = of.get(isle(t[0])); if (e.bare / e.n > .5) return 7; const m = e.V.indexOf(Math.max(...e.V)); if (e.V[m] > e.n * .6) return m === 1 && e.arm / e.n > .22 ? 2 : m; const { S, y } = sort(t); return S.a > .5 ? 4 : S.l > .3 || S.t > .5 && y < .03 ? 3 : 1; };
   for (const t of tris) {
     const n = one(t), x = t.map(c => c.u * w), y = t.map(c => c.t * h), area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]), x0 = Math.floor(Math.min(...x)), x1 = Math.ceil(Math.max(...x)), y0 = Math.floor(Math.min(...y)), y1 = Math.ceil(Math.max(...y)); if (Math.abs(area) < 1e-6 || x1 - x0 > w * 1.5 || y1 - y0 > h * 1.5) continue;
     for (let r = y0; r < y1; r++) for (let q = x0; q < x1; q++) { let i = 0; for (; i < 3; i++) { const a = i, b = (i + 1) % 3; if (((x[b] - x[a]) * (r + .5 - y[a]) - (y[b] - y[a]) * (q + .5 - x[a])) * Math.sign(area) < -1e-3) break; } if (i === 3) map[((r % h + h) % h) * w + (q % w + w) % w] = n; }
@@ -94,15 +127,15 @@ function natural(pic, rough, tone, dye, map) {
   let matt = 0; if (rough) { const L = []; for (let i = 0; i < n; i += 7) if (map[i] === 2 && d[i * 4 + 2] < 80) L.push(rough.data[at(i) + 1] / 255); if (L.length > 50) matt = L.sort((a, b) => a - b)[L.length >> 1]; }
   let strap = null; if (matt) { strap = new Uint8Array(n); for (let i = 0; i < n; i++) if (map[i] === 2) strap[i] = 255 * (1 - sm(matt - .24, matt - .14, rough.data[at(i) + 1] / 255)); strap = closed(strap, pic.w, pic.h, 3); }
   for (let i = 0; i < n; i++) {
-    const o = i * 4, cloth = C[map[i]], dark = d[o] / 255, fold = d[o + 1] / 255, bare = sm(.3, .7, d[o + 2] / 255), r = rough ? at(i) : 0, R = rough ? rough.data[r + 1] / 255 : 1, smooth = map[i] === 5 ? 0 : Math.max(1 - sm(.36, .62, R), strap && map[i] === 2 ? strap[i] / 255 : 0), metal = rough && map[i] < 5 | map[i] === 7 ? sm(.4, .7, rough.data[r + 2] / 255) : 0, a = clamp(.62 + (fold - mean) * 1.35, .22, 1.5) * (.62 + .38 * dark), b = clamp(1 + (fold - .5) * .55, .7, 1.25), g = clamp(.5 + (fold - mean) * 1.7, 0, 1), shine = sm(.66, .95, g) * .3;   // metal: dark in the folds, almost white where the light hits it
-    for (let j = 0; j < 3; j++) { const c = mix(mix(cloth[j], hide[j], smooth) * a * 1.35, mix(steel[j] * mix(.3, 1.2, g) * mix(.7, 1, dark), Math.sqrt(steel[j]), shine), metal); d[o + j] = out(mix(c, skin[j] * b, bare)); }
+    const o = i * 4, cloth = C[map[i]], dark = d[o] / 255, fold = d[o + 1] / 255, bare = sm(.3, .7, d[o + 2] / 255), r = rough ? at(i) : 0, R = rough ? rough.data[r + 1] / 255 : 1, smooth = map[i] === 5 ? 0 : Math.max(1 - sm(.36, .62, R), strap && map[i] === 2 ? strap[i] / 255 : 0), metal = rough && map[i] < 5 | map[i] === 7 ? sm(.4, .7, rough.data[r + 2] / 255) : 0, a = clamp(.62 + (fold - mean) * 1.35, .22, 1.5) * (.62 + .38 * dark), b = clamp(1 + (fold - .5) * .55, .7, 1.25), g = clamp(.5 + (fold - mean) * 1.7, 0, 1), shine = sm(.66, .95, g) * .3, stubble = map[i] === SCALP ? .94 * (1 - sm(.14, .4, dark)) : 0;   // metal: dark in the folds, almost white where the light hits it
+    for (let j = 0; j < 3; j++) { const c = mix(mix(cloth[j], hide[j], smooth) * a * 1.35, mix(steel[j] * mix(.3, 1.2, g) * mix(.7, 1, dark), Math.sqrt(steel[j]), shine), metal); d[o + j] = out(mix(c, mix(skin[j] * b, C[SCALP][j] * mix(.8, 1.1, g), stubble), bare)); }
   }
 }
 const wrap = v => v - Math.floor(v), pixel = (m, u, v) => (Math.min(m.h - 1, Math.floor(wrap(v) * m.h)) * m.w + Math.min(m.w - 1, Math.floor(wrap(u) * m.w))) * 4;
 const texture = m => { const t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = m.pixels ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
 
 /** reads the file and fits it. o: { sex: 'm' or 'f' (what fits best if left out), bright, dir, files, paint: { name of a material: another picture for it } }. @returns { sex, near, far, materials, info, looks } */
-export async function readSkinFile(buf, name, o = {}) { const F = await open3d(buf, name, o); return !o.whole && F.made && F.made === (o.sex || F.made) && await ready(F, o) || fit(F, o); }
+export async function readSkinFile(buf, name, o = {}) { const F = await open3d(buf, name, o); return supple(!o.whole && F.made && F.made === (o.sex || F.made) && await ready(F, o) || await fit(F, o)); }
 
 const simplifier = async () => { const { MeshoptSimplifier: S } = await import('../vendor/meshopt/meshopt_simplifier.js'); await S.ready; return S; };
 /** lets the game draw a picture now and then while a big file is worked on */
@@ -120,7 +153,7 @@ async function ready(F, o) {
   const M = []; F.root.traverse(m => { if (m.isSkinnedMesh) M.push(m); }); const names = makeRig(F.made).map(b => b.name), A = M[0]?.geometry.attributes; if (!A || M.some(m => m.geometry.attributes.position !== A.position || !m.geometry.index) || !A.normal || !A.skinIndex || names.some((n, i) => (M[0].skeleton.bones[i]?.userData.name || M[0].skeleton.bones[i]?.name) !== n)) return null;
   const S = await simplifier(), n = A.position.count, pos = new Float32Array(n * 3), attr = new Float32Array(n * 5); for (let i = 0; i < n; i++) { pos[i * 3] = A.position.getX(i); pos[i * 3 + 1] = A.position.getY(i); pos[i * 3 + 2] = A.position.getZ(i); attr[i * 5] = A.normal.getX(i); attr[i * 5 + 1] = A.normal.getY(i); attr[i * 5 + 2] = A.normal.getZ(i); if (A.uv) { attr[i * 5 + 3] = A.uv.getX(i); attr[i * 5 + 4] = A.uv.getY(i); } }
   const near = M.map(m => Uint32Array.from(m.geometry.index.array)), put = { position: A.position, normal: A.normal, ...(A.uv ? { uv: A.uv } : {}), ...(A.color ? { color: A.color } : {}), skinIndex: A.skinIndex, skinWeight: A.skinWeight }, [G, D] = bodies(put, [near, less(S, near, LIMIT.far, true, pos, attr)]), tex = t => { if (t) t.anisotropy = 4; return t || null; }; if (G.index.count / 3 > LIMIT.near * 1.7) return null;
-  const materials = M.map(({ material: m }) => dyed({ name: m.name, map: tex(m.map), double: m.side === THREE.DoubleSide, cut: m.alphaTest > 0, glow: m.emissive?.getHex() ? m.emissive : null, glowMap: tex(m.emissiveMap) }, lit(o), !!A.color)); return { sex: F.made, near: G, far: D, materials, looks: null, info: { was: G.index.count / 3, tris: G.index.count / 3, far: D.index.count / 3, parts: M.length, tall: G.boundingBox.max.y, odd: [], paintable: [] } };
+  const materials = M.map(({ material: m }) => dyed({ name: m.name, map: tex(m.map), double: m.side === THREE.DoubleSide, cut: m.alphaTest > 0, glow: m.emissive?.getHex() ? m.emissive : null, glowMap: tex(m.emissiveMap) }, lit(o), !!A.color)); return { sex: F.made, ...bound(F.made, M[0].skeleton.bones.map(b => ({ p: b.position, q: b.quaternion }))), near: G, far: D, materials, looks: null, info: { was: G.index.count / 3, tris: G.index.count / 3, far: D.index.count / 3, parts: M.length, tall: G.boundingBox.max.y, odd: [], paintable: [] } };
 }
 
 export async function fit(F, o = {}) {
@@ -131,15 +164,17 @@ export async function fit(F, o = {}) {
   // up, left and forward in the file, and one unit for both
   const P = {}; for (const b in map) P[b] = at(get(map[b])); const mid = P.thigh_l.clone().add(P.thigh_r).multiplyScalar(.5), top = P.Head || P.neck_01 || P.upperarm_l.clone().add(P.upperarm_r).multiplyScalar(.5), u0 = top.clone().sub(mid), ax = ['x', 'y', 'z'].reduce((a, b) => Math.abs(u0[b]) > Math.abs(u0[a]) ? b : a), up = new V(); up[ax] = Math.sign(u0[ax]) || 1; const l0 = P.thigh_l.clone().sub(P.thigh_r), left = l0.addScaledVector(up, -l0.dot(up)).normalize(), turned = new M().makeBasis(left, up, left.clone().cross(up)).invert();
   const X = sex => { const { T } = rig(sex), a = P.foot_l && P.foot_r ? 'foot' : 'calf', t = P.Head ? 'Head' : P.neck_01 ? 'neck_01' : null, h = b => P[b].clone().applyMatrix4(turned).y, tall = (t ? h(t) : (h('upperarm_l') + h('upperarm_r')) / 2) - (h(a + '_l') + h(a + '_r')) / 2, s = (T[t || 'upperarm_l'].y - T[a + '_l'].y) / tall, m = new M().makeScale(s, s, s).multiply(turned).multiply(new M().makeTranslation(-mid.x, -mid.y, -mid.z)), x = {}; for (const b in P) x[b] = P[b].clone().applyMatrix4(m); return { m, x, T }; };
-  let sex = o.sex || F.made; if (sex !== 'm' && sex !== 'f') sex = strain(X('m').x, rig('m').T) <= strain(X('f').x, rig('f').T) ? 'm' : 'f'; const { m: into, x, T } = X(sex), { id } = rig(sex), own = new Map(Object.entries(map).map(([k, b]) => [b, k])); if (!Object.values(x).every(p => Number.isFinite(p.x + p.y + p.z))) throw new Error('its skeleton is broken');
+  let sex = o.sex || F.made; if (sex !== 'm' && sex !== 'f') sex = strain(X('m').x, rig('m').T) <= strain(X('f').x, rig('f').T) ? 'm' : 'f'; const { m: into, x, T: usual0 } = X(sex), { id, R: still, up: above } = rig(sex), T = build(x, usual0), own = new Map(Object.entries(map).map(([k, b]) => [b, k])); if (!Object.values(x).every(p => Number.isFinite(p.x + p.y + p.z))) throw new Error('its skeleton is broken');
   /** the bone of ours that a bone of the file follows */
   const boss = new Map(), core = Object.keys(x).filter(b => !FINGER.test(b)), follow = b => { if (boss.has(b)) return boss.get(b); let p = b; while (p && !own.has(p)) p = p.parent; let k = p && own.get(p); if (!k) { const q = at(get(b)).applyMatrix4(into); k = core.reduce((a, c) => x[c].distanceTo(q) < x[a].distanceTo(q) ? c : a); } k = k.replace(/^(pelvis|spine_0\d)$/, 'spine'); boss.set(b, k); return k; };
 
   // every corner of every triangle, once
   const press = new Press(), pics = new Map(), kinds = [], odd = new Set(), maps = {}, paint = {}, corners = [], n3 = new M(), low = { foot_l: 9, foot_r: 9 }, raw = []; let had = 0;
-  for (const k in o.paint || {}) { const t = paint[k] = new THREE.Texture(await createImageBitmap(o.paint[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = !!F.fbx; }
+  const sent = new Map(); for (const k in o.paint || {}) { const f = o.paint[k]; if (!sent.has(f)) { const t = new THREE.Texture(await createImageBitmap(f, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = !!F.fbx; sent.set(f, t); } paint[k] = sent.get(f); }
+  // one part may only have the mask while another part has the colours of the same picture
+  const bare = n => String(n || '').replace(/\.\w+$/, '').replace(/[_. -]\w{1,4}$/, '').toLowerCase(), colours = new Map(); for (const m of fine) for (const q of [m.material].flat()) if (q?.map?.image && /[_. -](d|c|color|diffuse|basecolor|albedo)(\.\w+)?$/i.test(q.map.name)) colours.set(bare(q.map.name), q.map);
   const kindOf = mat => {
-    const map0 = paint[mat.name] || (mat.map?.image ? mat.map : null), glow = mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > .02 ? mat.emissive : null, gm = glow && mat.emissiveMap?.image ? mat.emissiveMap : null, key = [map0?.source.uuid || '', gm?.source.uuid || '', glow ? glow.getHexString() : '', mat.side, mat.transparent || mat.alphaTest > 0].join(); let k = kinds.find(q => q.key === key);
+    const map0 = paint[mat.name] || (mat.map?.image ? MASK.test(mat.map.name) && colours.get(bare(mat.map.name)) || mat.map : null), glow = mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > .02 && (mat.emissiveMap?.image || !map0 || mat.emissive.getHex() !== 0xffffff) ? mat.emissive : null, gm = glow && mat.emissiveMap?.image ? mat.emissiveMap : null, key = [map0?.source.uuid || '', gm?.source.uuid || '', glow ? glow.getHexString() : '', mat.side, mat.transparent || mat.alphaTest > 0].join(); let k = kinds.find(q => q.key === key);
     if (!k) kinds.push(k = { key, map: map0, glowMap: gm, glow, double: mat.side !== THREE.FrontSide, soft: mat.transparent || mat.alphaTest > 0, name: mat.name, tris: 0, mask: !paint[mat.name] && !!map0 && MASK.test(map0.name), rough: mat.metalnessMap?.image ? mat.metalnessMap : null }); if (map0 && /[_. -](m|masks?|orm|mra|rma|mrao|n|normal)(\.\w+)?$/i.test(map0.name)) odd.add(mat.name); if (mat.map?.name) maps[mat.name] = mat.map.name; return k;
   };
   for (const m of fine) {
@@ -167,6 +202,7 @@ export async function fit(F, o = {}) {
     for (const k of masks) {
       if (!dyeable(k.pic)) continue; const mane = HAIRY.test(called(k)), head = !mane && FACIAL.test(called(k)); k.dyed = true; if (!mane && !head) for (const w of ['top', 'sleeves', 'legs', 'leather', 'metal']) wants.add(w); if ((mane || head) && !locks) wants.add('hair'); if (!mane && !face) wants.add('skin');
       natural(k.pic, !mane && k.rough ? press.run(k.rough, 1024) : null, tone, { ink: '#2b2623', pale: '#e6e0d6', ...dye, hair: strands }, cloths(k, corners, raw, mane ? 'hair' : head ? 'head' : ''));
+      if (head) { const T = []; for (let i = 0; i + 2 < corners.length; i += 3) if (corners[i].k === k) { const t = [corners[i], corners[i + 1], corners[i + 2]]; t.raw = raw; T.push(t); } const E = eyeballs(T, raw); if (E.length) { gaze(k.pic, E, dye.eyes || '#6b4a2a'); wants.add('eyes'); } }
     }
   } press.end();
   for (const k of order) if (k.soft && k.pic && !k.dyed) {
@@ -175,14 +211,18 @@ export async function fit(F, o = {}) {
   }
   for (const k of order) if (k.pic && !k.cut) for (let i = 3; i < k.pic.data.length; i += 4) k.pic.data[i] = 255;
   for (const k of kinds) if (k.glowPic) for (let i = 3; i < k.glowPic.data.length; i += 4) k.glowPic.data[i] = 255;
+  // a glow without colours only says where and how much: it shines in the colour that is there
+  for (const k of kinds) if (k.glowPic && k.pic) { const { data: d, w, h } = k.glowPic; let grey = true; for (let i = 0; i < d.length && grey; i += 4) grey = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 12; if (!grey) continue; const data = d.slice(); for (let i = 0; i < d.length; i += 4) if (d[i] > 2) { const n = i / 4, p = pixel(k.pic, (n % w + .5) / w, ((n / w | 0) + .5) / h); for (let j = 0; j < 3; j++) data[i + j] = d[i + j] * k.pic.data[p + j] / 255; } k.glowPic = { ...k.glowPic, data }; }
   const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, looks = [], slot = new Map(); for (const c of corners) { const k = c.k; if (k.flat && k.pic) { const i = pixel(k.pic, c.u, c.t); c.c = [0, 1, 2].map(j => c.c[j] * lin(k.pic.data[i + j])); } }
   for (const k of [...kinds].sort((a, b) => b.tris - a.tris)) { if (k.gone) continue; const flat = !k.pic || k.flat, key = flat ? `flat${k.double}${k.glow ? k.glow.getHexString() : ''}` : k.key; let i = looks.findIndex(l => l.key === key); if (i < 0) { looks.push({ key, name: k.name || 'skin', double: k.double, cut: !flat && !!k.cut, pic: flat ? null : k.pic, glow: k.glow, glowPic: flat ? null : k.glowPic }); i = looks.length - 1; } slot.set(k, i); }
 
   // into our pose
   const { move, turn, H } = plan(x, T, low), spine = [['pelvis', 0], ['spine_01', T.spine_01.y], ['spine_02', T.spine_02.y], ['spine_03', T.spine_03.y]], hipY = T.thigh_l.y;
-  const air = breather(); for (const v of raw) {
-    await air(); const p = new V(), q = new V(), W = {}; for (const b in v.w) { p.addScaledVector(move[b](v.p), v.w[b]); q.addScaledVector(v.n.clone().applyQuaternion(turn[b]), v.w[b]); } v.p = p; v.n = q.lengthSq() > 1e-8 ? q.normalize() : new V(0, 1, 0);
-    for (const b in v.w) { if (b !== 'spine') { W[b] = (W[b] || 0) + v.w[b]; continue; } let a = 'pelvis', c = 'pelvis', t = 0; for (let i = 3; i > 0; i--) { t = sm(spine[i][1] - .06, spine[i][1] + .06, p.y); if (t > 0) { a = spine[i - 1][0]; c = spine[i][0]; break; } } let hip = v.w[b]; const skirt = a === 'pelvis' && t === 0 ? sm(hipY - .02, hipY - .36, p.y) * .72 * (1 - sm(.2, .34, H.z - p.z)) : 0; if (skirt > 0) for (const [s, d] of [['_l', 1], ['_r', -1]]) { const k = v.w[b] * skirt * sm(-.09, .09, p.x * d); W['thigh' + s] = (W['thigh' + s] || 0) + k; hip -= k; } W[a] = (W[a] || 0) + hip * (1 - t); W[c] = (W[c] || 0) + hip * t; }
+  // our skeleton goes into the pose of the file: there a corner hangs on several bones without being pulled about, whatever the arms do in our own rest pose
+  const J = [], back = {}; { const A = {}, Z = {}; for (const b in id) { const a = above[b], t = turn[b] || (a && Z[a]) || new Q(), q = t.clone().invert().multiply(still[b]), p = a ? T[b].clone().sub(T[a]).applyQuaternion(still[a].clone().invert()) : T[b].clone(); Z[b] = t; A[b] = { q, p: a ? p.clone().applyQuaternion(A[a].q).add(A[a].p) : p.clone() }; J[id[b]] = { p, q: a ? A[a].q.clone().invert().multiply(q) : q.clone() }; const o = A[b].p, r = t.clone().invert(); back[b] = v => v.sub(T[b]).applyQuaternion(r).add(o); } }
+  const fits = bound(sex, J), air = breather(); for (const v of raw) {
+    await air(); const p = new V(), W = {}, o = move.spine(v.p); for (const b in v.w) p.addScaledVector(b === 'spine' ? o : back[b](move[b](v.p)), v.w[b]); v.p = p;
+    for (const b in v.w) { if (b !== 'spine') { W[b] = (W[b] || 0) + v.w[b]; continue; } let a = 'pelvis', c = 'pelvis', t = 0; for (let i = 3; i > 0; i--) { t = sm(spine[i][1] - .06, spine[i][1] + .06, o.y); if (t > 0) { a = spine[i - 1][0]; c = spine[i][0]; break; } } let hip = v.w[b]; const skirt = a === 'pelvis' && t === 0 ? sm(hipY - .02, hipY - .36, o.y) * .72 * (1 - sm(.2, .34, H.z - o.z)) : 0; if (skirt > 0) for (const [s, d] of [['_l', 1], ['_r', -1]]) { const k = v.w[b] * skirt * sm(-.09, .09, o.x * d); W['thigh' + s] = (W['thigh' + s] || 0) + k; hip -= k; } W[a] = (W[a] || 0) + hip * (1 - t); W[c] = (W[c] || 0) + hip * t; }
     const L = Object.entries(W).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((s, e) => s + e[1], 0); v.b = [0, 0, 0, 0]; v.s = [0, 0, 0, 0]; let rest = 255; L.forEach(([b, w], i) => { v.b[i] = id[b]; v.s[i] = i === L.length - 1 ? rest : Math.min(rest, Math.round(w / sum * 255)); rest -= v.s[i]; });
   }
 
@@ -195,12 +235,34 @@ export async function fit(F, o = {}) {
   const put = { position: new THREE.BufferAttribute(pick(U.p, 3, Float32Array), 3), normal: new THREE.BufferAttribute(pick(U.n, 3, Float32Array), 3), uv: new THREE.BufferAttribute(pick(U.uv, 2, Float32Array), 2), ...(tinted ? { color: new THREE.BufferAttribute(pick(U.c, 3, Float32Array), 3) } : {}), skinIndex: new THREE.BufferAttribute(pick(U.b, 4, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick(U.s, 4, Uint8Array), 4, true) };
   const [G, D] = bodies(put, [near, far].map(L => L.map(l => l.map(v => use[v])))), box = G.boundingBox; if (!(box.max.y > .8 && box.max.y < 4)) throw new Error('its bones and its body do not belong together');
   const made = new Map(), tex = p => { if (!p) return null; if (!made.has(p)) made.set(p, texture(p)); return made.get(p); }, materials = looks.map(l => dyed({ ...l, map: tex(l.pic), glowMap: tex(l.glowPic) }, lit(o), tinted));
-  return { sex, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
+  return { sex, ...fits, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
+}
+
+// ---------------------------------------------------------------- soft joints
+// skin that hangs on two bones gets thin where they bend or turn against each other. so a body from a file has twelve more bones, which only go part of the way (animation.js moves them):
+// the shoulder, the elbow, the wrist and the knee at half of the bend, and the turning of an arm is spread over its whole length
+export const HELP = ['shoulder', 'upper', 'elbow', 'fore', 'wrist', 'knee'].flatMap(n => SIDES.map(s => n + s));
+/** the same body for the skeleton with the helpers. they come after the usual bones, in the order of HELP */
+export function supple(suit) {
+  if (suit.soft) return suit; suit.soft = true; const { id } = rig(suit.sex), T = suit.at, first = Object.keys(id).length, A = suit.near.attributes, P = A.position, J = A.skinIndex, W = A.skinWeight, n = P.count, S = new Uint8Array(n * 4), U = new Uint8Array(n * 4), p = new V(), d = new V();
+  const of = {}; HELP.forEach((h, i) => { of[h] = first + i; }); const name = Object.keys(id), along = (a, b) => { d.copy(T[b]).sub(T[a]); return (p.dot(d) - T[a].dot(d)) / d.lengthSq(); };
+  // halfway: from the bone before to the one after, over the helper in the middle
+  const half = (w, a, b, h) => { const s = (w[a] || 0) + (w[b] || 0); if (!w[a] || !w[b]) return; const r = w[b] / s; w[h] = s * (1 - Math.abs(2 * r - 1)); w[a] = s * Math.max(0, 1 - 2 * r); w[b] = s * Math.max(0, 2 * r - 1); };
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(P, i); const w = {}; for (let k = 0; k < 4; k++) { const v = W.getComponent(i, k); if (v > 0) { const b = name[J.getComponent(i, k)]; w[b] = (w[b] || 0) + v; } }
+    for (const s of SIDES) {
+      const u = 'upperarm' + s, l = 'lowerarm' + s, h = 'hand' + s; half(w, 'calf' + s, 'thigh' + s, 'knee' + s);
+      half(w, l, h, 'wrist' + s); half(w, u, l, 'elbow' + s); if (w[l]) { const t = sm(.1, .7, along(l, h)); w['fore' + s] = w[l] * t; w[l] *= 1 - t; }
+      if (w[u]) { const t = 1 - sm(.12, .7, along(u, l)), rest = Object.keys(w).filter(b => /^(clavicle|spine|neck|pelvis)/.test(b)), o = rest.reduce((a, b) => a + w[b], 0), v = w[u] * t; w['upper' + s] = v; w[u] -= v; if (o > 0 && v > 0) { const r = v / (o + v), m = (o + v) * (1 - Math.abs(2 * r - 1)), k = Math.max(0, 1 - 2 * r) * (o + v) / o; w['shoulder' + s] = m; w['upper' + s] = (o + v) * Math.max(0, 2 * r - 1); for (const b of rest) w[b] *= k; } }
+    }
+    const L = Object.entries(w).filter(e => e[1] > .002).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((a, e) => a + e[1], 0) || 1; let left = 255; L.forEach(([b, v], k) => { S[i * 4 + k] = of[b] ?? id[b]; const x = k === L.length - 1 ? left : Math.min(left, Math.round(v / sum * 255)); U[i * 4 + k] = x; left -= x; });
+  }
+  suit.plain = { skinIndex: J, skinWeight: W }; const a = new THREE.BufferAttribute(S, 4), b = new THREE.BufferAttribute(U, 4, true); for (const g of [suit.near, suit.far]) { g.setAttribute('skinIndex', a); g.setAttribute('skinWeight', b); } return suit;
 }
 
 /** the fitted character as one small file */
 export async function packSkin(suit, name) {
   const images = [], at = new Map(), add = async p => { if (!p) return -1; if (at.has(p)) return at.get(p); const c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0); const b = await new Promise(r => c.toBlob(r, p.pixels ? 'image/png' : 'image/webp', .88)); images.push({ type: b.type, pixels: p.pixels, bytes: new Uint8Array(await b.arrayBuffer()) }); at.set(p, images.length - 1); return images.length - 1; }, materials = [];
-  for (const l of suit.looks) materials.push({ name: l.name, double: l.double, cut: l.cut, map: await add(l.pic), glow: l.glow ? l.glow.toArray().map(v => Math.min(1, v)) : null, glowMap: await add(l.glowPic) }); return write3d({ name, sex: suit.sex, bones: makeRig(suit.sex), geometry: suit.near, materials, images });
+  for (const l of suit.looks) materials.push({ name: l.name, double: l.double, cut: l.cut, map: await add(l.pic), glow: l.glow ? l.glow.toArray().map(v => Math.min(1, v)) : null, glowMap: await add(l.glowPic) }); const g = suit.near.clone(); for (const k in suit.plain) g.setAttribute(k, suit.plain[k]); return write3d({ name, sex: suit.sex, bones: posed(suit.sex, suit.joints), geometry: g, materials, images });
 }
 export function dropSkin(s) { s.near.dispose(); s.far.dispose(); for (const m of s.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } }

@@ -7,7 +7,7 @@ import { LOOKS, makePerson } from './models/people.js';
 import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
-/** the other movement set (moves.js), a character that is only tried on, and whether running ahead looks like sprinting. nothing but the test version (testset.js) ever switches them on */
+/** fresh: the movements of moves.js instead of the ones from the clips file (main.js switches them on), skin: a character that only this browser knows (testset.js), dash: running ahead looks like sprinting */
 export const STYLE = { fresh: false, skin: null, dash: true }, worn = look => STYLE.skin ? { ...look, outfit: STYLE.skin, back: look.back === 'pack' ? 'none' : look.back } : look;   // the plain backpack would only hide it
 const DIRS = ['n', 'nw', 'w', 'sw', 's', 'se', 'e', 'ne'], N = 't:', ALIAS = { build: 'plan_place', trace: 'plan_edit' };
 
@@ -30,7 +30,7 @@ function clipFor(sex, name, half) {
 }
 /** new clips under old names: what was built from the old ones goes */
 export function forgetMoves() { for (const k in clipCache) if (k.includes(':' + N)) delete clipCache[k]; }
-const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), t6 = new V(), t7 = new V(), t8 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4();
+const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), t6 = new V(), t7 = new V(), t8 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), ONE = new V(1, 1, 1);
 const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z));
 
 /** builds a model made of gear meshes: { root, mag, bolt, pump, ... } */
@@ -50,11 +50,11 @@ const HOLD = {
   pistol: { aim: [-.055, -.075, .47], ads: [-.045, -.03, .47], ready: [-.10, -.24, .33, -.5, .25, 0], run: [-.12, -.28, .27, -.7, .5, .1] },
 };
 // ---- the pickaxe is always in both hands. the same frame: where the right hand is, which way the handle points, which way the spike points. RH, LH: how far up the handle the hands are
-const RH = .07, LH = -.13, grip = (hand, up, spike, o) => { const y = new V(...up).normalize(), z = new V(...spike); z.addScaledVector(y, -z.dot(y)).normalize(); return { p: new V(...hand), q: basis(new V().crossVectors(y, z), y, z, new Q()), ...o }; };
+const RH = .07, LH = -.13, PALM = .08, grip = (hand, up, spike, o) => { const y = new V(...up).normalize(), z = new V(...spike); z.addScaledVector(y, -z.dot(y)).normalize(); return { p: new V(...hand), q: basis(new V().crossVectors(y, z), y, z, new Q()), ...o }; };
 const TOOL = {
   ready: grip([-.15, -.2, .28], [-.42, .88, .2], [.15, -.1, 1]), run: grip([-.1, -.2, .29], [-.74, .62, .24], [.2, -.1, 1]),
   // at: how much of the swing has passed. the hit counts at .43. ease: over 1 it speeds up, under 1 it slows down. turn, bend: the back
-  swing: [{ at: 0, turn: 0, bend: 0 }, grip([-.23, .1, .16], [-.5, .68, -.54], [0, .64, .77], { at: .22, ease: .7, turn: -.36, bend: -.08 }), grip([-.2, -.04, .36], [-.36, .16, .92], [.25, -.95, .25], { at: .43, ease: 1.7, turn: .12, bend: .16 }), grip([.1, -.27, .3], [.78, -.42, .46], [.05, -.8, -.6], { at: .64, ease: .75, turn: .42, bend: .22 }), { at: 1, turn: 0, bend: 0 }],
+  swing: [{ at: 0, turn: 0, bend: 0 }, grip([-.23, .1, .16], [-.5, .68, -.54], [0, .64, .77], { at: .22, ease: .7, turn: -.36, bend: -.08 }), grip([-.2, -.04, .36], [-.36, .16, .92], [.25, -.95, .25], { at: .43, ease: 1.7, turn: .12, bend: .16 }), grip([.1, -.25, .37], [.78, -.42, .46], [.05, -.8, -.6], { at: .64, ease: .75, turn: .42, bend: .22 }), { at: 1, turn: 0, bend: 0 }],
 };
 
 /** the measured ground speed of a clip, corrected so that the planted foot stays where it is (tests/play.cjs move checks it). only forward running needs it: it fades to the side */
@@ -71,8 +71,27 @@ export class Character {
     this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
     P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty(); def.dress?.(this);
   }
-  /** a skin from a 3D file (skinfile.js): the same bones, another body */
-  suit(s) { const m = this.full[0]; this.shape = s; m.geometry = this.lod > 0 ? s.far : s.near; m.material = s.materials; this.posed = true; }
+  /** a skin from a 3D file (skinfile.js): the same bones, another body. its shoulders may be narrower than ours or its arms longer, so the joints go where it has them, and the bones remember the pose it was made in */
+  suit(s) {
+    const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
+    this.shape = s; if (s.soft) this.limber(); m.geometry = this.lod > 0 ? s.far : s.near; m.material = s.materials; this.posed = true;
+  }
+  /** the helpers between the bones for a body from a file (skinfile.js: supple), in its order: which bone they follow, how much of its swing and of its turning */
+  limber() {
+    const sk = this.skeleton, B = this.bones, inv = i => sk.boneInverses[i], L = this.help = []; for (const [n, swing, turn, bend] of [['upperarm', .5, 0], ['upperarm', 1, .3], ['lowerarm', .5, .5, 1], ['hand', 0, .4], ['hand', .5, .75], ['calf', .5, .5, 1]]) for (const s of ['_l', '_r']) {
+      const o = B[n + s], i = sk.bones.indexOf(o), rest = new Q().setFromRotationMatrix(m1.copy(inv(sk.bones.indexOf(o.parent))).multiply(m2.copy(inv(i)).invert())), kid = B[{ upperarm: 'lowerarm', lowerarm: 'hand', calf: 'foot' }[n] + s], a = n === 'hand' ? o.position.clone().normalize() : kid.position.clone().normalize().applyQuaternion(rest), b = new THREE.Bone(); b.matrixAutoUpdate = false; o.parent.add(b); L.push({ b, o, rest, back: rest.clone().invert(), a, swing, turn, bend, was: 0 }); sk.bones.push(b); sk.boneInverses.push(inv(i).clone());
+    }
+    sk.boneTexture?.dispose(); sk.boneTexture = null; sk.boneMatrices = new Float32Array(sk.bones.length * 16); sk.computeBoneTexture(); this.flex();
+  }
+  flex() {
+    for (const h of this.help) {
+      const d = q1.copy(h.o.quaternion).multiply(h.back); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); let t = 2 * Math.atan2(d.x * h.a.x + d.y * h.a.y + d.z * h.a.z, d.w), k = 1; q2.setFromAxisAngle(h.a, -t); const S = q3.copy(d).multiply(q2);   // first turned about itself, then swung
+      if (t - h.was > Math.PI) t -= 2 * Math.PI; else if (h.was - t > Math.PI) t += 2 * Math.PI; if (Math.abs(t) > 4) t -= Math.sign(t) * 2 * Math.PI; h.was = t; if (S.w < 0) S.set(-S.x, -S.y, -S.z, -S.w);
+      // a bent pipe is wider at the bend
+      if (h.bend) { const c = Math.max(.3, S.w); k = 1 + Math.min(.12, (1 / c - 1) * .4); if (k > 1.01) t1.set(S.x, S.y, S.z).normalize().cross(h.a).applyQuaternion(h.back).normalize(); }
+      q4.identity().slerp(S, h.swing).multiply(q2.setFromAxisAngle(h.a, t * h.turn)).multiply(h.rest); h.b.matrix.compose(h.o.position, q4, ONE); if (k > 1.01) { const x = t1.x, y = t1.y, z = t1.z, j = k - 1; h.b.matrix.multiply(m1.set(1 + j * x * x, j * x * y, j * x * z, 0, j * x * y, 1 + j * y * y, j * y * z, 0, j * x * z, j * y * z, 1 + j * z * z, 0, 0, 0, 0, 1)); } h.b.matrixWorldNeedsUpdate = true;
+    }
+  }
   /** people who are not in the picture cost nothing, and those whose pose stays the same for a frame or two (far away) are only moved as a whole */
   thrifty() {
     const G = this.group, sk = this.skeleton, base = THREE.Object3D.prototype.updateMatrixWorld, bones = THREE.Skeleton.prototype.update; let list = null, fresh = true; this.posed = true;
@@ -102,7 +121,7 @@ export class Character {
   action(half, name) { let a = this.act[half][name]; if (!a) { a = this.act[half][name] = this.mixer.clipAction(clipFor(this.sex, name, half)); a.play(); a.paused = false; a.setEffectiveWeight(0); } return a; }
   meta(name) { return this.pack.clips[this.named(name)]; }
   get fresh() { return STYLE.fresh && !!this.pack.moves; }
-  /** the clip behind a name: the test version has its own for some of them */
+  /** the clip behind a name: moves.js has its own for nearly all of them */
   named(name) { return this.fresh && N + name in this.pack.clips ? N + name : name; }
 
   /** play a clip once over one or both layers. opts: {speed, from, to, half, fade, loop} */
@@ -158,7 +177,7 @@ export class Character {
     // standing still the feet stay planted while the torso turns; past the limit the owner steps them round (s.stepping)
     this.hip = damp(this.hip, hip, moving ? 12 : 60, dt); this.legs = damp(this.legs || 0, legs, 12, dt); const st = this.stepW = damp(this.stepW || 0, !moving && s.stepping ? 1 : 0, 14, dt); if (T) { if (st > .02 && !moving && s.grounded) this.add(lo, 'step', st * 1.6); } else if (st > .02 && !moving && s.grounded) { lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] = (lo[this.crouchW > .5 ? 'crouchwalk' : 'walk'] || 0) + st * 1.1; }
     this.phase = (this.phase + (T ? this.beat * dt + (moving ? 0 : st * dt * 1.25) : moving ? v / stride * dt * (back ? -1 : 1) : st * dt * 1.9) + 1) % 1;
-    const up = { ...lo }; if (T) this.carry(up); if (s.swim && this.hold?.type === 'gun') up.swimidle = 1;
+    const up = { ...lo }; if (T) this.carry(up); if (s.swim && this.hold?.type === 'gun') up[T ? N + 'swimidle' : 'swimidle'] = 1;
     if (T) { /* flow() has it all */ } else if (s.glide) { for (const k in up) delete up[k]; up.fall = 1; } if (s.skydive && !T) { for (const h of [lo, up]) { for (const k in h) delete h[k]; h.swimidle = 1; } }
     for (const half of ['lo', 'up']) {
       const o = this.one[half]; let ow = 0;
@@ -199,6 +218,7 @@ export class Character {
     // finger poses
     const h = this.hold, L = h ? (h.type === 'gun' ? .95 : h.type === 'build' ? .8 : h.type === 'pickaxe' ? lerp(.25, 1.12, this.holdW) : .25) : .25, R = h ? 1.12 : .25;
     for (const [side, k] of [['l', this.s.glide ? 1.2 : L], ['r', this.s.glide ? 1.2 : R]]) for (const f of this.fingers[side]) { const a = f.thumb ? .28 * k : f.idx && side === 'r' && h?.type === 'gun' ? .55 : k; f.b.quaternion.copy(f.b.rl).multiply(q1.setFromAxisAngle(f.ax, a)); }
+    if (this.help) this.flex();
   }
   /** two-bone IK in model space. target/pole are model-space */
   ik(a, b, c, target, pole, len, w) {
@@ -263,7 +283,13 @@ export class Character {
     _qh.copy(GRIPS.rhaft ??= gripQuat('r', 'haft')).multiply(r.rq).invert().premultiply(r.mq); _a.set(.07, LH - RH, 0).applyQuaternion(_qh).add(r.mp);
     // too far away for the left arm: the right hand brings it closer
     const far = _v.subVectors(_a, B.upperarm_l.mp).length() - (this.len.arml[0] + this.len.arml[1]) * .99; if (far > 0 && w > .5) { _v.setLength(-far); _a.add(_v); _h.copy(r.mp).add(_v); _qa.copy(r.mq); this.ik(B.upperarm_r, B.lowerarm_r, r, _h, _p.set(-.8, -.8, -.15), this.len.armr, 1); r.mq.copy(_qa); this.local(r); }
-    this.ik(B.upperarm_l, B.lowerarm_l, l, _a, _p.set(.75, -.9, -.15), this.len.arml, w); this.hand(l, 'l', _qh, 'haft', w);
+    // a hand may turn around the handle: it follows the forearm, so that the wrist stays straight
+    _v.set(-.035, 0, PALM).applyQuaternion(_qh); _h.copy(_a).add(_v); for (let i = 0; i < 2; i++) {
+      _q.copy(_qh).multiply(q1.setFromAxisAngle(Y, H.roll || 0)); _a.set(.035, 0, -PALM).applyQuaternion(_q).add(_h); this.ik(B.upperarm_l, B.lowerarm_l, l, _a, _p.set(.75, -.9, -.15), this.len.arml, w);
+      _v.subVectors(l.mp, B.lowerarm_l.mp).normalize().applyQuaternion(_qa.copy(_qh).invert()); let to = clamp(Math.atan2(_v.x, _v.z), -1.4, 1.4) * smooth(.15, .5, Math.hypot(_v.x, _v.z)); for (let j = 0; j < 4; j++) { _v.set(.035, 0, -PALM).applyAxisAngle(Y, to).applyQuaternion(_qh).add(_h).sub(C); if (_v.z > .2 || Math.abs(_v.x) > .22) break; to *= .6; }   // not into the belly
+      H.roll = damp(H.roll || 0, to, 22, dt);
+    }
+    this.hand(l, 'l', _q, 'haft', w);
   }
   /** both hands on the edge while climbing. y and z: where the edge is, seen from the feet, in metres */
   grab({ w, y, z }) { if (w < .02) return; const B = this.bones, k = this.group.scale.x || 1; for (const s of ['l', 'r']) { const m = s === 'l' ? 1 : -1; this.ik(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], t7.set(m * .23, y / k + .05, z / k), t8.set(m * .7, -.5, -.5), this.len['arm' + s], w); } }
@@ -296,7 +322,7 @@ export class Character {
     // the body leans into a start and back when it stops
     P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; this.turnW = 0; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
     const flies = !s.grounded || this.hop !== null && this.hop !== undefined && this.hop < .2; if (!flies || s.swim || s.down) { this.air = 0; this.hop = null; } else { if (!this.air) this.air = .42; this.air += dt; if (this.hop !== null) this.hop += dt; }
-    if (s.skydive) { const f = smooth(-38, -50, s.vy); this.add(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.add(lo, 'glide', 1); return 1; } if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; return 1; }
+    if (s.skydive) { const f = smooth(-38, -50, s.vy); this.add(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.add(lo, 'glide', 1); return 1; } if (s.swim) { this.add(lo, v > .6 ? 'swim' : 'swimidle', 1); return 1; }
     if (s.down) { const mv = clamp(v / .5), c = M[N + 'crawl']; this.add(lo, 'crawl', mv); this.add(lo, 'downed', 1 - mv); this.beat = v / (c.speed * c.dur); return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
     if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1); return 1; }
     const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;

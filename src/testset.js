@@ -1,4 +1,5 @@
-// The test version (?test): a set of movements and a character that whoever tests has picked on test.html. Everything stays in this browser: nothing is uploaded, nothing gets into the save.
+// The test version (?test): a set of movements and a character that whoever tests has picked on test.html. If they want, the normal game uses it as well.
+// Everything stays in this browser: nothing is uploaded, nothing gets into the save, and everybody else sees the normal character.
 import { OUTFITS } from './config.js';
 import { LOOKS } from './models/people.js';
 import { madeLook } from './models/made.js';
@@ -38,9 +39,18 @@ export async function wearable(skin) {
   const suit = await readSkinFile(skin.bytes.slice(0), 'test.glb', { sex: skin.sex }), put = (D, v) => Object.defineProperty(D, SKIN, { value: v, configurable: true, enumerable: false });
   put(OUTFITS, { name: skin.name || 'Test character', sex: skin.sex, set: 'custom', rarity: 3, how: ['custom'], custom: true, desc: '' }); put(LOOKS, { ...madeLook({ ...PLAIN, body: skin.sex }), custom: true, dress: c => c.suit(suit) }); return suit;
 }
+/** should the normal game use the set as well? the game looks at this before it loads anything of it (main.js) */
+export const setMine = on => { try { on ? localStorage.setItem('driftfall.mine', '1') : localStorage.removeItem('driftfall.mine'); } catch { /* storage is blocked: then only the test version has it */ } }, isMine = () => { try { return localStorage.getItem('driftfall.mine') === '1'; } catch { return false; } };
+/** puts the kept set on */
+async function putOn(app) { const set = await keptSet(), skin = chosen(set); if (Object.keys(set?.files.m || {}).length) install(set.files); STYLE.dash = set?.dash !== false; if (skin) try { await wearable(skin); STYLE.skin = SKIN; } catch (e) { console.warn(e); app.net.say('Your character cannot be used: ' + e.message); } return set; }
+/** a line at the edge of the screen: what is on, the way to the files, and a button for the next character */
+function bar(app, title, set) {
+  const el = document.createElement('div'), b = document.createElement('b'), i = document.createElement('span'), a = document.createElement('a'), c = document.createElement('button'), label = () => { c.textContent = `Character: ${chosen(set)?.name || 'normal'}`; }; el.className = 'testing'; b.textContent = title; a.href = 'test.html'; a.textContent = 'Files'; el.append(b, i, a); if (set?.skins.length) { label(); STYLE.off = () => { set.at = -1; label(); keepSet(set).catch(e => console.warn(e)); }; c.title = 'The next one'; c.onclick = async () => { if (app.game) { app.note('You can change the character in the lobby'); return; } set.at = set.at + 1 < set.skins.length ? set.at + 1 : -1; await keepSet(set); location.reload(); }; el.append(c); } app.uiRoot.before(el); return [el, i];
+}
+/** called by the normal game when somebody wants their own files in it */
+export async function startMine(app) { const set = await putOn(app); if (!set) { setMine(false); return; } const [el, i] = bar(app, 'Yours', set); el.classList.add('mine'); i.textContent = 'Only you see this'; }
 /** called by the game when its address ends with ?test */
 export async function startTest(app) {
-  const set = await keptSet(), skin = chosen(set), n = Object.keys(set?.files.m || {}).length; install(set?.files); STYLE.fresh = true; STYLE.dash = set?.dash !== false; let text = n ? `New movements, ${n} of them yours` : 'New movements'; if (skin) try { await wearable(skin); STYLE.skin = SKIN; } catch (e) { console.warn(e); app.net.say('The test character cannot be used: ' + e.message); }
-  const el = document.createElement('div'), b = document.createElement('b'), i = document.createElement('span'), a = document.createElement('a'), c = document.createElement('button'); el.className = 'testing'; b.textContent = 'Test'; a.href = 'test.html'; a.textContent = 'Files'; el.append(b, i, a); if (set?.skins.length) { c.textContent = `Character: ${skin?.name || 'normal'}`; c.title = 'The next one'; c.onclick = async () => { if (app.game) { app.note('You can change the character in the lobby'); return; } set.at = set.at + 1 < set.skins.length ? set.at + 1 : -1; await keepSet(set); location.reload(); }; el.append(c); } app.uiRoot.before(el); const show = () => { i.textContent = STYLE.fresh ? `${text}. O: old` : 'Old movements. O: new'; }; show();
+  const set = await putOn(app), n = Object.keys(set?.files.m || {}).length, text = n ? `New movements, ${n} of them yours` : 'New movements', [, i] = bar(app, 'Test', set), show = () => { i.textContent = STYLE.fresh ? `${text}. O: old` : 'Old movements. O: new'; }; show();
   addEventListener('keydown', e => { if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; STYLE.fresh = !STYLE.fresh; show(); });
 }

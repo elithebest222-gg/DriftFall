@@ -42,7 +42,7 @@ There are three ways to make a skin: your own 3D model (`file`), one built from 
 | `body` | `m` (broad shoulders) or `f` (slim): which of the two skeletons fits better. The Maker finds out by itself |
 | `bright` | `1` is normal, `1.5` brighter, `0.7` darker |
 
-- **Use the small file from the Maker.** A character is often 20 MB or more, and GitHub's upload page only takes 25. The Maker turns it into less than 1 MB: at most 9,000 triangles and smaller pictures, so that it runs on a Chromebook.
+- **Use the small file from the Maker.** A character is often 20 MB or more, and GitHub's upload page only takes 25. The Maker turns it into less than 1 MB: at most 14,000 triangles and smaller pictures, so that it runs on a Chromebook.
 - **No bones?** Upload the model at [mixamo.com](https://www.mixamo.com) (Upload Character), it puts them in for free. Then download it as FBX, "With Skin". Mixamo also has ready characters.
 - **Wrong colours?** Then the file came with the wrong pictures. The Maker shows a list where you can swap them.
 - Every skin is as tall as the others and is hit in the same places, so no skin has an advantage.
