@@ -37,6 +37,22 @@ export async function open3d(buf, name, o = {}) {
   return { root: g.scene, clips: g.animations, human: human ? H : null, made: J.asset?.extras?.driftfall || null };
 }
 
+/** the moves of a .glb and nothing else of it. a file with a character in it has 16 MB, but only some hundred KB of them are moves: the server is asked for exactly those. servers that only send whole files do that. @returns ArrayBuffer of a small .glb, or of the file as it is */
+export async function fetchMoves(url, o = {}) {
+  const whole = async () => { const q = await fetch(url, o); if (!q.ok) throw new Error('gone'); return q.arrayBuffer(); }, part = async (a, b) => { const q = await fetch(url, { ...o, headers: { Range: `bytes=${a}-${b - 1}` } }); if (q.status === 404) throw new Error('gone'); return [await q.arrayBuffer(), q.status]; }; if (!/\.glb([?#]|$)/i.test(String(url))) return whole();
+  const FIRST = 262144; try {
+    let [head, how] = await part(0, FIRST); if (how === 200) return head; const D = new DataView(head); if (how !== 206 || D.getUint32(0, true) !== 0x46546C67 || D.getUint32(16, true) !== JSON_) return whole(); if (D.getUint32(8, true) <= head.byteLength) return head;
+    const len = D.getUint32(12, true), start = 28 + len; if (start > head.byteLength) { const [more, ok] = await part(head.byteLength, start); if (ok !== 206) return whole(); const all = new Uint8Array(start); all.set(new Uint8Array(head)); all.set(new Uint8Array(more), head.byteLength); head = all.buffer; }
+    const J = JSON.parse(text(new Uint8Array(head, 20, len))), V = J.bufferViews || [], A = J.accessors || [], need = new Set(); if (J.buffers?.length !== 1 || J.buffers[0].uri || !J.animations?.length) return whole(); const use = i => { const a = A[i]; if (a.sparse || V[a.bufferView]?.extensions) throw new Error('packed'); if (a.bufferView !== undefined) need.add(a.bufferView); };
+    for (const a of J.animations) for (const s of a.samplers) { use(s.input); use(s.output); } for (const s of J.skins || []) if (s.inverseBindMatrices !== undefined) use(s.inverseBindMatrices);
+    // what lies close together comes in one piece
+    const L = [...need].map(i => ({ i, a: V[i].byteOffset || 0, b: (V[i].byteOffset || 0) + V[i].byteLength })).sort((x, y) => x.a - y.a), runs = []; for (const v of L) { const r = runs.at(-1); if (r && v.a - r.b < 65536) { r.b = Math.max(r.b, v.b); r.v.push(v); } else runs.push({ a: v.a, b: v.b, v: [v] }); } if (runs.length > 8) return whole();
+    const got = await Promise.all(runs.map(r => part(start + r.a, start + r.b))); if (got.some(([b, h], i) => h !== 206 || b.byteLength !== runs[i].b - runs[i].a)) return whole(); let at = 0; for (const r of runs) { r.at = at; at += r.b - r.a + 3 & ~3; } const bin = new Uint8Array(at); got.forEach(([b], i) => bin.set(new Uint8Array(b), runs[i].at)); for (const r of runs) for (const v of r.v) V[v.i].byteOffset = r.at + v.a - r.a;
+    // the body stays as one point, because the bones are at rest where the skin says
+    lighten(J, true); const dot = [['VEC3', 5126], ['VEC4', 5121], ['VEC4', 5126]].map(([type, componentType]) => A.push({ type, componentType, count: 3 }) - 1); for (const m of J.meshes || []) m.primitives = [{ attributes: { POSITION: dot[0], JOINTS_0: dot[1], WEIGHTS_0: dot[2] } }]; J.buffers = [{ byteLength: at }]; return join(J, bin);
+  } catch (e) { if (e.message === 'gone' || e.name === 'AbortError') throw e; return whole(); }
+}
+
 // ---------------------------------------------------------------- writing
 const COMP = new Map([[Float32Array, 5126], [Uint32Array, 5125], [Uint16Array, 5123], [Int16Array, 5122], [Uint8Array, 5121], [Int8Array, 5120]]), KIND = { 1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4' };
 /** writes a small .glb with our skeleton and either a character ({ geometry, maps, sets }) or a dance ({ clip }), so that nobody has to load twenty megabytes for it. @returns ArrayBuffer */

@@ -1,0 +1,13 @@
+{
+  "help": [
+    "YOUR OWN ANIMATIONS. Put a .glb file into the folder custom/animations, write its name into the list below, change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: every player and every bot moves like that.",
+    "\"file\": the name of the file, exactly the same. Capital letters count.   \"for\": which movement it is, for example jog_n (running ahead), sprint, jump, chop (pickaxe) or downed (knocked).",
+    "You can leave \"for\" out if the file is called like the movement: jog_n.glb, sprint.glb. A file with several animations in it works too, if those have such names.",
+    "Only use animations you made or are allowed to share: everybody can see and download what is on this page. All names are in custom/README.md."
+  ],
+  "animations": [
+    { "on": false, "file": "my-run.glb", "for": "jog_n" },
+    { "on": false, "file": "my-sprint.glb", "for": "sprint" },
+    { "on": false, "file": "my-swing.glb", "for": "chop" }
+  ]
+}

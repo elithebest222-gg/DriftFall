@@ -1,4 +1,4 @@
-# Your own skins, emotes and loading screens
+# Your own skins, emotes, animations and loading screens
 
 Everything in this folder belongs to you. Change a file here on GitHub, press the green button, and a minute or two later it is in the game for every player. You never have to touch the code.
 
@@ -6,6 +6,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | --- | --- | --- |
 | a skin | [`skins.json`](skins.json) | 3D models in [`skins/`](skins), or nothing: a skin can also be only text |
 | an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
+| other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 
 ## The easy way: the Maker
@@ -89,6 +90,71 @@ A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leathe
 | `seconds` | how long it lasts. The Maker fills this in. Only needed for emotes that do not repeat |
 
 Good places for free animations: [Mixamo](https://www.mixamo.com) (choose FBX, "Without Skin") and the [CMU motion capture database](http://mocap.cs.cmu.edu).
+
+### Animations: `animations.json`
+
+With this you change how **everybody** moves: every player with every skin, and the bots. What you do not change stays as it is.
+
+1. Put your `.glb` into the folder [`animations/`](animations): **Add file**, **Upload files**, drop it, **Commit changes**. GitHub takes files up to 25 MB there.
+2. Open [`animations.json`](animations.json), press the pencil and write the file into the list:
+
+```json
+{ "on": true, "file": "my-run.glb", "for": "jog_n" }
+```
+
+3. **Commit changes**, wait a minute or two, reload the game.
+
+| Field | What you can write |
+| --- | --- |
+| `file` | your animation in `custom/animations`: `.glb`, `.fbx` or `.bvh` with one person in it. It does not matter whose skeleton it is: the game puts the moves on its own |
+| `for` | which movement it is, a name from the table below. You can leave it out when the file is called like that: `jog_n.glb`, `sprint.glb`, `jump.glb`. `run.glb` and `walk.glb` are understood too |
+| `clip` | only if there are several animations in the file: which one, as a number (`2` is the second) or its name. Without it the longest one is taken |
+
+- **One file with everything in it** works too. If its animations are called like in the table, write only `{ "on": true, "file": "all-my-moves.glb" }`.
+- **How big may it be?** A `.glb` can have a whole character in it: the game only loads the part with the moves. It is ready to use after the first visit.
+- **Try it first** on `test.html` (the address of the game with `test.html` at the end): drop your files there, see every movement, play with them. *Give the movements to every player* on that page saves all of them as one small file for this folder.
+- **Left and right:** if there is only one side, such as `jog_e`, the game makes the other one out of it.
+- Something is wrong? The Maker says it under **In the game now**.
+
+| For | Movement | For | Movement |
+| --- | --- | --- | --- |
+| `stand` | Standing | `plan_equip` | Blueprint out |
+| `jog_n` | Jog N | `plan_place` | Placing a piece |
+| `jog_nw` | Jog NW | `plan_edit` | Editing |
+| `jog_w` | Jog W | `plan_confirm` | Edit done |
+| `jog_sw` | Jog SW | `step` | Turning |
+| `jog_s` | Jog S | `slide` | Slide |
+| `jog_se` | Jog SE | `chop` | Pickaxe, first swing |
+| `jog_e` | Jog E | `chop_2` | Pickaxe, second swing |
+| `jog_ne` | Jog NE | `chop_crouch` | Crouched, first swing |
+| `sprint` | Sprint | `chop_crouch_2` | Crouched, second swing |
+| `sprint_ar` | Sprint, rifle | `chop_rest` | Pickaxe back to rest |
+| `sprint_shotgun` | Sprint, shotgun | `pick_equip` | Pickaxe out |
+| `sprint_pistol` | Sprint, pistol | `dive` | Skydiving |
+| `jump` | Jump | `dive_down` | Diving down |
+| `jump_fall` | Jump to fall | `glide` | Gliding |
+| `fall` | Falling | `downed` | Knocked |
+| `land` | Landing | `crawl_n` | Crawl N |
+| `crouch` | Crouching | `crawl_w` | Crawl W |
+| `crouch_n` | Crouch N | `crawl_s` | Crawl S |
+| `crouch_nw` | Crouch NW | `crawl_e` | Crawl E |
+| `crouch_w` | Crouch W | `roll` | Rolling |
+| `crouch_sw` | Crouch SW | `mantle` | Climbing up |
+| `crouch_s` | Crouch S | `swim` | Swimming |
+| `crouch_se` | Crouch SE | `swimidle` | Treading water |
+| `crouch_e` | Crouch E | `throw` | Throwing |
+| `crouch_ne` | Crouch NE | `pickup` | Picking up |
+| `walk_n` | Walk N | `chestopen` | Opening a chest |
+| `walk_nw` | Walk NW | `cardpick` | Taking a card |
+| `walk_w` | Walk W | `revive` | Helping a teammate up |
+| `walk_sw` | Walk SW | `reboot` | At the reboot van |
+| `walk_s` | Walk S | `hit` | Hit |
+| `walk_se` | Walk SE | `hithead` | Hit on the head |
+| `walk_e` | Walk E | `knock` | Going down |
+| `walk_ne` | Walk NE | `getup` | Getting up |
+| `plan` | Blueprint in hand | `death` | Out |
+
+`n` is ahead, `s` back, `e` right, `w` left.
 
 ### Loading screens: `loading-screens.json`
 
