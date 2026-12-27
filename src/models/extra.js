@@ -15,6 +15,11 @@ export function buildExtra(geo) {
     l.box(0, .75, 2.42, 2.1, .2, .16, steel); l.box(1.08, 1.75, -.6, .08, 1.0, 1.9, dark); l.box(1.12, 1.78, -.6, .05, .72, 1.6, cyan); l.at(1.4, 2.5, -.6, { rz: -.42 }, () => l.box(0, 0, 0, .8, .07, 2.0, trim)); l.box(1.3, 1.18, -.6, .46, .07, 1.8, steel);
     l.box(0, 2.62, -.9, 1.1, .16, 1.5, dark); l.cyl(0, 2.95, -.9, .09, .09, .7, 6, steel); l.at(0, 3.42, -.9, { rx: -.5 }, () => { l.cone(0, 0, 0, .75, .34, 10, white); l.cyl(0, .26, 0, .06, .06, .5, 5, steel); l.blob(0, .54, 0, .12, .12, .12, 1, cyan); }); l.cyl(.75, 3.15, -1.9, .025, .025, 1.6, 4, steel); l.blob(.75, 3.98, -1.9, .08, .08, .08, 1, col('#ff5364', MAT.glow));
   });
+  // ---- launch pad: a low round plate with a glowing ring and four arrows pointing up and out
+  put('launchpad', 4103, l => {
+    const rim = col('#f2b632', MAT.metal), plate = col('#26344e', MAT.metal), glow = col('#3fdcff', MAT.glow); l.cyl(0, .06, 0, 1.55, 1.72, .12, 16, dark); l.cyl(0, .12, 0, 1.5, 1.55, .08, 16, rim); l.cyl(0, .145, 0, 1.28, 1.28, .05, 16, plate); l.cyl(0, .16, 0, 1.12, 1.12, .05, 16, glow); l.cyl(0, .172, 0, .98, .98, .05, 16, plate); l.cyl(0, .19, 0, .3, .34, .05, 8, glow);
+    for (let i = 0; i < 4; i++) { const a = i * H, c = Math.cos(a), s = Math.sin(a), p = (u, v) => [c * u - s * v, .2, s * u + c * v]; l.quad(p(.84, 0), p(.5, -.3), p(.58, 0), p(.5, .3), white); for (const m of [-1, 1]) l.at(Math.cos(a + .785) * 1.5, .1, Math.sin(a + .785) * 1.5, { ry: -a - .785 }, () => l.box(0, 0, m * .16, .3, .16, .12, m > 0 ? dark : rim)); }
+  });
   put('i_card_Body', 4102, l => { l.box(0, 0, 0, .34, .46, .035, col('#1f56d8')); l.box(0, .02, 0, .26, .3, .05, cyan); l.box(0, .02, 0, .1, .22, .07, white); l.box(0, .02, 0, .22, .09, .07, white); l.box(0, -.18, 0, .26, .05, .05, gold); });
   // ---- landmarks for named places
   put('fountain', 4110, l => { const s = col('#d9dee6', MAT.concrete); l.cyl(0, .3, 0, 3, 3.1, .6, 12, s); l.cyl(0, .58, 0, 2.7, 2.7, .1, 12, col('#57c4ea', MAT.glass)); l.cyl(0, 1, 0, .4, .55, 1.6, 8, s); l.cyl(0, 1.85, 0, 1.3, .35, .35, 10, s); l.cyl(0, 2.03, 0, 1.15, 1.15, .06, 10, col('#57c4ea', MAT.glass)); l.cone(0, 2.7, 0, .22, 1.3, 6, col('#bfeaff', MAT.glass)); });

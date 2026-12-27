@@ -50,6 +50,7 @@ export const CONSUMABLES = {
   mini: { name: 'Mini Shield', kind: '+25 shield, up to 50', model: 'i_mini', time: 1.9, stack: 6, rarity: 1, shield: 25, cap: 50, snd: 'drink', drop: 3 },
   shield: { name: 'Shield Potion', kind: '+50 shield', model: 'i_shield', time: 4, stack: 3, rarity: 2, shield: 50, snd: 'drink' },
   grenade: { name: 'Grenade', kind: 'Throwable', model: 'i_grenade', time: 0, stack: 6, rarity: 0, throwable: true, dmg: 90, struct: 260, splash: 4.4, drop: 3 },
+  shock: { name: 'Shockwave', kind: 'Throws everybody close by, no damage', model: 'i_shock', time: 0, stack: 6, rarity: 3, throwable: true, push: 25, lift: 16, splash: 5.6, drop: 2 },
 };
 
 export const MATERIALS = {
@@ -61,7 +62,7 @@ export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
 // how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | cup (won in a tournament, see cups.js)
-export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', cup: 'Champions', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands' };
+export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', drift: 'Drift Crew', legend: 'Legends', cup: 'Champions', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands', custom: 'Custom' };
 export const OUTFITS = {
   ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
   nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
@@ -120,6 +121,21 @@ export const OUTFITS = {
   kingmaker: { name: 'Kingmaker', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'The crown was never up for discussion.' },
   hazardpay: { name: 'Hazard Pay', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Do not breathe in. Do not peek either.' },
   // the night market: characters that take turns in the item shop
+  apex: { name: 'Apex Drift', sex: 'm', set: 'drift', rarity: 4, how: ['shop', 1500], desc: 'Brakes are for people without a plan.' },
+  slipstream: { name: 'Slipstream', sex: 'f', set: 'drift', rarity: 3, how: ['shop', 1200], desc: 'Right behind you. Now in front of you.' },
+  tailspin: { name: 'Tailspin', sex: 'm', set: 'drift', rarity: 2, how: ['shop', 800], desc: 'Went round the corner twice, on purpose.' },
+  flick: { name: 'Flick', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'One tap, one flick, one less opponent.' },
+  ghosted: { name: 'Ghosted', sex: 'm', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Read your message. Took your wall instead.' },
+  noscope: { name: 'No Scope', sex: 'f', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'Glass on the rifle is for beginners.' },
+  afterimage: { name: 'Afterimage', sex: 'm', set: 'sweat', rarity: 4, how: ['shop', 1500], desc: 'You aim at the place where he was.' },
+  totality: { name: 'Totality', sex: 'f', set: 'legend', rarity: 4, how: ['stat', 'blitzwins', 5, 'Win 5 Blitz matches'], desc: 'When she lands, the sun looks away for a minute.' },
+  mossback: { name: 'Mossback', sex: 'm', set: 'legend', rarity: 3, how: ['shop', 1200], desc: 'Slept on the mountain. Was the mountain.' },
+  blackfeather: { name: 'Blackfeather', sex: 'm', set: 'legend', rarity: 4, how: ['shop', 1500], desc: 'Counts the last players from the rooftop.' },
+  reefborn: { name: 'Reefborn', sex: 'f', set: 'legend', rarity: 3, how: ['shop', 1200], desc: 'Came in with the tide and stayed for the loot.' },
+  popcorn: { name: 'Large Popcorn', sex: 'm', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Best seat in the storm. No refills.' },
+  wobble: { name: 'Wobble', sex: 'f', set: 'odd', rarity: 3, how: ['stat', 'blitz', 10, 'Play 10 Blitz matches'], desc: 'Lime flavour. Takes fall damage very calmly.' },
+  rolled: { name: 'Rolled Up', sex: 'm', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Fresh, folded and ready for the final circle.' },
+  bathtime: { name: 'Bath Time', sex: 'f', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Floats. Squeaks. Wins.' },
   racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
   chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
   gumshoe: { name: 'Gumshoe', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Follows the footprints. All of them.' },
@@ -150,10 +166,6 @@ export const OUTFITS = {
   nomad: { name: 'Dune Walker', sex: 'm', set: 'sands', rarity: 2, how: ['season'], desc: 'Knows every well for a hundred miles.' },
   pharaoh: { name: 'Sun King', sex: 'm', set: 'sands', rarity: 4, how: ['season'], desc: 'The throne came with a view.' },
 };
-export const HAIRS = {
-  default: { name: 'Outfit Style', color: null, rarity: 0, price: 0 }, midnight: { name: 'Midnight', color: '#23263a', rarity: 0, price: 0 }, copper: { name: 'Copper', color: '#c05a22', rarity: 1, price: 150 },
-  platinum: { name: 'Platinum', color: '#efe6cf', rarity: 1, price: 150 }, bubblegum: { name: 'Bubblegum', color: '#ff6fb5', rarity: 2, price: 250 }, aqua: { name: 'Aqua', color: '#2fd6d0', rarity: 2, price: 250 }, violet: { name: 'Violet', color: '#8a55ff', rarity: 3, price: 350 },
-};
 export const BACKBLING = {
   none: { name: 'None', rarity: 0, price: 0 }, pack: { name: 'Field Pack', model: 'b_pack', rarity: 0, price: 0 }, shield: { name: 'Sun Shield', model: 'b_shield', rarity: 1, price: 300 }, drone: { name: 'Buddy Drone', model: 'b_drone', rarity: 2, price: 500 },
   jet: { name: 'Twin Jet', model: 'b_jet', rarity: 3, price: 700 }, wings: { name: 'Prism Wings', model: 'b_wings', rarity: 4, price: 1000 },
@@ -176,24 +188,24 @@ export const GLIDERS = {
   kite: { name: 'Petal Kite', model: 'g_kite', rarity: 2, price: 0, how: ['season'] }, parasol: { name: 'Beach Parasol', model: 'g_parasol', rarity: 2, price: 0, how: ['season'] }, bat: { name: 'Night Wings', model: 'g_bat', rarity: 3, price: 0, how: ['season'] }, hover: { name: 'Nightrider', model: 'g_hover', rarity: 3, price: 0, how: ['season'] },
   phoenix: { name: 'Phoenix', model: 'g_phoenix', rarity: 4, price: 0, how: ['season'] }, saucer: { name: 'Flying Saucer', model: 'g_saucer', rarity: 4, price: 0, how: ['season'] }, carpet: { name: 'Flying Carpet', model: 'g_carpet', rarity: 3, price: 0, how: ['season'] },
 };
-// loop: repeats until cancelled. move: legs keep walking while the upper body performs. snd: emote sound, looped with the dance
+// loop: repeats until cancelled. move: legs keep walking while the upper body performs. snd: emote sound, looped with the dance. The moves are recorded from real dancers (tools/mocap.py)
 export const EMOTE_CATS = { dance: 'Dances', funny: 'Funny', celebrate: 'Celebration', victory: 'Victory', idle: 'Idle', social: 'Social' };
+const em = (name, clip, cat, icon, rarity, price, snd, o) => ({ name, clip, cat, icon, rarity, price, snd, loop: true, ...o }), ONCE = { loop: false }, earn = (...how) => ({ how });
 export const EMOTES = {
-  wave: { name: 'Big Wave', clip: 'wave', cat: 'social', icon: '👋', rarity: 0, price: 0, snd: 'e_hey' }, groove: { name: 'Easy Groove', clip: 'groove', cat: 'dance', icon: '🕺', loop: true, rarity: 0, price: 0, snd: 'e_funk' }, clap: { name: 'Round of Applause', clip: 'clap', cat: 'celebrate', icon: '👏', loop: true, rarity: 0, price: 0, snd: 'e_clap' },
-  shrug: { name: 'Who Knows', clip: 'shrug', cat: 'social', icon: '🤷', rarity: 0, price: 0, snd: 'e_huh' }, foldarms: { name: 'Unimpressed', clip: 'foldarms', cat: 'idle', icon: '😒', loop: true, snd: 'e_huh', say: true, rarity: 0, price: 0 },
-  hype: { name: 'Hype Hop', clip: 'hype', cat: 'celebrate', icon: '🙌', loop: true, rarity: 1, price: 200, snd: 'e_cheer' }, fistpump: { name: 'Got It', clip: 'fistpump', cat: 'celebrate', icon: '✊', loop: true, rarity: 1, price: 200, snd: 'e_cheer' }, salute: { name: 'Reporting In', clip: 'salute', cat: 'social', icon: '🫡', rarity: 1, price: 150, snd: 'e_snare' },
-  point: { name: 'That Way', clip: 'point', cat: 'social', icon: '👉', rarity: 1, price: 150, snd: 'e_hey' }, bow: { name: 'Curtain Call', clip: 'bow', cat: 'victory', icon: '🎭', rarity: 1, price: 250, snd: 'e_tada' }, stretch: { name: 'Warm Up', clip: 'stretch', cat: 'idle', icon: '🧘', loop: true, snd: 'e_groan', say: true, rarity: 1, price: 150 },
-  phone: { name: 'On Hold', clip: 'phone', cat: 'idle', icon: '📞', loop: true, rarity: 1, price: 200, snd: 'e_hold' }, shuffle: { name: 'Side Street', clip: 'shuffle', cat: 'dance', icon: '👟', loop: true, rarity: 2, price: 500, snd: 'e_funk' }, disco: { name: 'Point Taken', clip: 'disco', cat: 'dance', icon: '🪩', loop: true, rarity: 2, price: 500, snd: 'e_disco' },
-  pump: { name: 'Pump It', clip: 'pump', cat: 'dance', icon: '💪', loop: true, rarity: 2, price: 500, snd: 'e_beat' }, windmill: { name: 'Windmill', clip: 'windmill', cat: 'dance', icon: '🌀', loop: true, rarity: 2, price: 500, snd: 'e_beat' }, chicken: { name: 'Coop Strut', clip: 'chicken', cat: 'funny', icon: '🐔', loop: true, rarity: 2, price: 500, snd: 'e_chicken' },
-  zombie: { name: 'Before Coffee', clip: 'zombie', cat: 'funny', icon: '🧟', loop: true, rarity: 2, price: 400, snd: 'e_groan' }, twirl: { name: 'Pirouette', clip: 'twirl', cat: 'funny', icon: '🩰', loop: true, rarity: 2, price: 500, snd: 'e_waltz' }, wavearms: { name: 'Slipstream', clip: 'wavearms', cat: 'dance', icon: '🌊', loop: true, rarity: 3, price: 800, snd: 'e_disco' },
-  robot: { name: 'Tin Shuffle', clip: 'robot', cat: 'dance', icon: '🤖', loop: true, rarity: 3, price: 800, snd: 'e_robot' }, airguitar: { name: 'Power Chord', clip: 'airguitar', cat: 'victory', icon: '🎸', loop: true, rarity: 3, price: 800, snd: 'e_guitar' }, parade: { name: 'Drum Major', clip: 'parade', cat: 'victory', icon: '🥁', loop: true, move: true, rarity: 3, price: 800, snd: 'e_march' },
-  cruise: { name: 'Cruise Control', clip: 'cruise', cat: 'dance', icon: '🚗', loop: true, rarity: 3, price: 800, snd: 'e_cruise' }, breaks: { name: 'Floor Breaker', clip: 'breaks', cat: 'dance', icon: '🔥', loop: true, rarity: 4, price: 1200, snd: 'e_break' }, handstand: { name: 'Upside Down', clip: 'handstand', cat: 'dance', icon: '🙃', loop: true, rarity: 4, price: 1200, snd: 'e_hand' }, festival: { name: 'Festival Steps', clip: 'festival', cat: 'dance', icon: '🪔', loop: true, rarity: 3, price: 800, snd: 'e_fest' }, stomp: { name: 'Big Stomp', clip: 'stomp', cat: 'dance', icon: '🦍', loop: true, rarity: 2, price: 500, snd: 'e_stomp' }, whirl: { name: 'Whirlwind', clip: 'whirl', cat: 'dance', icon: '🌀', loop: true, rarity: 2, price: 500, snd: 'e_whirl' }, salsa: { name: 'Salsa Night', clip: 'salsa', cat: 'dance', icon: '💃', loop: true, rarity: 3, price: 800, snd: 'e_salsa' },
-  charleston: { name: 'Roaring Steps', clip: 'charleston', cat: 'dance', icon: '🎷', loop: true, rarity: 2, price: 500, snd: 'e_swing' }, backslide: { name: 'Backslide', clip: 'backslide', cat: 'dance', icon: '🌙', loop: true, rarity: 3, price: 800, snd: 'e_slide' }, backflip: { name: 'Backflip', clip: 'backflip', cat: 'celebrate', icon: '🤸', rarity: 3, price: 800, snd: 'e_tada' },
-  conga: { name: 'Conga Line', clip: 'conga', cat: 'funny', icon: '🥂', loop: true, move: true, rarity: 3, price: 800, snd: 'e_conga' }, champion: { name: 'Champion', clip: 'champion', cat: 'victory', icon: '🏆', loop: true, rarity: 4, price: 0, how: ['stat', 'wins', 3, 'Win 3 matches'], snd: 'e_cheer' },
-  snowball: { name: 'Snow Juggler', clip: 'snowball', cat: 'funny', icon: '❄️', loop: true, rarity: 2, price: 0, how: ['season'], snd: 'e_jingle' }, shiver: { name: 'Brrr', clip: 'shiver', cat: 'idle', icon: '🥶', loop: true, rarity: 1, price: 0, how: ['season'], snd: 'e_brr' }, jinglestep: { name: 'Jingle Step', clip: 'jinglestep', cat: 'dance', icon: '🔔', loop: true, rarity: 3, price: 0, how: ['season'], snd: 'e_jingle' },
+  hello: em('Hey There', 'hello', 'social', '👋', 0, 0, 'e_hey', ONCE), twist: em('Old School Twist', 'twist', 'dance', '🕺', 0, 0, 'e_twist'), jacks: em('Jumping Jacks', 'jacks', 'celebrate', '🏋️', 0, 0, 'e_drill'), curtain: em('Take a Bow', 'curtain', 'social', '🎭', 0, 0, 'e_tada', ONCE),
+  boxer: em('Shadow Boxer', 'boxer', 'celebrate', '🥊', 1, 300, 'e_ring'), taichi: em('Slow Flow', 'taichi', 'idle', '🧘', 1, 300, 'e_calm'), monkey: em('Monkey Business', 'monkey', 'funny', '🐒', 2, 500, 'e_monkey'), barnyard: em('Barnyard Bop', 'barnyard', 'funny', '🐔', 2, 500, 'e_barn'), zombiemarch: em('Zombie March', 'zombiemarch', 'funny', '🧟', 2, 500, 'e_zombie', { move: true }),
+  boogie: em('Boogie Down', 'boogie', 'dance', '🪩', 2, 500, 'e_boogie'), pumpstep: em('Side Pump', 'pumpstep', 'dance', '👟', 2, 500, 'e_pump'), handy: em('Hands On', 'handy', 'dance', '🙌', 2, 500, 'e_hands'), stomp: em('Big Stomp', 'stomp', 'dance', '🦍', 2, 500, 'e_stomp'), whirl: em('Whirlwind', 'whirl', 'dance', '🌀', 2, 500, 'e_whirl'), charleston: em('Roaring Steps', 'charleston', 'dance', '🎷', 2, 500, 'e_swing'), cartwheel: em('Cartwheel', 'cartwheel', 'celebrate', '🎡', 2, 500, 'e_cheer', ONCE),
+  cartoon: em('Toon Time', 'cartoon', 'dance', '🎩', 3, 800, 'e_toon'), temple: em('Temple Dance', 'temple', 'dance', '🏯', 3, 800, 'e_temple'), cruise: em('Cruise Control', 'cruise', 'dance', '🚗', 3, 800, 'e_cruise'), festival: em('Festival Steps', 'festival', 'dance', '🪔', 3, 800, 'e_fest'), salsa: em('Salsa Night', 'salsa', 'dance', '💃', 3, 800, 'e_salsa'), backslide: em('Backslide', 'backslide', 'dance', '🌙', 3, 800, 'e_slide'), sideflip: em('Side Flip', 'sideflip', 'victory', '🤾', 3, 800, 'e_tada', ONCE), backflip: em('Backflip', 'backflip', 'celebrate', '🤸', 3, 800, 'e_tada', ONCE),
+  streetspin: em('Street Spin', 'streetspin', 'dance', '🧢', 4, 1200, 'e_spin'), breaks: em('Floor Breaker', 'breaks', 'dance', '🔥', 4, 1200, 'e_break'), handstand: em('Upside Down', 'handstand', 'dance', '🙃', 4, 1200, 'e_hand'), hero: em('Hero Time', 'hero', 'victory', '🏆', 4, 0, 'e_hero', earn('stat', 'wins', 3, 'Win 3 matches')),
+  penguin: em('Penguin Waddle', 'penguin', 'funny', '🐧', 2, 0, 'e_waddle', earn('season')), bear: em('Polar Bear Boogie', 'bear', 'dance', '🐻', 3, 0, 'e_bear', earn('season')), icedance: em('Ice Dancer', 'icedance', 'victory', '⛸️', 3, 0, 'e_ice', { loop: false, how: ['season'] }),
 };
-export const COSMETICS = { outfit: OUTFITS, hair: HAIRS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES };
-export const COSMETIC_LABEL = { outfit: 'Characters', hair: 'Hairstyles', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes' };
+/** pictures for the loading screen: assets/ui/load/<id>.webp, drawn with the game's own characters and maps (tools/loading.cjs). More can be added in custom/loading-screens.json */
+export const LOADINGS = {
+  drop: { name: 'Drop Day', rarity: 0, price: 0 }, squad: { name: 'Squad Goals', rarity: 0, price: 0 }, builds: { name: 'Build Battle', rarity: 1, price: 200 }, rush: { name: 'Reload Rush', rarity: 1, price: 200 }, launch: { name: 'Lift Off', rarity: 2, price: 300 }, storm: { name: 'Outrun the Storm', rarity: 2, price: 300 },
+  snow: { name: 'Snowed In', rarity: 2, price: 300 }, night: { name: 'Night Shift', rarity: 3, price: 400 }, dance: { name: 'Dance Floor', rarity: 3, price: 400 }, sixty: { name: 'Sixty Seconds', rarity: 2, price: 0, how: ['level', 5] }, sweat: { name: 'Sweat Lobby', rarity: 3, price: 0, how: ['level', 15] }, crown: { name: 'Crowned', rarity: 4, price: 0, how: ['stat', 'wins', 1, 'Win a match'] },
+};
+export const COSMETICS = { outfit: OUTFITS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES, loading: LOADINGS };
+export const COSMETIC_LABEL = { outfit: 'Characters', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes', loading: 'Loading Screens' };
 
 /** what a thing costs in the shop, or null when it is earned another way */
 export const priceOf = (slot, id) => { const c = COSMETICS[slot][id]; return c.how ? c.how[0] === 'shop' ? c.how[1] : null : c.price; };
@@ -201,9 +213,9 @@ export const CURRENCY = 'Drift Coins';
 
 // battle pass: one reward per level
 export const PASS = [
-  { coins: 100 }, { item: ['emote', 'hype'] }, { coins: 100 }, { item: ['hair', 'copper'] }, { item: ['back', 'shield'] }, { coins: 150 }, { item: ['outfit', 'frost'] }, { item: ['hair', 'aqua'] }, { item: ['glider', 'wing'] }, { coins: 200 },
-  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'pump'] }, { item: ['outfit', 'pixel'] }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['hair', 'violet'] }, { item: ['emote', 'robot'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { item: ['outfit', 'ironclad'] },
-  { coins: 200 }, { item: ['emote', 'airguitar'] }, { coins: 200 }, { item: ['back', 'wings'] }, { item: ['glider', 'manta'] },
+  { coins: 100 }, { item: ['emote', 'boxer'] }, { coins: 100 }, { item: ['loading', 'builds'] }, { item: ['back', 'shield'] }, { coins: 150 }, { item: ['outfit', 'frost'] }, { item: ['loading', 'launch'] }, { item: ['glider', 'wing'] }, { coins: 200 },
+  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'boogie'] }, { item: ['outfit', 'pixel'] }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['loading', 'night'] }, { item: ['emote', 'barnyard'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { item: ['outfit', 'ironclad'] },
+  { coins: 200 }, { item: ['emote', 'streetspin'] }, { coins: 200 }, { item: ['back', 'wings'] }, { item: ['glider', 'manta'] },
 ];
 
 // ---------------------------------------------------------------- experience: [xp, label shown in the match]
@@ -230,6 +242,7 @@ export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
 export const SIDES = [{ name: 'Blue', color: '#2f7dff', soft: '#7db4ff' }, { name: 'Red', color: '#ff3d47', soft: '#ff8c92' }];
 
 /** br: battle royale. lives: whoever is out comes back after `respawn` seconds as long as somebody of the squad stands, until storm circle number `lives` is marked;
+ *  quick: a match of one minute. everybody hangs on a parachute `drop` metres above the same place and is armed already (storm.js has the circles), pay: share of the usual XP and coins, because it is over so soon.
  *  siphon: health and shield for an elimination, harvest: how much faster materials come in, wait: seconds before the bus leaves. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
  *  online: strangers meet in it. friends: online only together with a party, alone it runs in this browser */
 export const MODES = {
@@ -238,6 +251,7 @@ export const MODES = {
   trios: { name: 'Trios', sub: '10 teams of three, revives and reboots', map: 'island', team: 3, players: 30, br: true, online: true },
   squads: { name: 'Squads', sub: '8 teams of four, revives and reboots', map: 'island', team: 4, players: 32, br: true, online: true },
   reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
+  blitz: { name: 'Blitz', sub: 'One minute, everybody armed', map: 'reload', team: 4, players: 20, br: true, online: true, quick: true, drop: 34, siphon: 50, harvest: 2, pay: .4 },
   redblue: { name: 'Red vs Blue', sub: '4v4 between two forts, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
   arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
@@ -253,7 +267,7 @@ for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODE
  */
 const cup = (id, base, title, steps, rules = {}) => { MODES['c_' + id] = { ...MODES[base], name: title + ' Cup', title, base, event: id, cup: 3, point: 10, steps: [...steps, [1, 100]], ...rules }; };
 cup('solo', 'solo', 'Solo', [[10, 20], [5, 30]]);
-cup('blitz', 'reload', 'Blitz', [[8, 20], [4, 30]], { sub: 'Small map, fast storm, one life', team: 1, players: 20, lives: 0, respawn: 0, quick: true });
+cup('blitz', 'blitz', 'Blitz', [[8, 20], [4, 30]], { sub: 'Three matches of one minute', team: 1 });
 cup('sniper', 'solo', 'Sniper', [[10, 20], [5, 30]], { sub: 'Only sniper rifles, crossbows and revolvers', guns: ['sniper', 'dmr', 'bow', 'revolver'], rare: ['rail'], shield: 50 });
 cup('shotgun', 'solo', 'Shotgun', [[10, 20], [5, 30]], { sub: 'Only shotguns. Get close', guns: ['pump', 'auto', 'double'], rare: ['ember'], shield: 50 });
 cup('gold', 'solo', 'Gold', [[10, 20], [5, 30]], { sub: 'Every weapon is legendary', gold: true, shield: 50 });

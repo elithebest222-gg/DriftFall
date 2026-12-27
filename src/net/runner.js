@@ -1,9 +1,10 @@
 // Runs one match at its own pace inside a worker: a Node thread on a server, a web worker in a browser that hosts.
 import { Match, TICK, loadModels } from './match.js';
+import { loadCustom } from '../custom.js';
 
 /** port: {post(message), listen(function)} */
 export async function run(port) {
-  await loadModels(); let M = null, last = 0, box = []; const here = new Set();   /* who is connected right now */
+  await loadModels(); await loadCustom(true); let M = null, last = 0, box = []; const here = new Set();   /* who is connected right now */
   const flush = () => { if (box.length) { port.post({ t: 'send', m: box }); box = []; } };
   const loop = () => {
     const now = performance.now(); if (now - last > 400) last = now - TICK * 1000;   // the machine paused: do not race to catch up

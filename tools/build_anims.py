@@ -54,15 +54,18 @@ class RestRig(Rig):
     def __init__(s, path, sex):
         src = open(path).read(); d = json.loads(src[src.index('{'):src.rindex('}')+1])[sex]; s.bones = s.names = [r[0] for r in d]; s.par = [r[1] for r in d]
         s.t = np.array([r[2:5] for r in d], float); s.q = np.array([r[5:9] for r in d], float); s.wq, s.wp = s.fk(s.q[None], s.t[None]); s.wq = s.wq[0]; s.wp = s.wp[0]
-CLIPS = {1: dict(Idle_Loop='idle', Walk_Loop='walk', Jog_Fwd_Loop='run', Sprint_Loop='sprint', Crouch_Idle_Loop='crouch', Crouch_Fwd_Loop='crouchwalk', Jump_Start='jump', Jump_Loop='fall', Jump_Land='land', Roll='roll', Dance_Loop='groove', Death01='death',
+CLIPS = {1: dict(Idle_Loop='idle', Walk_Loop='walk', Jog_Fwd_Loop='run', Sprint_Loop='sprint', Crouch_Idle_Loop='crouch', Crouch_Fwd_Loop='crouchwalk', Jump_Start='jump', Jump_Loop='fall', Jump_Land='land', Roll='roll', Death01='death',
                  Hit_Chest='hit', Hit_Head='hithead', Interact='interact', Idle_Talking_Loop='talk', Swim_Fwd_Loop='swim', Swim_Idle_Loop='swimidle', Pistol_Idle_Loop='pistolidle', Pistol_Reload='reload', Sword_Attack='swing2', Sitting_Idle_Loop='sit', Driving_Loop='drive', Spell_Simple_Shoot='spell', Fixing_Kneeling='revive', PickUp_Table='pickup'),
-         2: dict(Slide_Start='slidestart', Slide_Loop='slide', Slide_Exit='slideexit', TreeChopping_Loop='chop', Chest_Open='chestopen', Consume='consume', OverhandThrow='throw', NinjaJump_Start='djump', NinjaJump_Idle_Loop='dfall', NinjaJump_Land='dland', Idle_FoldArms_Loop='foldarms', Yes='yes', LayToIdle='getup', Hit_Knockback='knock', Zombie_Idle_Loop='zombie', Idle_TalkingPhone_Loop='phone')}
+         2: dict(Slide_Start='slidestart', Slide_Loop='slide', Slide_Exit='slideexit', TreeChopping_Loop='chop', Chest_Open='chestopen', Consume='consume', OverhandThrow='throw', ClimbUp_1m='mantle', NinjaJump_Start='djump', NinjaJump_Idle_Loop='dfall', NinjaJump_Land='dland', Yes='yes', LayToIdle='getup', Hit_Knockback='knock')}
 # recorded dances: name = (recording, from, to in seconds, options of mocap.dance)
-DANCES = dict(handstand=('85_05', 4.85, 7.25, dict(beats=4)), festival=('94_05', 17.05, 25.4, dict(beats=16)), whirl=('55_01', 7.3, 14.95, dict(still=45, beats=16)), stomp=('55_25', 2.5, 5.1, dict(beats=4)), charleston=('93_08', .9, 3.233, dict(beats=8)), backslide=('90_32', 3.667, 5.667, dict(still=14, turn=-60, beats=4)), salsa=('60_12', 1.167, 10.267, dict(beats=28)), breaks=('85_12', 23.4, 33.467, dict(still=40, beats=20)), backflip=('87_04', .3, 1.75, dict(loop=False, still=4)))
+DANCES = dict(handstand=('85_05', 4.85, 7.25, dict(beats=4)), festival=('94_05', 17.05, 25.4, dict(beats=16)), whirl=('55_01', 7.3, 14.95, dict(still=45, beats=16)), stomp=('55_25', 2.5, 5.1, dict(beats=4)), charleston=('93_08', .9, 3.233, dict(beats=8)), backslide=('90_32', 3.667, 5.667, dict(still=14, turn=-60, beats=4)), salsa=('60_12', 1.167, 10.267, dict(beats=28)), breaks=('85_12', 23.4, 33.467, dict(still=40, beats=20)), backflip=('87_04', .3, 1.75, dict(loop=False, still=4)),
+    pumpstep=('15_04', 135.0, 138.15, dict(beats=8)), twist=('15_04', 110.9, 113.9, dict(beats=8)), cartoon=('120_05', 4.4, 8.85, dict(still=30, beats=4)), boogie=('141_12', 1.0, 3.3, dict(beats=2)), barnyard=('143_34', .1, 6.2, dict(beats=5)), handy=('143_35', 1.2, 6.35, dict(drift=(4.6, 5.5))), jacks=('13_29', 2.317, 3.417, dict(beats=2)), bear=('55_12', 3.4, 7.95, dict(beats=2)), monkey=('28_15', 7.5, 14.95, {}),
+    boxer=('13_17', 6.45, 12.4, dict(still=60)), taichi=('12_04', 41.15, 50.35, dict(still=60)), hero=('54_16', 3.75, 9.8, {}), temple=('94_10', 5.6, 10.6, dict(still=40)), curtain=('113_02', .5, 3.1, dict(loop=False)), hello=('141_16', 0.02, 2.0, dict(loop=False)), cartwheel=('90_02', 2.3, 4.7, dict(loop=False, still=8)), sideflip=('90_08', 1.2, 2.6, dict(loop=False, still=6)),
+    penguin=('54_03', 4.3, 8.2, dict(still=40)), icedance=('05_11', .05, 4.1, dict(loop=False, still=20, turn=180)), zombiemarch=('20_08', .02, 1.77, dict(still=20, beats=2)), streetspin=('85_12', 18.4, 22.8, dict(still=30)))
 def main():
     U = {1: Rig(sys.argv[1]), 2: Rig(sys.argv[2])}
     for sex in 'mf':
-        T = RestRig(sys.argv[3], sex); hdr = dict(fps=FPS, bones=T.bones, clips=[]); Q = []; P = []; ip = T.bones.index('pelvis'); off = 0
+        T = RestRig(sys.argv[3], sex); hdr = dict(fps=FPS, bones=T.bones, clips=[]); Q = []; P = []; ip = T.bones.index('pelvis'); off = 0; size = [0]; still = []
         rootq = T.wq[T.par[ip]]; rootp = T.wp[T.par[ip]]
         def emit(name, W, pel, loop, dur, meta=None):
             """W world rotations, pel world pelvis position -> local tracks"""
@@ -70,8 +73,11 @@ def main():
             n = len(W); L = np.zeros_like(W)
             for k, p in enumerate(T.par): L[:, k] = qm(qc(W[:, p]), W[:, k]) if p >= 0 else W[:, k]
             for f in range(1, n): L[f] = np.where((L[f]*L[f-1]).sum(-1, keepdims=True) < 0, -L[f], L[f])
-            Q.append(np.round(np.clip(nz(L), -1, 1)*32767).astype('<i2')); pp = qr(np.broadcast_to(qc(rootq), (n, 4)), pel-rootp); P.append(pp.astype('<f4'))
-            hdr['clips'].append(dict(name=name, dur=round(float(dur), 4), frames=n, off=off, loop=loop, **(meta or {}))); off += n
+            L = np.round(np.clip(nz(L), -1, 1)*32767).astype('<i2')
+            if name == 'idle': still.append(L[0])
+            same = [] if name == 'idle' else [k for k in range(len(T.par)) if min(np.abs(L[:, k].astype(int)-still[0][k]).max(), np.abs(L[:, k].astype(int)+still[0][k]).max()) <= 1]; b = [k for k in range(len(T.par)) if k not in same]         # bones that stay as they are in idle (fingers, mostly) are left out
+            Q.append(L[:, b].tobytes()); meta = dict(meta or {}, **(dict(b=b) if same else {})); at = size[0]; size[0] += len(b)*n*4; pp = qr(np.broadcast_to(qc(rootq), (n, 4)), pel-rootp); P.append(pp.astype('<f4'))
+            hdr['clips'].append(dict(name=name, dur=round(float(dur), 4), frames=n, off=off, at=at, loop=loop, **meta)); off += n
         store = {}
         for u, names in CLIPS.items():
             R = U[u]; mp = [R.bones.index(b) for b in T.bones]; rp = R.bones.index('pelvis'); sc = T.wp[ip][1]/R.wp[rp][1]
@@ -87,7 +93,7 @@ def main():
                 tt[:, ip] = qr(np.broadcast_to(qc(rootq), (len(q), 4)), pel-rootp); _, Y = T.fk(L, tt)
                 # ground the clip: lowest toe/heel over the clip touches rest height
                 fl = [T.bones.index(b) for b in ('ball_l', 'ball_r')]; rest = T.wp[fl[0]][1]
-                if name in ('idle', 'walk', 'run', 'sprint', 'crouch', 'crouchwalk', 'groove', 'talk', 'foldarms', 'chop', 'chestopen', 'consume', 'throw', 'interact', 'land', 'slide', 'yes', 'revive', 'pickup', 'zombie', 'phone'):
+                if name in ('idle', 'walk', 'run', 'sprint', 'crouch', 'crouchwalk', 'talk', 'chop', 'chestopen', 'consume', 'throw', 'interact', 'land', 'slide', 'yes', 'revive', 'pickup'):
                     lo = np.percentile(Y[:, fl, 1].min(1), 10); pel[:, 1] += rest-lo; Y[:, :, 1] += rest-lo
                 if name in ('walk', 'run', 'sprint', 'crouchwalk'):
                     v = []                                                                  # natural ground speed = toe speed while planted
@@ -96,7 +102,7 @@ def main():
                     meta['speed'] = dict(walk=1.02, run=6.1, sprint=8.3, crouchwalk=.9)[name]           # measured from the planted-toe velocity profile
                     con = [round(float(np.argmin(np.where(np.gradient(Y[:, b, 2]) < 0, Y[:, b, 1], 9))/(len(q)-1)), 3) for b in fl]; meta['steps'] = con
                 store[name] = (dur, Wt, pel); emit(name, Wt, pel, loop, dur, meta)
-        # ------- original emotes authored on top of the idle pose (world-space bone offsets, legs solved with IK)
+        # ------- original moves authored on top of the idle pose (world-space bone offsets, legs solved with IK)
         d0, WI, PI = store['idle']; B = {b: k for k, b in enumerate(T.bones)}; kids = {k: [c for c, p in enumerate(T.par) if p == k] for k in range(len(T.par))}
         def sub(k): return [k]+[x for c in kids[k] for x in sub(c)]
         def emote(name, dur, fn, bob=None, feet=None, ik=True, loop=True, meta=None, base='idle', turn=None):
@@ -136,11 +142,6 @@ def main():
             a = a/np.linalg.norm(a, axis=1, keepdims=True); b = b/np.linalg.norm(b, axis=1, keepdims=True); c = np.cross(a, b); w = 1+(a*b).sum(1, keepdims=True); return nz(np.concatenate([c, w], 1))
         X_, Y_, Z_ = (1, 0, 0), (0, 1, 0), (0, 0, 1); s, c = np.sin, np.cos; sq = lambda v: np.tanh(3*v); step = lambda v, k=6: np.tanh(k*np.sin(v))
         # left arm is +X, right arm is -X, facing +Z.  Idle arms hang down.
-        emote('wave', 1.6, lambda a, t: [('spine_02', Y_, 6*s(a)), ('spine_02', Z_, 4*s(a)), ('upperarm_r', Z_, -118+6*s(a)), ('lowerarm_r', Z_, 24*s(2*a)-22), ('Head', Z_, -5*s(a)), ('upperarm_l', Z_, 8)], lambda a, t: (.03*s(a), -.015+.01*c(2*a), 0, 0))
-        emote('hype', 1.0, lambda a, t: [('spine_01', X_, 8*c(a)), ('upperarm_r', Z_, -140+18*c(a)), ('upperarm_l', Z_, 140-18*c(a)), ('lowerarm_r', Z_, 35-25*c(a)), ('lowerarm_l', Z_, -35+25*c(a)), ('Head', X_, -10+8*c(a))], lambda a, t: (0, -.07*(c(a)+1)/2, 0, .28*np.clip(-c(a), 0, 1)**.8))
-        emote('robot', 2.4, lambda a, t: [('spine_02', Y_, 28*step(a)), ('Head', Y_, -36*step(a+.7)), ('upperarm_r', X_, -45-45*step(a)), ('lowerarm_r', X_, -48+42*step(2*a)), ('upperarm_l', X_, -45+45*step(a)), ('lowerarm_l', X_, -48-42*step(2*a)), ('upperarm_l', Z_, 14), ('upperarm_r', Z_, -14)], lambda a, t: (.05*step(a), -.04-.02*np.abs(step(2*a)), 0, 0))
-        emote('disco', 1.2, lambda a, t: [('pelvis', Y_, 14*s(a)), ('spine_01', Z_, -10*s(a)), ('spine_02', Y_, -16*s(a)), ('upperarm_r', X_, -70-65*s(a)), ('upperarm_r', Z_, -30-22*s(a)), ('upperarm_l', X_, -18+14*s(a)), ('lowerarm_l', X_, -70), ('lowerarm_l', Y_, -40), ('Head', Y_, 18*s(a)), ('Head', X_, -8*s(a))], lambda a, t: (.07*s(a), -.045+.03*c(2*a), 0, 0))
-        emote('pump', .9, lambda a, t: [('spine_01', X_, 14+8*s(a)), ('upperarm_r', X_, -80-22*s(a)), ('upperarm_l', X_, -80-22*s(a+np.pi)), ('lowerarm_r', X_, -70+30*s(a)), ('lowerarm_l', X_, -70+30*s(a+np.pi)), ('upperarm_l', Z_, 18), ('upperarm_r', Z_, -18), ('spine_03', Y_, 12*s(a)), ('Head', X_, -12)], lambda a, t: (.03*s(a), -.09+.035*c(2*a), 0, 0))
 
         UL, UR, LL, LR, HD, P0, S1, S2, S3 = 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'Head', 'pelvis', 'spine_01', 'spine_02', 'spine_03'; both = lambda ax_, l, r=None: [(UL, ax_, l), (UR, ax_, -l if r is None else r)]
         ss = lambda a_, b_, t: (lambda x: x*x*(3-2*x))(np.clip((t-a_)/(b_-a_), 0, 1)); hill = lambda t, a_, b_, c_, d_: ss(a_, b_, t)*(1-ss(c_, d_, t))
@@ -151,13 +152,6 @@ def main():
         emote('trace', 1.2, lambda a, t: [(UR, X_, -76+10*s(a)), (UR, Z_, 10*c(a)), (LR, X_, -14), (UL, X_, -30), (LL, X_, -62), (LL, Y_, -30)])
         emote('cardpick', .8, lambda a, t: [(S1, X_, 38*hill(t, 0, .35, .5, 1)), (UR, X_, -62*hill(t, 0, .35, .5, 1)), (HD, X_, 12*hill(t, 0, .3, .5, 1))], lambda a, t: (0, -.26*hill(t, 0, .4, .5, 1), 0, 0), loop=False)
         emote('reboot', 1.0, lambda a, t: [(S1, X_, 10), (UL, X_, -74+4*s(2*a)), (UR, X_, -74-4*s(2*a)), (LL, X_, -16-9*s(3*a)), (LR, X_, -16+9*s(3*a)), (HD, X_, 10)], lambda a, t: (0, -.05, 0, 0))
-        emote('champion', 2.4, lambda a, t: [(UR, Z_, -128-8*s(2*a)), (LR, Z_, -40+10*s(2*a)), (UL, Z_, 128-8*s(2*a)), (LL, Z_, 40-10*s(2*a)), (S2, X_, -12+3*s(a)), (HD, X_, -14), (S1, Y_, 10*s(a))], lambda a, t: (0, -.03+.02*c(4*a), 0, .1*np.clip(s(2*a), 0, 1)))
-        # ---- dances
-        emote('shuffle', 1.0, lambda a, t: [(P0, Y_, 16*s(a)), (S2, Y_, -22*s(a)), (UL, X_, -40+34*s(a)), (UR, X_, -40-34*s(a)), (LL, X_, -74), (LR, X_, -74), (UL, Z_, 14), (UR, Z_, -14), (HD, X_, 6*c(2*a))], lambda a, t: (.05*s(a), -.07+.03*c(2*a), 0, 0), feet=lambda a, t: dict(l=(.10*np.clip(s(a), 0, 1), .10*np.clip(s(a), 0, 1), .10*c(a), 0), r=(-.10*np.clip(-s(a), 0, 1), .10*np.clip(-s(a), 0, 1), -.10*c(a), 0)))
-        emote('windmill', 1.4, lambda a, t: [(S1, Z_, 12*s(a)), (UR, Z_, -t*360), (UL, Z_, t*360+180), (P0, Y_, 10*s(2*a)), (HD, Z_, -10*s(a))], lambda a, t: (.06*s(a), -.05+.03*c(2*a), 0, 0))
-        emote('twirl', 1.8, lambda a, t: [(P0, Y_, 360*ss(.25, .85, t)), (UL, Z_, 82*hill(t, .1, .35, .7, 1)), (UR, Z_, -82*hill(t, .1, .35, .7, 1)), (S2, X_, -6), (HD, X_, -6*hill(t, .1, .3, .7, 1))], lambda a, t: (0, -.10*hill(t, 0, .2, .25, .4)-.08*hill(t, .8, .9, .92, 1), 0, .12*hill(t, .25, .45, .6, .85)), ik=False)
-        emote('jinglestep', 1.2, lambda a, t: [(UL, Z_, 78+10*s(2*a)), (UR, Z_, -78+10*s(2*a)), (LL, Z_, 88), (LR, Z_, -88), (S2, Z_, 9*s(a)), (HD, Z_, -9*s(a)), (P0, Y_, 14*s(a))], lambda a, t: (.03*s(a), -.05+.05*np.abs(s(a)), 0, .05*np.abs(s(a))), feet=lambda a, t: dict(l=(0, .24*np.clip(s(a), 0, 1), .22*np.clip(s(a), 0, 1), -18*np.clip(s(a), 0, 1)), r=(0, .24*np.clip(-s(a), 0, 1), .22*np.clip(-s(a), 0, 1), -18*np.clip(-s(a), 0, 1))))
-        emote('wavearms', 1.6, lambda a, t: [(UL, Z_, 84+22*s(a)), (LL, Z_, 26*s(a-1.)), ('hand_l', Z_, 30*s(a-1.8)), (UR, Z_, -84+22*s(a-3.4)), (LR, Z_, 26*s(a-2.6)), ('hand_r', Z_, 30*s(a-1.9)), (S2, Z_, 6*s(a-2.)), (HD, Y_, 20*s(a))], lambda a, t: (.04*s(a), -.04+.02*c(2*a), 0, 0))
         # cruise control: 16 beats at 100 bpm in four parts. at the wheel, changing gears, a wave through both arms, a spin and a point
         X1 = {k: pos(WI[:1], PI[:1])[0][B['foot_'+k]][[0, 2]] for k in 'lr'}
         def cruise():
@@ -190,23 +184,8 @@ def main():
                 F = feet(a, t); u = near(t); return {k: (v[0]-u*X1[k][0]*.45, v[1], v[2]-u*(X1[k][1]-(X1['l'][1]+X1['r'][1])/2)*.75, v[3]) for k, v in F.items()}                              # on the toes, one foot next to the other
             emote('cruise', D, body, hips, close, turn=lambda t: 360*ss(12.4, 13.75, bt(t)))
         cruise()
-        # ---- funny, celebration, social, idle
-        emote('chicken', .8, lambda a, t: [(S1, X_, 26), (UL, Z_, 58+24*s(2*a)), (UR, Z_, -58-24*s(2*a)), (LL, Z_, -112), (LR, Z_, 112), (HD, X_, -24+16*s(2*a))], lambda a, t: (0, -.13+.04*c(2*a), .03*s(2*a), 0), feet=lambda a, t: dict(l=(.03, .14*np.clip(s(a), 0, 1), 0, 12*np.clip(s(a), 0, 1)), r=(-.03, .14*np.clip(-s(a), 0, 1), 0, 12*np.clip(-s(a), 0, 1))))
-        emote('airguitar', 1.0, lambda a, t: [(S1, X_, -8+6*c(2*a)), (S2, Y_, 14), (UL, X_, -52), (UL, Z_, 34+4*s(a)), (LL, X_, -66), (UR, X_, -22), (UR, Z_, -14), (LR, X_, -58+16*s(4*a)), (LR, Y_, 46), (HD, X_, 14*c(2*a)-6)], lambda a, t: (.02*s(a), -.12+.02*c(2*a), 0, 0), feet=lambda a, t: dict(l=(.12, 0, .08, 0), r=(-.12, 0, -.06, 0)))
-        emote('snowball', 1.6, lambda a, t: [(UR, X_, -52-12*np.abs(s(a))), (LR, X_, -58+12*np.abs(s(a))), (UL, X_, -52-12*np.abs(c(a))), (LL, X_, -58+12*np.abs(c(a))), (UL, Z_, 8), (UR, Z_, -8), (HD, X_, -16), (HD, Z_, 8*s(a))], lambda a, t: (.03*s(a), -.03, 0, 0))
-        emote('shiver', .5, lambda a, t: [(S1, X_, 10), (UL, X_, -50), (UR, X_, -46), (UL, Z_, -14+2*s(2*a)), (UR, Z_, 14+2*s(2*a)), (LL, Y_, -72), (LR, Y_, 72), (LL, X_, -50), (LR, X_, -56), (HD, Y_, 3*s(2*a)), (HD, X_, 10), (S2, Z_, 1.6*s(2*a))], lambda a, t: (.006*s(2*a), -.06, 0, 0))
-        emote('clap', .7, lambda a, t: [(UL, X_, -62), (UR, X_, -62), (UL, Z_, 10+13*c(a)), (UR, Z_, -10-13*c(a)), (LL, Y_, -38), (LR, Y_, 38), (LL, X_, -22), (LR, X_, -22), (HD, X_, -4+3*c(a))], lambda a, t: (0, -.015+.012*c(a), 0, 0))
-        emote('fistpump', .9, lambda a, t: [(UR, Z_, -148+10*c(a)), (LR, Z_, 24-34*(c(a)+1)/2), (UL, X_, -24), (LL, X_, -72), (S2, Y_, -12+5*s(a)), (S1, X_, 5*c(a)), (HD, X_, -12)], lambda a, t: (0, -.05*(c(a)+1)/2, 0, .12*np.clip(-c(a), 0, 1)))
-        emote('bow', 2.4, lambda a, t: [(S1, X_, 46*hill(t, .1, .35, .6, .85)), (HD, X_, 14*hill(t, .15, .4, .6, .85)), (UR, X_, -46*hill(t, .1, .35, .6, .85)), (LR, Y_, 70*hill(t, .1, .35, .6, .85)), (LR, X_, -40*hill(t, .1, .35, .6, .85)), (UL, Z_, 58*hill(t, .1, .35, .6, .85)), (UL, X_, 28*hill(t, .1, .35, .6, .85))], lambda a, t: (0, -.03*hill(t, .1, .35, .6, .85), -.05*hill(t, .1, .35, .6, .85), 0), loop=False)
-        emote('salute', 1.6, lambda a, t: [(UR, Z_, -72*hill(t, .05, .22, .75, .95)), (UR, X_, -22*hill(t, .05, .22, .75, .95)), (LR, Z_, -128*hill(t, .05, .24, .75, .95)), (S2, X_, -5), (HD, X_, -3)], loop=False)
-        emote('point', 1.8, lambda a, t: [(UR, X_, -86*hill(t, .08, .25, .75, .95)), (LR, X_, 4), (S2, Y_, 14*hill(t, .08, .25, .75, .95)), (UL, Z_, 34*hill(t, .08, .25, .75, .95)), (LL, Z_, -78*hill(t, .08, .25, .75, .95)), (HD, X_, -4)], loop=False)
-        emote('shrug', 1.6, lambda a, t: [('clavicle_l', Z_, 16*hill(t, .1, .3, .6, .9)), ('clavicle_r', Z_, -16*hill(t, .1, .3, .6, .9)), (UL, Z_, 22*hill(t, .1, .3, .6, .9)), (UR, Z_, -22*hill(t, .1, .3, .6, .9)), (LL, Z_, 62*hill(t, .1, .3, .6, .9)), (LR, Z_, -62*hill(t, .1, .3, .6, .9)), (LL, X_, -44*hill(t, .1, .3, .6, .9)), (LR, X_, -44*hill(t, .1, .3, .6, .9)), (HD, Z_, 12*hill(t, .1, .3, .6, .9))], loop=False)
-        emote('stretch', 3.2, lambda a, t: [(UL, Z_, 158*hill(t, .05, .3, .7, .95)), (UR, Z_, -158*hill(t, .05, .3, .7, .95)), (S1, Z_, 12*s(a)*hill(t, .2, .35, .7, .9)), (S2, X_, -10*hill(t, .1, .3, .7, .9)), (HD, X_, -12*hill(t, .1, .3, .7, .9))])
-        # ---- travelling emotes: only the upper half plays, the legs keep walking
-        emote('parade', 1.0, lambda a, t: [(UR, X_, -96+18*s(2*a)), (LR, X_, -30), (UL, X_, 26*s(a)), (S2, X_, -8), (HD, X_, -6), (S2, Y_, 6*s(a))])
-        emote('conga', 1.2, lambda a, t: [(UL, X_, -72), (UR, X_, -72), (UL, Z_, 8+6*s(a)), (UR, Z_, -8+6*s(a)), (LL, X_, -10), (LR, X_, -10), (S1, Z_, 13*s(a)), (HD, Z_, -13*s(a)), (S2, Y_, 10*s(2*a))])
         for name, (rec, a, b, o) in DANCES.items():
             W, pel, dur = mocap.dance(T, WI[0], f'{sys.argv[5]}/{rec}.bvh', a, b, dict(qm=qm, qc=qc, qr=qr, nz=nz, ax=ax, between=between), **o); emit(name, W, pel, o.get('loop', True), dur)
-        q = np.concatenate(Q); p = np.concatenate(P); js = json.dumps(hdr).encode(); js += b' '*((4-len(js) % 4) % 4); qb = q.tobytes(); hd = struct.pack('<I', len(js))
-        open(f'{sys.argv[4]}/anim_{sex}.bin', 'wb').write(hd+js+qb+b'\0'*((4-len(qb) % 4) % 4)+p.tobytes()); print(sex, q.shape, [(c['name'], c['dur'], c.get('speed')) for c in hdr['clips']])
+        p = np.concatenate(P); qb = b''.join(Q); hdr['size'] = len(qb)//2; js = json.dumps(hdr, separators=(',', ':')).encode(); js += b' '*((4-len(js) % 4) % 4); hd = struct.pack('<I', len(js))
+        open(f'{sys.argv[4]}/anim_{sex}.bin', 'wb').write(hd+js+qb+b'\0'*((4-len(qb) % 4) % 4)+p.tobytes()); print(sex, p.shape, [(c['name'], c['dur'], c.get('speed')) for c in hdr['clips']])
 main()

@@ -6,16 +6,17 @@ import { save } from './save.js';
 import { points } from './assets.js';
 import { makeItem } from './animation.js';
 import { U } from './materials.js';
+import { PadLights } from './pads.js';
 import { clamp, damp, lerp, wrap } from './util.js';
 
 const D = new THREE.Vector3(); let ringGeo, beamGeo; const flat = {}, glow = c => flat[c] ??= new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
 export class Show {
   constructor(g) {
-    this.g = g; this.t = 0; this.amb = 0; this.cards = new Map(); this.vans = []; ringGeo ??= new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-Math.PI / 2); beamGeo ??= new THREE.CylinderGeometry(.5, .5, 60, 10, 1, true).translate(0, 30, 0);
+    this.g = g; this.t = 0; this.amb = 0; this.pads = new PadLights(g); this.cards = new Map(); this.vans = []; ringGeo ??= new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-Math.PI / 2); beamGeo ??= new THREE.CylinderGeometry(.5, .5, 60, 10, 1, true).translate(0, 30, 0);
     if (g.team.on) for (const v of g.world.vans || []) { const m = new THREE.Group(), icon = makeItem('i_card', 0, false).root; icon.scale.setScalar(2.6); icon.position.y = 4.1; const r = new THREE.Mesh(ringGeo, glow('#38d6ff')); r.scale.setScalar(2.1); r.position.y = .08; m.add(icon, r); m.position.set(v.x, v.y, v.z); m.visible = false; g.scene.add(m); this.vans.push({ v, m, icon, r }); }
   }
   update(dt) {
-    const g = this.g; this.t += dt; g.control?.weak(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.ailing(dt); this.emotes(dt); this.sounds(dt);
+    const g = this.g; this.t += dt; g.control?.weak(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.pads.update(dt); this.ailing(dt); this.emotes(dt); this.sounds(dt);
   }
   // ---------------------------------------------------------------- picture
   render(dt) {
@@ -50,6 +51,6 @@ export class Show {
     const land = w.heightAt(p.x, p.z), ice = w.icy, shore = clamp(1 - Math.abs(land) / 14) * (Math.hypot(p.x, p.z) > (w.kind === 'reload' ? 125 : 260) ? 1 : ice ? 0 : .35), out = g.storm ? g.storm.outside(p.x, p.z) : -999; audio.loop('l_wind', dive ? .9 + fast * .9 : glide ? .75 : Math.max(clamp(p.y / 60) * .7 + (ice ? .28 : .12), fast * 1.2), dive ? 1.15 + fast * .45 : glide ? 1.1 : 1 + fast * .4); audio.loop('l_ocean', bus || dive || glide ? 0 : shore * .8); audio.loop('l_forest', bus || dive || glide || p.y < 2 || ice ? 0 : .5); audio.loop('l_storm', g.storm ? clamp(1 + out / 45) * (g.storm.state === 'shrink' ? 1.1 : .8) : 0, g.storm?.state === 'shrink' ? 1.12 : 1);
     if (Math.random() < .018 && !bus) audio.play(shore > .5 ? 'gull' : Math.random() < .5 ? 'bird1' : 'bird2', { at: { x: p.x + (Math.random() - .5) * 40, y: p.y + 8, z: p.z + (Math.random() - .5) * 40 }, vol: ice ? .5 : 1.4, range: 70 });
   }
-  dispose() { for (const { m } of this.vans) m.removeFromParent(); for (const m of this.cards.values()) m.removeFromParent(); audio.sources([]); }
+  dispose() { this.pads.dispose(); for (const { m } of this.vans) m.removeFromParent(); for (const m of this.cards.values()) m.removeFromParent(); audio.sources([]); }
 }
 void points;

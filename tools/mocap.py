@@ -56,8 +56,9 @@ def clean(Q, bones, qm, qc):
             if (q[i]*q[i-1]).sum() < 0: q[i] = -q[i]
         q = smooth(q, 3); q /= np.linalg.norm(q, axis=-1, keepdims=True); out[b] = qm(out[up[b]], q) if b in up else q
     return np.stack([out[b] for b in bones], 1), {b: v for b, v in bad.items() if v.any()}
-def dance(T, idle, path, a, b, m, loop=True, fade=.4, still=0, speed=1., turn=0., look=None, beats=0):
+def dance(T, idle, path, a, b, m, loop=True, fade=.4, still=0, speed=1., turn=0., look=None, beats=0, drift=None):
     """T: our skeleton. idle: world rotations it stands with, for the fingers. a, b: seconds of the recording. still: takes out the way it travels, over so many frames. look: seconds in which the dancer faces the viewer.
+    drift: seconds in which a dancer who ends up facing another way is turned back, otherwise little by little over the whole loop.
     beats: steps in one loop, the body is lowest on the beat, so that music of the same speed fits. m: the maths of build_anims
     returns world rotations [frame][bone], pelvis positions, length in seconds"""
     qm, qc, nz, ax, between, fkT = m['qm'], m['qc'], m['nz'], m['ax'], m['between'], T.fk; S = load(path); ix = {n: i for i, n in enumerate(S[0])}; top = len(S[4])-1; pre = fade if loop else 0
@@ -69,7 +70,7 @@ def dance(T, idle, path, a, b, m, loop=True, fade=.4, still=0, speed=1., turn=0.
     lost = {b: smooth(v[f0]*1., 1.5) for b, v in lost.items()}
     # the way the hips face: forward at the start (or over the seconds in look), and the same at both ends of a loop
     fw = Ra[:, 0]@R0[0].T@np.array([0, 0, 1.]); h = np.unwrap(np.arctan2(fw[:, 0], fw[:, 2])); z = int(pre*FPS); w = slice(z, None) if look is None else slice(z+int((look[0]-a)/speed*FPS), z+int((look[1]-a)/speed*FPS)+1)
-    lin = np.arange(-z, n)/(n-1); drift = h[-1]-h[z] if loop else 0; drift -= 2*np.pi*np.round(drift/(2*np.pi)); hq = ax((0, 1, 0), np.radians(turn)-np.median(h[w])-drift*lin); Q = qm(hq[:, None], Q)
+    lin = np.arange(-z, n)/(n-1); off = h[-1]-h[z] if loop else 0; off -= 2*np.pi*np.round(off/(2*np.pi)); back = lin if drift is None else np.clip((a+np.arange(-z, n)/FPS*speed-drift[0])/(drift[1]-drift[0]), 0, 1); h = h-off*back; hq = ax((0, 1, 0), np.radians(turn)-np.median(h[w])-off*back); Q = qm(hq[:, None], Q)
     B = {k: i for i, k in enumerate(T.bones)}; d = lambda p, i, j: (p[j]-p[i])/np.linalg.norm(p[j]-p[i]); W = np.zeros((len(Q), len(T.bones), 4)); IL = {k: qm(qc(idle[T.par[k]]), idle[k]) for k in range(len(T.bones)) if T.par[k] >= 0}
     for k, name in enumerate(T.bones):
         if name in MAP:

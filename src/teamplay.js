@@ -8,7 +8,7 @@ import { clamp } from './util.js';
 const HOLD = { box: .42, card: .8, revive: K.revive, reboot: K.reboot };
 const ANIM = { box: ['chestopen', { half: 'up', speed: 2.2, fade: .08, to: .75 }], card: ['cardpick', { speed: 1.1, fade: .1 }], revive: ['revive', { loop: true, fade: .16 }], reboot: ['reboot', { loop: true, fade: .16 }] };
 export class Teamplay {
-  constructor(g) { this.g = g; this.on = !!g.mode.br && g.mode.team > 1 && !g.mode.lives; /* with quick respawns nobody is knocked, and there are no cards or vans */ this.cards = new Set(); this.nextCard = 1; for (const v of g.world.vans || []) { v.cool = 0; v.user = null; } }
+  constructor(g) { this.g = g; this.on = !!g.mode.br && g.mode.team > 1 && !g.mode.lives && !g.mode.quick; /* with quick respawns nobody is knocked, and there are no cards or vans */ this.cards = new Set(); this.nextCard = 1; for (const v of g.world.vans || []) { v.cool = 0; v.user = null; } }
   mates(a) { return this.g.actors.filter(b => b.team === a.team && b !== a); }
   standing(team, but) { return this.g.actors.some(b => b.team === team && b !== but && b.alive && !b.downed && !b.gone); }
   canKnock(v) { return this.on && !v.downed && !v.gone && this.standing(v.team, v); }

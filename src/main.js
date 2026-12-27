@@ -18,12 +18,14 @@ import { Link } from './net/link.js';
 import { NetGame } from './net/client.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
-import { openCup, save, persist, saveNow } from './save.js';
+import { openCup, save, persist, saveNow, trimSave } from './save.js';
 import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './seasons.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
 import { Accounts } from './accounts.js';
 import { gift, isAdmin } from './admin.js';
+import { loadingURL, tip } from './loading.js';
+import { customProblem, customProblems, loadCustom, loadMoves } from './custom.js';
 import { WorldBoard } from './net/board.js';
 import { VERSION } from './pages.js';
 
@@ -32,7 +34,6 @@ const PRESET = {
   low: { shadow: 0, shadowR: 36, range: .6, grass: 0, fx: .5, px: .85, bloom: false, lite: true }, medium: { shadow: 1024, shadowR: 44, range: .8, grass: 7000, fx: .8, px: 1, bloom: false, lite: false },
   high: { shadow: 2048, shadowR: 56, range: 1, grass: 14000, fx: 1, px: 1.5, bloom: true, lite: false }, epic: { shadow: 4096, shadowR: 72, range: 1.3, grass: 24000, fx: 1.3, px: 2, bloom: true, lite: false },
 };
-const TIPS = ['Cut your parachute to drop faster, then open it again before you land', 'A knocked teammate can be revived by holding the interact key', 'Reboot vans bring back teammates whose card you carry', 'Downhill slides beat sprinting','Harvest trees and crates for materials: no wood, no walls', 'Hit the glowing spot with your pickaxe for extra damage', 'Slide downhill to keep your speed', 'Right-click while editing resets a piece', 'Chests hum. Follow the sound', 'High ground wins fights', 'Shield first, then health', 'Knock out the lowest wall and the tower comes down'];
 /** Chromebooks and other small laptops: few cores, little memory and a graphics chip that shares it. They start on the light picture instead of finding out after seconds of stutter */
 const NAV = globalThis.navigator || {}, CORES = NAV.hardwareConcurrency || 8, MEM = NAV.deviceMemory || 8, WEAK = MEM <= 2 || CORES <= 2 || (/\bCrOS\b/.test(NAV.userAgent || '') ? CORES <= 4 || MEM <= 4 : CORES <= 4 && MEM <= 4);
 const SMALL = /mali|adreno|powervr|videocore|\b(hd|uhd) graphics (4|5|6)0\d\b|\((bxt|apl|glk|jsl|ehl|adl-n|byt|bsw|chv)\b/i;
@@ -70,7 +71,7 @@ class App {
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
   note(t) { if (this.game) this.ui.toast(t); }
   /** logged in or out, or something new from another device: the menus show it and the party hears a new name or look */
-  accountChanged() { this.rights(); const k = JSON.stringify([save.name, save.look, save.emotes]); if (this.who !== undefined && this.who !== k) { this.net.sync(); this.board.renew(); } this.who = k; if (!this.game) this.lobby?.refresh(); }
+  accountChanged() { this.rights(); const k = JSON.stringify([save.name, save.look, save.emotes]); if (this.who !== undefined && this.who !== k) { this.net.sync(); this.board.renew(); } this.who = k; this.poster(); if (!this.game) this.lobby?.refresh(); }
 
   /** is this the account of an admin? then it owns everything (admin.js) */
   rights() {
@@ -80,12 +81,17 @@ class App {
 
   // ---------------------------------------------------------------- flow
   async boot() {
-    initThumbs(this.renderer); const news = Promise.all([loadSeasons(), this.accounts.read()]); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; if (seasonProblem()) { console.warn(seasonProblem()); this.net.say(seasonProblem()); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); this.accounts.start().then(() => { if (this.accounts.problem) this.net.say(this.accounts.problem); }); await this.warm(); if (save.settings.online && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
-    for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true; if (save.settings.stats && !navigator.globalPrivacyControl) setTimeout(() => this.accounts.cloud?.stats(true), 3000);   // after everything else, so that starting takes no longer
+    initThumbs(this.renderer); $('hint').textContent = tip(); const hints = setInterval(() => { $('hint').textContent = tip(); }, 5000), news = Promise.all([loadSeasons(), this.accounts.read(), loadCustom()]); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; await loadMoves(); trimSave(); this.poster(); for (const p of customProblems()) console.warn(p); for (const p of [seasonProblem(), customProblem()]) if (p) { if (p === seasonProblem()) console.warn(p); this.net.say(p); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); this.lobby = new Lobby(this); this.accounts.start().then(() => { if (this.accounts.problem) this.net.say(this.accounts.problem); }); await this.warm(); if (save.settings.online && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
+    for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); clearInterval(hints); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true; if (save.settings.stats && !navigator.globalPrivacyControl) setTimeout(() => this.accounts.cloud?.stats(true), 3000);   // after everything else, so that starting takes no longer
   }
   /** build shader programs before anything is shown */
   async warm() { try { await this.renderer.compileAsync(this.stageScene, this.cam); } catch (e) { console.warn('shader warm-up', e); } this.draw(); await frame(); }
-  veil(title, tip) { this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; const a = document.createElement('h2'), b = document.createElement('p'); a.textContent = title; b.textContent = tip; b.className = 'boot-tip'; e.append(a, b); this.uiRoot.append(e); }
+  /** the loading screen between lobby and match: the picture from the locker, what is coming and a tip */
+  veil(title, sub = '') {
+    this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; e.style.backgroundImage = `url(${JSON.stringify(loadingURL(save.look.loading))})`; e.innerHTML = '<div class="load-in"><small></small><h2></h2><div class="boot-bar run"><i></i></div><p class="boot-tip"><b>Tip</b><span></span></p></div><h1 class="logo">DRIFT<b>FALL</b></h1>'; e.querySelector('small').textContent = sub; e.querySelector('h2').textContent = title; e.querySelector('span').textContent = tip(); this.uiRoot.append(e);
+  }
+  /** the page shows this picture before anything else is loaded (index.html) */
+  poster() { try { localStorage.setItem('driftfall.picture', loadingURL(save.look.loading)); } catch { /* storage is blocked: the first picture stays */ } }
   unveil() { this.cover?.remove(); this.cover = null; }
   /** must run inside a click: asks for the mouse and the full screen */
   capture() { this.input.lock(); const d = document.documentElement; if (save.settings.fullscreen !== false && !document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyN', 'ControlLeft', 'Tab']).catch(() => {}); this.input.lock(); }).catch(() => { /* the page may not allow it: play in the window */ }); }
@@ -101,17 +107,17 @@ class App {
   goOnline(on) { save.settings.online = on; persist(); on ? this.net.start() : this.net.stop(); }
   reconnect() { this.net.stop(); this.net.start(); }
   async play(mode, make) {
-    if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, TIPS[Math.floor(Math.random() * TIPS.length)]); this.input.enabled = false; await frame();
+    if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, m.sub.split(',')[0]); this.input.enabled = false; await frame();
     try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {
-    if (this.busy) return; this.game?.leaving?.(); this.busy = true; const cup = !!this.game?.mode.cup; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Back to the lobby', TIPS[Math.floor(Math.random() * TIPS.length)]); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.board.leave(); this.lobby = new Lobby(this); if (cup) this.lobby.go('compete'); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
+    if (this.busy) return; this.game?.leaving?.(); this.busy = true; const cup = !!this.game?.mode.cup; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Lobby', 'Back to the'); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.board.leave(); this.lobby = new Lobby(this); if (cup) this.lobby.go('compete'); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
   }
-  tick(dt) { if (this.busy) return; if (this.game) { this.ui.keys(this.game, dt); if (this.game) { this.game.update(dt); this.input.end(); tickThumbs(1); } } else if (this.lobby) this.lobby.update(dt); }
-  loop(t) { if (this.dead) return; requestAnimationFrame(q => this.loop(q)); const cap = save.settings.fpsCap; if (cap && t - this.last < 1000 / cap - 2) return; const dt = Math.max(0, Math.min(.1, (t - this.last) / 1000)); this.last = t; if (this.manual) return; try { this.input.tick?.(dt); this.tick(dt); if (!this.busy) { this.adapt(dt); this.draw(); } } catch (e) { this.fail(e); } }
+  tick(dt) { if (this.busy) return; if (this.game) { this.ui.keys(this.game, dt); if (this.game) { this.game.update(dt); this.input.end(); tickThumbs(1); } } else if (this.lobby && !this.lobby.still) this.lobby.update(dt); }
+  loop(t) { if (this.dead) return; requestAnimationFrame(q => this.loop(q)); const cap = save.settings.fpsCap; if (cap && t - this.last < 1000 / cap - 2) return; const dt = Math.max(0, Math.min(.1, (t - this.last) / 1000)); this.last = t; if (this.manual) return; try { this.input.tick?.(dt); this.tick(dt); if (!this.busy) { this.adapt(dt); if (!this.lobby?.still) this.draw(); } } catch (e) { this.fail(e); } }
   fail(e) {
-    if (this.dead) return; this.dead = true; console.error(e); this.input.enabled = false; this.input.unlock(); let b = $('boot'); if (!b) { b = document.createElement('div'); b.id = 'boot'; b.innerHTML = '<div class="boot-in"><h1 class="logo">DRIFT<b>FALL</b></h1><div id="fatal"></div></div>'; document.body.append(b); } b.classList.remove('off'); const f = $('fatal'); f.hidden = false; f.textContent = ''; const p = document.createElement('p'), q = document.createElement('button'); p.textContent = `The game stopped: ${e?.message || e}`; q.className = 'btn go'; q.textContent = 'Reload'; q.style.marginTop = '1rem'; q.onclick = () => { this.game = null; location.reload(); }; f.append(p, q);
+    if (this.dead) return; this.dead = true; console.error(e); this.input.enabled = false; this.input.unlock(); let b = $('boot'); if (!b) { b = document.createElement('div'); b.id = 'boot'; b.innerHTML = '<div class="load-in"><h1 class="logo">DRIFT<b>FALL</b></h1><div id="fatal"></div></div>'; document.body.append(b); } b.classList.remove('off'); b.classList.add('dead'); this.unveil(); const f = $('fatal'); f.hidden = false; f.textContent = ''; const p = document.createElement('p'), q = document.createElement('button'); p.textContent = `The game stopped: ${e?.message || e}`; q.className = 'btn go'; q.textContent = 'Reload'; q.style.marginTop = '1rem'; q.onclick = () => { this.game = null; location.reload(); }; f.append(p, q);
   }
   /** used by the automated tests: advance the simulation without waiting for real time */
   step(sec, dt = 1 / 60, each) { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { each?.(this.game, i); this.tick(dt); } }

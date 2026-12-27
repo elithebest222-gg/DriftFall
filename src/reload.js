@@ -2,6 +2,7 @@
 import { TILE as T, STOREY as H } from './config.js';
 import { rng, fbm, noise2 } from './util.js';
 import { kit, CARS, HP } from './kit.js';
+import { placePads } from './pads.js';
 
 export const PLACES = [
   { name: 'Midtown', x: 0, z: 0, r: 50 }, { name: 'Hilltop Fort', x: 0, z: -132, r: 34 }, { name: 'Gearworks', x: 116, z: 2, r: 38 }, { name: 'Oakside Homes', x: -114, z: 12, r: 40 }, { name: 'Cargo Docks', x: -2, z: 138, r: 42 },
@@ -59,6 +60,7 @@ export function buildReload(W) {
   n = 0; for (let k = 0; k < 4000 && n < 260; k++) { const x = R.range(-185, 185), z = R.range(-180, 180); if (hts(x, z) < 2.6 || !clear(x, z, .5) || !free(x, z) || F.slope(x, z) > .6) continue; const f = noise2(x * .03, z * .03, 21); if (R() > f * f * 1.8) continue; at(R.pick(['flowers', 'bush', 'flowerbush', 'plant']), x, z, R() * 6.28, { scale: R.range(.4, .75), sink: .04 }); n++; }
   for (const [x0, z0, x1, z1, m, L] of [[-150, -26, -78, 50, 34, ['bush', 'flowerbush', 'flowers', 'oak', 'elm']], [-128, -116, -72, -66, 16, ['oak', 'elm', 'fern', 'bush']], [-124, 78, -60, 124, 12, ['bush', 'flowers', 'plant']], [70, 74, 126, 124, 14, ['bush', 'flowerbush', 'hedge']]]) for (let k = 0, c = 0; k < m * 6 && c < m; k++) { const x = R.range(x0, x1), z = R.range(z0, z1); if (!free(x, z) || F.get(3, x, z) > .05) continue; at(R.pick(L), x, z, R() * 6.28, { scale: R.range(.6, .95), sink: .05 }); c++; }
   for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + R() * .3, r = coast(a) + R.range(20, 42), x = Math.cos(a) * r, z = Math.sin(a) * r; if (hts(x, z) < -1.5 && Math.abs(x) > 46) W.props.add('rocky', x, -1.4, z, R() * 6, { scale: R.range(.6, 1.2) }); }
+  placePads(W, [[54, 26], [-54, -20], [36, -118], [66, -10], [-70, 60], [46, 118], [64, -88], [-64, -84], [-56, 96], [66, 88]], free);
   for (const p of PLACES) for (let k = 0; k < 4; k++) { const a = R() * 6.28, r = R() * p.r * .85, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = hts(x, z); if (y > 1.2 && free(x, z)) spots.push({ x, y: y + .02, z, kind: 'floor', yaw: 0 }); }
 }
 /** paints paving and fields; must run before the ground textures are uploaded. the streets are painted with the roads */

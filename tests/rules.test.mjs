@@ -107,3 +107,16 @@ test('leaderboard: a game server keeps the list over a restart', () => {
 test('the number on the leaderboard belongs to the profile and stays out of save codes', () => {
   const p = start(); p.pid = 'ABCDEF123456'; assert.equal(migrate(p).pid, p.pid); assert.equal(unpack(pack(p)).pid, ''); p.pid = '<b>'; assert.equal(migrate(p).pid, ''); const m = start(), t = start(); m.pid = 'MINE123456'; assert.equal(merge(start(), m, t).pid, 'MINE123456'); t.pid = 'THEIRS123'; assert.equal(merge(start(), m, t).pid, 'THEIRS123');
 });
+
+test('4.0: hairstyles and the old emotes are paid back once, everything else stays', () => {
+  const old = start(); old.v = 3; old.coins = 100; old.ledger = [{ id: 'g', t: 1, type: 'gift', amount: 600, note: '', bal: 600 }, { id: 'buy:emote:shuffle', t: 2, type: 'shop', amount: -500, note: '', bal: 100 }]; old.owned.emote = ['wave', 'shuffle', 'groove']; old.owned.hair = ['natural', 'copper']; old.look.hair = 'copper'; old.emotes = ['wave', 'shuffle']; old.seen = ['g', 'buy:emote:shuffle']; const p = migrate(structuredClone(old));
+  assert.equal(p.v, 4); assert.equal(p.look.hair, undefined); assert.equal(p.owned.hair, undefined); assert.ok(p.emotes.length && p.emotes.every(k => EMOTES[k])); assert.ok(p.ledger.some(e => e.type === 'refund' && e.amount === 500), JSON.stringify(p.ledger)); assert.equal(p.ledger.filter(e => /copper/.test(e.id)).length, 0, 'nothing for what was never paid'); const c = p.coins; assert.equal(migrate(structuredClone(p)).coins, c, 'only once');
+});
+const CU = await import('../src/custom.js'), { OUTFITS } = await import('../src/config.js');
+test('custom folder: the files as they are have no mistakes and add nothing', async () => {
+  const before = Object.keys(OUTFITS).length; await CU.loadCustom(); assert.deepEqual(CU.customProblems(), []); assert.equal(Object.keys(OUTFITS).length, before);
+});
+test('custom folder: what is switched on belongs to everybody, is never sold, and nonsense stays out', () => {
+  const on = { on: true }; CU.readCustom({ 'skins.json': JSON.stringify({ skins: [{ ...on, id: 'a', name: 'A' }, { ...on, id: 'a', name: 'twice' }, { id: 'off', name: 'Off' }, null, 5, { ...on, id: '__proto__', name: 'P' }, { ...on, copy: 'Nova', id: 'n', hue: 90 }, { ...on, id: 'x', copy: 'Nobody' }] }), 'emotes.json': JSON.stringify({ emotes: [{ ...on, id: 'm', moves: ['Big Stomp'] }, { ...on, id: 'f', file: '../../login.json' }, { ...on, id: 'h', file: 'https://x.y/a.fbx' }] }), 'loading-screens.json': '{ "screens": [\n { "on": true,, } ] }' });
+  const mine = D => Object.keys(D).filter(k => D[k].custom); assert.deepEqual(mine(OUTFITS), ['my-a', 'my-proto', 'my-n']); assert.deepEqual(mine(EMOTES), ['my-m']); const P = CU.customProblems(); assert.ok(P.some(t => /twice/.test(t)) && P.some(t => /Nobody/.test(t)) && P.some(t => /line 2/.test(t)) && P.filter(t => /cannot be used/.test(t)).length === 2, P.join('\n')); const p = start(); assert.equal(buy(p, 'outfit', 'my-a'), false); for (let n = 1; n < 60; n++) for (const o of [...offers(n).top, ...offers(n).day]) assert.ok(!String(o.id).startsWith('my-')); CU.readCustom({}); assert.equal(mine(OUTFITS).length, 0);
+});

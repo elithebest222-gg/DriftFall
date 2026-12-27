@@ -1,5 +1,6 @@
 // Compact maps: neon 1v1 cage, red/blue box-fight room and the practice range.
 import * as THREE from '../vendor/three/three.module.js';
+import { addPad } from './pads.js';
 import { SIDES, TILE as T, STOREY as H } from './config.js';
 
 const HP = Math.PI / 2, NEON = ['#ff3fb4', '#7a5cff', '#29d3ff', '#3dffa8', '#ffe14a', '#ff7a3d'];
@@ -42,6 +43,7 @@ export function buildRange(W) {
   // a practice house to clear and a little cover
   const wl = (i, j, ax, flip, k) => S.world('wall', i, 1, j, { ax, flip, geom: `wall_house_${k}`, open: k, tint: '#f4d98a', hp: 210, mat: 'wood' }); for (let i = -12; i < -8; i++) for (let j = -4; j < -1; j++) { S.world('floor', i, 1, j, { geom: 'floor_wood', hp: 200, mat: 'wood', anchor: true }); S.world('floor', i, 2, j, { geom: 'roof_flat', hp: 200, mat: 'wood', top: .12 }); } for (let i = -12; i < -8; i++) { wl(i, -1, 0, false, i === -10 ? 'door' : 'win'); wl(i, -4, 0, true, i === -11 ? 'door' : 'win2'); } for (let j = -4; j < -1; j++) { wl(-8, j, 1, false, 'win'); wl(-12, j, 1, true, 'wall'); }
   for (const [n, x, z, r] of [['container', -22, 26, .3], ['container', -26, 34, 1.2], ['crate', 16, -14, .2], ['crate', 17.4, -14.6, .8], ['barrier', 8, -10, 0], ['barrier', -8, -10, 0], ['car_sedan', 24, -22, 1], ['barrel', 22, -10, 0], ['rock2', -30, -26, 1], ['oak', -36, 34, 0], ['elm', 60, -18, 1], ['oak', -58, -20, 2], ['pine', 64, 40, 0], ['lamp', -16, 0, 0], ['lamp', 22, 0, 0]]) at(n, x, z, r, { tint: n.startsWith('car') || n === 'container' ? '#35a7c4' : '#ffffff' });
+  addPad(W, -8, y, -14); addPad(W, 30, y, 4);
   W.starts = [[0, y, -4, 0]]; W.dummies = [[-8, y, -26], [-3, y, -26], [2, y, -26], [7, y, -26]]; W.rack = { x: -16, z: -6, y }; W.spots.push({ x: 12, y: y + .02, z: -2, kind: 'chest', yaw: Math.PI }, { x: 14, y: y + .02, z: -2, kind: 'chest', yaw: Math.PI }, { x: 16, y: y + .02, z: -2, kind: 'ammo', yaw: Math.PI });
 }
 

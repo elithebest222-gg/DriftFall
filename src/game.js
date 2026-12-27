@@ -4,7 +4,7 @@
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
 import * as THREE from '../vendor/three/three.module.js';
-import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, HAIRS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES } from './config.js';
+import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -24,7 +24,7 @@ import { season, seasonStat } from './seasons.js';
 import { rng } from './util.js';
 
 const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)], WORN = keys(OUTFITS).filter(k => OUTFITS[k].how[0] !== 'cup');   // nobody but a winner wears what a tournament gives away
-export const randomLook = () => ({ outfit: pick(WORN), hair: Math.random() < .5 ? 'default' : pick(keys(HAIRS)), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
+export const randomLook = () => ({ outfit: pick(WORN), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
 /** stands in for the screen of an actor that has none (bots) */
 export const NOBODY = new Proxy({}, { get: () => () => {} });
 
@@ -55,7 +55,7 @@ export class Game {
     } else if (m.versus) {
       const size = Math.max(T, this.side(0).length, this.side(1).length), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean);   // bots make both sides equal
       for (const t of [0, 1]) for (let k = this.side(t).length; k < size; k++) { const f = t === 0 ? mates[k - 1] : null; this.bot({ name: f?.name || names[n++ % names.length], team: t, look: { ...randomLook(), ...(f ? { outfit: f.outfit } : {}) } }, { duel: true }); }
-    } else if (m.practice) this.world.dummies.forEach((d, i) => { this.join({ name: 'Dummy ' + (i + 1), team: 9, dummy: true, look: { outfit: ['ironclad', 'cactus', 'robot', 'toast'][i], hair: 'default', back: 'none' } }); });
+    } else if (m.practice) this.world.dummies.forEach((d, i) => { this.join({ name: 'Dummy ' + (i + 1), team: 9, dummy: true, look: { outfit: ['ironclad', 'cactus', 'robot', 'toast'][i], back: 'none' } }); });
   }
   /** everybody on one side */
   side(t) { return this.actors.filter(a => a.team === t); }
@@ -64,10 +64,18 @@ export class Game {
   kit(a) { const v = a.inv; v.clear(); [weaponItem('pump', 3), weaponItem('ar', 4), weaponItem('smg', 2), weaponItem('sniper', 3), useItem('mini', 6)].forEach((it, i) => { v.slots[i] = it; }); v.mats = { wood: 500, stone: 500, metal: 500 }; for (const k in AMMO) v.ammo[k] = AMMO[k].max; }
   start() {
     const m = this.mode, w = this.world, ui = this.ui; ui.begin?.(this);
-    if (m.br) { this.loot.stock(w.spots, m.lives || m.quick ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield && this.auth) for (const a of this.actors) a.sh = m.shield; this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
+    if (m.drop) this.dropIn(); else if (m.br) { this.loot.stock(w.spots, m.lives ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield && this.auth) for (const a of this.actors) a.sh = m.shield; this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
     else if (m.versus) { this.phase = 'round'; this.board(); this.round(true); ui.intro(m); audio.playMusic('music_battle', { vol: .55 }); }
     else { this.phase = 'play'; this.seats(); for (const a of this.actors) this.enter(a); this.loot.stock(w.spots); if (m.practice) this.rack(); audio.playMusic(null); ui.intro(m); }
   }
+  /** Blitz: no bus. every team hangs on its parachutes in a ring around one place, with weapons in the bag, and the storm is on its way from the first second */
+  dropIn() {
+    const m = this.mode, w = this.world, R = this.R, p = R.pick(w.places), at = this.zone = { x: p.x * .8, z: p.z * .8, name: p.name }, teams = [...new Set(this.actors.map(a => a.team))], turn = R() * 6.28; this.loot.stock(w.spots, 1.5); this.storm = new Storm(this, R); this.phase = 'ready'; this.count = 3.4; this.ten = true;
+    teams.forEach((t, i) => { const q = turn + i / teams.length * 6.283; let r = 50, x, z; do { x = at.x + Math.sin(q) * r; z = at.z + Math.cos(q) * r; r -= 5; } while (r > 15 && w.heightAt(x, z) < 1); this.side(t).forEach((a, k) => { const ax = x + Math.cos(q) * (k - 1.5) * 5 * (m.team > 1), az = z - Math.sin(q) * (k - 1.5) * 5 * (m.team > 1); a.spawn(ax, Math.max(0, w.heightAt(ax, az)) + m.drop, az, q + Math.PI, 'glide'); a.char.setGlider(a.look.glider || 'canopy'); if (this.auth) this.arm(a, R); if (a.bot) { a.bot.ay = a.yaw; a.bot.dropAt(at.x + (R() - .5) * 70, at.z + (R() - .5) * 70); } if (a.local && this.rig) { this.rig.yaw = a.yaw; this.rig.pitch = -.3; this.rig.snap = true; } }); });
+    audio.playMusic('music_battle', { vol: .5 });
+  }
+  /** what everybody has in Blitz from the start: a good gun, a shotgun, shield, a shockwave and wood */
+  arm(a, R) { const v = a.inv, g = R.pick(['ar', 'smg', 'burst']), s = R.pick(['pump', 'auto']); v.clear(); v.slots[0] = weaponItem(g, rarityOf(g, 2)); v.slots[1] = weaponItem(s, rarityOf(s, 2)); v.slots[2] = useItem('mini', 3); v.slots[3] = useItem('shock', 1); for (const k of [g, s]) v.ammo[WEAPONS[k].ammo] = Math.max(v.ammo[WEAPONS[k].ammo], WEAPONS[k].mag * 5); v.mats.wood = this.mode.nobuild ? 0 : 150; v.sel = 0; v.touch(); a.sh = 50; }
   /** decides where everybody starts. the sides of a duel swap ends after every point */
   seats() {
     const w = this.world, m = this.mode; if (m.versus) { const flip = m.rounds ? this.score[0] + this.score[1] & 1 : 0; for (const t of [0, 1]) this.side(t).forEach((a, k, L) => { const s = w.starts[(t + flip) % 2]; a.home = w.homes ? w.homes[t][k % w.homes[t].length] : [s[0] + (k - (L.length - 1) / 2) * 2.4, s[1], s[2], s[3]]; }); return; }
@@ -110,7 +118,7 @@ export class Game {
   flow(dt) {
     if (this.phase === 'count') { const c0 = Math.ceil(this.count); this.count -= dt; const c = Math.ceil(this.count); if (c !== c0 && c > 0 && c <= 5) this.all.tick(c); this.bus.update(dt * .4); if (this.count <= 0) { this.phase = 'play'; this.all.depart(); } }
     else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } }
-    if (this.phase === 'ready') { const c0 = Math.ceil(this.count); this.count -= dt; const c = Math.ceil(this.count); if (c !== c0) this.all.tick(Math.max(0, c)); if (this.count <= 0) { this.phase = 'play'; this.all.count(0, 'FIGHT'); } }
+    if (this.phase === 'ready') { const c0 = Math.ceil(this.count); this.count -= dt; const c = Math.ceil(this.count); if (c !== c0) this.all.tick(Math.max(0, c)); if (this.count <= 0) { this.phase = 'play'; this.all.count(0, this.mode.br ? 'GO' : 'FIGHT'); } }
     if (this.phase === 'play' && this.storm && !this.power('storm') && (!this.bus || this.bus.frac > .9)) this.storm.update(dt);
   }
   get live() { return this.phase === 'play' || this.phase === 'over'; }
@@ -134,7 +142,7 @@ export class Game {
   seasonal(a, kind, n = 1) { const s = seasonStat(this.season, kind); if (s) this.stat(a, s, n); }
   tally(a, k, n = 1) { if (a?.tally) a.tally[k] = (a.tally[k] || 0) + n; }
   award(a, kind, n = 1) {
-    if (!this.auth || !a?.human || this.mode.creative || a.result || this.boosted) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (kind === 'elim') v = this.mode.goal ? 60 * k : this.mode.lives ? 150 * k : v; if (this.season) v = Math.round(v * this.season.xpBoost); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
+    if (!this.auth || !a?.human || this.mode.creative || a.result || this.boosted) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (kind === 'elim') v = this.mode.goal ? 60 * k : this.mode.lives ? 150 * k : v; if (this.season) v *= this.season.xpBoost; v = Math.round(v * (this.mode.pay || 1)); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
   }
 
   // ================================================================ damage and elimination
@@ -168,7 +176,7 @@ export class Game {
     if (left.size === 1 && this.phase !== 'over') { const w = this.actors.find(a => a.alive); this.finish(w.team, w); } else if (left.size === (this.mode.lives ? 2 : 10) && !this.ten) { this.ten = true; this.all.music('music_battle', .5); }
   }
   /** one side won the match */
-  finish(team, by = null) { if (this.phase === 'over') return; this.cup?.win(team); for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === team) this.result(a, true, 1, null); else this.result(a, false, 2, by); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['hype', 'champion', 'fistpump']))); this.phase = 'over'; this.winner = team; }
+  finish(team, by = null) { if (this.phase === 'over') return; this.cup?.win(team); for (const a of this.actors) { if (!a.human || a.result) continue; if (a.team === team) this.result(a, true, 1, null); else this.result(a, false, 2, by); } if (!this.player || this.player.result?.won) for (const a of this.actors) if (a.alive && a.team === team && a.bot) this.combat.queue(.6 + a.slot * .15, () => a.alive && a.startEmote(pick(['boogie', 'hero', 'twist', 'cartwheel', 'handy']))); this.phase = 'over'; this.winner = team; }
   /** the place of somebody who gives up now */
   get lastPlace() { return this.mode.br ? Math.max(1, this.teamsLeft().size) : 2; }
   /** settles one player's match: booked exactly once, whether they win, lose or leave early */
