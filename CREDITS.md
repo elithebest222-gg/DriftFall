@@ -10,6 +10,6 @@ Everything not listed here (characters, outfits, weapons, pickaxes, gliders, van
 | Footsteps, impacts, the chops and clangs inside the pickaxe hits, reloads, ambience, interface sounds | Kenney, OpenGameArt authors, Freesound authors, collected in the `game-sound-effects` package | CC0 1.0 |
 | Three.js (`vendor/three`) | Three.js authors | MIT, see `vendor/three/LICENSE` |
 | PeerJS (`vendor/peerjs`) | Michelle Bu, Eric Zhang and contributors | MIT, see `vendor/peerjs/LICENSE` |
-| Firebase JavaScript SDK 13.5.1 (`vendor/firebase`) | Google LLC | Apache 2.0, see `vendor/firebase/LICENSE`. The two files come from the npm package `firebase`; only the address from which one loads the other was changed |
+| Firebase JavaScript SDK 13.5.1 (`vendor/firebase`) | Google LLC | Apache 2.0, see `vendor/firebase/LICENSE`. The three files come from the npm package `firebase`; only the address from which they load each other was changed |
 | `ws` WebSocket library (`vendor/ws`) | Einar Otto Stangvik and contributors | MIT, see `vendor/ws/LICENSE` |
 | Montserrat font | The Montserrat Project Authors | SIL OFL 1.1, see `assets/fonts/OFL.txt` |
