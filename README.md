@@ -198,7 +198,7 @@ A mistake never breaks the game: what cannot be used is left out, and the Maker 
 
 The game has 70 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, sliding, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, revived and back up. Everybody has them, the bots as well.
 
-Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else.
+Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else. It also takes a whole folder at once. Movements that came in that way stay with you: *Give the movements to every player* leaves them out, and a page never loads them from its `custom` folder.
 
 1. Drop in your animation files (`.glb`, `.fbx` or `.bvh`), all at once. What each one is for is read from its name: `jog_ne`, `sprinting_shotgun`, `jump_to_fall`, `crouch_e`, `blueprint_place`, `diving`. One with another name gets a list to choose from. If a blueprint file holds another movement than its name says, it goes where that belongs and the page tells you.
 2. Every movement without a file is the one of the game, in the same style. The left side is made from the right one if only one of them is there.
@@ -337,7 +337,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/shop.js` | The nightly item shop |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
-| `test.html`, `src/test.js`, `testset.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, keeping those in the browser |
+| `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
