@@ -39,7 +39,7 @@ The account window says what is missing:
 | Message | What to do |
 |---|---|
 | Email/Password is not switched on / Authentication has not been started | Step 2 |
-| The Firestore database has not been created, or does not let the game in yet | Step 3, then step 4 |
+| The Firestore database has not been created | Step 3, then step 4. Check that the name of the project at the top of the console belongs to the `projectId` in `login.json`, and that you are under **Firestore**: *Realtime Database* is a different product, and the game does not use it |
 | The rules from firestore.rules are not published | Step 4 |
 | The apiKey or projectId in login.json is not right | Steps 5 and 6 |
 

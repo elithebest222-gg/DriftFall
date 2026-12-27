@@ -5,7 +5,7 @@ const STORE = 'https://firestore.googleapis.com/v1/';
 /** what the player reads. codes of the setup ("owner") tell whoever runs the page what is missing, see ACCOUNTS.md */
 const TEXT = {
   taken: 'That name is taken. Choose another one, or log in if it is yours', wrong: 'The name or the password is not right', weak: 'Choose a longer password', many: 'Too many tries. Wait a few minutes', blocked: 'This account has been switched off', gone: 'Log in again to go on saving online', conflict: 'Saved from another device meanwhile', missing: 'Nothing has been saved yet', net: 'The account service cannot be reached', full: 'The account service has reached its limit for today. Try again later',
-  owner: 'Online accounts are not set up completely', bad: 'The account service gave an answer the game does not understand',
+  owner: 'You can play, but progress is only saved on this computer. For the owner of this page', bad: 'The account service gave an answer the game does not understand',
 };
 /** error codes of the SDK, without their "auth/" */
 const CODES = [[/^email-already-in-use/, 'taken'], [/^(invalid-credential|invalid-login-credentials|user-not-found|wrong-password|invalid-email|missing-password|missing-email|user-mismatch)/, 'wrong'], [/^(weak-password|password-does-not-meet)/, 'weak'], [/^too-many-requests/, 'many'], [/^user-disabled/, 'blocked'], [/^(user-token-expired|invalid-user-token|requires-recent-login|null-user|user-signed-out)/, 'gone'],
@@ -43,7 +43,7 @@ export class Cloud {
   }
   meaning(status, name, text) {
     if (name === 'FAILED_PRECONDITION' || name === 'ALREADY_EXISTS' || name === 'ABORTED' || status === 409) return /index|datastore mode/i.test(text) ? ['owner', 'the database is not a Firestore database'] : ['conflict']; if (status === 404) return /does not exist/i.test(text) ? ['owner', 'the Firestore database has not been created'] : ['missing']; if (status === 401 || /\bjwt\b|credential/i.test(text)) return ['gone'];
-    if (status === 403) return /disabled|has not been used/i.test(text) ? ['owner', 'the Firestore database has not been created'] : /on the service/i.test(text) ? ['owner', 'the Firestore database does not let the game in yet'] : /key|blocked/i.test(text) ? ['owner', 'the apiKey is limited to other pages'] : ['owner', 'the rules from firestore.rules are not published']; if (/api key/i.test(text)) return ['owner', 'the apiKey in login.json is not right']; if (status === 429) return ['full']; return status >= 500 ? ['net'] : ['bad'];
+    if (status === 403) return /disabled|has not been used|on the service/i.test(text) ? ['owner', 'the Firestore database has not been created'] : /key|blocked/i.test(text) ? ['owner', 'the apiKey is limited to other pages'] : ['owner', 'the rules from firestore.rules are not published']; if (/api key/i.test(text)) return ['owner', 'the apiKey in login.json is not right']; if (status === 429) return ['full']; return status >= 500 ? ['net'] : ['bad'];
   }
   doc(s, where = 'players') { return `projects/${this.id}/databases/(default)/documents/${where}/${s.uid}`; }
   /** a request in the player's name. a token that the store no longer takes (a clock that is wrong) is renewed once */
