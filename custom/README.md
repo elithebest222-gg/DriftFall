@@ -4,7 +4,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 
 | You want | Change this file | Put files here |
 | --- | --- | --- |
-| a skin | [`skins.json`](skins.json) | nothing, only text |
+| a skin | [`skins.json`](skins.json) | 3D models in [`skins/`](skins), or nothing: a skin can also be only text |
 | an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 
@@ -12,8 +12,8 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 
 Open `maker.html` on your page: the address of the game with `maker.html` at the end. (Admins also find it in the **Locker** under **Make your own**.) You see your character live, choose everything with the mouse, and the page writes the text for you. Then:
 
-1. Press **Copy the text**.
-2. Press **Open custom/skins.json**. GitHub opens with the file ready to change. You have to be logged in as the owner of the repository.
+1. Only for your own 3D models and animations: press **Save the small file**, then **Open custom/skins** (or custom/emotes) and drop that file there. Press **Commit changes**.
+2. Press **Copy the text**, then **Open custom/skins.json**. GitHub opens with the file ready to change. You have to be logged in as the owner of the repository.
 3. Click into the text, press **Ctrl + A**, then **Ctrl + V**.
 4. Press the green button **Commit changes**.
 5. Wait a minute or two and reload the game.
@@ -27,6 +27,27 @@ Every file has examples in it that are switched off. Open one, press the pencil,
 If you make a typing mistake nothing breaks: the game leaves that file out and tells you the line (in the Maker, and in the console of the browser).
 
 ### Skins: `skins.json`
+
+There are three ways to make a skin: your own 3D model (`file`), one built from parts, or a skin of the game in other colours (`copy`).
+
+**Your own 3D model**, the same way as an emote: put the file into `custom/skins` and write its name.
+
+```json
+{ "on": true, "id": "robo", "name": "Robo", "rarity": "epic", "file": "robo-skin.glb", "body": "m" }
+```
+
+| Field | What you can write |
+| --- | --- |
+| `file` | the model in `custom/skins`: `.glb`, `.vrm` or `.fbx` with one person in it who has bones. It does not matter which program it comes from or how big it is: the game puts it on its own skeleton, so it runs, shoots, glides and dances like every other skin |
+| `body` | `m` (broad shoulders) or `f` (slim): which of the two skeletons fits better. The Maker finds out by itself |
+| `bright` | `1` is normal, `1.5` brighter, `0.7` darker |
+
+- **Use the small file from the Maker.** A character is often 20 MB or more, and GitHub's upload page only takes 25. The Maker turns it into less than 1 MB: at most 9,000 triangles and smaller pictures, so that it runs on a Chromebook.
+- **No bones?** Upload the model at [mixamo.com](https://www.mixamo.com) (Upload Character), it puts them in for free. Then download it as FBX, "With Skin". Mixamo also has ready characters.
+- **Wrong colours?** Then the file came with the wrong pictures. The Maker shows a list where you can swap them.
+- Every skin is as tall as the others and is hit in the same places, so no skin has an advantage.
+
+**The fields for all skins and for skins from parts:**
 
 | Field | What you can write |
 | --- | --- |
@@ -57,7 +78,7 @@ A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leathe
 | `id`, `name`, `rarity` | as above |
 | `icon` | one emoji for the emote wheel |
 | `kind` | `dance` `funny` `celebrate` `victory` `idle` `social` |
-| `file` | your animation in `custom/emotes`: `.fbx`, `.glb` or `.bvh` with one person in it. The game puts it on every skin by itself |
+| `file` | your animation in `custom/emotes`: `.fbx`, `.glb` or `.bvh` with one person in it. The game puts it on every skin by itself. The small file from the Maker is best: it only has the moves, not the whole character |
 | `moves` | instead of a file: one to six emotes of the game in a row, such as `["Old School Twist", "Side Pump"]` |
 | `from`, `to` | which part of the file, in seconds. `"to": 0` means to the end |
 | `speed` | `1` is normal, `1.5` faster, `0.5` slower |
@@ -82,6 +103,6 @@ Players pick theirs in the locker under **Loading**.
 ## Good to know
 
 - **Capital letters count.** `Dance.FBX` and `dance.fbx` are two different files.
-- Your page is public. Only use animations, songs and pictures that you made or are allowed to share. Files taken from other games are not.
+- Your page is public. Only use models, animations, songs and pictures that you made or are allowed to share. Files taken out of other games are not: they belong to the people who made that game, and they can have your page taken down.
 - Friends in an online match see your skins and emotes when they use the same page with the same version. If somebody still has the old version open, they see a normal skin until they reload.
 - With your own server (`server/`), the folder is read when the server starts.

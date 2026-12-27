@@ -2,6 +2,7 @@
   "help": [
     "YOUR OWN SKINS. Change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: the skin is in the locker of every player.",
     "The easy way: open maker.html on your page (the link is in the game: Locker, Outfits, Make your own), choose everything with the mouse and paste the text here.",
+    "\"file\": your own 3D model (.glb, .vrm or .fbx with bones) from the folder custom/skins. Only use models you are allowed to use: everybody can see this page.",
     "To add another skin, copy everything from { to } with the comma after it, and give it another \"id\". Every field is explained in custom/README.md."
   ],
 
@@ -25,6 +26,17 @@
       "gloves": "none",
       "logo": "bolt",           "logoColor": "#ffc53a",
       "extras": ["chain"],      "extrasColor": "metal:#ffc53a", "extrasColor2": "#20242e"
+    },
+
+    {
+      "on": false,
+      "id": "my-model",
+      "name": "My Model",
+      "text": "My own 3D model",
+      "rarity": "legendary",
+      "file": "my-model.glb",
+      "body": "m",
+      "bright": 1
     },
 
     {
