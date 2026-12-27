@@ -23,6 +23,7 @@ import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './sea
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
 import { Accounts } from './accounts.js';
+import { gift, isAdmin } from './admin.js';
 import { WorldBoard } from './net/board.js';
 import { VERSION } from './pages.js';
 
@@ -40,7 +41,7 @@ const $ = id => document.getElementById(id), frame = () => new Promise(r => { le
 class App {
   constructor() {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !WEAK && save.settings.quality !== 'low', powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
-    this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.accounts = new Accounts(this); this.net = new Link(this); this.board = new WorldBoard(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.version = VERSION; this.applyQuality(); this.resize();
+    this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.admin = false; this.powers = {}; this.accounts = new Accounts(this); this.net = new Link(this); this.board = new WorldBoard(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.version = VERSION; this.applyQuality(); this.resize();
     addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
     addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => { if (this.game?.mode.ranked || this.game?.mode.cup) { this.net.rooms?.walkOut(this.game); this.game.quit(); this.board.leave(); saveNow(); } this.net.rooms?.stop(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
@@ -69,7 +70,13 @@ class App {
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
   note(t) { if (this.game) this.ui.toast(t); }
   /** logged in or out, or something new from another device: the menus show it and the party hears a new name or look */
-  accountChanged() { const k = JSON.stringify([save.name, save.look, save.emotes]); if (this.who !== undefined && this.who !== k) { this.net.sync(); this.board.renew(); } this.who = k; if (!this.game) this.lobby?.refresh(); }
+  accountChanged() { this.rights(); const k = JSON.stringify([save.name, save.look, save.emotes]); if (this.who !== undefined && this.who !== k) { this.net.sync(); this.board.renew(); } this.who = k; if (!this.game) this.lobby?.refresh(); }
+
+  /** is this the account of an admin? then it owns everything (admin.js) */
+  rights() {
+    const me = this.accounts.me, id = me?.online ? me.id : ''; if (id !== this.adminOf) { this.adminOf = id; this.admin = false; this.powers = {}; if (id) isAdmin(me).then(y => { if (!y || this.adminOf !== id || this.accounts.me?.id !== id) return; this.admin = true; this.accountChanged(); }, () => {}); }
+    else if (this.admin) { const n = gift(); if (n) this.net.say(`Admin: ${n} new skins and items for you`); }
+  }
 
   // ---------------------------------------------------------------- flow
   async boot() {

@@ -53,6 +53,23 @@ With a `measurementId` in `login.json` the game starts **Firebase Analytics** a 
 - Every player can switch it off for themselves: Settings, Account, **Count my visits**. Browsers that ask not to be tracked (Global Privacy Control) are not counted.
 - Google sets a cookie for this. In some countries, for example in Europe and for children in the United States, you have to tell visitors or ask them first. If you are not sure, leave it off.
 
+## Admins
+
+An admin account owns every skin and item, champions included, also those that a later version adds. It gets an **Admin** button in the menu (the gear at the top right) and in the pause menu of a match:
+
+- more coins and levels
+- powers in matches against bots: nothing can hurt you, every weapon with endless ammo and materials, frozen bots, a storm that waits
+
+The powers do not exist in ranked, in tournaments or in matches with other people, and a match with a power gives no XP, coins or quests. An admin cannot see or change other players' accounts.
+
+The list `ADMINS` in `src/admin.js` says who is one. It holds fingerprints instead of names, because this file is public. (Somebody who already guesses a name can check it against the list, but being an admin still takes that account's password.) To add somebody, put their fingerprint into the list:
+
+```bash
+printf 'driftfall-admin:%s' 'the_name_in_small_letters' | sha256sum
+```
+
+Only accounts that are saved online count. If an admin deletes their account, take them off the list, because then somebody else can sign up with that name.
+
 ## Good to know
 
 - **Forgotten passwords cannot be reset.** The game never asks for an e-mail address, so that children can play without giving one. The way back is a save code. You can delete an account in the Firebase console, but you cannot see or restore a password.

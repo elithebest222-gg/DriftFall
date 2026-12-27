@@ -115,6 +115,8 @@ The lobby has a button **Save your progress**: a name and a password, and coins,
 
 There is no e-mail address in an account, so a forgotten password cannot be reset.
 
+Accounts of admins own everything and have powers against bots. [ACCOUNTS.md](ACCOUNTS.md#admins) explains what they can do and how to add one.
+
 ## Weapons
 
 There are 19. Fourteen come in every colour from grey to gold; five exist only as legendary ones:
@@ -285,6 +287,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/ai.js`, `nav.js` | Bots and path finding |
 | `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
+| `src/admin.js` | Who is an admin, everything unlocked, powers against bots |
 | `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
