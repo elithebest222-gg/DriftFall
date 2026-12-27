@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
 import { harvest, finishModels } from '../assets.js';
 import { LOOKS } from '../models/people.js';
+import { skinFor } from '../config.js';
 import { made } from '../custom.js';
 import { pack, UI_CALLS, FX_CALLS } from './wire.js';
 
@@ -19,7 +20,7 @@ export const loadModels = () => loading ??= (async () => {
 
 /** has the same handles as Character. animations that others should see become events */
 export class Ghost {
-  constructor(look, actor, relay) { this.a = actor; this.relay = relay; this.pack = clips[LOOKS[look.outfit]?.sex || 'm']; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.s = {}; this.one = { lo: null, up: null }; this.phase = 0; this.hip = 0; this.lod = 0; this.gun = null; this.hold = null; this.boltT = 0; this.reload = null; }
+  constructor(look, actor, relay) { this.a = actor; this.relay = relay; this.pack = clips[LOOKS[skinFor(look.outfit)]?.sex || 'm']; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.s = {}; this.one = { lo: null, up: null }; this.phase = 0; this.hip = 0; this.lod = 0; this.gun = null; this.hold = null; this.boltT = 0; this.reload = null; }
   meta(n) { return this.pack[n] || made[n]; }
   play(n, o = {}) { const m = this.meta(n), one = { name: n, loop: !!o.loop }; if (!m) throw new Error('No animation ' + n); for (const h of o.half ? [o.half] : ['lo', 'up']) this.one[h] = one; if (n !== 'death') this.relay.add(['c', this.a.id, n, pack(o)], this.a, 130); return one; }
   stop(half) { for (const h of half ? [half] : ['lo', 'up']) if (this.one[h]) { this.one[h] = null; this.relay.add(['x', this.a.id, half || 0], this.a, 130); } }

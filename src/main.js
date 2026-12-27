@@ -26,7 +26,7 @@ import { UI } from './ui.js';
 import { Accounts } from './accounts.js';
 import { gift, isAdmin } from './admin.js';
 import { loadingURL, tip } from './loading.js';
-import { ahead, customProblem, customProblems, loadCustom, loadMoves, loadSteps } from './custom.js';
+import { ahead, customProblem, customProblems, loadCustom, loadMoves, loadSteps, skinsReady, spareSkins } from './custom.js';
 import { WorldBoard } from './net/board.js';
 import { VERSION } from './pages.js';
 
@@ -80,7 +80,7 @@ class App {
   /** is this the account of an admin? then it owns everything (admin.js) */
   rights() {
     const me = this.accounts.me, id = me?.online ? me.id : ''; if (id !== this.adminOf) { this.adminOf = id; this.admin = false; this.powers = {}; if (id) isAdmin(me).then(y => { if (!y || this.adminOf !== id || this.accounts.me?.id !== id) return; this.admin = true; this.accountChanged(); }, () => {}); }
-    else if (this.admin) { const n = gift(); if (n) this.net.say(n > 1 ? `Admin: ${n} new skins and items for you` : 'Admin: one new item for you'); }
+    else if (this.admin) { const n = gift(); if (n) this.net.say(n > 1 ? `Admin: ${n} new items for you` : 'Admin: one new item for you'); }
   }
 
   // ---------------------------------------------------------------- flow
@@ -112,7 +112,7 @@ class App {
   reconnect() { this.net.stop(); this.net.start(); }
   async play(mode, make) {
     if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, m.sub.split(',')[0]); this.input.enabled = false; await frame();
-    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); await this.warm(); } catch (e) { this.fail(e); return; }
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); spareSkins(new Set(this.game.actors.map(a => a.look?.outfit)), this.game.quality?.lite ? 5 : 9); await skinsReady(); await this.warm(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {

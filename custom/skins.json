@@ -157,16 +157,6 @@
       "file": "po.glb",
       "body": "l",
       "bright": 1
-    },
-
-    {
-      "on": false,
-      "id": "my-recolor",
-      "name": "Green Nova",
-      "text": "A skin of the game in other colours",
-      "rarity": "epic",
-      "copy": "Nova",
-      "hue": 110
     }
   ]
 }

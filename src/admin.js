@@ -11,7 +11,7 @@ export const ADMINS = new Set(['e1dc6efd121a254fe776fb6ecb036f08427e9247c4187680
 export async function isAdmin(me) { if (!me?.online || !globalThis.crypto?.subtle) return false; const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('driftfall-admin:' + me.name.toLowerCase())); return ADMINS.has([...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('')); }
 
 export const THINGS = Object.values(COSMETICS).reduce((n, s) => n + Object.keys(s).length, 0);
-/** everything there is to wear, champions included. also what a later version adds. @returns how many were new */
+/** everything there is to wear. also what a later version adds. @returns how many were new */
 export function gift() { if (online()) return 0; let n = 0; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) if (!COSMETICS[slot][id].custom && grant(save, slot, id)) n++; if (n) persist(); return n; }
 
 export const POWERS = { god: ['God mode', 'Nothing can hurt you'], gear: ['Every weapon', 'Pick any weapon in your inventory. Ammo and materials never run out'], freeze: ['Freeze the bots', 'Everybody against you stands still'], storm: ['Stop the storm', 'The circle stays where it is'] };
@@ -21,7 +21,7 @@ const COINS = 10000, LEVELS = 10;
 export function adminSheet(app, back) {
   const el = h('div', 'sheet adm'), g = app.game, can = !g || g.mayBoost; let said = '';
   const draw = () => {
-    el.innerHTML = `<h2>${ICON.crown}Admin</h2>${g ? '' : online() ? '<p class="dim">You are on a game server that keeps its own progress. Go offline to use this for your account.</p>' : `<p>All ${THINGS} skins and items are yours. New ones are added by themselves.</p><div class="give"><button class="btn" data-g="coins">${coin}+${COINS.toLocaleString('en')} coins</button><button class="btn" data-g="levels">${ICON.bolt}+${LEVELS} levels</button></div><p class="dim" role="status">${said || `Level ${level()}, ${save.coins.toLocaleString('en')} coins`}</p>`}
+    el.innerHTML = `<h2>${ICON.crown}Admin</h2>${g ? '' : online() ? '<p class="dim">You are on a game server that keeps its own progress. Go offline to use this for your account.</p>' : `<p>All ${THINGS} items are yours. New ones are added by themselves.</p><div class="give"><button class="btn" data-g="coins">${coin}+${COINS.toLocaleString('en')} coins</button><button class="btn" data-g="levels">${ICON.bolt}+${LEVELS} levels</button></div><p class="dim" role="status">${said || `Level ${level()}, ${save.coins.toLocaleString('en')} coins`}</p>`}
       <h3>Powers against bots</h3>${can ? Object.entries(POWERS).map(([k, [n, d]]) => `<button class="sw${app.powers[k] ? ' on' : ''}" role="switch" aria-checked="${!!app.powers[k]}" data-p="${k}"><i></i><span>${n}<small>${d}</small></span></button>`).join('') : ''}
       <p class="dim">${can ? 'A match with a power gives no XP, coins or quests. ' : ''}Powers never work in ranked, in tournaments or with other people.</p><div class="row"><button class="btn go" data-x="ok">${g ? 'Back' : 'Close'}</button></div>`;
   };

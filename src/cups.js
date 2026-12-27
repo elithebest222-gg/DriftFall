@@ -1,22 +1,22 @@
 // Tournaments. A cup is three matches with the same players: every elimination and every good place is worth points, the points of all matches are added up,
-// and whoever leads the table at the end wins the character of the day. All cups are open every day; like the item shop their prizes change at 8 pm.
+// and whoever leads the table at the end wins the prize of the day. All cups are open every day; like the item shop their prizes change at 8 pm.
 // Plain numbers and one small class that a match (game.js) carries along, so the browser, a hosting browser and the server use the same file.
 import { COSMETICS, MODES } from './config.js';
-import { nightOf } from './shop.js';
+import { SHOP, nightOf } from './shop.js';
 
 /** what the cups are called in a profile, in the order of the page: first the ones for one player, then the teams */
 export const CUPS = Object.values(MODES).filter(m => m.cup).map(m => m.event), cupMode = k => 'c_' + k, cupOf = mode => MODES[mode]?.event || null;
-/** coins: for winning again after tonight's character is won, for a character that is already in the locker, for second and third, for the best third of the table */
+/** coins: for winning again after tonight's prize is won, for a prize that is already in the locker, for second and third, for the best third of the table */
 export const CUP_PAY = { again: 150, twice: 500, medal: 100, good: 50 };
 /** how good the AI players are, the same for everybody */
 export const CUP_LEVEL = 'medium';
 
-// ---------------------------------------------------------------- the character of the day
-/** the champions, which nothing else gives away. every cup hands out another one, and tomorrow they all move on */
-const DECK = Object.keys(COSMETICS.outfit).filter(k => COSMETICS.outfit[k].how[0] === 'cup'); { let r = 40503; for (let i = DECK.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [DECK[i], DECK[j]] = [DECK[j], DECK[i]]; } }
-export const prizeOf = (cup, night = nightOf()) => { const n = DECK.length, k = (night * CUPS.length + CUPS.indexOf(cup)) % n; return ['outfit', DECK[(k + n) % n]]; };
-/** where a champion can be won next: {n: nights from now (0 is tonight), cup}. null: nowhere */
-export function cupIn(id, night = nightOf()) { for (let n = 0; n < DECK.length; n++) for (const cup of CUPS) if (prizeOf(cup, night + n)[1] === id) return { n, cup }; return null; }
+// ---------------------------------------------------------------- the prize of the day
+/** the better pickaxes, back blings and gliders of the item shop. every cup hands out another one for free, and tomorrow they all move on */
+const DECK = SHOP.filter(x => ['pickaxe', 'back', 'glider'].includes(x.s) && x.d.rarity > 1).map(x => [x.s, x.id]); { let r = 40503; for (let i = DECK.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [DECK[i], DECK[j]] = [DECK[j], DECK[i]]; } }
+export const prizeOf = (cup, night = nightOf()) => { const n = DECK.length, k = (night * CUPS.length + CUPS.indexOf(cup)) % n; return DECK[(k + n) % n]; };
+/** the cup that gives this away tonight, or null */
+export const cupWith = (slot, id, night = nightOf()) => CUPS.find(c => { const x = prizeOf(c, night); return x[0] === slot && x[1] === id; }) || null;
 
 // ---------------------------------------------------------------- the table
 /** what a place is worth on its own: a victory has passed every step on the way */

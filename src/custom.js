@@ -1,8 +1,8 @@
 // The custom folder: skins, emotes, animations and loading screens that whoever owns the page adds on GitHub, without touching the code (custom/README.md).
 // Everything in the files is checked. What cannot be used is left out and said in plain words, the rest works. Servers and match workers read the same files.
 import { EMOTES, EMOTE_CATS, LOADINGS, OUTFITS, RARITY } from './config.js';
-import { LOOKS, SKIN } from './models/people.js';
-import { COLOR, COLORS, PARTS, SKINS, madeLook, tinted } from './models/made.js';
+import { LOOKS } from './models/people.js';
+import { COLOR, COLORS, PARTS, PLAIN, SKINS, madeLook } from './models/made.js';
 import { setStandard } from './loading.js';
 
 const NODE = !!globalThis.process?.versions?.node, HOME = new URL('../custom/', import.meta.url), MOST = 60;
@@ -21,8 +21,6 @@ export const ALL = 'animations/my-animations.dfmoves';
 const fileAt = (dir, v, kinds) => { const s = String(v).trim().replace(/^(\.?\/)?(custom\/)?/, '').replace(new RegExp(`^${dir}/`), ''); return /^[\w .()&'+-]+(\/[\w .()&'+-]+)*$/.test(s) && !s.includes('..') && kinds.test(s) ? `${dir}/${s}` : null; };
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i, STEPS = /\.(fbx|glb|bvh|dfmoves)$/i;
 
-/** who stands there while the 3D file of a skin is still on its way, and on servers, which never see it */
-export const PLAIN = { hair: 'none', hat: 'none', face: 'none', top: 'shirt', pattern: 'plain', sleeves: 'long', pants: 'long', shoes: 'boots', logo: 'none', extras: [], ...COLORS, skin: '#8fa3cf', hairColor: '#8fa3cf', topColor: '#8fa3cf', pantsColor: '#7b8fbd', shoesColor: '#6a7dab', soleColor: '#5b6c97', gloves: '#7b8fbd' };
 /** one skin of the file -> { id, outfit, look } or an error text. file: the 3D model it is made of, if it is not put together here */
 export function readSkin(o) {
   const name = words(o.name, 24, 'My Skin'), bad = []; const pick = (k, v, L) => { if (!isText(v)) return L[0]; const x = v.trim().toLowerCase(); if (L.includes(x)) return x; bad.push(`${k} "${words(v, 20, '')}" is not known. Use one of: ${list(L)}`); return L[0]; };
@@ -30,13 +28,9 @@ export function readSkin(o) {
   const body = /^(f|woman|girl|female)$/i.test(o.body) ? 'f' : 'm', outfit = { name, sex: body, set: 'custom', rarity: rank(o.rarity), how: ['custom'], custom: true, desc: words(o.text, 90, '') };
   if (isText(o.file)) {
     const file = fileAt('skins', o.file, MODEL); if (!file) return { error: `"${name}": file "${words(o.file, 40, '')}" cannot be used. Put a .glb, .vrm or .fbx file into custom/skins and write its name` }; const b = o.bright === undefined ? 1 : +o.bright;
-    return { outfit, look: { ...madeLook({ ...PLAIN, body }), custom: true }, file, o: { sex: body, bright: b >= .4 && b <= 3 ? b : 1 }, bad: b >= .4 && b <= 3 ? [] : [`"${name}": bright is a number from 0.4 to 3. 1 is normal`] };
+    return { outfit: { ...outfit, file: true }, look: { ...madeLook({ ...PLAIN, body }), custom: true }, file, o: { sex: body, bright: b >= .4 && b <= 3 ? b : 1 }, bad: b >= .4 && b <= 3 ? [] : [`"${name}": bright is a number from 0.4 to 3. 1 is normal`] };
   }
-  if (isText(o.copy)) {
-    const b = o.copy.trim().toLowerCase(), k = Object.hasOwn(LOOKS, b) && !LOOKS[b].custom ? b : Object.keys(OUTFITS).find(x => OUTFITS[x].name.toLowerCase() === b && !OUTFITS[x].custom); if (!k) return { error: `"${name}": there is no skin called "${words(o.copy, 24, '')}" to copy` };
-    const B = LOOKS[k], hue = Number.isFinite(+o.hue) ? +o.hue : 0, skin = colour('skin', o.skin, null), hc = colour('hairColor', o.hairColor, B.hair), S = SKIN[B.skin], hex = '#' + S.slice(0, 3).map(v => Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255).toString(16).padStart(2, '0')).join('');
-    return { outfit: { ...outfit, sex: B.sex }, look: { sex: B.sex, skin: B.skin, hair: COLOR.exec(hc)[2], make: tinted(B, hex, hue, { skin: skin && (SKINS[skin] || skin) }), custom: true }, bad: bad.map(b => `"${name}": ${b}`) };
-  }
+  if (isText(o.copy)) return { error: `"${name}": "copy" does not work any more, because the skins that came with the game are gone. Use a 3D model ("file"), or build it from parts in the Maker` };
   const P = { body }; for (const k of ['hair', 'hat', 'face', 'top', 'pattern', 'sleeves', 'pants', 'shoes']) P[k] = pick(k, o[k], PARTS[k]); P.logo = /^\d{1,2}$/.test(String(o.logo ?? '').trim()) ? String(o.logo).trim() : pick('logo', o.logo, PARTS.logo);
   P.extras = (Array.isArray(o.extras) ? o.extras : isText(o.extras) ? o.extras.split(',') : []).map(x => String(x).trim().toLowerCase()).filter(x => { if (!x || PARTS.extras.includes(x)) return !!x; bad.push(`extras "${words(x, 20, '')}" is not known. Use: ${list(PARTS.extras)}`); return false; }); for (const k in COLORS) P[k] = colour(k, o[k], COLORS[k]);
   return { outfit, look: { ...madeLook(P), custom: true }, bad: bad.map(b => `"${name}": ${b}`) };
@@ -139,8 +133,13 @@ const broken = (e, f) => { problems.push(e.message === 'gone' ? missing(f) : `cu
 function fromFile(id, r) {
   const L = LOOKS[id], who = new Set(); let job = null; L.state = 'new';
   L.load = () => { if (!job) { L.state = 'loading'; job = line = line.then(async () => { try { const [{ readSkinFile }, buf] = await Promise.all([import('./skinfile.js'), bytes(r.file)]); L.suit = await readSkinFile(buf, r.file, { ...r.o, dir: new URL('./', address(r.file)).href }); L.state = 'ready'; for (const c of who) c.suit(L.suit); } catch (e) { L.state = 'broken'; broken(e, r.file); } who.clear(); }); } return job; };
+  L.drop = () => { const S = L.suit; if (!S) return; L.suit = job = null; L.state = 'new'; for (const g of [S.near, S.far]) g.dispose(); for (const m of S.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } };
   L.dress = c => { if (L.suit) c.suit(L.suit); else if (L.state !== 'broken') { who.add(c); L.load(); } };
 }
+/** waits for the skins that somebody has just put on, but not longer than that many milliseconds: whoever comes later changes clothes during the match */
+export const skinsReady = (ms = 8000) => Promise.race([Promise.all(Object.values(LOOKS).filter(l => l.state === 'loading').map(l => l.load())), new Promise(r => setTimeout(r, ms))]);
+/** forgets loaded skins that nobody in this match wears until only so many are left: with a big wardrobe a small computer would run out of memory after some matches */
+export function spareSkins(worn, most) { const L = Object.entries(LOOKS).filter(([, l]) => l.suit && l.drop); let n = L.length; for (const [k, l] of L) if (n > most && !worn.has(k)) { l.drop(); n--; } }
 /** loads every skin file that nobody wears yet, to see whether they are all right */
 export const loadSkins = () => Promise.all(Object.values(LOOKS).filter(l => l.custom && l.load).map(l => l.load()));
 /** the moves of the emotes, once the game's own animations are there. what cannot be read is taken out again. later: called when the files are there; without it, it waits for them. until then an emote from a file shows a dance of the game */

@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { anims, geo, points, pivots } from './assets.js';
 import { detailMaterial } from './materials.js';
 import { LOOKS, makePerson } from './models/people.js';
-import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY } from './config.js';
+import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY, skinFor } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
 /** fresh: the movements of moves.js instead of the ones from the clips file (main.js switches them on), skin: a character that only this browser knows (testset.js), dash: running ahead looks like sprinting */
@@ -69,7 +69,7 @@ export const GAIT = { run: .81, sprint: .955 };
 export class Character {
   /** look = { outfit, hair, back, pickaxe, glider } */
   constructor(look, o = {}) {
-    const id = look.outfit in LOOKS ? look.outfit : 'ranger', def = LOOKS[id], dye = def.hair, P = makePerson(id, mats('person' + dye, () => detailMaterial({ tint: dye, side: THREE.DoubleSide })));
+    const id = look.outfit in LOOKS && look.outfit !== 'ranger' ? look.outfit : skinFor(look.outfit), def = LOOKS[id], dye = def.hair, P = makePerson(id, mats('person' + dye, () => detailMaterial({ tint: dye, side: THREE.DoubleSide })));
     this.look = look; this.sex = def.sex; this.pack = anims[def.sex]; this.group = new THREE.Group(); this.group.scale.setScalar(BODY); this.model = P.model; this.group.add(this.model); this.bones = {}; for (const b of P.skeleton.bones) this.bones[b.name] = b; this.full = [P.mesh]; const sk = P.skeleton;
     this.skeleton = sk; this.core(); this.mixer = new THREE.AnimationMixer(this.model); this.act = { lo: {}, up: {} }; this.w = { lo: {}, up: {} };
     // state driven by the owner
@@ -81,7 +81,7 @@ export class Character {
   /** a skin from a 3D file (skinfile.js): the same bones, another body. its shoulders may be narrower than ours or its arms longer, so the joints go where it has them, and the bones remember the pose it was made in */
   suit(s) {
     const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
-    this.shape = s; if (s.soft) this.limber(); m.geometry = this.lod > 0 ? s.far : s.near; m.material = s.materials; this.posed = true;
+    this.shape = s; if (s.soft) this.limber(); m.geometry = this.fine ? s.near : s.far; m.material = s.materials; this.posed = true;
   }
   /** the helpers between the bones for a body from a file (skinfile.js: supple), in its order: which bone they follow, how much of its swing and of its turning */
   limber() {
@@ -165,7 +165,8 @@ export class Character {
   startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; if (this.fresh && this.pack.clips[N + 'reload']?.gun && this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && !def.perShell) { this.play('reload', { half: 'up', speed: this.meta('reload').dur / dur, fade: .14, out: .18 }); this.reload.file = true; } }
 
   // ------------------------------------------------------------ per-frame
-  setLOD(l) { if (l === this.lod) return; this.lod = l; if (this.shape) this.full[0].geometry = l > 0 ? this.shape.far : this.shape.near; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
+  setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; if (this.shape) this.full[0].geometry = fine ? this.shape.near : this.shape.far; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
     for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }

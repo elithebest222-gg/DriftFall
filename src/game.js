@@ -4,7 +4,7 @@
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
 import * as THREE from '../vendor/three/three.module.js';
-import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES } from './config.js';
+import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES, skinNo, wardrobe } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -21,10 +21,13 @@ import { rankSkill } from './ranks.js';
 import { CUP_LEVEL, Cup } from './cups.js';
 import { save, bump, persist } from './save.js';
 import { season, seasonStat } from './seasons.js';
+import { LOOKS } from './models/people.js';
 import { rng } from './util.js';
 
-const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)], WORN = keys(OUTFITS).filter(k => OUTFITS[k].how[0] !== 'cup');   // nobody but a winner wears what a tournament gives away
-export const randomLook = () => ({ outfit: pick(WORN), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
+const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)];
+/** what the AI players of one match wear. a skin from a 3D file has to be loaded and needs memory, so there are never more than five different ones of those, three on a small computer. one whose file turned out to be broken stays out */
+export const crowd = (most = 5) => { const L = wardrobe(), good = L.filter(k => LOOKS[k]?.state !== 'broken'), F = good.filter(k => OUTFITS[k].file).sort(() => Math.random() - .5).slice(most), W = good.filter(k => !F.includes(k)); return W.length ? W : L; };
+export const randomLook = (W = wardrobe()) => ({ outfit: pick(W), back: Math.random() < .35 ? 'none' : pick(keys(BACKBLING)), pickaxe: pick(keys(PICKAXES)), glider: pick(keys(GLIDERS)) });
 /** stands in for the screen of an actor that has none (bots) */
 export const NOBODY = new Proxy({}, { get: () => () => {} });
 
@@ -46,16 +49,16 @@ export class Game {
   join(o) { const a = new Actor(this, o); this.actors.push(a); this.byId.set(a.id, a); a.slot = this.actors.filter(b => b.team === a.team).length - 1; a.color = this.mode.versus ? SIDES[a.team === 1 ? 1 : 0].soft : TEAM_COLORS[a.slot % 4]; return a; }
   bot(o, b = {}) { const a = this.join(o); a.bot = new Bot(this, a, { difficulty: this.difficulty, ...b }); this.bots.push(a.bot); return a; }
   populate(o) {
-    const m = this.mode, names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...(this.app.worn?.(save.look) || save.look) }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
+    const m = this.mode, W = crowd(this.quality?.lite ? 3 : 5), names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...(this.app.worn?.(save.look) || save.look) }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
     if (m.br) {
       const teams = Math.ceil(m.players / T), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean).slice(0, T - 1);
       const cast = o.cup?.cast || [], used = new Set(cast.map(c => c[0])); if (used.size) names.splice(0, 99, ...names.filter(q => !used.has(q)));   // later matches of a tournament: the same AI players in the same teams
-      for (let t = 0; t < teams; t++) { let lead = this.actors.find(a => a.team === t && a.human) || null; const old = cast.filter(c => c[1] === t); for (let k = this.actors.filter(a => a.team === t).length; k < T && this.actors.length < m.players; k++) { const f = t === 0 && !cast.length ? mates[k - 1] : null, was = old.shift(), a = this.bot({ name: was?.[0] || f?.name || names[n++ % names.length], team: t, look: { ...randomLook(), ...(was ? was[2] : f ? { outfit: f.outfit } : {}) } }, { leader: lead, mate: !!lead?.human }); lead ??= a; } }
+      for (let t = 0; t < teams; t++) { let lead = this.actors.find(a => a.team === t && a.human) || null; const old = cast.filter(c => c[1] === t); for (let k = this.actors.filter(a => a.team === t).length; k < T && this.actors.length < m.players; k++) { const f = t === 0 && !cast.length ? mates[k - 1] : null, was = old.shift(), a = this.bot({ name: was?.[0] || f?.name || names[n++ % names.length], team: t, look: { ...randomLook(W), ...(was ? was[2] : f ? { outfit: skinNo(FRIENDS.indexOf(f)) } : {}) } }, { leader: lead, mate: !!lead?.human }); lead ??= a; } }
       const spots = this.world.spots.filter(s => s.kind === 'chest'), P = this.world.places; for (const b of this.bots) if (!b.leader) { const s = Math.random() < .6 ? pick(spots) : null, q = pick(P); b.dropAt(s ? s.x + (Math.random() - .5) * 8 : q.x + (Math.random() - .5) * q.r, s ? s.z + (Math.random() - .5) * 8 : q.z + (Math.random() - .5) * q.r); }
     } else if (m.versus) {
       const size = Math.max(T, this.side(0).length, this.side(1).length), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean);   // bots make both sides equal
-      for (const t of [0, 1]) for (let k = this.side(t).length; k < size; k++) { const f = t === 0 ? mates[k - 1] : null; this.bot({ name: f?.name || names[n++ % names.length], team: t, look: { ...randomLook(), ...(f ? { outfit: f.outfit } : {}) } }, { duel: true }); }
-    } else if (m.practice) this.world.dummies.forEach((d, i) => { this.join({ name: 'Dummy ' + (i + 1), team: 9, dummy: true, look: { outfit: ['ironclad', 'cactus', 'robot', 'toast'][i], back: 'none' } }); });
+      for (const t of [0, 1]) for (let k = this.side(t).length; k < size; k++) { const f = t === 0 ? mates[k - 1] : null; this.bot({ name: f?.name || names[n++ % names.length], team: t, look: { ...randomLook(W), ...(f ? { outfit: skinNo(FRIENDS.indexOf(f)) } : {}) } }, { duel: true }); }
+    } else if (m.practice) this.world.dummies.forEach((d, i) => { this.join({ name: 'Dummy ' + (i + 1), team: 9, dummy: true, look: { outfit: W[i % W.length], back: 'none' } }); });
   }
   /** everybody on one side */
   side(t) { return this.actors.filter(a => a.team === t); }

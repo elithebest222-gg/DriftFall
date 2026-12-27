@@ -1,14 +1,14 @@
 // Profile rules shared by the browser and the server: experience, levels, coins with an audited ledger, challenges and unlocks.
 // Every function works on a plain profile object, so the same code runs against local storage and against the server's database.
-import { COINS, COSMETICS, MILESTONES, MODES, PASS, QUESTS, priceOf } from './config.js';
+import { COINS, COSMETICS, MILESTONES, MODES, PASS, QUESTS, priceOf, skinFor } from './config.js';
 import { rankMatch } from './ranks.js';
-import { CUP_PAY, cupIn, cupMode, prizeOf } from './cups.js';
+import { CUP_PAY, cupMode, cupWith, prizeOf } from './cups.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
 import { nightsUntil, onSale } from './shop.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 export const freshProfile = () => ({
-  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger', 'nova', 'scout'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['drop', 'squad'] },
+  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['drop', 'squad'] },
   look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'drop' }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
@@ -36,9 +36,8 @@ export function buy(p, slot, id) { const c = COSMETICS[slot]?.[id], cost = c && 
 /** things that unlock by themselves: returns the newly unlocked [slot, id] pairs */
 export function unlocks(p) { const out = [], l = levelInfo(p.xp).level; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) { const h = COSMETICS[slot][id].how; if (!h || owns(p, slot, id)) continue; if ((h[0] === 'free') || (h[0] === 'level' && l >= h[1]) || (h[0] === 'stat' && (p.stats[h[1]] || 0) >= h[2])) if (grant(p, slot, id)) out.push([slot, id]); } return out; }
 const seasonText = (slot, id) => { const s = sourceOf(slot, id); return s ? `${s.name} season: ${s.at} stars` : 'Season reward'; };
-const cupText = id => { const c = cupIn(id); return c ? `Win the ${MODES[cupMode(c.cup)].name} ${c.n === 0 ? 'today' : c.n === 1 ? 'tomorrow' : `in ${c.n} days`}` : 'Win a tournament'; };
-const shopText = (slot, id) => { const n = nightsUntil(slot, id); return `Item shop ${n === null ? '' : n === 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} nights`}, ${priceOf(slot, id)} coins`; };
-export function howText(slot, id) { const c = COSMETICS[slot][id], h = c.how; if (h) return h[0] === 'shop' ? shopText(slot, id) : h[0] === 'pass' ? `Battle pass level ${PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id) + 1}` : h[0] === 'level' ? `Reach level ${h[1]}` : h[0] === 'stat' ? h[3] : h[0] === 'season' ? seasonText(slot, id) : h[0] === 'cup' ? cupText(id) : 'Unlocked'; const k = PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id); return k >= 0 ? `Battle pass level ${k + 1}, or: ${shopText(slot, id)}` : shopText(slot, id); }
+const shopText = (slot, id) => { const n = nightsUntil(slot, id), c = cupWith(slot, id); return `Item shop ${n === null ? '' : n === 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} nights`}, ${priceOf(slot, id)} coins${c ? `, or win the ${MODES[cupMode(c)].name} today` : ''}`; };
+export function howText(slot, id) { const c = COSMETICS[slot][id], h = c.how; if (h) return h[0] === 'shop' ? shopText(slot, id) : h[0] === 'pass' ? `Battle pass level ${PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id) + 1}` : h[0] === 'level' ? `Reach level ${h[1]}` : h[0] === 'stat' ? h[3] : h[0] === 'season' ? seasonText(slot, id) : 'Unlocked'; const k = PASS.findIndex(r => r.item?.[0] === slot && r.item[1] === id); return k >= 0 ? `Battle pass level ${k + 1}, or: ${shopText(slot, id)}` : shopText(slot, id); }
 
 // ---------------------------------------------------------------- counters, challenges and rewards
 export function bump(p, stat, n = 1) { if (Number.isFinite(n) && n > 0) p.stats[stat] = (p.stats[stat] || 0) + n; }
@@ -72,7 +71,7 @@ export function bookMatch(p, m, coins) {
 }
 
 /**
- * Books a finished tournament once. c: {id, cup, night, place, points, teams}. The winner gets the character of that day, once a day for each cup; winning again, or a character
+ * Books a finished tournament once. c: {id, cup, night, place, points, teams}. The winner gets the prize of that day, once a day for each cup; winning again, or a prize
  * that is in the locker already, pays coins. Returns {place, points, teams, item: [slot, id] or null, coins}, or null when it was booked before
  */
 export function bookCup(p, c) {
@@ -80,15 +79,18 @@ export function bookCup(p, c) {
   if (c.place === 1) { bump(p, 'cupwins'); if ((p.done[key] || 0) < c.night) { p.done[key] = c.night; const x = prizeOf(c.cup, c.night); if (grant(p, ...x)) item = x; else coins = CUP_PAY.twice; } else coins = CUP_PAY.again; } else if (c.place <= 3) coins = CUP_PAY.medal; else if (c.place <= c.teams / 3) coins = CUP_PAY.good;
   if (coins) transact(p, id + ':prize', 'tournament', coins, `${MODES[cupMode(c.cup)].name}: #${c.place}`); return { place: c.place, points: c.points, teams: c.teams, item, coins };
 }
-/** has the character of this day been won in this cup? */
+/** has the prize of this day been won in this cup? */
 export const cupWon = (p, cup, night) => (p.done['cup.' + cup] || 0) >= night;
 
-/** version 4 took the hairstyles and the first emotes out. what was bought is paid back once, what was earned is replaced by something new */
-const GONE = { emote: { hype: 200, fistpump: 200, salute: 150, point: 150, bow: 250, stretch: 150, phone: 200, shuffle: 500, disco: 500, pump: 500, windmill: 500, chicken: 500, zombie: 400, twirl: 500, wavearms: 800, robot: 800, airguitar: 800, parade: 800, conga: 800 }, hair: { copper: 150, platinum: 150, bubblegum: 250, aqua: 250, violet: 350 } };
+/** version 4 took the hairstyles and the first emotes out, version 5 the characters that came with the game. what was bought is paid back once, what was earned is replaced by something new or by coins */
+const GONE = { emote: { hype: 200, fistpump: 200, salute: 150, point: 150, bow: 250, stretch: 150, phone: 200, shuffle: 500, disco: 500, pump: 500, windmill: 500, chicken: 500, zombie: 400, twirl: 500, wavearms: 800, robot: 800, airguitar: 800, parade: 800, conga: 800 }, hair: { copper: 150, platinum: 150, bubblegum: 250, aqua: 250, violet: 350 },
+  outfit: { skater: 400, striker: 400, blaze: 800, sentry: 800, volt: 1200, onyx: 1200, brine: 1200, clutch: 400, ninety: 400, offside: 800, fullsend: 800, scrim: 800, prefire: 1200, nodelay: 1200, finals: 1500, apex: 1500, slipstream: 1200, tailspin: 800, flick: 800, ghosted: 1200, noscope: 400, afterimage: 1500, mossback: 1200, blackfeather: 1500, reefborn: 1200, popcorn: 800, rolled: 800, bathtime: 800, racer: 800, chef: 800, gumshoe: 800, bamboo: 800, lasso: 800, viking: 1200, honey: 1200, pitstop: 1200, encore: 1200, proxy: 1200, fathom: 1200, origami: 1500, hexley: 1500, maximo: 1500 } };
+const EARNED = { 300: 'hoops pixel robot astro cactus toast duck ironclad frost summit flurry jingle snapjack dasher glacia totality wobble petal bunny lagoon shark hollow jackson synth arcadia cinder golem zorp nebula nomad pharaoh', 500: 'standard podium topone extratime lastcircle sweep undefeated zerohour foxfire wyrmguard radiance barebones neonronin horizon lonewolf thunderclap overclock kingmaker hazardpay' };
 const SWAP = { 'emote:hype': 'emote:boxer', 'emote:pump': 'emote:boogie', 'emote:robot': 'emote:barnyard', 'emote:airguitar': 'emote:streetspin', 'emote:champion': 'emote:hero', 'emote:shiver': 'emote:penguin', 'emote:snowball': 'emote:bear', 'emote:jinglestep': 'emote:icedance', 'hair:copper': 'loading:builds', 'hair:aqua': 'loading:launch', 'hair:violet': 'loading:night' };
 function payBack(d) {
   const had = (slot, id) => Array.isArray(d.owned[slot]) && d.owned[slot].includes(id), bought = k => d.seen.includes('buy:' + k) || d.ledger.some(e => e.id === 'buy:' + k);
-  for (const slot in GONE) for (const id in GONE[slot]) if (had(slot, id) && bought(slot + ':' + id)) transact(d, `refund:${slot}:${id}`, 'refund', GONE[slot][id], slot === 'hair' ? 'Hairstyle paid back' : 'Old emote paid back');
+  for (const slot in GONE) for (const id in GONE[slot]) if (had(slot, id) && bought(slot + ':' + id)) transact(d, `refund:${slot}:${id}`, 'refund', GONE[slot][id], slot === 'hair' ? 'Hairstyle paid back' : slot === 'outfit' ? 'Old skin paid back' : 'Old emote paid back');
+  for (const n in EARNED) for (const id of EARNED[n].split(' ')) if (had('outfit', id)) transact(d, `refund:outfit:${id}`, 'refund', +n, 'Coins for an old skin');
   for (const k in SWAP) { const [slot, id] = k.split(':'); if (had(slot, id) && !bought(k)) grant(d, ...SWAP[k].split(':')); }
 }
 /** things from the custom folder are only known once their files are read (custom.js), so their names stay as they are until then */
@@ -98,12 +100,12 @@ const kept = (slot, id) => typeof id === 'string' && id.startsWith('my-') && !CO
 export function migrate(s) {
   const d = freshProfile(); if (!s || typeof s !== 'object') return d; const old = !(s.v >= 2); for (const k in d) { if (s[k] === undefined || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue; d[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; } d.v = VERSION; if (!/^[\w-]{6,40}$/.test(d.pid)) d.pid = ''; if (s.winter?.stars && !d.event.winterfest) d.event.winterfest = { stars: s.winter.stars | 0, claimed: s.winter.claimed | 0 };
   if (old) { const l = Math.floor((s.xp || 0) / 1000) + 1, f = (s.xp || 0) % 1000 / 1000; d.xp = Math.round(levelXp(l) + f * levelCost(l)); d.ledger = [{ id: 'open', t: Date.now(), type: 'opening', amount: d.coins | 0, balance: d.coins | 0, note: 'Balance from the previous version' }]; }
-  if (s.v < 4 || !s.v) { d.seen = d.seen.filter(x => typeof x === 'string'); audit(d); payBack(d); delete d.look.hair; } for (const slot in d.owned) if (!COSMETICS[slot]) delete d.owned[slot];
-  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => COSMETICS[slot][id]); } for (const slot in d.look) if (!(slot in freshProfile().look)) delete d.look[slot]; else if (!owns(d, slot, d.look[slot]) && !kept(slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; d.emotes = d.emotes.filter(id => owns(d, 'emote', id) || kept('emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = freshProfile().emotes; d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
+  if (!(s.v >= VERSION)) { d.seen = d.seen.filter(x => typeof x === 'string'); audit(d); payBack(d); delete d.look.hair; } for (const slot in d.owned) if (!COSMETICS[slot]) delete d.owned[slot];
+  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => COSMETICS[slot][id]); } for (const slot in d.look) if (!(slot in freshProfile().look)) delete d.look[slot]; else if (!owns(d, slot, d.look[slot]) && !kept(slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; if (!kept('outfit', d.look.outfit)) d.look.outfit = skinFor(d.look.outfit); d.emotes = d.emotes.filter(id => owns(d, 'emote', id) || kept('emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = freshProfile().emotes; d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
 }
 
 /** the custom files have been read: whatever is not in them any more is taken off */
-export function trim(p) { const f = freshProfile(); for (const slot in f.look) if (!COSMETICS[slot][p.look[slot]]) p.look[slot] = f.look[slot]; p.emotes = p.emotes.filter(id => COSMETICS.emote[id]); if (!p.emotes.length) p.emotes = f.emotes; return p; }
+export function trim(p) { const f = freshProfile(); for (const slot in f.look) if (!COSMETICS[slot][p.look[slot]]) p.look[slot] = f.look[slot]; p.look.outfit = skinFor(p.look.outfit); p.emotes = p.emotes.filter(id => COSMETICS.emote[id]); if (!p.emotes.length) p.emotes = f.emotes; return p; }
 
 /**
  * Joins what was played on two devices since they last agreed. base: what both started from (null = a new profile), mine: this device, theirs: the online copy.

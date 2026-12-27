@@ -12,10 +12,12 @@ import { gzipSync } from 'node:zlib';
 import { Worker } from 'node:worker_threads';
 import { Store } from './store.mjs';
 import { Hub } from '../src/net/hub.js';
+import { loadCustom } from '../src/custom.js';
 import { season, seasonProblem, setSeasons } from '../src/seasons.js';
 const { WebSocketServer } = createRequire(import.meta.url)('../vendor/ws/index.js');
 
 const E = process.env, ROOT = fileURLToPath(new URL('..', import.meta.url)), PORT = +(E.PORT || 8080), HOST = E.HOST || '0.0.0.0', WAIT = +(E.QUEUE_SECONDS || 15), LIMIT = +(E.MAX_MATCHES || 8);
+await loadCustom(true);   /* the names of the page's own skins and emotes: without them everybody would arrive in the same one */
 const store = new Store(E.DATA_DIR || join(ROOT, 'server', 'data')); let stopping = false;
 let seen = 0; const reread = () => { try { const f = join(ROOT, 'seasons.json'), t = statSync(f).mtimeMs; if (t === seen) return; seen = t; setSeasons(readFileSync(f, 'utf8')); console.log(`Season: ${season()?.name || 'none, the regular island'}`); if (seasonProblem()) console.error(seasonProblem()); } catch (e) { console.error('seasons.json:', e.message); } }; reread();
 const thread = () => { const w = new Worker(new URL('./worker.mjs', import.meta.url)), T = { post: m => w.postMessage(m), kill: () => w.terminate() }; w.on('message', m => T.onmessage(m)); w.on('error', e => T.onerror(e)); w.on('exit', () => T.onexit()); return T; };

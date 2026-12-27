@@ -2,8 +2,7 @@
 // Everything stays in this browser: nothing is uploaded, nothing gets into the save, and everybody else sees the normal character.
 import { OUTFITS } from './config.js';
 import { LOOKS } from './models/people.js';
-import { madeLook } from './models/made.js';
-import { PLAIN } from './custom.js';
+import { PLAIN, madeLook } from './models/made.js';
 import { STYLE } from './animation.js';
 import { SLOTS, install } from './moves.js';
 import { readSkinFile } from './skinfile.js';
