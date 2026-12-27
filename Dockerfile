@@ -3,8 +3,9 @@
 #   docker run -p 8080:8080 -v driftfall-data:/data driftfall
 FROM node:22-alpine
 WORKDIR /app
-COPY index.html seasons.json login.json package.json CREDITS.md ./
+COPY index.html maker.html seasons.json login.json package.json CREDITS.md ./
 COPY css ./css
+COPY custom ./custom
 COPY src ./src
 COPY assets ./assets
 COPY vendor ./vendor

@@ -1,0 +1,40 @@
+{
+  "help": [
+    "YOUR OWN SKINS. Change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: the skin is in the locker of every player.",
+    "The easy way: open maker.html on your page (the link is in the game: Locker, Outfits, Make your own), choose everything with the mouse and paste the text here.",
+    "To add another skin, copy everything from { to } with the comma after it, and give it another \"id\". Every field is explained in custom/README.md."
+  ],
+
+  "skins": [
+    {
+      "on": false,
+      "id": "my-hero",
+      "name": "My Hero",
+      "text": "One line about this skin",
+      "rarity": "legendary",
+      "body": "m",
+      "skin": "tan",
+      "hair": "spiky",          "hairColor": "#ffd23f",
+      "hat": "goggles",         "hatColor": "#38c6ff",   "hatColor2": "#20242e",
+      "face": "grin",           "eyes": "#2f6fb3",
+      "top": "hoodie",          "topColor": "#e5304a",   "topColor2": "#ffffff",
+      "pattern": "band",
+      "sleeves": "long",
+      "pants": "baggy",         "pantsColor": "#22283a", "pantsColor2": "#e5304a",
+      "shoes": "chunky",        "shoesColor": "#ffffff", "soleColor": "#e5304a",
+      "gloves": "none",
+      "logo": "bolt",           "logoColor": "#ffc53a",
+      "extras": ["chain"],      "extrasColor": "metal:#ffc53a", "extrasColor2": "#20242e"
+    },
+
+    {
+      "on": false,
+      "id": "my-recolor",
+      "name": "Green Nova",
+      "text": "A skin of the game in other colours",
+      "rarity": "epic",
+      "copy": "Nova",
+      "hue": 110
+    }
+  ]
+}

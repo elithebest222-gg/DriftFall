@@ -26,6 +26,7 @@ export class NetGame extends Game {
   }
   start() {
     const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.versus ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.versus) this.board(); audio.playMusic(m.versus ? 'music_battle' : null, { vol: .55 }); return; }
+    if (m.drop) { this.storm = new Storm(this, rng(1)); this.phase = 'ready'; this.count = 3.4; for (const a of this.actors) { a.spawn(0, 90, 0, 0, 'glide'); a.char.setGlider(a.look.glider || 'canopy'); } audio.playMusic('music_battle', { vol: .5 }); return; }   // the first message says where everybody hangs
     const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = m.wait || 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
   }
   /** tell the server that this machine is ready for the state of the match */
@@ -41,7 +42,7 @@ export class NetGame extends Game {
     this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   flow(dt) {
-    if (this.phase === 'count') { if (this.go) this.count = Math.max(0, this.count - dt); this.bus?.update(this.go ? dt * .4 : 0); } else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } } if (this.phase !== 'count' && this.storm) this.storm.update(dt);
+    if (this.phase === 'count') { if (this.go) this.count = Math.max(0, this.count - dt); this.bus?.update(this.go ? dt * .4 : 0); } else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } } if (this.phase !== 'count' && this.phase !== 'ready' && this.storm) this.storm.update(dt);
   }
 
   // ---------------------------------------------------------------- the player's own body
@@ -52,7 +53,7 @@ export class NetGame extends Game {
     for (let k = 0; k < parts; k++) {
       const step = Math.ceil(ms / (parts - k)), first = !k; ms -= step; const keys = (c.sprint ? KEY.sprint : 0) | (c.crouch ? KEY.crouch : 0) | (c.walk ? KEY.walk : 0) | (c.jump ? KEY.jump : 0) | (c.fire ? KEY.fire : 0) | (c.fired ? KEY.fired : 0) | (c.aim ? KEY.aim : 0) | (c.reload ? KEY.reload : 0) | (c.use ? KEY.use : 0) | (c.used ? KEY.used : 0);
       const seq = ++this.seq, cmd = [seq, step, c.mx, c.mz, keys, p.yaw, p.pitch, q3(at[0]), q3(at[1]), q3(at[2]), q3(this.time - this.delay), c.use || c.used ? packRef(p.task ? p.task.ref : p.focus) : 0, first && this.acts.length ? this.acts.splice(0, 10) : 0]; p.seq = seq; p.aimAt = [cmd[7], cmd[8], cmd[9]]; const t0 = p.task; this.stepActor(p, step / 1000); if (p.task && p.task !== t0) p.task.seq = seq;
-      const e = { seq, dt: step / 1000, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, mode: p.mode, inv: this.invDelta(p.inv) }; this.log.push(e); if (this.log.length > 240) this.log.shift(); this.out.push(cmd);
+      const e = { seq, dt: step / 1000, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, mode: p.mode, fly: (p.soft ? 1 : 0) | (p.flung ? 2 : 0), inv: this.invDelta(p.inv) }; this.log.push(e); if (this.log.length > 240) this.log.shift(); this.out.push(cmd);
     }
     this.outT += dt; if (this.outT > .03 || this.out[this.out.length - 1][12]) { this.outT = 0; this.link.send({ t: 'c', c: this.out, v: this.view?.id || 0 }); this.out = []; }
   }
@@ -71,12 +72,13 @@ export class NetGame extends Game {
   }
   /** the server's view of this player after it processed input number ack */
   settle(ack, m) {
-    const p = this.player; while (this.log.length && this.log[0].seq < ack) this.log.shift(); const e = this.log[0]?.seq === ack ? this.log[0] : null, [x, y, z, vx, vy, vz, mi, hp, sh, tk, cold, fire] = m, mode = MODE[mi]; if (hp + sh < p.hp + p.sh - .5 && !p.downed) p.lastHurt = this.time; p.hp = hp; p.sh = sh; p.chillT = cold; for (const q of this.log) if (q !== e) p.chillT = Math.max(0, p.chillT - q.dt); p.burnT = fire ? .5 : 0;
+    const p = this.player; while (this.log.length && this.log[0].seq < ack) this.log.shift(); const e = this.log[0]?.seq === ack ? this.log[0] : null, [x, y, z, vx, vy, vz, mi, hp, sh, tk, cold, fire, fly] = m, mode = MODE[mi]; if (hp + sh < p.hp + p.sh - .5 && !p.downed) p.lastHurt = this.time; p.hp = hp; p.sh = sh; p.chillT = cold; for (const q of this.log) if (q !== e) p.chillT = Math.max(0, p.chillT - q.dt); p.burnT = fire ? .5 : 0;
     if (this.lateInv) this.takeInv(this.lateInv, ack); if (this.guess.size) this.review(ack); if (p.task && !tk && p.task.seq + 8 <= ack) this.team.stop(p); if (!p.alive) { p.x = x; p.y = y; p.z = z; return; } if (!e && this.log.length) return; if (mode === 'bus' && p.mode === 'bus') return;
     const was = e || p; if (mode !== was.mode) { this.setMode(p, mode); for (const q of this.log) q.mode = mode; }
+    const thrown = fly & ~(e ? e.fly : 0); if (thrown && !p.grounded || thrown & 2) { p.soft ||= !!(thrown & 1); p.flung ||= !!(thrown & 2); }
     const dx = x - was.x, dy = y - was.y, dz = z - was.z, d = Math.hypot(dx, dy, dz), dv = Math.hypot(vx - was.vx, vy - was.vy, vz - was.vz); if (d < .04 && dv < .6) return; const far = d > 3 || !e; this.stat_[far ? 'snapsBack' : 'fixes']++;
     const move = q => { if (far) { q.x = x; q.y = y; q.z = z; } else { q.x += dx; q.y += dy; q.z += dz; } if (dv >= .6 || far) { q.vx += vx - was.vx; q.vy += vy - was.vy; q.vz += vz - was.vz; } }; const rest = this.log.slice(); if (far && was === e) { const o = { ...e }; for (const q of rest) { q.x += x - o.x; q.y += y - o.y; q.z += z - o.z; q.vx = vx; q.vy = vy; q.vz = vz; } p.x += x - o.x; p.y += y - o.y; p.z += z - o.z; p.vx = vx; p.vy = vy; p.vz = vz; } else { const w = { ...was }; void w; move(p); for (const q of rest) if (q !== was) move(q); if (e) { e.x = x; e.y = y; e.z = z; e.vx = vx; e.vy = vy; e.vz = vz; } }
-    if (dv >= .6 && vy > 1) p.grounded = false;
+    if (dv >= .6 && vy > 1) { p.grounded = p.sliding = false; p.climb = null; }
   }
   /** builds and edits the server did not confirm are taken back */
   review(ack) { const S = this.world.structures; for (const [k, g] of [...this.guess]) { if (g.seq > ack) continue; this.guess.delete(k); this.stat_.reverts++; if (g.p.dead) continue; if (g.mask) S.edit(g.p, g.mask, g.dir); else { this.quiet = true; S.destroy(g.p, null, true); this.quiet = false; } } }
@@ -90,7 +92,7 @@ export class NetGame extends Game {
     a.hidden = a.alive && t - B[B.length - 1].t > 2; if (!a.alive) a.deadT += dt; this.setFlags(a, f.flags); if (a.sliding && !this.headless && (a.slideFx = (a.slideFx || 0) - dt) < 0 && this.near(a.x, a.z) < 40) { a.slideFx = .07; this.fx.step(a.x, a.y, a.z, a.surf(), 1.2); } a.sync(dt);
   }
   setFlags(a, f) {
-    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); if (!!(f & F.sliding) !== a.sliding) { a.sliding = !a.sliding; } a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.burnT = f & F.burn ? .3 : 0; a.chillT = f & F.chill ? .3 : 0; a.h = a.downed ? .8 : a.crouched ? 1.12 : a.sliding ? .95 : 1.62;
+    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); if (!!(f & F.sliding) !== a.sliding) { a.sliding = !a.sliding; } a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.burnT = f & F.burn ? .3 : 0; a.chillT = f & F.chill ? .3 : 0; if (!!(f & F.climb) !== !!a.climb) a.watchClimb(!a.climb); a.h = a.downed ? .8 : a.crouched ? 1.12 : a.sliding ? .95 : 1.62;
   }
   record(r, t) { const a = this.byId.get(r[0]); if (!a || !a.remote) return; if (a.mode === 'bus') { this.setMode(a, MODE[r[9] >> MODE_AT & 7]); } a.hp = r[10]; a.sh = r[11]; const B = a.buf; B.push({ t, x: r[1] / 100, y: r[2] / 100, z: r[3] / 100, yaw: r[4] / 1000, pitch: r[5] / 100, vx: r[6] / 20, vy: r[7] / 20, vz: r[8] / 20, flags: r[9] }); if (B.length > 24) B.splice(0, B.length - 24); if (B.length > 1 && t - B[B.length - 2].t > 1.2) B.splice(0, B.length - 1); }
   /** the parts of a body that change rarely. full: joining a running match, so nothing that led here was seen */

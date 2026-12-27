@@ -1,0 +1,87 @@
+# Your own skins, emotes and loading screens
+
+Everything in this folder belongs to you. Change a file here on GitHub, press the green button, and a minute or two later it is in the game for every player. You never have to touch the code.
+
+| You want | Change this file | Put files here |
+| --- | --- | --- |
+| a skin | [`skins.json`](skins.json) | nothing, only text |
+| an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
+| a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
+
+## The easy way: the Maker
+
+Open `maker.html` on your page: the address of the game with `maker.html` at the end. (Admins also find it in the **Locker** under **Make your own**.) You see your character live, choose everything with the mouse, and the page writes the text for you. Then:
+
+1. Press **Copy the text**.
+2. Press **Open custom/skins.json**. GitHub opens with the file ready to change. You have to be logged in as the owner of the repository.
+3. Click into the text, press **Ctrl + A**, then **Ctrl + V**.
+4. Press the green button **Commit changes**.
+5. Wait a minute or two and reload the game.
+
+Your things show up in the locker under **Custom**, for everybody and for free. The tab **In the game now** in the Maker shows what the game reads from this folder, and says in plain words what is wrong if something is missing.
+
+## The other way: change the files yourself
+
+Every file has examples in it that are switched off. Open one, press the pencil, change `"on": false` to `"on": true`, change what you like, commit. To add another one, copy everything from `{` to `}`, put a comma between the two, and give it another `"id"`.
+
+If you make a typing mistake nothing breaks: the game leaves that file out and tells you the line (in the Maker, and in the console of the browser).
+
+### Skins: `skins.json`
+
+| Field | What you can write |
+| --- | --- |
+| `id` | a short name without spaces, different for every skin. Keep it when you change the skin later, because it is what players have picked |
+| `name`, `text` | what the locker shows |
+| `rarity` | `common`, `uncommon`, `rare`, `epic`, `legendary` |
+| `body` | `m` (broad) or `f` (slim) |
+| `hair` | `short` `none` `spiky` `fade` `swept` `afro` `mohawk` `pony` `highpony` `bob` `long` `bun` `buns` `braids` |
+| `hat` | `none` `cap` `capback` `beanie` `hood` `headband` `goggles` `visor` `phones` `helmet` `brim` `crown` `santa` `antlers` `mask` `horns` `halo` |
+| `face` | `smile` `grin` `flat` `none` `mask` |
+| `top` | `shirt` `hoodie` `jacket` `vest` `armor` `robe` |
+| `pattern` | `plain` `stripes` `split` `sides` `check` `band` |
+| `sleeves` | `long` `short` `none` |
+| `pants` | `long` `baggy` `cargo` `shorts` `skirt` |
+| `shoes` | `sneakers` `boots` `highboots` `chunky` |
+| `logo` | `none` `star` `bolt` `heart` `skull` `diamond` `smile` `cross` `crown`, or a number with one or two digits such as `"7"` |
+| `extras` | a list, such as `["cape", "chain"]`: `cape` `scarf` `belt` `pouches` `straps` `kneepads` `shoulderpads` `bracers` `collar` `chain` `backpack` `tail` `spikes` `glow` `beard` |
+
+Colours: `skin` (`pale` `light` `tan` `brown` `dark` or a colour), `hairColor`, `hatColor`, `hatColor2`, `eyes`, `topColor`, `topColor2`, `sleeveColor`, `pantsColor`, `pantsColor2`, `shoesColor`, `soleColor`, `gloves`, `logoColor`, `extrasColor`, `extrasColor2`.
+A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leather:` in front to change the surface: `"glow:#38c6ff"`.
+
+**Recolour a skin of the game:** write `"copy": "Nova"` (the name in the locker) and `"hue": 110`. The hue turns all its colours around the colour wheel, from 0 to 350. `skin` and `hairColor` work here too.
+
+### Emotes: `emotes.json`
+
+| Field | What you can write |
+| --- | --- |
+| `id`, `name`, `rarity` | as above |
+| `icon` | one emoji for the emote wheel |
+| `kind` | `dance` `funny` `celebrate` `victory` `idle` `social` |
+| `file` | your animation in `custom/emotes`: `.fbx`, `.glb` or `.bvh` with one person in it. The game puts it on every skin by itself |
+| `moves` | instead of a file: one to six emotes of the game in a row, such as `["Old School Twist", "Side Pump"]` |
+| `from`, `to` | which part of the file, in seconds. `"to": 0` means to the end |
+| `speed` | `1` is normal, `1.5` faster, `0.5` slower |
+| `turn` | turns the dancer, in degrees. Try `180` if you see its back |
+| `loop` | `true`: repeats until you move. `false`: once |
+| `walk` | `true`: you can walk while doing it |
+| `sound` | a song in `custom/sounds` such as `"my-song.mp3"`, or the name of an emote of the game, or `"none"` |
+| `seconds` | how long it lasts. The Maker fills this in. Only needed for emotes that do not repeat |
+
+Good places for free animations: [Mixamo](https://www.mixamo.com) (choose FBX, "Without Skin") and the [CMU motion capture database](http://mocap.cs.cmu.edu).
+
+### Loading screens: `loading-screens.json`
+
+| Field | What you can write |
+| --- | --- |
+| `id`, `name`, `rarity` | as above |
+| `image` | the picture in `custom/images`: `.png`, `.jpg` or `.webp`, best 1920 x 1080 and under 1 MB |
+| `everybody` (at the top of the file) | the `id` of the screen that everybody sees who has not picked another one |
+
+Players pick theirs in the locker under **Loading**.
+
+## Good to know
+
+- **Capital letters count.** `Dance.FBX` and `dance.fbx` are two different files.
+- Your page is public. Only use animations, songs and pictures that you made or are allowed to share. Files taken from other games are not.
+- Friends in an online match see your skins and emotes when they use the same page with the same version. If somebody still has the old version open, they see a normal skin until they reload.
+- With your own server (`server/`), the folder is read when the server starts.

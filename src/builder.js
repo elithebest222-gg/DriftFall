@@ -50,6 +50,11 @@ export class Builder {
   /** what the painted tiles stand for: { dir, mask } or null when they are no shape of the table */
   get edited() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
   get editName() { if (!this.ed) return ''; const r = this.edited; return r ? shapeOf(this.ed.p.kind, r.mask).name : this.ed.p.kind === 'ramp' ? 'Drag the way up' : 'No shape yet'; }
+  /** the tiles as they lie on this screen, row by row from the top: [stays, under the crosshair] */
+  get plan() {
+    const e = this.ed, o = e.p.o, k = e.p.kind, T = k === 'ramp' ? [[1, -1], [-1, -1], [1, 1], [-1, 1]] : [[1, 1], [-1, 1], [-1, -1], [1, -1]], on = n => [e.lit >> n & 1, n === e.hover]; const yaw = this.a.yaw - o.yaw; if (k === 'wall') { const back = Math.cos(yaw) < 0; return [8, 7, 6, 5, 4, 3, 2, 1, 0].map(n => on(back ? n - n % 3 + 2 - n % 3 : n)); }
+    const q = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2, s = Math.round(Math.sin(q)), c = Math.round(Math.cos(q)); return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => on(T.findIndex(([u, v]) => u === x * c + z * s && v === z * c - x * s)));
+  }
   /** the button was let go: with Auto Confirm Edits that finishes the edit. tiles that make no shape yet stay as they are, another stroke can complete them */
   released() { const e = this.ed; e.paint = null; e.last = null; if (!e.used || !save.settings.autoEdit) return false; if (this.edited && this.pace[1]) { e.wait = this.pace[1]; return false; } if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
   wrong() { audio.ui('ui_error'); this.g.ui.toast(this.ed.p.kind === 'ramp' ? 'Drag over the tiles in the direction you want to walk up' : 'These tiles make no shape: right click starts again'); }
@@ -59,7 +64,7 @@ export class Builder {
     const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
     if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
     if (!input.mouse[0] && e.paint !== null && this.released()) return; if (e.wait > 0) { if (input.mouse[0]) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(input, n); return; }
-    if (input.mouse[0]) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } this.pv.edit(p, S, e.mask, n);
+    if (input.mouse[0]) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } e.lit = e.mask; this.pv.edit(p, S, e.mask, n);
   }
   /** ramps are drawn: the stroke over the tiles is the way up. a stroke that starts between two tiles takes both of them and gives a whole ramp */
   rampTick(input, n) {
@@ -69,7 +74,7 @@ export class Builder {
       } else if (e.pair) { const [u, v] = e.begun, up = [z - v, x - u, v - z, u - x][e.pair[2]]; if (e.whole < 0 && up > .7) { e.whole = e.pair[2]; audio.play('edit_tick', { vol: .8, rate: 1.2 }); } }
       else { const at = e.path, last = at[at.length - 1]; if (n !== last && (ax > .12 && az > .12) && !at.includes(n) && at.length < 4 && stepOf(last, n) >= 0) { at.push(n); audio.play('edit_tick', { vol: .7, rate: 1 + at.length * .08 }); } }
     }
-    const half = e.path && !e.reset, lit = half ? bitsOf(e.path) : e.used && e.pair && e.whole < 0 && !e.reset ? 1 << e.pair[0] | 1 << e.pair[1] : 15, S = this.g.world.structures; this.pv.edit(p, S, lit, n, half ? e.path : null, e.whole >= 0 ? e.whole : e.used && e.pair && !e.reset ? e.pair[2] : 0);
+    const half = e.path && !e.reset, lit = half ? bitsOf(e.path) : e.used && e.pair && e.whole < 0 && !e.reset ? 1 << e.pair[0] | 1 << e.pair[1] : 15, S = this.g.world.structures; e.lit = lit; this.pv.edit(p, S, lit, n, half ? e.path : null, e.whole >= 0 ? e.whole : e.used && e.pair && !e.reset ? e.pair[2] : 0);
   }
   /** closes the edit. apply = the tiles become the new shape, when they make one */
   finishEdit(apply) {

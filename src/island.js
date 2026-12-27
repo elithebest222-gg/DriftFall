@@ -2,6 +2,7 @@
 import { TILE as T, STOREY as H, HALF } from './config.js';
 import { coast, N, STEP } from './terrain.js';
 import { rng, fbm, noise2 } from './util.js';
+import { placePads } from './pads.js';
 import { kit, CARS, HP, UX, UZ } from './kit.js';
 
 export const PLACES = [
@@ -26,6 +27,9 @@ const ISLETS = [[384, 384, 26], [392, -386, 24], [-398, 394, 28], [-408, -404, 2
 
 const VANS = [[50, 62, .4], [118, 20, 1.6], [-150, 70, 1.5], [-196, 10, .2], [222, -62, 1.3], [-6, 316, .5], [-200, -14, 1.2], [200, 206, 2.2], [-30, -128, .9], [-160, 146, .3], [-104, -88, 2], [44, 130, 0], [140, -164, .8], [-64, -6, 1],
   [-276, 84, 1.2], [232, -158, .4], [-252, -206, .3], [270, 126, 1.6], [272, -20, 1.5], [-262, 196, .6], [96, -318, 1.1], [-102, -318, 2.4], [90, 318, .2], [20, 246, 1]];
+
+/** wished places of the launch pads, each goes to the closest flat and empty spot */
+const PADS_AT = [[74, 60], [20, -70], [-160, 100], [190, -52], [22, 330], [-170, -14], [206, 262], [-24, -128], [-146, 158], [-110, -96], [128, -160], [84, 128], [-262, 74], [224, -156], [-220, -222], [360, 40], [92, 296], [20, -304], [268, 90], [-262, 178], [-206, 330], [-104, -300], [276, -60], [-20, 180], [110, 212]];
 
 export function terrainSpec(near) {
   // a bridge is one straight span: the bend where the road meets the river becomes two bends on dry land
@@ -140,6 +144,8 @@ export function buildIsland(W) {
   for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283 + R() * .2, r = coast(a) + R.range(24, 58), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 480 && Math.abs(z) < 480 && hts(x, z) < -1.5) P.add('rocky', x, -1.4, z, R() * 6, { scale: R.range(.6, 1.5) }); }
   // reboot vans: one near every large place and a few on the open road, always on flat ground beside a street
   W.vans = []; for (const [x, z, yaw] of VANS) { let q = null; for (let k = 0; k < 40 && !q; k++) { const a = k * 2.4, r = k * .55, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, y = hts(u, v); if (y < 1.4 || !free(u, v) || F.slope(u, v) > .16) continue; let hit = false; W.physics.query(u - 2.6, v - 2.6, u + 2.6, v + 2.6, c => { if (c.y1 > y + .3 && c.y0 < y + 3) hit = true; }); if (!hit) q = [u, v, y]; } if (!q) continue; const p = P.add('rebootvan', q[0], q[2] - .02, q[1], yaw, {}); p.van = { isVan: true, id: W.vans.length, x: q[0], y: q[2], z: q[1], yaw, cool: 0, user: null }; W.vans.push(p.van); }
+  // launch pads: one at every large place, a few between them
+  placePads(W, PADS_AT, free);
   // supplies lying around away from buildings
   for (const p of PLACES) for (let k = 0; k < 3; k++) { const a = R() * 6.28, r = R() * p.r * .8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = hts(x, z); if (y > 1.2 && free(x, z)) spots.push({ x, y: y + .02, z, kind: 'floor', yaw: 0 }); }
 }

@@ -24,6 +24,7 @@ export class Bot {
   dropAt(x, z) { this.drop = { x, z }; }
   update(dt) {
     const a = this.a, c = a.ctl; c.use = false; if (!a.alive) return; if (a.downed) { this.crawl(c, dt); return; } if (a.mode === 'bus') { this.bus(c); return; } if (a.mode === 'dive' || a.mode === 'glide') { this.sky(c, dt); return; }
+    if (a.soft && !a.grounded && a.mode === 'ground' && a.vy < -7 && a.canGlide()) { const z = this.g.storm?.next; this.drop = this.gk === 'pad' || !this.goal ? z ? { x: z.x, z: z.z } : null : this.goal; c.jump = true; }   // thrown up by a launch pad: open the parachute
     this.t -= dt; this.buildT -= dt; this.push -= dt; this.pathT -= dt; if (this.t <= 0) { this.t = this.g.near(a.x, a.z) > 140 ? .34 : .17; this.sense(); this.think(); } this.act(dt);
   }
   /** knocked: get away from the shooter, towards the nearest teammate who can help */
@@ -56,6 +57,8 @@ export class Bot {
     const best = this.pickGun(25); if (this.smash > 0 || (this.st === 'farm' && this.tree && !this.foe)) { /* keep the pickaxe out */ } else if (best && !a.reloadT) { this.sel(best.i); if (best.s.mag < WEAPONS[best.s.id].mag * .6 && a.inv.reserve(WEAPONS[best.s.id].ammo) > 0) a.ctl.reload = true; } else if (!best) this.sel(-1);
     // on the way into the circle they keep going until they are well inside it, otherwise the edge pulls them back and forth
     if (late || out > -edge) this.rot = true; else if (nxt < -edge && out < -edge * 1.6) this.rot = false;
+    if (this.rot && late && nxt > 30 && !((this.padT || 0) > now)) { const z = storm.next, D = Math.hypot(z.x - a.x, z.z - a.z), p = g.world.pads.find(p => { const x = p.x - a.x, y = p.z - a.z, d = Math.hypot(x, y); return d < 30 && Math.abs(p.y - a.y) < 5 && x * (z.x - a.x) + y * (z.z - a.z) > d * D * .2 && storm.outside(p.x, p.z) < 1; }); if (p) { this.padT = now + 40; this.setGoal(p.x, p.y, p.z, 'pad', .7); } }   // a launch pad on the way into the circle
+    if (this.rot && this.gk === 'pad' && this.goal && !this.arrived && now < this.padT - 28) { this.st = 'rotate'; return; }
     if (this.rot) { this.st = 'rotate'; if (this.arrived && this.gk === 'rot' && out < -edge * .5 && nxt < 9) { if ((this.campT ??= now + rr(.8, 2.6)) > now) return; } if (!this.goal || this.gk !== 'rot' || this.arrived || Math.hypot(this.goal.x - storm.next.x, this.goal.z - storm.next.z) > storm.next.r + 7) { this.campT = undefined; const p = this.inZone(); this.setGoal(p.x, p.y, p.z, 'rot', 3); } return; }
     const L = this.leader?.alive && !(storm && storm.outside(this.leader.x, this.leader.z) > -edge) ? this.leader : null;   // nobody follows into the storm
     if (L) { const d = Math.hypot(L.x - a.x, L.z - a.z); if (d > 26 || (this.gk === 'follow' && !this.arrived && d > 9)) { this.follow(L, d); return; } }

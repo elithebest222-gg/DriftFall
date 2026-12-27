@@ -4,7 +4,7 @@ import { MILESTONES } from './config.js';
 import { cleanCup, cleanSeries } from './cups.js';
 
 const KEY = 'driftfall.save.1', NOW = 'driftfall.now', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
-export const settings = () => ({ quality: 'auto', sens: 1, adsSens: .65, fov: 74, master: .8, music: .5, sfx: .9, invert: false, shake: true, fps: false, holdCrouch: false, sight: true, camDist: 1, autoEdit: true, buildSpeed: 'normal', ranked: false, fullscreen: true, difficulty: 'medium', fill: true, online: true, listed: true, stats: true, fpsCap: 0, res: 1, ui: 1, view: 1, shadows: true, grass: true, server: '', keys: {} });
+export const settings = () => ({ quality: 'auto', sens: 1, adsSens: .65, fov: 74, master: .8, music: .5, sfx: .9, song: 'mix', invert: false, shake: true, fps: false, holdCrouch: false, sight: true, camDist: 1, autoEdit: true, buildSpeed: 'normal', ranked: false, fullscreen: true, difficulty: 'medium', fill: true, online: true, listed: true, stats: true, fpsCap: 0, res: 1, ui: 1, view: 1, shadows: true, grass: true, server: '', keys: {} });
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };           // storage blocked or damaged: start fresh
 function load() {
   const s = read(), p = P.migrate(s), d = settings(); if (s?.settings) for (const k in d) if (typeof s.settings[k] === typeof d[k]) d[k] = s.settings[k]; if (d.difficulty === 'normal') d.difficulty = 'medium'; p.settings = d; p.party = Array.isArray(s?.party) ? s.party : []; p.mode = typeof s?.mode === 'string' ? s.mode : 'solo'; p.uid = typeof s?.uid === 'string' ? s.uid : ''; p.acct = tagOf(s?.acct); p.cup = { open: cleanSeries(s?.cup?.open, p.acct.id), last: cleanCup(s?.cup?.last) }; set(NOW, p.acct.id); P.unlocks(p); return p;
@@ -22,6 +22,8 @@ export function persist() { clearTimeout(timer); timer = setTimeout(flush, 150);
 export const saveNow = () => { if (timer) flush(); };
 globalThis.addEventListener?.('pagehide', saveNow);
 
+/** once the custom folder has been read (custom.js) */
+export const trimSave = () => { P.trim(save); };
 export const level = (xp = save.xp) => P.levelInfo(xp).level;
 export const owns = (slot, id) => P.owns(save, slot, id);
 export const questProgress = q => P.questProgress(save, q);

@@ -14,15 +14,15 @@
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 <div id="ui"></div>
 <div id="boot">
-  <div class="boot-art"></div>
-  <div class="boot-in">
+  <div class="load-in">
+    <small id="tip">Loading the island</small>
     <h1 class="logo">DRIFT<b>FALL</b></h1>
-    <p class="boot-tip" id="tip">Loading the island</p>
     <div class="boot-bar"><i id="bar"></i></div>
-    <p class="boot-pct" id="pct">0%</p>
+    <p class="boot-tip"><b>Tip</b><span id="hint">Shield first, then health</span><em id="pct">0%</em></p>
     <div id="fatal" hidden></div>
   </div>
 </div>
+<script>/* the loading screen chosen in the locker, from the first moment on */ try { const u = localStorage.getItem('driftfall.picture'); if (u) document.getElementById('boot').style.backgroundImage = 'url(' + JSON.stringify(u) + '), var(--dusk)'; } catch { }</script>
 <noscript>This game needs JavaScript and WebGL 2.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>

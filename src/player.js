@@ -2,9 +2,10 @@
 import { Inventory } from './inventory.js';
 import { audio } from './audio.js';
 import { BODY, EMOTES, TEAMPLAY, fallDamage } from './config.js';
-import { clamp, damp, dampAngle, wrap } from './util.js';
+import { clamp, damp, dampAngle, smooth, wrap } from './util.js';
+import { PAD } from './pads.js';
 
-export const SPEED = { walk: 2.1, run: 5.7, sprint: 8.1, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12;
+export const SPEED = { walk: 2.1, run: 5.7, sprint: 8.1, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
 let nextId = 1;
 
 export class Actor {
@@ -15,7 +16,7 @@ export class Actor {
     this.clock = 0; this.shotAt = -99; this.aimAt = null; this.pick = undefined; this.x = this.z = 0; this.y = 0; this.vx = this.vy = this.vz = 0; this.r = .32; this.h = STAND; this.yaw = 0; this.pitch = 0; this.hp = 100; this.sh = 0; this.alive = true; this.mode = 'ground'; this.grounded = true; this.kills = 0; this.dmgDone = 0; this.stats = { shots: 0, hits: 0 }; this.footYaw = 0; this.reset(); this.floor = {};
     this.ctl = { mx: 0, mz: 0, sprint: false, crouch: false, walk: false, jump: false, fire: false, fired: false, aim: false, reload: false, use: false, used: false };
   }
-  reset() { this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; this.burnT = this.chillT = 0; this.burnBy = null; this.soft = false; }
+  reset() { this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; this.burnT = this.chillT = 0; this.burnBy = null; this.soft = this.flung = false; this.climb = null; this.padT = this.climbT = -9; }
   spawn(x, y, z, yaw = 0, mode = 'ground') {
     Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, yaw, footYaw: yaw, pitch: 0, hp: 100, sh: 0, alive: true, mode, grounded: mode === 'ground', h: STAND, deadT: 0 }); this.reset(); this.floor.ref = null; const s = this.char.s; Object.assign(s, { dead: false, emote: null, glide: false, skydive: false, slide: false, swim: false, down: false, twist: 0, stepping: false }); this.char.one = { lo: null, up: null }; this.char.group.visible = mode !== 'bus'; this.char.setGlider(null); this.refit(); this.sync(0);
   }
@@ -34,12 +35,31 @@ export class Actor {
   stopEmote() { if (!this.emote) return; this.emote = null; this.char.s.emote = null; this.char.stop(); this.refit(); }
 
   update(dt) {
-    if (this.mode === 'bus') return; const c = this.ctl; if (this.chillT > 0) this.chillT -= dt; if (this.downed && this.emote) this.stopEmote(); if (!this.alive) { this.deadT += dt; if (!this.grounded) { this.vy -= GRAV * dt; this.vx = damp(this.vx, 0, 2, dt); this.vz = damp(this.vz, 0, 2, dt); this.g.world.physics.move(this, dt); } this.sync(dt); return; }
+    if (this.mode === 'bus') return; if (this.mode === 'glide' && this.g.phase === 'ready') { this.sync(dt); return; } /* Blitz: hangs in the air until it starts */ const c = this.ctl; if (this.chillT > 0) this.chillT -= dt; if (this.downed && this.emote) this.stopEmote(); if (!this.alive) { this.deadT += dt; if (!this.grounded) { this.vy -= GRAV * dt; this.vx = damp(this.vx, 0, 2, dt); this.vz = damp(this.vz, 0, 2, dt); this.g.world.physics.move(this, dt); } this.sync(dt); return; }
     if (this.mode === 'dive' || this.mode === 'glide') this.fall(dt, c); else if (this.mode === 'swim') this.swim(dt, c); else this.walk(dt, c);
     if (!this.grounded && this.mode === 'ground' && this.vy < -4) { const w = this.g.world, h = w.heightAt(this.x, this.z); if (h > this.y + 1 && w.physics.ground(this.x, this.z, this.y, .5) < -500) { this.y = h; this.vy = 0; this.grounded = true; } }   // inside a hill with nothing below: back up to the grass
     if (this.y < -30) this.g.eliminate(this, null, 'fell off the map'); c.jump = false; this.sync(dt);
   }
+  /** thrown into the air by a launch pad or a shockwave: no control for a moment, and no damage from the landing */
+  throwUp(vx, vy, vz, flung = true) { if (this.emote) this.stopEmote(); this.vx = vx; this.vz = vz; this.vy = Math.max(this.vy, vy); this.grounded = this.sliding = this.crouched = false; this.climb = null; this.coyote = this.jumpBuf = 0; this.airT = Math.max(this.airT, .1); this.soft = true; this.flung = flung; }
+  /** the edge that can be reached with the hands in this direction: where the feet end up, or null */
+  ledge(ux, uz, reach, low = .3) {
+    const ph = this.g.world.physics, F = {}; for (const d of [.5, .68, .88]) {
+      const x = this.x + ux * d, z = this.z + uz * d, y = ph.ground(x, z, this.y + reach, 0, .1, F); if (y < this.y + low || y > this.y + reach || ph.ceiling(x, z, y + .1) < y + 1.2 || ph.ceiling(this.x, this.z, this.y + .9) < y + 1) continue;
+      if (!F.ref && Math.abs(ph.height(x + ux * .6, z + uz * .6) - y) > .4) continue;   // a steep hillside is not a ledge
+      const p = { x, y: y + .02, z, r: .28, h: 1.1 }; ph.resolve(p, .35); if (Math.hypot(p.x - x, p.z - z) > .3 || !ph.clear(this.x, y + .5, this.z, p.x, y + .5, p.z)) continue; return { x: p.x, y, z: p.z };
+    } return null;
+  }
+  /** pulling up onto a ledge: first straight up, then forward over the edge. the way is fixed from the start, so both ends of an online match agree about it */
+  startClimb(t, ux, uz) { const rise = t.y - this.y, dur = .3 + clamp((rise - .6) / 1.3) * .2, m = this.char.meta('mantle'); this.climb = { t: 0, dur, x0: this.x, y0: this.y, z0: this.z, ...t, ux, uz }; this.climbT = this.clock; this.vx = this.vy = this.vz = 0; this.sliding = this.crouched = false; this.use = null; this.char.play('mantle', { speed: m.dur / dur, fade: .07 }); this.sound('cloth', .8); this.foot(.6); }
+  climbing(dt, c) {
+    const k = this.climb; k.t += dt; const u = Math.min(1, k.t / k.dur), up = smooth(0, .66, u), on = smooth(.45, 1, u); this.x = k.x0 + (k.x - k.x0) * on; this.z = k.z0 + (k.z - k.z0) * on; this.y = k.y0 + (k.y - k.y0) * up; this.airT = .2; this.grounded = false; this.h = LOW; if (u < 1) return;
+    this.climb = null; this.y = k.y; this.vy = 0; this.grounded = true; this.airT = 0; this.jumpBuf = 0; this.soft = this.flung = false; const m = Math.min(1, Math.hypot(c.mx, c.mz)); this.vx = c.mx * 3.6; this.vz = c.mz * 3.6; void m; this.g.world.physics.ground(this.x, this.z, this.y, .1, .24, this.floor); this.crouched = !this.g.world.physics.canStand(this, STAND); this.foot(.8);
+  }
+  /** online: somebody else is seen climbing. only the look of it is worked out here */
+  watchClimb(on) { if (!on) { this.climb = null; return; } const ux = Math.sin(this.yaw), uz = Math.cos(this.yaw), t = this.ledge(ux, uz, 2.1, .1) || { x: this.x + ux * .6, y: this.y + 1, z: this.z + uz * .6 }; this.climb = { t: 0, dur: .45, x0: this.x, y0: this.y, z0: this.z, ...t, ux, uz }; }
   walk(dt, c) {
+    if (this.climb) { if (this.downed) this.climb = null; else { this.climbing(dt, c); return; } }
     const ph = this.g.world.physics, m = Math.min(1, Math.hypot(c.mx, c.mz)); const em = this.emote && EMOTES[this.emote]; if (em) { this.emoteT -= dt; if (this.emoteT <= 0 || c.jump || c.fire || c.aim || (m > .1 && !em.move)) this.stopEmote(); }
     const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = false;
     if (c.crouch && !this.wasCrouch && !this.downed && !(this.chillT > 0) && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 10.6 : 9.2) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
@@ -50,18 +70,24 @@ export class Actor {
     } else {
       this.crouched = this.grounded && (c.crouch || (this.crouched && !ph.canStand(this, STAND))); const it = this.holding, aiming = this.ads && it?.type === 'weapon';
       if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { vmax = SPEED.sprint; this.sprinting = true; }
-      if (fwd < -.3) vmax *= .84; if (this.chillT > 0) { vmax *= .6; this.sprinting = false; } const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
+      if (fwd < -.3) vmax *= .84; if (this.chillT > 0) { vmax *= .6; this.sprinting = false; } const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : this.flung ? .6 : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
     }
     if (this.sliding && c.jump) this.slidAt = this.clock; this.sprintT = this.sprinting ? (this.sprintT || 0) + dt : Math.max(0, Math.min(.3, this.sprintT || 0) - dt * 2);
     if (c.jump && !this.downed) this.jumpBuf = .13; this.jumpBuf -= dt; this.coyote = this.grounded ? .1 : this.coyote - dt;
     if (this.jumpBuf > 0 && this.coyote > 0 && (!this.crouched || ph.canStand(this, STAND))) { this.vy = JUMP; this.grounded = false; this.coyote = this.jumpBuf = 0; this.sliding = false; this.crouched = false; this.char.play('jump', { half: 'lo', speed: 1.6, fade: .07, to: .8 }); this.sound('cloth', .4); this.foot(.7); this.g.fx.step(this.x, this.y, this.z, this.surf(), 1.4); }
     this.h = this.downed ? .8 : this.crouched ? LOW : this.sliding ? .95 : STAND; this.vy = Math.max(-58, this.vy - GRAV * dt); const drop0 = this.y, land = ph.move(this, dt);
-    // pull up over ledges when jumping at them
-    if (!this.grounded && this.blocked && m > .3 && this.vy < 4 && this.vy > -7) { const ux = c.mx / m, uz = c.mz / m, top = ph.ground(this.x + ux * .62, this.z + uz * .62, this.y + 1.45, 0, .1); if (top > this.y + .3 && top < this.y + 1.5 && ph.ceiling(this.x + ux * .62, this.z + uz * .62, top + .1) > top + 1.3) { this.vy = Math.sqrt(2 * GRAV * (top - this.y + .16)); this.vx = ux * 2.5; this.vz = uz * 2.5; if (this.g.time - (this.mantleT || 0) > .5) { this.mantleT = this.g.time; this.sound('cloth', .6); } } }
-    this.airT = this.grounded ? 0 : this.airT + dt; if (land > 3) this.landed(land); if (this.grounded) this.soft = false; void drop0;
+    // jumping at something with a reachable edge: a low one is hopped over, a higher one is climbed. walls of full height stay out of reach
+    if (!this.grounded && this.blocked && m > .3 && this.vy < 4.5 && this.vy > -9 && !this.downed && this.clock - this.climbT > .3) { const ux = c.mx / m, uz = c.mz / m, t = this.ledge(ux, uz, this.building ? 1.1 : REACH); if (t && t.y - this.y > .75) { this.startClimb(t, ux, uz); return; } if (t) { this.climbT = this.clock; this.vy = Math.sqrt(2 * GRAV * (t.y - this.y + .16)); this.vx = ux * 2.5; this.vz = uz * 2.5; this.sound('cloth', .6); } }
+    this.airT = this.grounded ? 0 : this.airT + dt; if (land > 3) this.landed(land); if (this.grounded) { this.soft = this.flung = false; this.onPad(); } void drop0;
     // long falls can be saved with the parachute
     if (!this.grounded && c.jump && this.airT > .35 && this.vy < -7 && !this.downed && this.canGlide() && this.altitude() > 9) { this.cancel(); if (this.building) { this.building = false; } this.deploy(); return; }
     const w = this.g.world; if (w.field && this.y < -.95 && w.heightAt(this.x, this.z) < -1.05) { this.mode = 'swim'; this.sliding = this.crouched = false; if (this.vy < -3) { this.g.fx.splash(this.x, this.z, 1.6); this.sound('splash'); } this.vy *= .2; }
+  }
+  /** standing on a launch pad */
+  onPad() {
+    const P = this.g.world.pads; if (!P || this.downed || this.clock - this.padT < PAD.wait) return; for (const p of P) if (Math.abs(this.x - p.x) < PAD.r && Math.abs(this.z - p.z) < PAD.r && Math.abs(this.y - p.y) < .3 && Math.hypot(this.x - p.x, this.z - p.z) < PAD.r) {
+      this.padT = this.clock; this.throwUp(this.vx, PAD.up, this.vz, false); this.char.play('jump', { half: 'lo', speed: 1.4, fade: .06, to: .8 }); this.sound('pad', 1.1, { range: 90 }); this.g.fx.pad(p.x, p.y, p.z); if (this.local) this.g.ui?.pad?.(this.canGlide()); return;
+    }
   }
   altitude() { const g = this.g.world.physics.ground(this.x, this.z, this.y, 0, .1); return this.y - Math.max(g, 0); }
   canGlide() { return !!this.g.mode.br || !!this.g.mode.creative; }
@@ -92,7 +118,7 @@ export class Actor {
     const c = this.char, s = c.s, G = c.group; this.float = damp(this.float || 0, this.mode === 'swim' ? 1.5 : 0, this.mode === 'swim' ? 7 : 14, dt || 1); G.position.set(this.x, this.y + this.float, this.z); const v = Math.hypot(this.vx, this.vz), moving = v > .4 && this.mode === 'ground' && this.grounded; if (this.blocked && moving) this.realV = damp(this.realV ?? v, dt ? Math.hypot(this.x - this.lx, this.z - this.lz) / dt : 0, 10, dt); else this.realV = v; this.lx = this.x; this.lz = this.z;
     if (moving || !this.grounded || this.mode !== 'ground' || this.sliding) { this.footYaw = this.yaw + clamp(c.hip || 0, -1.2, 1.2); s.stepping = false; s.twist = 0; }
     else { const t = wrap(this.footYaw - this.yaw), it = this.ads ? .5 : .85; if (Math.abs(t) > it) s.stepping = true; if (s.stepping) { this.footYaw = dampAngle(this.footYaw, this.yaw, 7, dt); if (Math.abs(wrap(this.footYaw - this.yaw)) < .08) s.stepping = false; } if (Math.abs(t) > 1.2) this.footYaw = this.yaw + Math.sign(t) * 1.2; s.twist = wrap(this.footYaw - this.yaw); }
-    if (this.emote || this.downed || this.task) this.footYaw = this.yaw; const it = this.holding, gun = it?.type === 'weapon'; G.rotation.y = this.sliding || this.mode === 'dive' ? (this.bodyYaw = dampAngle(this.bodyYaw ?? this.yaw, this.sliding ? Math.atan2(this.vx, this.vz) : this.yaw, 12, dt)) : (this.bodyYaw = this.yaw);
+    if (this.emote || this.downed || this.task) this.footYaw = this.yaw; const it = this.holding, gun = it?.type === 'weapon', K = this.climb; if (K) { if (this.remote) K.t += dt; this.bodyYaw = dampAngle(this.bodyYaw ?? this.yaw, Math.atan2(K.ux, K.uz), 26, dt); G.rotation.y = this.bodyYaw; const u = Math.min(1, K.t / K.dur); s.climb = { w: smooth(0, .12, u) * (1 - smooth(.6, .92, u)), y: K.y - this.y, z: .36 - Math.hypot(this.x - K.x0, this.z - K.z0) }; } else s.climb = null; if (!K) G.rotation.y = this.sliding || this.mode === 'dive' ? (this.bodyYaw = dampAngle(this.bodyYaw ?? this.yaw, this.sliding ? Math.atan2(this.vx, this.vz) : this.yaw, 12, dt)) : (this.bodyYaw = this.yaw);
     s.speed = Math.min(v, (this.realV ?? v) + .3) / BODY; s.dir = v > .3 ? wrap(Math.atan2(this.vx, this.vz) - this.yaw) : 0; s.crouch = this.crouched; s.grounded = this.grounded || this.airT < .09; s.vy = this.vy; s.slide = this.sliding; s.swim = this.mode === 'swim'; s.down = this.downed; s.glide = this.mode === 'glide'; s.skydive = this.mode === 'dive'; s.pitch = this.mode === 'ground' ? this.pitch : 0; s.sprint = this.sprinting; s.ads = this.ads && gun; s.aim = gun && !this.reloadT && (this.ads || this.ctl.fire || this.clock - this.lastShot < .7 || this.aimPose); s.dead = !this.alive; s.use = this.use ? this.use.pose : null;
     const yr = dt ? wrap(this.yaw - (this.pyaw ?? this.yaw)) / dt : 0; this.pyaw = this.yaw; s.lean = damp(s.lean, this.mode === 'glide' ? clamp(-yr * .4 + Math.sin(s.dir) * .5, -1, 1) : moving ? clamp(yr * .12 * v / 6, -1, 1) : 0, 7, dt); this.footsteps(moving, v);
   }

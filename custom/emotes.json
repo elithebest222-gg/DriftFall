@@ -1,0 +1,38 @@
+{
+  "help": [
+    "YOUR OWN EMOTES. Change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: the emote is in the locker of every player.",
+    "\"file\": your own animation (.fbx, .glb or .bvh) from the folder custom/emotes.   \"moves\": emotes of the game instead, one or several in a row.",
+    "\"sound\": your own song (.mp3) from the folder custom/sounds, or the name of an emote of the game, or \"none\".",
+    "Only use animations and songs you are allowed to use: everybody can see this page. Every field is explained in custom/README.md."
+  ],
+
+  "emotes": [
+    {
+      "on": false,
+      "id": "my-mix",
+      "name": "My Mix",
+      "icon": "🎉",
+      "kind": "dance",
+      "rarity": "epic",
+      "moves": ["Old School Twist", "Side Pump", "Big Stomp"],
+      "speed": 1,
+      "sound": "Boogie Down"
+    },
+
+    {
+      "on": false,
+      "id": "my-dance",
+      "name": "My Dance",
+      "icon": "🔥",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "my-dance.fbx",
+      "from": 0, "to": 0,
+      "speed": 1,
+      "turn": 0,
+      "loop": true,
+      "walk": false,
+      "sound": "my-song.mp3"
+    }
+  ]
+}

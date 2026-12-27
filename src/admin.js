@@ -12,7 +12,7 @@ export async function isAdmin(me) { if (!me?.online || !globalThis.crypto?.subtl
 
 export const THINGS = Object.values(COSMETICS).reduce((n, s) => n + Object.keys(s).length, 0);
 /** everything there is to wear, champions included. also what a later version adds. @returns how many were new */
-export function gift() { if (online()) return 0; let n = 0; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) if (grant(save, slot, id)) n++; if (n) persist(); return n; }
+export function gift() { if (online()) return 0; let n = 0; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) if (!COSMETICS[slot][id].custom && grant(save, slot, id)) n++; if (n) persist(); return n; }
 
 export const POWERS = { god: ['God mode', 'Nothing can hurt you'], gear: ['Every weapon', 'Pick any weapon in your inventory. Ammo and materials never run out'], freeze: ['Freeze the bots', 'Everybody against you stands still'], storm: ['Stop the storm', 'The circle stays where it is'] };
 const COINS = 10000, LEVELS = 10;

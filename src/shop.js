@@ -2,7 +2,7 @@
 import { COSMETICS, priceOf } from './config.js';
 
 export const SHOP_HOUR = 20;
-const DAY = 864e5, PER = { sweat: 2, outfit: 2, pickaxe: 2, back: 2, glider: 1, hair: 1, emote: 2 };   // characters: two Sweats and two others every night
+const DAY = 864e5, PER = { sweat: 2, outfit: 2, pickaxe: 2, back: 2, glider: 1, loading: 1, emote: 2 };   // characters: two Sweats and two others every night
 export const SHOP = Object.keys(COSMETICS).flatMap(s => Object.keys(COSMETICS[s]).filter(id => priceOf(s, id) > 0).map(id => ({ s, id, d: COSMETICS[s][id] })));
 const deckOf = x => x.d.set === 'sweat' ? 'sweat' : x.s;
 /** every kind of item has its own shuffled deck. nights deal from the top, so everything has its turn before anything comes back */
@@ -15,7 +15,7 @@ export const untilNew = (t = Date.now()) => { const s = Math.max(0, Math.ceil((n
 const deal = (s, night) => { const L = DECK[s], n = Math.min(PER[s], L.length), from = night * n % L.length; return Array.from({ length: n }, (_, i) => L[(from + i) % L.length]); };
 /** the selection of one night: { top: two characters, a pickaxe and a back bling, day: eight more } */
 export function offers(night = nightOf()) {
-  const k = {}; for (const s in PER) k[s] = deal(s, night).sort((a, b) => b.d.rarity - a.d.rarity); const [a, c] = k.sweat, [b, d] = k.outfit, [p, q] = k.pickaxe, [x, y] = k.back; return { top: [a, b, p, x], day: [c, d, q, y, ...k.glider, ...k.hair, ...k.emote].filter(Boolean) };
+  const k = {}; for (const s in PER) k[s] = deal(s, night).sort((a, b) => b.d.rarity - a.d.rarity); const [a, c] = k.sweat, [b, d] = k.outfit, [p, q] = k.pickaxe, [x, y] = k.back; return { top: [a, b, p, x], day: [c, d, q, y, ...k.glider, ...k.loading, ...k.emote].filter(Boolean) };
 }
 const deckFor = (s, id) => { const x = SHOP.find(x => x.s === s && x.id === id); return x ? deckOf(x) : null; };
 const has = (night, k, id) => deal(k, night).some(x => x.id === id);

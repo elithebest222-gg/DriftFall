@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { need } from './assets.js';
-import { ghostMaterial, paneMaterial } from './materials.js';
+import { ghostMaterial, paneMaterial, U } from './materials.js';
 import { TILE, STOREY, MATERIALS, BUILD_COST, HALF } from './config.js';
 import { FULL, LAST, shapeOf, rampExit, tileAt, stepOf } from './shapes.js';
 import { clamp } from './util.js';
@@ -198,30 +198,52 @@ export class Structures {
 export class BuildPreview {
   constructor(scene) {
     this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#3f8dff'); this.bad = ghostMaterial('#ff3a48'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
-    this.on = new THREE.MeshBasicMaterial({ color: '#129bff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }); this.off = new THREE.MeshBasicMaterial({ color: '#dfe5ec', transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide }); this.hot = new THREE.MeshBasicMaterial({ color: '#5cc4ff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.rim = new THREE.MeshBasicMaterial({ color: '#0a4f96', transparent: true, opacity: .92, depthWrite: false, side: THREE.DoubleSide }); this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.clock = 0;
     this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
   }
   show(slot, S) { if (!slot || slot.taken) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
   hide() { this.mesh.visible = false; }
-  /** editing overlay: blue tiles stay. path (ramps only) = the stroke over the tiles, null for a plain ramp leading in direction to */
+  /** the piece itself makes room for the tiles while it is being edited, only on this screen */
+  veil(a) { const B = this.S?.w.batch, v = this.veiled; if (v && v !== a && B) for (const id of [...v.inst, ...(v.foot || [])]) B.hide(id, false); this.veiled = a; if (a && B) for (const id of [...a.inst, ...(a.foot || [])]) B.hide(id, true); }
+  /** editing overlay: a blueprint of tiles. the blue ones stay, the open ones are taken out. path (ramps only) = the stroke over the tiles, null for a plain ramp leading in direction to */
   edit(a, S, mask, hover, path, to = 0) {
-    if (!a) { this.tiles.visible = false; return; } const o = S.origin(a); this.tiles.position.set(o.x, o.y, o.z); this.tiles.rotation.y = o.yaw; this.tiles.visible = true;
-    if (this.kind !== a.kind) {
-      this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach(([f, r]) => { const c = new THREE.Group(); c.add(new THREE.Mesh(r, this.rim), new THREE.Mesh(f, this.on)); c.children[0].renderOrder = 6; c.children[1].renderOrder = 7; this.tiles.add(c); });
+    if (S) this.S = S; this.veil(a); if (!a) { this.tiles.visible = false; this.kind = null; return; } const o = S.origin(a); this.tiles.position.set(o.x, o.y, o.z); this.tiles.rotation.y = o.yaw; const fresh = this.kind !== a.kind || !this.tiles.visible; this.tiles.visible = true;
+    if (fresh) {
+      for (const t of this.tiles.children) t.material?.dispose?.(); this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach((g, n) => { const m = new THREE.Mesh(g, tileMaterial(mask >> n & 1)); m.renderOrder = 7; this.tiles.add(m); });
       this.arrows = []; if (a.kind === 'ramp') for (let n = 0; n < 3; n++) { const t = new THREE.Group(), w = new THREE.Mesh(arrow, this.white); w.renderOrder = 8; t.rotation.x = -Math.atan(H / T); t.add(w); this.tiles.add(t); this.arrows.push(t); }
     }
-    for (let n = 0; n < this.shape[a.kind].length; n++) this.tiles.children[n].children[1].material = n === hover ? this.hot : mask >> n & 1 ? this.on : this.off;
+    const now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - this.clock) * 26); this.clock = now;
+    for (let n = 0; n < this.shape[a.kind].length; n++) { const u = this.tiles.children[n].material.uniforms, on = mask >> n & 1, hot = n === hover ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
     if (a.kind === 'ramp') this.arrows.forEach((t, n) => { let x = 0, z = 0, d = to; if (path) { t.visible = n + 1 < path.length; if (!t.visible) return; const p = tileAt(path[n]), q = tileAt(path[n + 1]); x = (p[0] + q[0]) / 2; z = (p[1] + q[1]) / 2; d = stepOf(path[n], path[n + 1]); } else { t.visible = n < 2; if (d & 1) x = n ? 1 : -1; else z = n ? 1 : -1; if (d & 1) x *= .55; else z *= .55; } t.position.set(x, H * (z + 2) / T + .22, z); t.children[0].rotation.y = d * HP; });
   }
   dispose() { this.g.removeFromParent(); }
 }
-const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([-.42, 0, -.2, .42, 0, -.2, 0, 0, .42], 3));
+/** an arrow head with a notch, flat on the ramp */
+const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .42, -.46, 0, -.16, -.46, 0, .1, 0, 0, .68, .46, 0, -.16, .46, 0, .1], 3)); arrow.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]);
+/**
+ * One tile of the blueprint. The corners know their place on the tile in metres, so the frame is equally thick everywhere. on: it stays (blue glass with a fine raster),
+ * off: it is taken out (only a dashed white frame is left), hot: the crosshair is on it
+ */
+const tileMaterial = on => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { on: { value: on }, hot: { value: 0 }, t: U.time },
+  vertexShader: 'attribute vec4 spot;varying vec4 q;void main(){q=spot;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float on,hot,t;varying vec4 q;
+    void main(){vec2 h=q.zw-.03,d=abs(q.xy)-h+.1;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.1;if(s>0.)discard;
+    float px=fwidth(s),w=mix(.034,.06,hot),rim=smoothstep(-w-px,-w,s),dash=smoothstep(.42,.5,abs(fract((q.x+q.y)*3.6)-.5)*1.9);vec2 g=abs(fract(q.xy/.222+.5)-.5)*.222,f=fwidth(q.xy);
+    float grid=1.-min(smoothstep(0.,f.x*1.4,g.x),smoothstep(0.,f.y*1.4,g.y)),up=.5+.5*q.y/h.y,glow=smoothstep(-.34,0.,s);
+    vec4 A=vec4(mix(vec3(.004,.10,.62),vec3(.012,.26,.95),up)+vec3(.02,.16,.30)*glow*.7+hot*vec3(.03,.16,.20),.62+.18*glow+.12*hot);A=mix(A,vec4(.12,.52,1.,.80),grid*.42);A=mix(A,vec4(.42,.84,1.,.98),rim);
+    vec4 B=vec4(1.,1.,1.,.05+.13*hot);B=mix(B,vec4(1.,1.,1.,mix(.72*dash,.95,hot)),rim);
+    gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.10*sin(t*7.);
+    #include <colorspace_fragment>
+    }`,
+});
+/** the tiles of a piece as flat shapes. spot: place on the tile in metres and half its size */
 function tileShapes(kind) {
-  const quad = (pts) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setIndex(pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]); return g; }, inset = (pts, k) => { const c = [0, 1, 2].map(a => pts.reduce((t, v) => t + v[a], 0) / pts.length); return pts.map(v => v.map((x, a) => c[a] + (x - c[a]) * k)); }, pair = P => [mergeGeometries([.86].flatMap(k => [quad(inset(P, k))])), quad(inset(P, .95))], out = [];
-  if (kind === 'wall') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, y = Math.floor(k / 3) * H / 3, w = T / 3, h = H / 3; const f = [.14, -.14].map(z => [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]]); out.push([mergeGeometries(f.map(P => quad(inset(P, .86)))), mergeGeometries(f.map(P => quad(inset(P, .95))))]); }
-  else if (kind === 'floor') for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(pair([[0, .14, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
-  else if (kind === 'ramp') for (const [z, y] of [[-2, 0], [0, H / 2]]) for (const a of [1, -1]) out.push(pair([[0, y + .14, z], [a * 2, y + .14, z], [a * 2, y + H / 2 + .14, z + 2], [0, y + H / 2 + .14, z + 2]]));
-  else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(pair([[0, 1.75, 0], [a * 2, .16, 0], [a * 2, .16, b * 2], [0, .16, b * 2]]));
+  const quad = pts => { const g = new THREE.BufferGeometry(), len = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])), w = (len(pts[0], pts[1]) + len(pts[3], pts[2])) / 4, h = (len(pts[1], pts[2]) + len(pts[0], pts[3])) / 4; g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute([-w, -h, w, h, w, -h, w, h, w, h, w, h, -w, h, w, h], 4)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, out = [];
+  if (kind === 'wall') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, y = Math.floor(k / 3) * H / 3, w = T / 3, h = H / 3; out.push(quad([[x, y, 0], [x + w, y, 0], [x + w, y + h, 0], [x, y + h, 0]])); }
+  else if (kind === 'floor') for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, .1, 0], [a * 2, .1, 0], [a * 2, .1, b * 2], [0, .1, b * 2]]));
+  else if (kind === 'ramp') for (const [z, y] of [[-2, 0], [0, H / 2]]) for (const a of [1, -1]) out.push(quad([[0, y + .12, z], [a * 2, y + .12, z], [a * 2, y + H / 2 + .12, z + 2], [0, y + H / 2 + .12, z + 2]]));
+  else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, 1.72, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
   return out;
 }
 /** which edit tile a ray hits, or -1. at = also the place in the plane of the piece, in its own space (walls: x and height), even next to the piece */

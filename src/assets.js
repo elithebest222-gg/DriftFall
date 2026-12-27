@@ -34,12 +34,11 @@ async function map(name, srgb, repeat) {
 async function animPack(sex) {
   const r = await fetch(`${base}models/anim_${sex}.bin`); if (!r.ok) throw new Error('Animation pack ' + sex + ': HTTP ' + r.status);
   const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
-  const B = h.bones.length, tot = h.clips.reduce((a, c) => a + c.frames, 0), q = new Int16Array(b, 4 + n, tot * B * 4); let o = 4 + n + tot * B * 8; o += (4 - (tot * B * 8) % 4) % 4;
-  const p = new Float32Array(b, o, tot * 3), clips = {};
+  const q = new Int16Array(b, 4 + n, h.size); let o = 4 + n + h.size * 2; o += (4 - o % 4) % 4; const p = new Float32Array(b, o), clips = {}, all = h.bones.map((_, k) => k);
+  // turns are unpacked when a clip is used for the first time. a clip leaves out the bones that stay as they are in idle: they get one turn for the whole clip
+  const unpack = c => { const L = c.b || all, rot = {}; L.forEach((k, j) => { const v = rot[h.bones[k]] = new Float32Array(c.frames * 4); for (let f = 0; f < c.frames; f++) for (let i = 0; i < 4; i++) v[f * 4 + i] = q[c.at + (f * L.length + j) * 4 + i] / 32767; }); if (c.b) for (const name of h.bones) rot[name] ??= clips.idle.rot[name].slice(0, 4); return rot; };
   for (const c of h.clips) {
-    const times = Float32Array.from({ length: c.frames }, (_, i) => i / (c.frames - 1) * c.dur), rot = {};
-    h.bones.forEach((name, k) => { const v = new Float32Array(c.frames * 4); for (let f = 0; f < c.frames; f++) for (let i = 0; i < 4; i++) v[f * 4 + i] = q[((c.off + f) * B + k) * 4 + i] / 32767; rot[name] = v; });
-    clips[c.name] = { ...c, times, rot, pelvis: p.slice(c.off * 3, (c.off + c.frames) * 3) };
+    let rot = null; clips[c.name] = { ...c, times: Float32Array.from({ length: c.frames }, (_, i) => i / (c.frames - 1) * c.dur), get rot() { return rot ??= unpack(c); }, pelvis: p.slice(c.off * 3, (c.off + c.frames) * 3) };
   }
   clips.sprint.speed = 9.55;                                            // measured from the planted foot: keeps sprinting feet from skating
   return { bones: h.bones, clips };

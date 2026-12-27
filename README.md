@@ -2,6 +2,8 @@
 
 A low-poly, third-person battle royale with building. It runs in the browser on Three.js and WebGL 2, with no build step. Play online with other people straight from GitHub Pages, run the match server in this repository for a stricter setup, or play offline against bots.
 
+[![Watch the trailer](assets/ui/trailer.webp)](assets/trailer.mp4)
+
 ## Put it on GitHub Pages
 
 1. In the repository open **Settings**, then **Pages**.
@@ -38,7 +40,11 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 
 All keys can be changed in Settings.
 
-**Building:** a blue blueprint shows where the piece goes, red means blocked. Pieces go to the tile you stand on when you are close to its edge or a wall is in front of you, otherwise to the next one; a wall followed by a ramp gives a ramp on your side of the wall, and you are lifted onto it. A spot that is taken stays taken: clicking on does not start a second wall behind it. **Building speed** (Settings, Controls, Building) is how fast pieces follow each other while you hold the button: Slow, Normal or Fast. A new click always builds at once, and Slow also leaves an edit open for half a second so that you can click its tiles one by one. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** look at a piece you built, press F, drag over the tiles, let go. There are 15 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
+**Climbing:** jump at something with an edge you can reach, up to about two metres, and hold forward: you pull yourself up. Low things are hopped over. A wall of full height stays out of reach.
+
+**Launch pads** stand all over both maps (the light blue dots on the map). Step on one, fly 19 metres up, and press Space on the way down for the parachute. **Shockwaves** are grenades that hurt nobody: everybody close by is thrown away, you too, and lands softly. One at your own feet is an escape.
+
+**Building:** a blue blueprint shows where the piece goes, red means blocked. Pieces go to the tile you stand on when you are close to its edge or a wall is in front of you, otherwise to the next one; a wall followed by a ramp gives a ramp on your side of the wall, and you are lifted onto it. A spot that is taken stays taken: clicking on does not start a second wall behind it. **Building speed** (Settings, Controls, Building) is how fast pieces follow each other while you hold the button: Slow, Normal or Fast. A new click always builds at once, and Slow also leaves an edit open for half a second so that you can click its tiles one by one. A new piece stands at once as a frame and is boarded up while it gains strength; a hit flashes red. **Editing:** look at a piece you built and press F: the piece turns into a blue grid that lies right on it. Drag over the tiles, they open at once, and let go; you see the new shape before it is finished. There are 15 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and a slider for the camera distance.
 
 ## Ranked
 
@@ -175,9 +181,21 @@ Copy the block of `my-season`, paste it behind a comma, give it a new `id` and c
 | `xpBoost` | 1 to 2 |
 | `rewards` | Up to eleven steps. A number is coins, a text is an item, for example `"outfit:nova"` |
 
+## Your own skins, emotes and loading screens
+
+The folder [`custom`](custom) is yours. Three files in it, `skins.json`, `emotes.json` and `loading-screens.json`, add things to the game for everybody, without touching the code.
+
+The easy way is the **Maker**: add `maker.html` to the end of your page's address (admins also find it in the **Locker** under **Make your own**). It shows the character live, you choose everything with the mouse, and it writes the text for the file. Copy it, press **Open on GitHub**, paste, commit. A minute or two later it is in the locker of every player.
+
+- **Skins** are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or they are a skin of the game in other colours.
+- **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
+- **Loading screens** are pictures.
+
+A mistake never breaks the game: what cannot be used is left out, and the Maker says in plain words what is wrong. [custom/README.md](custom/README.md) explains every field.
+
 ## Item shop
 
-Twelve items are on sale every night: four outfits (two of them **Sweats**: slim and sporty), two pickaxes, two back blings, two emotes, a glider and a hairstyle. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
+Twelve items are on sale every night: four outfits (two of them **Sweats**: slim and sporty), two pickaxes, two back blings, two emotes, a glider and a loading screen. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
 
 ## Modes
 
@@ -188,6 +206,7 @@ Twelve items are on sale every night: four outfits (two of them **Sweats**: slim
 | Trios | 10 teams of three | yes |
 | Squads | 8 teams of four | yes |
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
+| Blitz | 5 squads of four, one minute | yes |
 | Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
 | Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
 | 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
@@ -206,6 +225,8 @@ In Duos, Trios and Squads a hit that would eliminate you knocks you down first. 
 
 The numbers are in `src/config.js` (`reload`) and `src/storm.js`, the map is in `src/reload.js`.
 
+**Blitz** is a whole match in one minute, on one place of the small map. Nobody looks for weapons and there is no bus: all squads come down on parachutes around the ring, each player with a rifle or SMG, a shotgun, small shields, a shockwave, wood and 50 shield. The clock at the top counts down until the ring is closed. One life; an elimination gives 50 health back. It pays 40 % of the coins and XP of a long match. The Blitz Cup plays it alone, three times in a row.
+
 ## Slow computers and Chromebooks
 
 The quality setting stands on **Auto**. On start the game looks at the processor, the memory and the graphics chip. Chromebooks and other small laptops (for example a Dell Chromebook or an Acer Chromebook Spin 511) begin with the light picture: fewer things to draw, no smoothing of edges, a compass and a map that are redrawn less often. After that the game keeps measuring: when the picture gets slow it lowers the resolution, and raises it again when there is room. **Low** under Settings forces the light picture on any computer. A quality that somebody has chosen before is kept, so a slow computer that stands on High should be set back to Auto.
@@ -213,6 +234,8 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 ## The menu
 
 The tabs are at the top: Home, Compete, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+
+The lobby plays three songs one after the other, plus the song of the season. The button with the note at the bottom left skips to the next one, and **Lobby music** under Settings, Audio keeps one of them on. The picture behind the loading bar is a **loading screen**: twelve belong to the game, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
 
 ## Two ways to play online
 
@@ -292,6 +315,9 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
+| `custom/`, `src/custom.js`, `retarget.js`, `models/made.js` | Skins, emotes and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation to our skeleton, characters out of parts |
+| `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
+| `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | Low-poly characters, trees, props and the newer weapons, generated in code |
@@ -302,7 +328,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
 | `src/net/scores.js`, `board.js` | The leaderboard of the tournaments: the list, and how browsers keep it together |
 | `server/` | Web server, accounts, match threads |
-| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`) |
+| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`), `pictures.cjs` the loading screens, `trailer.cjs` the trailer: `shots.cjs` says what happens in every shot, `film.js` is the camera inside the game, `cut.cjs` adds titles, music and sounds |
 
 ## Tests
 
@@ -313,10 +339,10 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 
 The browser tests need Playwright with Chromium. `node tests/play.cjs guns build` or `node tests/online-rules.mjs team` runs single groups.
 
-Sources and licences are in `CREDITS.md`.
+The game is made by VEXO and gn-math. Sources and licences are in `CREDITS.md`.
