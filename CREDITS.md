@@ -6,6 +6,7 @@ Everything not listed here (characters, outfits, weapons, pickaxes, gliders, van
 |---|---|---|
 | Skeleton proportions (Universal Base Characters) | Quaternius, quaternius.com | CC0 1.0 |
 | Base animation clips (Universal Animation Library 1 and 2) | Quaternius | CC0 1.0 |
+| Movements of the emotes Upside Down, Festival Steps, Whirlwind, Big Stomp, Roaring Steps, Backslide, Salsa Night, Floor Breaker and Backflip (motion capture, cut, repaired and put on our characters by `tools/mocap.py`) | Carnegie Mellon University Graphics Lab, [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). BVH files by Bruce Hahne, cgspeed.com | Free for research and commercial projects, not to be sold as motion data. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. |
 | Furniture | KayKit (Kay Lousberg, kaylousberg.com), Tiny Treats, Kenney (kenney.nl) | CC0 1.0 |
 | Footsteps, impacts, the chops and clangs inside the pickaxe hits, reloads, ambience, interface sounds | Kenney, OpenGameArt authors, Freesound authors, collected in the `game-sound-effects` package | CC0 1.0 |
 | Three.js (`vendor/three`) | Three.js authors | MIT, see `vendor/three/LICENSE` |
