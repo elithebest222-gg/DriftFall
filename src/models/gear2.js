@@ -75,5 +75,6 @@ export function buildGear2(geo, pivots, V) {
 
   // ================================================================== the builder's wrench and the little clouds under quick feet
   put('h_wrench', l => { const Y = p('#ffcf1f'), D = p('#e0a800'); l.at(0, .03, 0, { s: 1.45, ry: H }, () => { const jaw = [[-.045, -.02], [-.1, .05], [-.105, .13], [-.05, .185], [-.035, .1], [0, .075], [.035, .1], [.05, .185], [.105, .13], [.1, .05], [.045, -.02]]; cut(l, [[-.032, -.17], [.032, -.17], [.036, .17], [-.036, .17]], .036, D); l.at(0, .17, 0, { rx: .26 }, () => cut(l, jaw, .06, Y)); l.at(0, -.17, 0, { rx: P + .26 }, () => cut(l, jaw.map(([a, b]) => [a * .86, b * .86]), .056, Y)); }); });
+  put('h_pencil', l => { const Y = p('#ffc21f'), D = p('#e09a00'), W = wd('#f0d2a0'); l.cyl(0, -.02, 0, .0135, .17, 6, Y); l.cyl(0, .03, 0, .0142, .012, 6, D); l.cone(0, .065, 0, .0135, .045, 6, W); l.cone(0, .094, 0, .0055, .017, 5, p('#22262e')); l.cyl(0, -.113, 0, .0145, .018, 6, mt('#b8c2d2')); l.cyl(0, -.133, 0, .0135, .024, 6, p('#ff7d8e')); });
   geo.m_puff = model(seed++, l => { const W = c('#ffffff'), S = c('#e9edf5'); l.blob(0, 0, 0, .5, W, { detail: 1, bump: .1 }); l.blob(.34, -.06, .1, .34, S, { detail: 1, bump: .1 }); l.blob(-.3, .02, -.16, .36, W, { detail: 1, bump: .1 }); l.blob(.02, .26, .12, .3, W, { detail: 1, bump: .1 }); });
 }

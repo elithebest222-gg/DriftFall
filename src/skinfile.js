@@ -59,16 +59,44 @@ class Press {
   }
   end() { this.g.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
-/** colours for a body that came without its colour picture. games often keep a mask next to it: shadows in red, folds and seams in green, bare skin in blue. with the tone of the face, two colours for the clothes, and leather and metal where the surface is smooth, that is a person again.
+/** eyebrows and lashes share their part of a mask with the eyes. they are the long flat pieces */
+function brows(k, tris, isle, raw) {
+  const d = k.pic.data, B = new Map(); for (const t of tris) { if (!t.every(c => { const p = pixel(k.pic, c.u, c.t); return d[p] > 110 && d[p + 2] < 90; })) continue; const b = isle(t[0]); if (!B.has(b)) B.set(b, { x: [9, -9], y: [9, -9], T: [] }); const e = B.get(b); for (const c of t) { const p = raw[c.v].p; for (const a of 'xy') { e[a][0] = Math.min(e[a][0], p[a]); e[a][1] = Math.max(e[a][1], p[a]); } } e.T.push(t); }
+  return new Set([...B.values()].filter(e => e.x[1] - e.x[0] > (e.y[1] - e.y[0]) * 1.7).flatMap(e => e.T));
+}
+/** which cloth is where in the picture of a part: a number of CLOTH for every pixel. the pieces that hang together in the picture were sewn from the same cloth, so they get one colour */
+const CLOTH = ['', 'top', 'sleeves', 'legs', 'leather', 'hair', 'pale', 'ink'];
+function cloths(k, corners, raw, kind) {
+  const { w, h, data } = k.pic, map = new Uint8Array(w * h), boss = new Map(), top = v => { while (boss.get(v) !== v) { boss.set(v, boss.get(boss.get(v))); v = boss.get(v); } return v; }, names = new Map(), key = c => { let n = names.get(c); if (n === undefined) { const p = raw[c.v].p; names.set(c, n = `${Math.round(p.x * 2e3)} ${Math.round(p.y * 2e3)} ${Math.round(p.z * 2e3)} ${Math.round(c.u * 2048)} ${Math.round(c.t * 2048)}`); } return n; }, tris = []; for (let i = 0; i + 2 < corners.length; i += 3) if (corners[i].k === k) tris.push([corners[i], corners[i + 1], corners[i + 2]]);
+  for (const t of tris) { for (const c of t) if (!boss.has(key(c))) boss.set(key(c), key(c)); boss.set(top(key(t[1])), top(key(t[0]))); boss.set(top(key(t[2])), top(key(t[0]))); }
+  const isle = c => top(key(c)), brow = kind === 'head' ? brows(k, tris, isle, raw) : null, of = new Map(), sort = t => { const S = { a: 0, l: 0, t: 0, n: 0 }; let y = 0; for (const c of t) { const v = raw[c.v]; y += v.p.y / 3; for (const b in v.w) S[/^(clavicle|upperarm|neck|Head)/.test(b) ? 'n' : /^(thigh|calf)/.test(b) ? 'l' : /^spine/.test(b) ? 't' : 'a'] += v.w[b] / 3; } return { S, y }; };
+  if (!kind) for (const t of tris) { const { S, y } = sort(t), b = isle(t[0]); if (!of.has(b)) of.set(b, { V: [0, 0, 0, 0, 0], n: 0, arm: 0, bare: 0 }); const e = of.get(b); e.n++; e.arm += S.n; e.bare += t.reduce((s, c) => s + data[pixel(k.pic, c.u, c.t) + 2], 0) / 765; e.V[S.a > .5 ? 4 : S.l > .3 || S.t > .5 && y < .03 ? 3 : 1]++; }
+  const one = t => { if (kind === 'hair') return 5; if (kind === 'head') return brow.has(t) ? 5 : 6; const e = of.get(isle(t[0])); if (e.bare / e.n > .5) return 7; const m = e.V.indexOf(Math.max(...e.V)); if (e.V[m] > e.n * .6) return m === 1 && e.arm / e.n > .22 ? 2 : m; const { S, y } = sort(t); return S.a > .5 ? 4 : S.l > .3 || S.t > .5 && y < .03 ? 3 : 1; };
+  for (const t of tris) {
+    const n = one(t), x = t.map(c => c.u * w), y = t.map(c => c.t * h), area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]), x0 = Math.floor(Math.min(...x)), x1 = Math.ceil(Math.max(...x)), y0 = Math.floor(Math.min(...y)), y1 = Math.ceil(Math.max(...y)); if (Math.abs(area) < 1e-6 || x1 - x0 > w * 1.5 || y1 - y0 > h * 1.5) continue;
+    for (let r = y0; r < y1; r++) for (let q = x0; q < x1; q++) { let i = 0; for (; i < 3; i++) { const a = i, b = (i + 1) % 3; if (((x[b] - x[a]) * (r + .5 - y[a]) - (y[b] - y[a]) * (q + .5 - x[a])) * Math.sign(area) < -1e-3) break; } if (i === 3) map[((r % h + h) % h) * w + (q % w + w) % w] = n; }
+  }
+  // a little over the edges, or the seams would shine through
+  for (let round = 0; round < 5; round++) { const was = map.slice(); for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) { const i = r * w + q; if (!was[i]) map[i] = q && was[i - 1] || q < w - 1 && was[i + 1] || r && was[i - w] || r < h - 1 && was[i + w] || 0; } } return map;
+}
+/** small gaps in a map are closed: as far as the filled places reach, r pixels over them, and back again */
+function closed(map, w, h, r) {
+  let a = map; for (const [f, side] of [[Math.max, 1], [Math.max, 0], [Math.min, 1], [Math.min, 0]]) { const b = new Uint8Array(a.length), s = side ? 1 : w, n = side ? w : h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, p = side ? x : y; let v = a[i]; for (let k = -Math.min(r, p); k <= r && p + k < n; k++) v = f(v, a[i + k * s]); b[i] = v; } a = b; } return a;
+}
+/** colours for a body that came without its colour picture. games often keep a mask next to it: shadows in red, folds and seams in green, bare skin in blue. with the tone of the face, a colour for every cloth, and leather and metal where the surface is smooth, that is a person again.
  * @returns false if the picture is something else */
-const DYE = { top: '#5d7391', legs: '#7a705d' };
-function natural(pic, rough, tone, base) {
-  const d = pic.data, n = d.length / 4; let soft = 0, sum = 0; for (let i = 0; i < n; i++) { const b = d[i * 4 + 2]; if (b > 50 && b < 205) soft++; sum += d[i * 4 + 1]; } if (soft > n * .12) return false;
-  const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, out = v => { v = clamp(v, 0, 1); return Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255); }, skin = tone.map(lin), cloth = base, hide = new THREE.Color('#4b3626').toArray(), steel = new THREE.Color('#9aa0a8').toArray(), mean = sum / n / 255;
+const DYE = { top: '#5d7391', legs: '#7a705d', leather: '#4b3626', metal: '#9aa0a8' }, HAIRY = /hair|brow|lash|beard|fur/i, FACIAL = /head|face/i;
+const dyeable = pic => { const d = pic.data, n = d.length / 4; let soft = 0; for (let i = 0; i < n; i++) { const b = d[i * 4 + 2]; if (b > 50 && b < 205) soft++; } return soft <= n * .12; };
+function natural(pic, rough, tone, dye, map) {
+  const d = pic.data, n = d.length / 4; let sum = 0; for (let i = 0; i < n; i++) sum += d[i * 4 + 1];
+  const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, out = v => { v = clamp(v, 0, 1); return Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255); }, C = CLOTH.map(k => new THREE.Color(dye[k] || dye.top).toArray()), skin = tone.map(lin), hide = new THREE.Color(dye.leather).toArray(), steel = new THREE.Color(dye.metal).toArray(), mean = sum / n / 255, at = i => pixel(rough, (i % pic.w + .5) / pic.w, ((i / pic.w | 0) + .5) / pic.h);
+  // a shirt is matt. what is much smoother on it are straps and ties
+  let matt = 0; if (rough) { const L = []; for (let i = 0; i < n; i += 7) if (map[i] === 2 && d[i * 4 + 2] < 80) L.push(rough.data[at(i) + 1] / 255); if (L.length > 50) matt = L.sort((a, b) => a - b)[L.length >> 1]; }
+  let strap = null; if (matt) { strap = new Uint8Array(n); for (let i = 0; i < n; i++) if (map[i] === 2) strap[i] = 255 * (1 - sm(matt - .24, matt - .14, rough.data[at(i) + 1] / 255)); strap = closed(strap, pic.w, pic.h, 3); }
   for (let i = 0; i < n; i++) {
-    const o = i * 4, dark = d[o] / 255, fold = d[o + 1] / 255, bare = sm(.3, .7, d[o + 2] / 255), r = rough ? pixel(rough, (i % pic.w + .5) / pic.w, ((i / pic.w | 0) + .5) / pic.h) : 0, smooth = rough ? 1 - sm(.36, .62, rough.data[r + 1] / 255) : 0, metal = rough ? sm(.4, .7, rough.data[r + 2] / 255) : 0, a = clamp(.62 + (fold - mean) * 1.35, .22, 1.5) * (.62 + .38 * dark), b = clamp(1 + (fold - .5) * .55, .7, 1.25);
-    for (let j = 0; j < 3; j++) { const c = mix(mix(cloth[j], hide[j], smooth), steel[j], metal) * a * 1.35; d[o + j] = out(mix(c, skin[j] * b, bare)); } d[o + 3] = Math.round(255 * (1 - Math.max(bare, smooth, metal)));   // only cloth is dyed
-  } return true;
+    const o = i * 4, cloth = C[map[i]], dark = d[o] / 255, fold = d[o + 1] / 255, bare = sm(.3, .7, d[o + 2] / 255), r = rough ? at(i) : 0, R = rough ? rough.data[r + 1] / 255 : 1, smooth = map[i] === 5 ? 0 : Math.max(1 - sm(.36, .62, R), strap && map[i] === 2 ? strap[i] / 255 : 0), metal = rough && map[i] < 5 | map[i] === 7 ? sm(.4, .7, rough.data[r + 2] / 255) : 0, a = clamp(.62 + (fold - mean) * 1.35, .22, 1.5) * (.62 + .38 * dark), b = clamp(1 + (fold - .5) * .55, .7, 1.25), g = clamp(.5 + (fold - mean) * 1.7, 0, 1), shine = sm(.66, .95, g) * .3;   // metal: dark in the folds, almost white where the light hits it
+    for (let j = 0; j < 3; j++) { const c = mix(mix(cloth[j], hide[j], smooth) * a * 1.35, mix(steel[j] * mix(.3, 1.2, g) * mix(.7, 1, dark), Math.sqrt(steel[j]), shine), metal); d[o + j] = out(mix(c, skin[j] * b, bare)); }
+  }
 }
 const wrap = v => v - Math.floor(v), pixel = (m, u, v) => (Math.min(m.h - 1, Math.floor(wrap(v) * m.h)) * m.w + Math.min(m.w - 1, Math.floor(wrap(u) * m.w))) * 4;
 const texture = m => { const t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = m.pixels ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
@@ -108,11 +136,11 @@ export async function fit(F, o = {}) {
   const boss = new Map(), core = Object.keys(x).filter(b => !FINGER.test(b)), follow = b => { if (boss.has(b)) return boss.get(b); let p = b; while (p && !own.has(p)) p = p.parent; let k = p && own.get(p); if (!k) { const q = at(get(b)).applyMatrix4(into); k = core.reduce((a, c) => x[c].distanceTo(q) < x[a].distanceTo(q) ? c : a); } k = k.replace(/^(pelvis|spine_0\d)$/, 'spine'); boss.set(b, k); return k; };
 
   // every corner of every triangle, once
-  const press = new Press(), pics = new Map(), kinds = [], odd = new Set(), paint = {}, corners = [], n3 = new M(), low = { foot_l: 9, foot_r: 9 }, raw = []; let had = 0;
+  const press = new Press(), pics = new Map(), kinds = [], odd = new Set(), maps = {}, paint = {}, corners = [], n3 = new M(), low = { foot_l: 9, foot_r: 9 }, raw = []; let had = 0;
   for (const k in o.paint || {}) { const t = paint[k] = new THREE.Texture(await createImageBitmap(o.paint[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = !!F.fbx; }
   const kindOf = mat => {
     const map0 = paint[mat.name] || (mat.map?.image ? mat.map : null), glow = mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > .02 ? mat.emissive : null, gm = glow && mat.emissiveMap?.image ? mat.emissiveMap : null, key = [map0?.source.uuid || '', gm?.source.uuid || '', glow ? glow.getHexString() : '', mat.side, mat.transparent || mat.alphaTest > 0].join(); let k = kinds.find(q => q.key === key);
-    if (!k) kinds.push(k = { key, map: map0, glowMap: gm, glow, double: mat.side !== THREE.FrontSide, soft: mat.transparent || mat.alphaTest > 0, name: mat.name, tris: 0, mask: !paint[mat.name] && !!map0 && MASK.test(map0.name), rough: mat.metalnessMap?.image ? mat.metalnessMap : null }); if (map0 && /[_. -](m|masks?|orm|mra|rma|mrao|n|normal)(\.\w+)?$/i.test(map0.name)) odd.add(mat.name); return k;
+    if (!k) kinds.push(k = { key, map: map0, glowMap: gm, glow, double: mat.side !== THREE.FrontSide, soft: mat.transparent || mat.alphaTest > 0, name: mat.name, tris: 0, mask: !paint[mat.name] && !!map0 && MASK.test(map0.name), rough: mat.metalnessMap?.image ? mat.metalnessMap : null }); if (map0 && /[_. -](m|masks?|orm|mra|rma|mrao|n|normal)(\.\w+)?$/i.test(map0.name)) odd.add(mat.name); if (mat.map?.name) maps[mat.name] = mat.map.name; return k;
   };
   for (const m of fine) {
     const g = m.geometry, A = g.attributes, idx = g.index, n = idx ? idx.count : A.position.count, mats = Array.isArray(m.material) ? m.material : [m.material], groups = Array.isArray(m.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; if (!A.normal) g.computeVertexNormals();
@@ -130,11 +158,16 @@ export async function fit(F, o = {}) {
 
   // the biggest pictures stay pictures, what is left over is painted onto the corners
   const order = kinds.filter(k => k.map).sort((a, b) => b.tris - a.tris), shrink = (t, px) => { if (!pics.has(t.source.uuid)) pics.set(t.source.uuid, press.run(t, px)); return pics.get(t.source.uuid); }; order.forEach((k, i) => { k.pic = shrink(k.map, i < 2 ? LIMIT.px : LIMIT.px / 2); k.flat = !k.pic || i >= LIMIT.maps; if (k.glowMap) k.glowPic = shrink(k.glowMap, LIMIT.px / 2); });
+  const wants = new Set();
   // a mask instead of colours: the clothes get the colours of o.dye, bare skin that of the face
   const dye = { ...DYE, ...o.dye }, masks = order.filter(k => k.mask && k.pic); if (masks.length) {
-    let tone = [196, 146, 118]; const face = order.find(k => !k.mask && k.pic && /head|face/i.test(k.name + k.map.name)); if (face) { const S = [[], [], []]; for (let i = 0; i < corners.length; i += 5) if (corners[i].k === face) { const p = pixel(face.pic, corners[i].u, corners[i].t); for (let j = 0; j < 3; j++) S[j].push(face.pic.data[p + j]); } if (S[0].length > 20) tone = S.map(l => l.sort((a, b) => a - b)[l.length >> 1]); }
-    const C = [dye.top, dye.legs, '#5a4433'].map(h => new THREE.Color(h).toArray()), base = [0, 1, 2].map(j => Math.max(.004, ...C.map(c => c[j]))), [top, legs, hide] = C.map(c => c.map((v, j) => v / base[j]));   // the picture gets the brightest of the three, the corners only ever make it darker: files cannot keep more than white
-     for (const k of masks) { if (!natural(k.pic, k.rough && press.run(k.rough, 512), tone, base)) continue; k.dyed = true; for (const c of corners) if (c.k === k && k.pic.data[pixel(k.pic, c.u, c.t) + 3] > 127) { const w = raw[c.v].w; let l = 0, h = 0; for (const b in w) if (/^(thigh|calf)/.test(b)) l += w[b]; else if (!/^(spine|clavicle|upperarm|neck|Head)/.test(b)) h += w[b]; if (h > .5) c.c = hide; else c.c = l > .3 || (w.spine > .5 && raw[c.v].p.y < .03) ? legs : top; } }
+    // the usual colour of a part that has a real picture
+    const usual = (k, part) => { const S = [[], [], []]; for (let i = 0; i < corners.length; i += part) if (corners[i].k === k) { const p = pixel(k.pic, corners[i].u, corners[i].t); for (let j = 0; j < 3; j++) S[j].push(k.pic.data[p + j]); } return S[0].length > 20 ? S.map(l => l.sort((a, b) => a - b)[l.length >> 1]) : null; }, called = k => k.name + ' ' + k.map.name, real = f => order.find(k => !k.mask && k.pic && f(called(k))), hex = l => '#' + l.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const face = real(n => FACIAL.test(n) && !HAIRY.test(n)), locks = real(n => HAIRY.test(n)), tone = dye.skin ? new THREE.Color(dye.skin).convertLinearToSRGB().toArray().map(v => v * 255) : face && usual(face, 5) || [196, 146, 118], strands = dye.hair || hex(locks && usual(locks, 3) || [74, 52, 38]);
+    for (const k of masks) {
+      if (!dyeable(k.pic)) continue; const mane = HAIRY.test(called(k)), head = !mane && FACIAL.test(called(k)); k.dyed = true; if (!mane && !head) for (const w of ['top', 'sleeves', 'legs', 'leather', 'metal']) wants.add(w); if ((mane || head) && !locks) wants.add('hair'); if (!mane && !face) wants.add('skin');
+      natural(k.pic, !mane && k.rough ? press.run(k.rough, 1024) : null, tone, { ink: '#2b2623', pale: '#e6e0d6', ...dye, hair: strands }, cloths(k, corners, raw, mane ? 'hair' : head ? 'head' : ''));
+    }
   } press.end();
   for (const k of order) if (k.soft && k.pic && !k.dyed) {
     // some files keep something else in the alpha: if hardly anything of a part were visible, it is not transparency
@@ -162,7 +195,7 @@ export async function fit(F, o = {}) {
   const put = { position: new THREE.BufferAttribute(pick(U.p, 3, Float32Array), 3), normal: new THREE.BufferAttribute(pick(U.n, 3, Float32Array), 3), uv: new THREE.BufferAttribute(pick(U.uv, 2, Float32Array), 2), ...(tinted ? { color: new THREE.BufferAttribute(pick(U.c, 3, Float32Array), 3) } : {}), skinIndex: new THREE.BufferAttribute(pick(U.b, 4, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick(U.s, 4, Uint8Array), 4, true) };
   const [G, D] = bodies(put, [near, far].map(L => L.map(l => l.map(v => use[v])))), box = G.boundingBox; if (!(box.max.y > .8 && box.max.y < 4)) throw new Error('its bones and its body do not belong together');
   const made = new Map(), tex = p => { if (!p) return null; if (!made.has(p)) made.set(p, texture(p)); return made.get(p); }, materials = looks.map(l => dyed({ ...l, map: tex(l.pic), glowMap: tex(l.glowPic) }, lit(o), tinted));
-  return { sex, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
+  return { sex, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
 }
 
 /** the fitted character as one small file */
