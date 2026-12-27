@@ -203,6 +203,8 @@ Add `test.html` to the end of your page's address. There you can try other movem
 4. If a file contains a character, you can play as it. You can put in several (up to 12), name them and choose one, on the page or with the button at the bottom of the lobby. If the file has only masks and no colours for some parts, you choose the colours of the top, sleeves, pants, leather, skin and shiny parts, or drop in the real pictures as well (their names usually end with `_D`).
 5. Press **Play the test version**, or add `?test` to the address of the game. **O** switches between the old and the new movements while you play.
 
+The pickaxe is always in both hands. A file for the swing (`pickaxe_swing`) leads the right hand, and the left one stays on the handle.
+
 Only the rotations of the bones are used, so no bone can stretch or bulge. The files stay in this browser and are never uploaded: friends see the normal game, and the test version is always offline. **Save as one small file** makes one file out of all of them for another computer.
 
 ## Item shop
