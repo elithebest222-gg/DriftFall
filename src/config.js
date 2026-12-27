@@ -106,7 +106,7 @@ export const EMOTES = {
   streetspin: em('Street Spin', 'streetspin', 'dance', '🧢', 4, 1200, 'e_spin'), breaks: em('Floor Breaker', 'breaks', 'dance', '🔥', 4, 1200, 'e_break'), handstand: em('Upside Down', 'handstand', 'dance', '🙃', 4, 1200, 'e_hand'), hero: em('Hero Time', 'hero', 'victory', '🏆', 4, 0, 'e_hero', earn('stat', 'wins', 3, 'Win 3 matches')),
   penguin: em('Penguin Waddle', 'penguin', 'funny', '🐧', 2, 0, 'e_waddle', earn('season')), bear: em('Polar Bear Boogie', 'bear', 'dance', '🐻', 3, 0, 'e_bear', earn('season')), icedance: em('Ice Dancer', 'icedance', 'victory', '⛸️', 3, 0, 'e_ice', { loop: false, how: ['season'] }),
 };
-/** pictures for the loading screen: assets/ui/load/<id>.webp, drawn with the game's own characters and maps (tools/loading.cjs). More can be added in custom/loading-screens.json */
+/** pictures for the loading screen: assets/ui/load/<id>.webp, taken in the game's own maps with nobody in them (tools/pictures.cjs). More can be added in custom/loading-screens.json */
 export const LOADINGS = {
   drop: { name: 'Drop Day', rarity: 0, price: 0 }, squad: { name: 'Squad Goals', rarity: 0, price: 0 }, builds: { name: 'Build Battle', rarity: 1, price: 200 }, rush: { name: 'Reload Rush', rarity: 1, price: 200 }, launch: { name: 'Lift Off', rarity: 2, price: 300 }, storm: { name: 'Outrun the Storm', rarity: 2, price: 300 },
   snow: { name: 'Snowed In', rarity: 2, price: 300 }, night: { name: 'Night Shift', rarity: 3, price: 400 }, dance: { name: 'Dance Floor', rarity: 3, price: 400 }, sixty: { name: 'Sixty Seconds', rarity: 2, price: 0, how: ['level', 5] }, sweat: { name: 'Sweat Lobby', rarity: 3, price: 0, how: ['level', 15] }, crown: { name: 'Crowned', rarity: 4, price: 0, how: ['stat', 'wins', 1, 'Win a match'] },
