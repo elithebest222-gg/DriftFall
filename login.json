@@ -1,7 +1,10 @@
 {
-  "help": "Your Firebase project, for log in, sign up and saving online. ACCOUNTS.md explains it. These values are not secret. Empty = accounts are kept in each player's browser.",
+  "help": "Your Firebase project, for log in, sign up and saving online. ACCOUNTS.md explains it. These values are not secret. Empty = accounts are kept in each player's browser. Without measurementId no visits are counted.",
   "apiKey": "AIzaSyCacL5v0_HqojAnaXKkplxcObe8zuBbt_w",
   "authDomain": "driftfall-c91e5.firebaseapp.com",
   "projectId": "driftfall-c91e5",
-  "appId": "1:645879822252:web:cbb42a3edc7b0801d3ac09"
+  "storageBucket": "driftfall-c91e5.firebasestorage.app",
+  "messagingSenderId": "645879822252",
+  "appId": "1:645879822252:web:cbb42a3edc7b0801d3ac09",
+  "measurementId": "G-S6EZD46RB2"
 }

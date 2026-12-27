@@ -14,7 +14,7 @@ GitHub Pages only hands out files and cannot store anything for players. For acc
 
 You need a Google account. Names of buttons in the Firebase console change from time to time; look for the closest match.
 
-1. **Project.** Open [console.firebase.google.com](https://console.firebase.google.com) and create a project. Any name is fine. Google Analytics is not needed.
+1. **Project.** Open [console.firebase.google.com](https://console.firebase.google.com) and create a project. Any name is fine. Google Analytics is not needed for accounts.
 2. **Logging in.** In the menu on the left, open **Security > Authentication**, press **Get started**, choose the tab **Sign-in method**, then **Email/Password**. Switch on the first switch only and press **Save**.
 3. **Place for the progress.** Open **Databases & Storage > Firestore** and press **Create database**. Choose the Standard edition, leave the database ID as `(default)`, pick a location near your players, and start in **production mode**.
 4. **Who may read what.** In Firestore, open the tab **Rules**. Delete what is there, paste everything from [`firestore.rules`](firestore.rules) and press **Publish**. These rules make sure that players can only reach their own progress, and that everybody can read the leaderboard of the tournaments.
@@ -28,7 +28,7 @@ You need a Google account. Names of buttons in the Firebase console change from 
 }
 ```
 
-You can also replace the whole file with the block from the Firebase page, `<script>` lines included; the game finds the values in it. The lines about Analytics are ignored: the game does not track its players. After a minute or two, reload the game. The account window then says that progress is saved online.
+You can also replace the whole file with the block from the Firebase page, `<script>` lines included; the game finds the values in it. If there is a `measurementId` in it, [visits are counted](#counting-visits). After a minute or two, reload the game. The account window then says that progress is saved online.
 
 **The `apiKey` is not a password.** It only tells Google which project is meant, and Google says it may be in public code: [about Firebase API keys](https://firebase.google.com/docs/projects/api-keys). GitHub may still send you an alert about it. What protects the players are their passwords and the rules of step 4. Never put a *service account* or *private key* file from Firebase into this repository.
 
@@ -44,6 +44,14 @@ The account window says what is missing:
 | The apiKey or projectId in login.json is not right | Steps 5 and 6 |
 
 Until steps 3 and 4 are done, people can already create an account and log in, but their progress stays on their computer. It goes online by itself as soon as the database is there.
+
+## Counting visits
+
+With a `measurementId` in `login.json` the game starts **Firebase Analytics** a few seconds after the menu appears. In the Firebase console, under Analytics, you see how many people play, from which country and with which browser. The game sends no names, no progress and nothing for advertising.
+
+- To switch it off for everybody, delete the line `measurementId`.
+- Every player can switch it off for themselves: Settings, Account, **Count my visits**. Browsers that ask not to be tracked (Global Privacy Control) are not counted.
+- Google sets a cookie for this. In some countries, for example in Europe and for children in the United States, you have to tell visitors or ask them first. If you are not sure, leave it off.
 
 ## Good to know
 

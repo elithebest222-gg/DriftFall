@@ -16,7 +16,7 @@ export class CloudError extends Error { constructor(code, more = '') { super(TEX
 export function readLogin(text) {
   const v = k => new RegExp(`["']?\\b${k}\\b["']?\\s*[:=]\\s*["'\`]([^"'\`]*)["'\`]`).exec(String(text))?.[1].trim() || '', apiKey = v('apiKey'), projectId = v('projectId'); if (!apiKey && !projectId) return { on: null, problem: null };
   if (!/^[\w-]{20,80}$/.test(apiKey)) return { on: null, problem: 'login.json: the apiKey is missing or incomplete, so accounts stay on this device' }; if (!/^[a-z][a-z0-9-]{3,40}$/.test(projectId)) return { on: null, problem: 'login.json: the projectId is missing or incomplete, so accounts stay on this device' };
-  const on = { apiKey, projectId }; for (const k of ['authDomain', 'appId']) if (/^[\w.:-]{3,120}$/.test(v(k))) on[k] = v(k); return { on, problem: null };
+  const on = { apiKey, projectId }; for (const k of ['authDomain', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId']) if (/^[\w.:-]{3,120}$/.test(v(k))) on[k] = v(k); return { on, problem: null };
 }
 
 export class Cloud {
@@ -24,8 +24,14 @@ export class Cloud {
   /** Firebase knows people by e-mail address. nobody is asked for one: the name becomes an address that exists nowhere */
   mail(name) { return `${name.toLowerCase()}@${this.id}.firebaseapp.com`; }
   // ---------------------------------------------------------------- people. a session is {uid, token, until}; the SDK keeps what is needed to renew the token
-  /** the SDK. it is only fetched when somebody has an account or opens the account window */
-  sdk() { return this.kit ??= Promise.all([import('../../vendor/firebase/firebase-app.js'), import('../../vendor/firebase/firebase-auth.js')]).then(([A, F]) => ({ F, auth: F.initializeAuth(A.initializeApp(this.config), { persistence: F.browserLocalPersistence }) })).catch(e => { this.kit = null; console.warn('Firebase SDK', e); throw new CloudError('net'); }); }
+  /** const app = initializeApp(firebaseConfig), with what login.json says */
+  base() { return this.app ??= import('../../vendor/firebase/firebase-app.js').then(A => A.initializeApp(this.config)).catch(e => { this.app = null; throw e; }); }
+  /** const analytics = getAnalytics(app): how many people visit the page, for its owner. without anything for advertising. only with a measurementId in login.json. on: the player's choice in the settings */
+  async stats(on) {
+    if (!this.config.measurementId || !this.config.appId || (!on && !this.count)) return false; try { this.count ??= Promise.all([this.base(), import('../../vendor/firebase/firebase-analytics.js')]).then(async ([app, F]) => await F.isSupported() ? { F, it: F.initializeAnalytics(app, { config: { allow_google_signals: false, allow_ad_personalization_signals: false } }) } : null); const c = await this.count; c?.F.setAnalyticsCollectionEnabled(c.it, on); return !!c && on; } catch (e) { this.count = null; console.warn('Analytics', e.message); return false; }
+  }
+  /** the login part. it is only fetched when somebody has an account or opens the account window */
+  sdk() { return this.kit ??= Promise.all([this.base(), import('../../vendor/firebase/firebase-auth.js')]).then(([app, F]) => ({ F, auth: F.initializeAuth(app, { persistence: F.browserLocalPersistence }) })).catch(e => { this.kit = null; console.warn('Firebase SDK', e); throw new CloudError('net'); }); }
   async ask(f) { const { F, auth } = await this.sdk(); try { return await f(F, auth); } catch (e) { if (e instanceof CloudError) throw e; const code = String(e?.code || '').replace(/^auth\//, ''), c = CODES.find(q => q[0].test(code)); if (!c) console.warn('Firebase', e); throw new CloudError(c?.[1] || 'bad', c?.[2]); } }
   async session(user, s = {}, fresh = false) { const r = await user.getIdTokenResult(fresh); return Object.assign(s, { uid: user.uid, token: r.token, until: Date.parse(r.expirationTime) }); }
   register(name, password) { return this.ask(async (F, auth) => this.session((await F.createUserWithEmailAndPassword(auth, this.mail(name), password)).user)); }
