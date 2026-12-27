@@ -48,6 +48,116 @@
       "body": "l",
       "bright": 1
     },
+            {
+      "on": true,
+      "id": "harley_quinn",
+      "name": "Harley Quinn",
+      "text": "jokers #1",
+      "rarity": "legendary",
+      "file": "harley_quinn.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "mordecai",
+      "name": "Mordecai",
+      "text": "Regular Show",
+      "rarity": "legendary",
+      "file": "mordecai.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "ishowspeed",
+      "name": "ishowspeed",
+      "text": "he is ishowthemeat",
+      "rarity": "legendary",
+      "file": "ishowspeed.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "wilder",
+      "name": "Wilder",
+      "text": "he is wilding",
+      "rarity": "legendary",
+      "file": "wilder.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "pomni",
+      "name": "Pomni",
+      "text": "this is pomni",
+      "rarity": "legendary",
+      "file": "pomni.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "she-venom",
+      "name": "She Venom",
+      "text": "they are she venom",
+      "rarity": "legendary",
+      "file": "she-venom.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": true,
+      "id": "mrbeast",
+      "name": "MrBeast",
+      "text": "can i have 1 million dollars?",
+      "rarity": "legendary",
+      "file": "mrbeast.glb",
+      "body": "m",
+      "bright": 1
+    },
+            {
+      "on": false,
+      "id": "Po",
+      "name": "Po",
+      "text": "he is the dragon warior",
+      "rarity": "legendary",
+      "file": "po.glb",
+      "body": "l",
+      "bright": 1
+    },
+            {
+      "on": false,
+      "id": "Po",
+      "name": "Po",
+      "text": "he is the dragon warior",
+      "rarity": "legendary",
+      "file": "po.glb",
+      "body": "l",
+      "bright": 1
+    },
+            {
+      "on": false,
+      "id": "Po",
+      "name": "Po",
+      "text": "he is the dragon warior",
+      "rarity": "legendary",
+      "file": "po.glb",
+      "body": "l",
+      "bright": 1
+    },
+            {
+      "on": false,
+      "id": "Po",
+      "name": "Po",
+      "text": "he is the dragon warior",
+      "rarity": "legendary",
+      "file": "po.glb",
+      "body": "l",
+      "bright": 1
+    },
 
     {
       "on": false,
