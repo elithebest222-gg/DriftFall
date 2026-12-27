@@ -8,6 +8,8 @@
   "everybody": "",
 
   "screens": [
-    { "on": false, "id": "my-screen", "name": "My Loading Screen", "rarity": "legendary", "image": "example.webp" }
+    { "on": true, "id": "Battle-Royale", "name": "Battle Royale", "rarity": "legendary", "image": "og.jpg" },
+    { "on": true, "id": "Elite-Agent", "name": "Elite Agent", "rarity": "legendary", "image": "girl.jpg" },
+    { "on": true, "id": "Tactical-Shotgun", "name": "Tactical Shotgun", "rarity": "legendary", "image": "gun.jpg" }
   ]
 }
