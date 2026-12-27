@@ -327,7 +327,7 @@ export class Character {
   /** one swing goes from right to left, the next one back again. somebody who crouches has their own two */
   hewing(o) { const was = this.one.up, back = was && was.name === 'chop' && !/_2$/.test(was.clip) && !was.rest, id = 'chop' + (this.crouchW > .5 ? '_crouch' : '') + (back ? '_2' : ''); o.speed = this.meta(id).dur / SWING; o.fade = was ? .07 : .1; o.out = .2; return id; }
   /** after a swing: wait a moment for the next one, then the way back to rest. @returns true: not over yet */
-  rests(o, dt) { if (o.rest) return false; o.wait = (o.wait || 0) + dt; if (o.wait < .06) return true; if (!/_2$/.test(o.clip) || this.crouchW > .5) return false; this.keep('chop'); const m = this.meta('chop_rest'); Object.assign(o, { rest: true, clip: N + 'chop_rest', t: 0, start: 0, end: m.dur, speed: m.dur / .4, out: .14 }); return true; }
+  rests(o, dt) { if (o.rest) return false; o.wait = (o.wait || 0) + dt; if (o.wait < .13) return true; if (!/_2$/.test(o.clip) || this.crouchW > .5) return false; this.keep('chop'); const m = this.meta('chop_rest'); Object.assign(o, { rest: true, clip: N + 'chop_rest', t: 0, start: 0, end: m.dur, speed: m.dur / .4, out: .14 }); return true; }
   /** after an edit the blueprint stays in the hands until the tick is drawn, unless somebody shoots. @returns true: later */
   linger(what, key) { const o = this.one.up; this.next = null; if (!this.fresh || !what || this.hold?.type !== 'build' || what.type === 'build' || o?.clip !== N + 'plan_confirm' || o.dying) return false; this.next = { what, t: .42 }; this.equipKey = key; return true; }
   now() { const n = this.next; if (!n) return; this.next = null; this.equipKey = '-'; this.hold = null; this.equip(n.what); }
