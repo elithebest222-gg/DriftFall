@@ -45,7 +45,7 @@ function step(dt) {
 const hop = () => { air = { t: 0 }; man.play('jump', { half: 'lo', speed: 1.6, fade: .07, to: .8 }); };
 /** a new character on the floor, in the same middle of what it did */
 function show() {
-  const own = chosen(set)?.sex === sex, phase = man?.phase; man?.dispose(); man = new Character({ outfit: own ? SKIN : sex === 'm' ? 'ranger' : 'nova', back: 'none' }); if (phase) man.phase = phase; man.s.ground = () => 0; scene.add(man.group); man.group.traverse(o => { o.frustumCulled = false; }); man.equip(GUNS[go.gun][1]); if (go.kind === 'glide') man.setGlider('canopy'); STYLE.fresh = !go.old; go.next = go.tick = 0;
+  const own = chosen(set)?.sex === sex, phase = man?.phase; man?.dispose(); man = new Character({ outfit: own ? SKIN : 'plain_' + sex, back: 'none' }); if (phase) man.phase = phase; man.s.ground = () => 0; scene.add(man.group); man.group.traverse(o => { o.frustumCulled = false; }); man.equip(GUNS[go.gun][1]); if (go.kind === 'glide') man.setGlider('canopy'); STYLE.fresh = !go.old; go.next = go.tick = 0;
 }
 /** what has to happen so that a move can be seen */
 function act(slot) {

@@ -68,7 +68,7 @@ The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
 ## Tournaments
 
-The tab **Compete** (the trophy) has ten cups that are open every day. Whoever is **#1 of the table at the end wins the free character on the poster**. Every cup gives away another one each day, all ten are different, and the day changes at 8 pm like the item shop. **Tomorrow** shows what comes next.
+The tab **Compete** (the trophy) has ten cups that are open every day. Whoever is **#1 of the table at the end wins what is on the poster for free**: a pickaxe, a back bling or a glider of the item shop. Every cup gives away another one each day, all ten are different, and the day changes at 8 pm like the item shop. **Tomorrow** shows what comes next.
 
 | Cup | Players | What is special | Placement |
 |---|---|---|---|
@@ -88,8 +88,8 @@ In every cup an **elimination is worth 10 points** (for the whole team) and a **
 - The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
 - After every match comes the table with all players of the lobby. Real people and AI players are marked. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button **Last cup** on the page Compete opens the last one again.
 - Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
-- There are nineteen characters nobody can buy (**Champions**). Every cup goes through all of them in turn.
-- Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the character.
+- Every cup goes through all the good pickaxes, back blings and gliders of the shop in turn.
+- Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the prize.
 - Leaving a match or closing the page counts as the place you had at that moment. AI players are always Medium in a cup.
 
 The rules are in `src/cups.js`, the cups themselves in `src/config.js` (the lines that start with `cup(`). A new line there is a new cup, with a poster, a queue and a leaderboard of its own.
@@ -179,7 +179,7 @@ Copy the block of `my-season`, paste it behind a comma, give it a new `id` and c
 | `props` | `landmark` (one, in the middle), `find` (players search for it), `big`, `stalls`, `small`, `posts`, `wild`, `eaves` (on the houses). The names are in `PROP_NAMES` and `EAVES` in `src/seasons.js` |
 | `finds` | What the thing to find is called in the challenge |
 | `xpBoost` | 1 to 2 |
-| `rewards` | Up to eleven steps. A number is coins, a text is an item, for example `"outfit:nova"` |
+| `rewards` | Up to eleven steps. A number is coins, a text is an item, for example `"pickaxe:neon"` |
 
 ## Your own skins, emotes and loading screens
 
@@ -187,7 +187,8 @@ The folder [`custom`](custom) is yours. Three files in it, `skins.json`, `emotes
 
 The easy way is the **Maker**: add `maker.html` to the end of your page's address (admins also find it in the **Locker** under **Make your own**). It shows the character live, you choose everything with the mouse, and it writes the text for the file. Copy it, press **Open on GitHub**, paste, commit. A minute or two later it is in the locker of every player.
 
-- **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours, or are a skin of the game in other colours.
+- **The skins in this folder are the only characters of the game.** You, your friends, the AI players and the dummies all wear them, and every player has them for free. While there are none, everybody is the same plain figure (**Drifter**). In one match the AI players wear at most five different skins from 3D files, on the lowest graphics setting three, so that a Chromebook can hold them. A model without bones gets simple ones from its shape.
+- **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours.
 - **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
 - **Animations** change how everybody moves, the bots too. All of them in one file: call it `my-animations.dfmoves` and put it into `custom/animations`, that is all (the Maker makes this file, under **Animations**). The game looks at every movement in it, uses what is there and fits, and keeps its own for the rest. Or one by one: put a `.glb` into the same folder and write its name into `custom/animations.json`, for example `{ "on": true, "file": "my-run.glb", "for": "jog_n" }`. The game only loads the part of the file with the moves in it, so a big file does not slow anybody down.
 - **Loading screens** are pictures.
@@ -215,7 +216,7 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 ## Item shop
 
-Twelve items are on sale every night: four outfits (two of them **Sweats**: slim and sporty), two pickaxes, two back blings, two emotes, a glider and a loading screen. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
+Twelve items are on sale every night: three pickaxes, three back blings, three emotes, two gliders and a loading screen. Skins are not sold: the ones of the page belong to everybody. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
 
 ## Modes
 
@@ -335,14 +336,14 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
-| `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, reading and writing 3D files, characters out of parts |
+| `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js` | The page that puts them together with the mouse |
 | `src/sift.js` | Looks at every movement of a `.dfmoves` file on its own: is it there, is it whole, is it what its name says |
 | `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
 | `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
-| `src/models/` | Low-poly characters, trees, props and the newer weapons, generated in code |
+| `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
@@ -361,7 +362,7 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, skins from 3D files of ten different programs, the test version with its movements, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, who wears which skin, skins from 3D files of ten different programs, the test version with its movements, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 

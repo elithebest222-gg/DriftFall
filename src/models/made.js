@@ -45,11 +45,7 @@ function draw(l, o) {
   });
 }
 const shadeHex = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .75).toString(16).padStart(2, '0')).join('');
+/** who stands there while the 3D file of a skin is still on its way, on servers, which never see it, and in a page that has no skins of its own */
+export const PLAIN = { hair: 'none', hat: 'none', face: 'none', top: 'shirt', pattern: 'plain', sleeves: 'long', pants: 'long', shoes: 'boots', logo: 'none', extras: [], ...COLORS, skin: '#8fa3cf', hairColor: '#8fa3cf', topColor: '#8fa3cf', pantsColor: '#7b8fbd', shoesColor: '#6a7dab', soleColor: '#5b6c97', gloves: '#7b8fbd' };
 /** the plan of a character for LOOKS (people.js) */
 export const madeLook = o => ({ sex: o.body, skin: SKINS[o.skin] || o.skin, hair: COLOR.exec(o.hairColor)[2], make: l => draw(l, { ...o, skin: SKINS[o.skin] || o.skin }) });
-/** a ready character in other colours: every colour is turned around the colour wheel by that many degrees, only skin, white, grey and black stay */
-export function tinted(base, tone, hue, o = {}) {
-  const a = hue * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), k = 1 / 3, r = Math.sqrt(k), m = [cs + (1 - cs) * k, k * (1 - cs) - r * sn, k * (1 - cs) + r * sn], T = paint(tone);
-  const isSkin = v => { const s = Math.max(v[0], 1e-4) / T[0]; return Math.abs(v[1] - T[1] * s) < .02 * s + .004 && Math.abs(v[2] - T[2] * s) < .02 * s + .004; }, W = paint(o.skin || tone);
-  return (l, skin) => { base.make(l, skin); const C = l.col; for (let i = 0; i < C.length; i += 4) { const v = [C[i], C[i + 1], C[i + 2]]; if (isSkin(v)) { const s = v[0] / T[0]; for (let j = 0; j < 3; j++) C[i + j] = W[j] * s; continue; } for (let j = 0; j < 3; j++) C[i + j] = Math.max(0, Math.min(1, v[0] * m[(3 - j) % 3] + v[1] * m[(4 - j) % 3] + v[2] * m[(5 - j) % 3])); } };
-}

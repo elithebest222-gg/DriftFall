@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { World } from './world.js';
 import { Stage } from './stage.js';
 import { Character, STYLE, worn } from './animation.js';
-import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, priceOf } from './config.js';
+import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, priceOf, skinNo } from './config.js';
 import { save, persist, level, owns, act, road } from './save.js';
 import { season } from './seasons.js';
 import { tickThumbs } from './thumbs.js';
@@ -39,7 +39,7 @@ export class Lobby {
   song() { return SONGS[audio.want] || 'Music'; }
   make(look, sx, sz) { const c = new Character(look); c.group.position.set(sx, TOP, sz); c.sx = sx; c.sz = sz; c.s.ground = () => 0; c.setLOD(0); this.scene.add(c.group); return c; }
   /** AI friends offline, the real party online */
-  crew() { const N = this.app.net; if (N.ready) return (N.party?.members || []).filter(m => !m.me).map(m => ({ id: m.uid, name: m.name, look: m.look, lead: m.leader, side: m.side, rank: m.rank })); return save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); return f && { id, name: f.name, look: { outfit: f.outfit, back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' } }; }).filter(Boolean); }
+  crew() { const N = this.app.net; if (N.ready) return (N.party?.members || []).filter(m => !m.me).map(m => ({ id: m.uid, name: m.name, look: m.look, lead: m.leader, side: m.side, rank: m.rank })); return save.party.map((id, i) => { const f = FRIENDS.find(q => q.id === id); return f && { id, name: f.name, look: { outfit: skinNo(FRIENDS.indexOf(f)), back: ['drone', 'shield', 'jet'][i], pickaxe: 'default', glider: 'canopy' } }; }).filter(Boolean); }
   party() { const L = this.crew().slice(0, 3), k = JSON.stringify(L.map(({ side, rank, ...f }) => f)); L.forEach((f, i) => { if (this.mates[i]) this.mates[i].friend = f; }); if (k === this.pk) return; this.pk = k; for (const m of this.mates) { m.dispose(); m.disc.removeFromParent(); } this.mates = L.map((f, i) => { const c = this.make(f.look, ...ORDER[i]); c.friend = f; c.disc = this.stage.put(this.stage.plinth.geometry, ORDER[i][0], 0, ORDER[i][1]); c.disc.scale.set(.72, 1, .72); return c; }); }
   /** the server told us something new: party, queue or profile */
   refresh() { if (!this.world) return; this.party(); if (this.lookKey() !== this.dk0) this.redress(); this.draw(); }

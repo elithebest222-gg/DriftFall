@@ -16,9 +16,11 @@ const rests = {}; function rig(sex) { if (rests[sex]) return rests[sex]; const b
 function posed(sex, J) { const bones = makeRig(sex); if (J) bones.forEach((b, i) => { b.position.copy(J[i].p); b.quaternion.copy(J[i].q); }); bones[0].updateMatrixWorld(true); return bones; }
 const bound = (sex, J) => { const B = posed(sex, J); return { joints: B.map(b => ({ p: b.position.clone(), q: b.quaternion.clone() })), inv: B.map(b => b.matrixWorld.clone().invert()), at: Object.fromEntries(B.map(b => [b.name, at(b.matrixWorld)])) }; };
 
+/** some programs (Sketchfab) leave the rest position of bones empty that move nothing, often the head or the thighs next to their twist bones. where those are comes from the bones around them */
+const blank = q => { const e = q.elements; return Math.abs(q.determinant()) < 1e-12 || [1, 2, 4, 6, 8, 9, 12, 13, 14].every(i => Math.abs(e[i]) < 1e-7); };
 /** every bone of the file in the pose in which the skin was put on it, all in one frame */
 function joints(root, skins, map) {
-  root.updateMatrixWorld(true); const inOf = m => new Map(m.skeleton.bones.map((b, i) => [b, m.skeleton.boneInverses[i].clone().invert()])), all = skins.map(m => [m, inOf(m)]), core = new Set(Object.values(map)); all.sort((a, b) => [...b[1].keys()].filter(k => core.has(k)).length - [...a[1].keys()].filter(k => core.has(k)).length);
+  root.updateMatrixWorld(true); const inOf = m => { const L = m.skeleton.bones.map((b, i) => [b, m.skeleton.boneInverses[i]]), good = L.filter(([, q]) => !blank(q)); return new Map((good.length ? good : L).map(([b, q]) => [b, q.clone().invert()])); }, all = skins.map(m => [m, inOf(m)]), core = new Set(Object.values(map)); all.sort((a, b) => [...b[1].keys()].filter(k => core.has(k)).length - [...a[1].keys()].filter(k => core.has(k)).length);
   const ref = new Map(all[0][1]), get = b => { if (ref.has(b)) return ref.get(b); let a = b.parent; while (a && !ref.has(a)) a = a.parent; a ||= [...ref.keys()].find(k => core.has(k)) || [...ref.keys()][0]; const m = ref.get(a).clone().multiply(a.matrixWorld.clone().invert()).multiply(b.matrixWorld); ref.set(b, m); return m; };
   // parts that were put on in other units are brought into the frame of the biggest part
   const frame = new Map(); for (const [m, J] of all) { const b = [...J.keys()].find(k => ref.has(k)) || [...J.keys()][0]; frame.set(m, get(b).clone().multiply(J.get(b).clone().invert()).multiply(m.bindMatrix)); } return { get, frame };
@@ -157,7 +159,7 @@ async function ready(F, o) {
 }
 
 export async function fit(F, o = {}) {
-  const { root } = F, map = F.human || pair(root), miss = ['pelvis', 'upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r'].filter(b => !map[b]); if (miss.length) throw new Error('its skeleton is not a person I know (missing: ' + miss.join(', ') + ')');
+  let { root } = F, map = F.human, guess = false; if (!map) { let n = 0; root.traverse(b => { if (b.isBone) n++; }); if (n) map = pair(root); else { ({ root, map } = (await import('./bones.js')).giveBones(root)); guess = true; } } const miss = ['pelvis', 'upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r'].filter(b => !map[b]); if (miss.length) throw new Error('its skeleton is not a person I know (missing: ' + miss.join(', ') + ')');
   // what belongs to the character: everything on its bones. ground, lights, coarse copies for far away and collision boxes do not
   const parts = [], bony = m => { for (let p = m.parent; p; p = p.parent) if (p.isBone) return p; return null; }, seen = m => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }; root.traverse(m => { if (m.isMesh && m.geometry.attributes.position && seen(m) && !/^(ucx|ubx|usp|ucp)_/i.test(m.name) && (m.isSkinnedMesh || bony(m))) parts.push(m); });
   const fine = parts.some(m => /lod[ _.-]?0/i.test(m.name)) ? parts.filter(m => !/lod[ _.-]?[1-9]/i.test(m.name)) : parts, skins = fine.filter(m => m.isSkinnedMesh); if (!skins.length) throw new Error('no part of the model is connected to its bones'); const { get, frame } = joints(root, skins, map);
@@ -169,7 +171,7 @@ export async function fit(F, o = {}) {
   const boss = new Map(), core = Object.keys(x).filter(b => !FINGER.test(b)), follow = b => { if (boss.has(b)) return boss.get(b); let p = b; while (p && !own.has(p)) p = p.parent; let k = p && own.get(p); if (!k) { const q = at(get(b)).applyMatrix4(into); k = core.reduce((a, c) => x[c].distanceTo(q) < x[a].distanceTo(q) ? c : a); } k = k.replace(/^(pelvis|spine_0\d)$/, 'spine'); boss.set(b, k); return k; };
 
   // every corner of every triangle, once
-  const press = new Press(), pics = new Map(), kinds = [], odd = new Set(), maps = {}, paint = {}, corners = [], n3 = new M(), low = { foot_l: 9, foot_r: 9 }, raw = []; let had = 0;
+  const press = new Press(), pics = new Map(), kinds = [], odd = new Set(), maps = {}, paint = {}, corners = [], n3 = new M(), low = { foot_l: 9, foot_r: 9 }, raw = [], spots = new Map(), twice = new Set(); let had = 0;
   const sent = new Map(); for (const k in o.paint || {}) { const f = o.paint[k]; if (!sent.has(f)) { const t = new THREE.Texture(await createImageBitmap(f, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = !!F.fbx; sent.set(f, t); } paint[k] = sent.get(f); }
   // one part may only have the mask while another part has the colours of the same picture
   const bare = n => String(n || '').replace(/\.\w+$/, '').replace(/[_. -]\w{1,4}$/, '').toLowerCase(), colours = new Map(); for (const m of fine) for (const q of [m.material].flat()) if (q?.map?.image && /[_. -](d|c|color|diffuse|basecolor|albedo)(\.\w+)?$/i.test(q.map.name)) colours.set(bare(q.map.name), q.map);
@@ -182,11 +184,14 @@ export async function fit(F, o = {}) {
     const skin = m.isSkinnedMesh, to = new M().multiplyMatrices(into, skin ? frame.get(m) : get(bony(m)).clone().multiply(bony(m).matrixWorld.clone().invert()).multiply(m.matrixWorld)), flip = to.determinant() < 0; n3.copy(to).invert().transpose(); const who = skin ? m.skeleton.bones.map(follow) : [follow(bony(m))], sets = skin ? [[A.skinIndex, A.skinWeight], [A.joints_1, A.weights_1]].filter(s => s[0] && s[1]) : [], done = new Map(), breathe = breather();
     const vert = i => {
       if (done.has(i)) return done.get(i); const p = new V().fromBufferAttribute(A.position, i).applyMatrix4(to), q = new V().fromBufferAttribute(A.normal || g.attributes.normal, i).applyMatrix3(new THREE.Matrix3().setFromMatrix4(n3)).normalize(), w = {}; if (!skin) w[who[0]] = 1; else for (const [J, W] of sets) for (const c of 'xyzw') { const v = W[`get${c.toUpperCase()}`](i); if (v > .004) { const b = who[J[`get${c.toUpperCase()}`](i)]; if (b) w[b] = (w[b] || 0) + v; } }
-      let sum = 0, big = null; for (const b in w) { sum += w[b]; if (!big || w[b] > w[big]) big = b; } if (!sum) { big = 'spine'; w.spine = sum = 1; } for (const b in w) w[b] /= sum; const f = big.replace('ball', 'foot'); if (f in low) low[f] = Math.min(low[f], p.y); raw.push({ p, n: q, w }); done.set(i, raw.length - 1); return raw.length - 1;
+      let sum = 0, big = null; for (const b in w) { sum += w[b]; if (!big || w[b] > w[big]) big = b; } if (!sum) { big = 'spine'; w.spine = sum = 1; } for (const b in w) w[b] /= sum; const f = big.replace('ball', 'foot'); if (f in low) low[f] = Math.min(low[f], p.y); const s = `${Math.round(p.x * 5e3)},${Math.round(p.y * 5e3)},${Math.round(p.z * 5e3)}`; if (!spots.has(s)) spots.set(s, spots.size); raw.push({ p, n: q, w, s: spots.get(s) }); done.set(i, raw.length - 1); return raw.length - 1;
     };
     for (const G of groups) {
       const mat = mats[G.materialIndex || 0] || mats[0]; if (!mat || mat.visible === false || (mat.transparent && mat.opacity < .35 && !mat.map)) continue; const k = kindOf(mat), uvs = A[k.map?.channel ? `uv${k.map.channel}` : 'uv'] || A.uv, C = !k.map && mat.vertexColors && A.color ? A.color : null, tint = o.fbx || F.fbx && k.map ? new THREE.Color(1, 1, 1) : mat.color || new THREE.Color(1, 1, 1), uv = new THREE.Vector2(); k.map?.updateMatrix?.();
-      for (let t = G.start; t + 2 < Math.min(n, G.start + G.count); t += 3) { await breathe(); had++; k.tris++; for (const c of flip ? [0, 2, 1] : [0, 1, 2]) { const i = idx ? idx.getX(t + c) : t + c; let a = 0, b = 0; if (uvs) { uv.fromBufferAttribute(uvs, i); if (k.map) uv.applyMatrix3(k.map.matrix); a = uv.x; b = k.map?.flipY || k.glowMap?.flipY ? 1 - uv.y : uv.y; } corners.push({ v: vert(i), k, u: a, t: b, c: C ? [C.getX(i) * tint.r, C.getY(i) * tint.g, C.getZ(i) * tint.b] : [tint.r, tint.g, tint.b] }); } }
+      for (let t = G.start; t + 2 < Math.min(n, G.start + G.count); t += 3) { await breathe(); had++; const three = (flip ? [0, 2, 1] : [0, 1, 2]).map(c => idx ? idx.getX(t + c) : t + c);
+        // some files have a part twice in the same place, hair above all: once is enough
+        { const q = three.map(i => raw[vert(i)].s); if (k.double) q.sort((a, b) => a - b); else while (q[0] > q[1] || q[0] > q[2]) q.push(q.shift()); const d = `${kinds.indexOf(k)}:${q}`; if (twice.has(d)) continue; twice.add(d); }
+        k.tris++; for (const i of three) { let a = 0, b = 0; if (uvs) { uv.fromBufferAttribute(uvs, i); if (k.map) uv.applyMatrix3(k.map.matrix); a = uv.x; b = k.map?.flipY || k.glowMap?.flipY ? 1 - uv.y : uv.y; } corners.push({ v: vert(i), k, u: a, t: b, c: C ? [C.getX(i) * tint.r, C.getY(i) * tint.g, C.getZ(i) * tint.b] : [tint.r, tint.g, tint.b] }); } }
     }
   }
   if (corners.length < 90) throw new Error('there is hardly anything to see in it');
@@ -235,7 +240,7 @@ export async function fit(F, o = {}) {
   const put = { position: new THREE.BufferAttribute(pick(U.p, 3, Float32Array), 3), normal: new THREE.BufferAttribute(pick(U.n, 3, Float32Array), 3), uv: new THREE.BufferAttribute(pick(U.uv, 2, Float32Array), 2), ...(tinted ? { color: new THREE.BufferAttribute(pick(U.c, 3, Float32Array), 3) } : {}), skinIndex: new THREE.BufferAttribute(pick(U.b, 4, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick(U.s, 4, Uint8Array), 4, true) };
   const [G, D] = bodies(put, [near, far].map(L => L.map(l => l.map(v => use[v])))), box = G.boundingBox; if (!(box.max.y > .8 && box.max.y < 4)) throw new Error('its bones and its body do not belong together');
   const made = new Map(), tex = p => { if (!p) return null; if (!made.has(p)) made.set(p, texture(p)); return made.get(p); }, materials = looks.map(l => dyed({ ...l, map: tex(l.pic), glowMap: tex(l.glowPic) }, lit(o), tinted));
-  return { sex, ...fits, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
+  return { sex, ...fits, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], guess, maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
 }
 
 // ---------------------------------------------------------------- soft joints

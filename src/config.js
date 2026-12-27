@@ -61,111 +61,18 @@ export const MATERIALS = {
 export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
-// how: how a character is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | cup (won in a tournament, see cups.js)
-export const COLLECTIONS = { island: 'Islanders', crew: 'Works Crew', court: 'Street Court', neon: 'Night Shift', odd: 'Oddballs', sweat: 'Sweats', drift: 'Drift Crew', legend: 'Legends', cup: 'Champions', night: 'Night Market', winter: 'Winterfest', blossom: 'Blossom Days', heat: 'Heatwave', fright: 'Fright Nights', glow: 'Neon Nights', magma: 'Magma Rising', stars: 'Starfall', sands: 'Golden Sands', custom: 'Custom' };
+// The characters are the ones of the page: whatever is in custom/skins.json (custom.js puts it in here). The game itself only has this plain figure, which steps in while there are none.
+// how: how a thing is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | custom (everybody has it)
+export const COLLECTIONS = { custom: 'Custom' };
 export const OUTFITS = {
-  ranger: { name: 'Trailblazer', sex: 'm', set: 'island', rarity: 0, how: ['free'], desc: 'Scouts the island before the Skyliner even lands.' },
-  nova: { name: 'Nova', sex: 'f', set: 'crew', rarity: 0, how: ['free'], desc: 'Test pilot. Always lands on her feet.' },
-  scout: { name: 'Compass', sex: 'f', set: 'island', rarity: 0, how: ['free'], desc: 'Never lost. Sometimes early.' },
-  skater: { name: 'Kickflip', sex: 'm', set: 'court', rarity: 1, how: ['shop', 400], desc: 'Every ramp is a good ramp.' },
-  striker: { name: 'Striker', sex: 'f', set: 'court', rarity: 1, how: ['shop', 400], desc: 'Extra time is her favourite time.' },
-  hoops: { name: 'Rebound', sex: 'm', set: 'court', rarity: 1, how: ['level', 4], desc: 'Second chances are his whole game.' },
-  blaze: { name: 'Blaze', sex: 'f', set: 'crew', rarity: 2, how: ['shop', 800], desc: 'First in, last out.' },
-  sentry: { name: 'Sentry', sex: 'm', set: 'crew', rarity: 2, how: ['shop', 800], desc: 'Has read the plan. Wrote the plan.' },
-  pixel: { name: 'Pixel', sex: 'f', set: 'neon', rarity: 2, how: ['pass'], desc: 'High score or bust.' },
-  volt: { name: 'Voltage', sex: 'f', set: 'neon', rarity: 3, how: ['shop', 1200], desc: 'Runs on city lights.' },
-  onyx: { name: 'Onyx', sex: 'f', set: 'neon', rarity: 3, how: ['shop', 1200], desc: 'Moves like a shadow at noon.' },
-  brine: { name: 'Captain Brine', sex: 'm', set: 'island', rarity: 3, how: ['shop', 1200], desc: 'Knows every cove on the coast.' },
-  robot: { name: 'Circuit', sex: 'm', set: 'neon', rarity: 3, how: ['level', 12], desc: 'Built for warehouse work. Had other ideas.' },
-  astro: { name: 'Stardust', sex: 'f', set: 'neon', rarity: 4, how: ['level', 25], desc: 'Took the long way down.' },
-  cactus: { name: 'Prickles', sex: 'm', set: 'odd', rarity: 2, how: ['stat', 'chests', 40, 'Open 40 chests'], desc: 'Free hugs. Terms apply.' },
-  toast: { name: 'Sir Toast', sex: 'm', set: 'odd', rarity: 3, how: ['stat', 'elims', 50, 'Eliminate 50 opponents'], desc: 'Golden brown and battle ready.' },
-  duck: { name: 'Quackers', sex: 'm', set: 'odd', rarity: 2, how: ['stat', 'places', 12, 'Discover 12 named places'], desc: 'Floats through life, and through lakes.' },
-  ironclad: { name: 'Ironclad', sex: 'm', set: 'crew', rarity: 4, how: ['pass'], desc: 'Forged in the foundry. Sworn to the circle.' },
-  frost: { name: 'Frostbite', sex: 'm', set: 'winter', rarity: 1, how: ['pass'], desc: 'Parka up. The peaks get cold.' },
-  summit: { name: 'Summit', sex: 'f', set: 'winter', rarity: 2, how: ['season'], desc: 'Climbs first, asks about the weather later.' },
-  flurry: { name: 'Flurry', sex: 'f', set: 'winter', rarity: 1, how: ['season'], desc: 'Six layers. Still faster than you.' },
-  jingle: { name: 'Jingle', sex: 'f', set: 'winter', rarity: 2, how: ['season'], desc: 'You will hear her coming.' },
-  snapjack: { name: 'Snapjack', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Fresh from the oven and out of patience.' },
-  dasher: { name: 'Dasher', sex: 'm', set: 'winter', rarity: 3, how: ['season'], desc: 'Lights the way through a blizzard.' },
-  glacia: { name: 'Glacia', sex: 'f', set: 'winter', rarity: 4, how: ['season'], desc: 'Where she walks, lakes hold still.' },
-  // the sweats: slim and sporty. two are free, of the others two are in the shop every night
-  crisp: { name: 'Crisp', sex: 'f', set: 'sweat', rarity: 0, how: ['free'], desc: 'White tee, black joggers, no small talk.' },
-  lowkey: { name: 'Lowkey', sex: 'm', set: 'sweat', rarity: 0, how: ['free'], desc: 'You will not notice him. Then it is too late.' },
-  clutch: { name: 'Clutch', sex: 'f', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'One against four is her favourite number.' },
-  ninety: { name: 'Ninety', sex: 'm', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'Up is the only direction he knows.' },
-  offside: { name: 'Offside', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Always one step behind your defence.' },
-  fullsend: { name: 'Full Send', sex: 'm', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Thinks about it afterwards.' },
-  scrim: { name: 'Scrim Queen', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'Warm-up starts at noon. Bring snacks.' },
-  prefire: { name: 'Prefire', sex: 'm', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Knew you would be behind that wall.' },
-  nodelay: { name: 'No Delay', sex: 'f', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Already edited, already gone.' },
-  finals: { name: 'Grand Finals', sex: 'm', set: 'sweat', rarity: 4, how: ['shop', 1500], desc: 'Wears the medal to bed.' },
-  // the champions: only the winner of a tournament gets one. no shop, no coins
-  standard: { name: 'Gold Standard', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Second place is a different sport.' },
-  podium: { name: 'Podium', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'Only ever took the top step.' },
-  topone: { name: 'Top One', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'The number says it all.' },
-  extratime: { name: 'Extra Time', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'The clock ran out. She did not.' },
-  lastcircle: { name: 'Last Circle', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Feels at home where everybody else runs out of room.' },
-  sweep: { name: 'Clean Sweep', sex: 'f', set: 'cup', rarity: 3, how: ['cup'], desc: 'Three matches, three victories, one broom.' },
-  undefeated: { name: 'Undefeated', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Keeps the belt. Keeps asking who is next.' },
-  zerohour: { name: 'Zero Hour', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'When the countdown ends, he is already there.' },
-  foxfire: { name: 'Foxfire', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Three tails, one mask, no warning.' },
-  wyrmguard: { name: 'Wyrmguard', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Slept on the trophies until somebody touched one.' },
-  radiance: { name: 'Radiance', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'The last thing they see is very bright.' },
-  barebones: { name: 'Bare Bones', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Nothing left to lose. Plays like it.' },
-  neonronin: { name: 'Neon Ronin', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'No master. No second place.' },
-  horizon: { name: 'Event Horizon', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Get too close and that was it.' },
-  lonewolf: { name: 'Lone Wolf', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'Queues solo. Leaves with everything.' },
-  thunderclap: { name: 'Thunderclap', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'You see him first. You hear it later.' },
-  overclock: { name: 'Overclock', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'One arm, twice the speed.' },
-  kingmaker: { name: 'Kingmaker', sex: 'm', set: 'cup', rarity: 4, how: ['cup'], desc: 'The crown was never up for discussion.' },
-  hazardpay: { name: 'Hazard Pay', sex: 'f', set: 'cup', rarity: 4, how: ['cup'], desc: 'Do not breathe in. Do not peek either.' },
-  // the night market: characters that take turns in the item shop
-  apex: { name: 'Apex Drift', sex: 'm', set: 'drift', rarity: 4, how: ['shop', 1500], desc: 'Brakes are for people without a plan.' },
-  slipstream: { name: 'Slipstream', sex: 'f', set: 'drift', rarity: 3, how: ['shop', 1200], desc: 'Right behind you. Now in front of you.' },
-  tailspin: { name: 'Tailspin', sex: 'm', set: 'drift', rarity: 2, how: ['shop', 800], desc: 'Went round the corner twice, on purpose.' },
-  flick: { name: 'Flick', sex: 'f', set: 'sweat', rarity: 2, how: ['shop', 800], desc: 'One tap, one flick, one less opponent.' },
-  ghosted: { name: 'Ghosted', sex: 'm', set: 'sweat', rarity: 3, how: ['shop', 1200], desc: 'Read your message. Took your wall instead.' },
-  noscope: { name: 'No Scope', sex: 'f', set: 'sweat', rarity: 1, how: ['shop', 400], desc: 'Glass on the rifle is for beginners.' },
-  afterimage: { name: 'Afterimage', sex: 'm', set: 'sweat', rarity: 4, how: ['shop', 1500], desc: 'You aim at the place where he was.' },
-  totality: { name: 'Totality', sex: 'f', set: 'legend', rarity: 4, how: ['stat', 'blitzwins', 5, 'Win 5 Blitz matches'], desc: 'When she lands, the sun looks away for a minute.' },
-  mossback: { name: 'Mossback', sex: 'm', set: 'legend', rarity: 3, how: ['shop', 1200], desc: 'Slept on the mountain. Was the mountain.' },
-  blackfeather: { name: 'Blackfeather', sex: 'm', set: 'legend', rarity: 4, how: ['shop', 1500], desc: 'Counts the last players from the rooftop.' },
-  reefborn: { name: 'Reefborn', sex: 'f', set: 'legend', rarity: 3, how: ['shop', 1200], desc: 'Came in with the tide and stayed for the loot.' },
-  popcorn: { name: 'Large Popcorn', sex: 'm', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Best seat in the storm. No refills.' },
-  wobble: { name: 'Wobble', sex: 'f', set: 'odd', rarity: 3, how: ['stat', 'blitz', 10, 'Play 10 Blitz matches'], desc: 'Lime flavour. Takes fall damage very calmly.' },
-  rolled: { name: 'Rolled Up', sex: 'm', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Fresh, folded and ready for the final circle.' },
-  bathtime: { name: 'Bath Time', sex: 'f', set: 'odd', rarity: 2, how: ['shop', 800], desc: 'Floats. Squeaks. Wins.' },
-  racer: { name: 'Pole Position', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Brakes are for the scenery.' },
-  chef: { name: 'Chef Bravo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Season to taste. Serve hot.' },
-  gumshoe: { name: 'Gumshoe', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Follows the footprints. All of them.' },
-  bamboo: { name: 'Bamboo', sex: 'm', set: 'night', rarity: 2, how: ['shop', 800], desc: 'Snacks first, storm later.' },
-  lasso: { name: 'Lasso', sex: 'f', set: 'night', rarity: 2, how: ['shop', 800], desc: 'This island is big enough for one squad.' },
-  viking: { name: 'Longship', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Rowed here. Will row home with the trophy.' },
-  honey: { name: 'Honeycomb', sex: 'f', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Busy. Always busy.' },
-  pitstop: { name: 'Pitstop', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Perfectly ripe for about ten minutes.' },
-  encore: { name: 'Encore', sex: 'f', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Never leaves the stage after one song.' },
-  proxy: { name: 'Proxy', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'You were never supposed to see the face.' },
-  fathom: { name: 'Fathom', sex: 'm', set: 'night', rarity: 3, how: ['shop', 1200], desc: 'Came up for air and a victory.' },
-  origami: { name: 'Origami', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'One sheet, a thousand folds, no creases.' },
-  hexley: { name: 'Hexley', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'Reads the weather. Writes it, too.' },
-  maximo: { name: 'Maximo', sex: 'm', set: 'night', rarity: 4, how: ['shop', 1500], desc: 'The arena is wherever he stands.' },
-  // rewards of the other seasons
-  petal: { name: 'Petal', sex: 'f', set: 'blossom', rarity: 2, how: ['season'], desc: 'Leaves flowers wherever she lands.' },
-  bunny: { name: 'Burrow', sex: 'm', set: 'blossom', rarity: 3, how: ['season'], desc: 'Hides eggs. Finds chests.' },
-  lagoon: { name: 'Lagoon', sex: 'f', set: 'heat', rarity: 2, how: ['season'], desc: 'High tide, high score.' },
-  shark: { name: 'Chompers', sex: 'm', set: 'heat', rarity: 3, how: ['season'], desc: 'Swims in circles, just like the storm.' },
-  hollow: { name: 'Hollow', sex: 'f', set: 'fright', rarity: 2, how: ['season'], desc: 'Only the eyes give her away.' },
-  jackson: { name: 'Jackson', sex: 'm', set: 'fright', rarity: 3, how: ['season'], desc: 'Carved for the occasion.' },
-  synth: { name: 'Synthia', sex: 'f', set: 'glow', rarity: 2, how: ['season'], desc: 'Always one beat ahead.' },
-  arcadia: { name: 'Insert Coin', sex: 'm', set: 'glow', rarity: 4, how: ['season'], desc: 'One more round. Just one more.' },
-  cinder: { name: 'Cinder', sex: 'f', set: 'magma', rarity: 3, how: ['season'], desc: 'Leaves warm footprints.' },
-  golem: { name: 'Basalt', sex: 'm', set: 'magma', rarity: 4, how: ['season'], desc: 'Ten thousand years old. Still grumpy.' },
-  zorp: { name: 'Zorp', sex: 'm', set: 'stars', rarity: 2, how: ['season'], desc: 'Here for the snacks and the scenery.' },
-  nebula: { name: 'Nebula', sex: 'f', set: 'stars', rarity: 4, how: ['season'], desc: 'Carries a small sky with her.' },
-  nomad: { name: 'Dune Walker', sex: 'm', set: 'sands', rarity: 2, how: ['season'], desc: 'Knows every well for a hundred miles.' },
-  pharaoh: { name: 'Sun King', sex: 'm', set: 'sands', rarity: 4, how: ['season'], desc: 'The throne came with a view.' },
+  ranger: { name: 'Drifter', sex: 'm', rarity: 0, how: ['free'], desc: 'Stands in until this page has skins of its own.' },
 };
+/** who can be worn */
+export const wardrobe = () => { const L = Object.keys(OUTFITS).filter(k => OUTFITS[k].custom); return L.length ? L : ['ranger']; };
+/** the character that is shown for an id: the same one if it is there, otherwise the first one there is */
+export const skinFor = id => Object.hasOwn(OUTFITS, id) && OUTFITS[id].custom ? id : wardrobe()[0];
+/** AI friend number i, dummy number i: they share out what there is */
+export const skinNo = i => { const L = wardrobe(); return L[i % L.length]; };
 export const BACKBLING = {
   none: { name: 'None', rarity: 0, price: 0 }, pack: { name: 'Field Pack', model: 'b_pack', rarity: 0, price: 0 }, shield: { name: 'Sun Shield', model: 'b_shield', rarity: 1, price: 300 }, drone: { name: 'Buddy Drone', model: 'b_drone', rarity: 2, price: 500 },
   jet: { name: 'Twin Jet', model: 'b_jet', rarity: 3, price: 700 }, wings: { name: 'Prism Wings', model: 'b_wings', rarity: 4, price: 1000 },
@@ -213,8 +120,8 @@ export const CURRENCY = 'Drift Coins';
 
 // battle pass: one reward per level
 export const PASS = [
-  { coins: 100 }, { item: ['emote', 'boxer'] }, { coins: 100 }, { item: ['loading', 'builds'] }, { item: ['back', 'shield'] }, { coins: 150 }, { item: ['outfit', 'frost'] }, { item: ['loading', 'launch'] }, { item: ['glider', 'wing'] }, { coins: 200 },
-  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'boogie'] }, { item: ['outfit', 'pixel'] }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['loading', 'night'] }, { item: ['emote', 'barnyard'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { item: ['outfit', 'ironclad'] },
+  { coins: 100 }, { item: ['emote', 'boxer'] }, { coins: 100 }, { item: ['loading', 'builds'] }, { item: ['back', 'shield'] }, { coins: 150 }, { coins: 300 }, { item: ['loading', 'launch'] }, { item: ['glider', 'wing'] }, { coins: 200 },
+  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'boogie'] }, { coins: 300 }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['loading', 'night'] }, { item: ['emote', 'barnyard'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { coins: 500 },
   { coins: 200 }, { item: ['emote', 'streetspin'] }, { coins: 200 }, { item: ['back', 'wings'] }, { item: ['glider', 'manta'] },
 ];
 
@@ -283,6 +190,6 @@ export const fallDamage = v => v <= 17.5 ? 0 : Math.round((v - 17.5) * 8.7);
 
 export const BOT_NAMES = ['Juniper', 'Tango', 'Mossy', 'Quill', 'Bramble', 'Ziggy', 'Pepper', 'Nimbus', 'Rook', 'Sable', 'Waffle', 'Comet', 'Domino', 'Fizz', 'Gadget', 'Hazel', 'Indigo', 'Jinx', 'Koda', 'Lark', 'Maple', 'Noodle', 'Onion', 'Pogo', 'Quartz', 'Rumble', 'Sprout', 'Toffee', 'Umber', 'Velcro', 'Widget', 'Yonder', 'Zephyr', 'Biscuit', 'Cinder', 'Dapple', 'Ember', 'Fennel'];
 export const FRIENDS = [
-  { id: 'maple', name: 'Maple', outfit: 'nova', note: 'Loves shotguns, builds a lot' }, { id: 'rook', name: 'Rook', outfit: 'ironclad', note: 'Holds the high ground' }, { id: 'ziggy', name: 'Ziggy', outfit: 'pixel', note: 'Rushes everything' },
-  { id: 'koda', name: 'Koda', outfit: 'frost', note: 'Careful, good with a sniper' }, { id: 'sable', name: 'Sable', outfit: 'onyx', note: 'Quiet flanker' },
+  { id: 'maple', name: 'Maple', note: 'Loves shotguns, builds a lot' }, { id: 'rook', name: 'Rook', note: 'Holds the high ground' }, { id: 'ziggy', name: 'Ziggy', note: 'Rushes everything' },
+  { id: 'koda', name: 'Koda', note: 'Careful, good with a sniper' }, { id: 'sable', name: 'Sable', note: 'Quiet flanker' },
 ];

@@ -19,7 +19,7 @@ Open `maker.html` on your page: the address of the game with `maker.html` at the
 4. Press the green button **Commit changes**.
 5. Wait a minute or two and reload the game.
 
-Your things show up in the locker under **Custom**, for everybody and for free. The tab **In the game now** in the Maker shows what the game reads from this folder, and says in plain words what is wrong if something is missing.
+Your things show up in the locker, for everybody and for free. **Your skins are the only skins of the game:** the AI players and the AI friends wear them too. Without any, everybody is the same plain figure. The tab **In the game now** in the Maker shows what the game reads from this folder, and says in plain words what is wrong if something is missing.
 
 ## The other way: change the files yourself
 
@@ -29,7 +29,7 @@ If you make a typing mistake nothing breaks: the game leaves that file out and t
 
 ### Skins: `skins.json`
 
-There are three ways to make a skin: your own 3D model (`file`), one built from parts, or a skin of the game in other colours (`copy`).
+There are two ways to make a skin: your own 3D model (`file`), or one built from parts.
 
 **Your own 3D model**, the same way as an emote: put the file into `custom/skins` and write its name.
 
@@ -44,7 +44,7 @@ There are three ways to make a skin: your own 3D model (`file`), one built from 
 | `bright` | `1` is normal, `1.5` brighter, `0.7` darker |
 
 - **Use the small file from the Maker.** A character is often 20 MB or more, and GitHub's upload page only takes 25. The Maker turns it into less than 1 MB: at most 14,000 triangles and smaller pictures, so that it runs on a Chromebook.
-- **No bones?** Upload the model at [mixamo.com](https://www.mixamo.com) (Upload Character), it puts them in for free. Then download it as FBX, "With Skin". Mixamo also has ready characters.
+- **No bones?** If it is a person who stands upright with the arms away from the body, the game makes simple bones from the shape. Better ones, with fingers: upload the model at [mixamo.com](https://www.mixamo.com) (Upload Character), it puts them in for free. Then download it as FBX, "With Skin". Mixamo also has ready characters.
 - **Wrong colours?** Then the file came with the wrong pictures. The Maker shows a list where you can swap them.
 - Every skin is as tall as the others and is hit in the same places, so no skin has an advantage.
 
@@ -69,8 +69,6 @@ There are three ways to make a skin: your own 3D model (`file`), one built from 
 
 Colours: `skin` (`pale` `light` `tan` `brown` `dark` or a colour), `hairColor`, `hatColor`, `hatColor2`, `eyes`, `topColor`, `topColor2`, `sleeveColor`, `pantsColor`, `pantsColor2`, `shoesColor`, `soleColor`, `gloves`, `logoColor`, `extrasColor`, `extrasColor2`.
 A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leather:` in front to change the surface: `"glow:#38c6ff"`.
-
-**Recolour a skin of the game:** write `"copy": "Nova"` (the name in the locker) and `"hue": 110`. The hue turns all its colours around the colour wheel, from 0 to 350. `skin` and `hairColor` work here too.
 
 ### Emotes: `emotes.json`
 
