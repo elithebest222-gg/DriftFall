@@ -11,11 +11,11 @@ test('switching: each one, none, and several at once', () => {
 });
 test('typing mistakes never stop the game', () => {
   for (const t of ['', '{', text.replace('},', '}'), '[]', 'null', '{"seasons":{}}']) { const r = readSeasons(t); assert.equal(r.on, null); assert.ok(r.problem); } assert.equal(readSeasons({ seasons: [null, 5, 'x', [], { on: true }] }).on, null); assert.equal(readSeasons({ seasons: [{ id: 'blossom', on: 'true' }] }).on, null);
-  const w = readSeason({ id: '__proto__', name: '<img src=x>', look: 'constructor', colors: { grass: 'red', sky: '#12345' }, night: 'x', sunlight: 1e9, haze: -4, weather: 'frogs', music: '../x', props: { landmark: 'toString', wild: ['nope'] }, rewards: ['outfit:__proto__', 1e9, 'x', null], xpBoost: 99 });
+  const w = readSeason({ id: '__proto__', name: '<img src=x>', look: 'constructor', colors: { grass: 'red', sky: '#12345' }, night: 'x', sunlight: 1e9, haze: -4, weather: 'frogs', props: { landmark: 'toString', wild: ['nope'] }, rewards: ['outfit:__proto__', 1e9, 'x', null], xpBoost: 99 });
   assert.ok(!/[<>]/.test(w.name)); assert.equal(w.look.ground[0], LOOKS.regular.ground[0]); assert.equal(w.look.sky[0], LOOKS.regular.sky[0]); assert.ok(w.look.sun[1] <= 5 && w.look.haze >= .3 && w.xpBoost <= 2 && w.look.night === 0); assert.ok(PROP_NAMES.includes(w.look.decor.landmark)); assert.ok(w.track.every(r => r.coins ? r.coins <= 1000 : r.item)); assert.equal({}.name, undefined);
 });
 test('every look and reward uses things that exist', () => {
-  const eaves = new Set(); for (const k in LOOKS) { const D = LOOKS[k].decor; assert.ok(existsSync(new URL(`../assets/audio/${LOOKS[k].music}.mp3`, import.meta.url)), LOOKS[k].music); if (!D) continue; for (const n of [D.landmark, D.find, D.mid, ...D.stalls, ...D.small, ...D.posts, ...D.wild]) assert.ok(PROP_NAMES.includes(n), n); eaves.add(D.eaves); } const won = [];
+  const eaves = new Set(); for (const k in LOOKS) { const D = LOOKS[k].decor; if (!D) continue; for (const n of [D.landmark, D.find, D.mid, ...D.stalls, ...D.small, ...D.posts, ...D.wild]) assert.ok(PROP_NAMES.includes(n), n); eaves.add(D.eaves); } const won = [];
   for (const id of SEASON_IDS) for (const r of readSeason({ id }).track) if (r.item) { const [s, i] = r.item; assert.ok(COSMETICS[s]?.[i], r.item.join()); assert.ok(!priceOf(s, i), r.item + ' is a reward, not for sale'); assert.ok(sourceOf(s, i)); won.push(r.item.join()); } assert.equal(new Set(won).size, won.length); assert.notEqual(islandKey(readSeason({ id: 'blossom' })), islandKey(readSeason({ id: 'heatwave' })));
 });
 test('the shop: twelve items a night, all different, nothing two nights in a row', () => {

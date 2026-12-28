@@ -1,7 +1,9 @@
 // The cutting room: puts the pictures of trailer.cjs in a row, draws titles, flashes and the end card over them, mixes the music with the sounds of the game and writes trailer.mp4.
 // usage: node tools/trailer.cjs OUT_DIR cut. STILLS=1 draws the pictures that are there and makes no video, FROM=76 draws only what comes after beat 76 again.
 const fs = require('fs'), path = require('path'), { execFileSync, spawn } = require('child_process');
-const ROOT = path.join(__dirname, '..'), SR = 48000, SONG = path.join(ROOT, 'assets/audio/music_lift.mp3');
+const ROOT = path.join(__dirname, '..'), SR = 48000;
+/** the song of the trailer is not part of the game: it is made when it is needed */
+const songOf = out => { const f = path.join(out, 'music_lift.mp3'); if (!fs.existsSync(f)) execFileSync('python3', [path.join(__dirname, 'build_music.py'), out, 'music_lift'], { stdio: 'inherit' }); return f; };
 // [beat, length in beats, words (| = next line), small line above]
 const WORDS = [[1, 4.4, 'One island', ''], [6.6, 4, 'Jump in', ''], [11.4, 2.5, 'Pick your spot', ''], [18.3, 3.4, 'Fight', ''], [22.2, 3.6, 'Build', ''], [26.2, 2.6, 'Edit', ''], [29.2, 2.6, 'Climb', 'New'], [32.2, 3.6, 'Launch', 'New'], [36.2, 3.6, 'Shockwave', 'New'], [40.1, 1.35, 'Stormlance', 'Legendary'], [41.6, 1.35, 'Cinder Maw', 'Legendary'], [43.1, .85, 'Gale Cannon', 'Legendary'], [44.3, 3.4, 'Outrun|the storm', ''], [48.3, 7.4, '31 emotes|With music', 'Show off'], [56.3, 3.5, 'Win cups|Win gear', 'Tournaments'], [60.2, 3.6, 'Blitz', 'New mode'], [64.2, 3.6, 'One minute|One winner', ''], [68.02, .94, 'Winterfest', '8 seasons'], [69.02, .94, 'Neon Nights', '8 seasons'], [70.02, .94, 'Fright Nights', '8 seasons'], [71.02, .94, 'Golden Sands', '8 seasons'], [72.3, 3.5, 'Bring|your friends', '']];
 // the logos of the two makers, as they stand in the lobby
@@ -31,7 +33,7 @@ function draw({ i, FPS, BEAT, WORDS, LOGO, END, TOTAL, HARD, LOGOS, first, hud }
 /** a sound file as numbers between -1 and 1 */
 const load = (f, ch) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-f', 'f32le', '-ac', String(ch), '-ar', String(SR), '-'], { maxBuffer: 1 << 28 }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 function mix(out, order, { BEAT, FPS, frameAt }) {
-  const n = Math.ceil(TOTAL * BEAT * SR), L = new Float32Array(n), R = new Float32Array(n), song = load(SONG, 2), sl = song.length / 2 | 0, from = Math.round(16 * BEAT * SR), loop = Math.round(96 * BEAT * SR);
+  const n = Math.ceil(TOTAL * BEAT * SR), L = new Float32Array(n), R = new Float32Array(n), song = load(songOf(out), 2), sl = song.length / 2 | 0, from = Math.round(16 * BEAT * SR), loop = Math.round(96 * BEAT * SR);
   for (let i = 0; i < n; i++) { let q = from + i; if (q >= loop) q -= loop; if (q >= sl) continue; const b = i / SR / BEAT, g = .8 * Math.min(1, b / 1.5) * Math.min(1, Math.max(0, (TOTAL - b) / 3.2)); L[i] = song[q * 2] * g; R[i] = song[q * 2 + 1] * g; }
   const bank = {}; let count = 0; for (const [name, s] of order) { const f = path.join(out, name, 'sounds.json'); if (!fs.existsSync(f)) continue; const t0 = frameAt(s.at) / FPS, t1 = frameAt(s.at + s.len) / FPS; for (const [t, id, gain, pan, rate] of JSON.parse(fs.readFileSync(f))) {
     const file = path.join(ROOT, 'assets/audio', id + '.mp3'); if (!fs.existsSync(file)) continue; const d = bank[id] ??= load(file, 1), at = Math.round((t0 + t) * SR), g = Math.min(1.1, gain) * .48, a = (pan + 1) * Math.PI / 4, l = g * Math.cos(a) * 1.2, r = g * Math.sin(a) * 1.2, end = Math.round((t1 + .18) * SR); count++; for (let i = 0; i * rate < d.length - 1; i++) { const q = at + i; if (q >= n || q > end) break; const p = i * rate, j = p | 0, v = (d[j] + (d[j + 1] - d[j]) * (p - j)) * Math.min(1, (end - q) / (SR * .18)); L[q] += v * l; R[q] += v * r; } } }

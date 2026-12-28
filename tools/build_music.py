@@ -84,26 +84,7 @@ def chords(s, prog, bar, fn):
     for i, c in enumerate(prog): fn(i*bar, c)
 
 # ------------------------------------------------------------------ the pieces
-def music_lobby():
-    """regular island: heavy half-time hip hop, strings that keep pushing, brass answers. D minor, 86 bpm"""
-    s = Song(48, 86); P = [(38, (62, 65, 69)), (34, (62, 65, 70)), (41, (60, 65, 69)), (36, (60, 64, 67))]
-    for q in range(12):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for i in range(16): s.add(b+i*.25, spicc((c[0], c[1], c[2], c[1]+(12 if i % 8 == 7 else 0))[i % 4]+(0 if q < 8 else 12*(i % 8 == 6))), .26 if hot else .32, (-.35, .1, .4, -.1)[i % 4], wet=.35)
-        for n in c: s.add(b, strings(n-12, 4*s.b, .25, .5), .13, (n % 3-1)*.5, wet=.5)
-        s.add(b, boom808(r-2 if r > 38 else r, 1.7*s.b), .8, bus='low'); s.add(b+1.75, boom808(r-2 if r > 38 else r, .6*s.b), .62, bus='low'); s.add(b+2.5, boom808((r-2 if r > 38 else r)+(0 if q % 2 else 3), 1.3*s.b, 0 if q % 4 != 3 else 12), .75, bus='low')
-        if hot:
-            for k, g in ((0, 1), (1.75, .75), (2.5, .85)): s.k(b+k, g)
-            s.d(b+2, snare(), .72, wet=.18); s.d(b+2, clap(), .5, wet=.15)
-            for i in range(8): s.d(b+i*.5, hat(), .42 if i % 2 else .55, .25)
-            if q % 2: [s.d(b+3+i/6, hat(.03), .25+i*.05, .25) for i in range(6)]
-            if q % 4 == 3: s.d(b+3.5, hat(.28), .5, .25)
-        if q >= 8:
-            for k, n, d in ((0, c[2], .45), (.75, c[2], .2), (1, c[1]+12, .7), (3, c[0]+12, .3), (3.5, c[1]+12, .4)): s.add(b+k, brass(n, d*s.b), .3, -.12, wet=.4); s.add(b+k, brass(n-12, d*s.b), .3, .12, wet=.3)
-        elif q >= 4: s.add(b+3, brass(c[0], .35*s.b), .3, 0, wet=.5); s.add(b+3.5, brass(c[1], .45*s.b), .32, 0, wet=.5)
-        if q % 4 == 0: s.d(b, crash(), .28 if hot else .14, -.2)
-    s.add(12, riser(4*s.b), .3); s.add(28, riser(4*s.b), .34); return s.done('music_lobby')
-# ---- the lobby playlist: one of these three plays, the next one follows when it is over
+# ---- the song of the trailer. it is not in the game
 def pump(s, beats, dip=.35):
     """a soft kick in time with the beat for the parts without drums, so that the pads keep breathing"""
     for b in beats: s.kicks.append((b*s.b, dip))
@@ -135,53 +116,6 @@ def music_lift():
     s.d(32, taiko(44, 2), 1, wet=.4); s.d(80, taiko(44, 2), 1, wet=.4); s.add(32, braam(28, 2.2), .2, wet=.5); s.add(80, braam(28, 2.2), .2, wet=.5)
     for b in (28, 76): s.add(b, riser(4*s.b), .32); [s.d(b+2+i*.125, snare(), .1+i*.03, wet=.1) for i in range(16)]
     return s.done('music_lift', loud=.2, duck=.5)
-def music_rooftop():
-    """Rooftop: a bright bounce with chopped chords and a whistle you can hum. F minor to A flat major, 142 bpm in half time, 28 bars"""
-    s = Song(112, 142); P = [(37, (61, 65, 68, 72)), (39, (63, 67, 70, 72)), (29, (60, 63, 65, 68)), (32, (60, 63, 68, 70))]; whistle = lambda n, d: ney(n, d)
-    for q in range(28):
-        r, c = P[q % 4]; b = q*4; hot = 8 <= q < 16 or q >= 20; soft = q < 4 or 16 <= q < 20
-        for k in ((0, 1.5, 3) if q % 2 == 0 else (0, 1.5, 2.5, 3.5)):
-            for j, n in enumerate(c): s.add(b+k, supersaw(n, (.62 if hot else .9)*s.b, 500 if soft else 900, 2300 if soft else 6000, 4 if hot else 3), .125 if hot else .1, (j-1.5)*.5, wet=.35); not hot and s.add(b+k, piano(n, 1.4), .13, (1.5-j)*.3, wet=.35)
-        if soft: s.add(b, boom808(r, 3.4*s.b), .5, bus='low'); s.add(b+2, clap(), .22, 0, 'drum', .5); pump(s, (b, b+2)); [s.d(b+i*.5, shaker(i % 3), .3 if i % 2 else .18, -.3) for i in range(8)]
-        else:
-            B = ((0, 1.3, 1), (1.75, .5, .7), (2.75, .5, .7), (3.5, .5, .6)) if q % 2 == 0 else ((0, 1, 1), (1.25, .5, .65), (2.5, 1.2, .8))
-            for k, d, g in B: s.add(b+k, boom808(r, d*s.b*1.4, 12 if k == 3.5 else 0), g*.8, bus='low'); s.k(b+k, g*.95)
-            s.d(b+2, snare(), .72, wet=.18); s.d(b+2, clap(), .62, .1, wet=.2)
-            for i in range(8): s.d(b+i*.5, hat(.03 if i % 4 != 3 else .13, i % 3), .42 if i % 2 == 0 else .27, .25)
-            (q % 4 == 1) and [s.d(b+3+i/6, hat(.02, i % 2), .2+i*.03, .35) for i in range(6)]; (q % 4 == 3) and [s.d(b+3+i/4, tom(150-i*18, .3), .32, (i-1.5)/3) for i in range(4)]
-        if hot: [s.add(b+i*.5, marimba(c[(0, 2, 1, 3, 2, 3, 1, 2)[i]]+12, .4), .2, (-1)**i*.45, wet=.3) for i in range(8)]
-    M = '80 - 84 - 87 - 84 80 82 - - 80 79 - 75 - 77 - 80 - 84 - 82 80 75 - - . 75 77 79 80 80 - 84 - 87 - 84 87 91 - - 89 87 - 82 - 84 - - 80 77 - 80 82 80 - - - . . . .'
-    for start, kind in ((0, 0), (32, 1), (64, 0), (80, 1)):
-        def play(b, n, d):
-            if b >= 32 or (start == 0 and b >= 16) or (start == 64 and b >= 16): return
-            if kind: s.add(start+b, whistle(n, d*.95), .34, .05, wet=.45); s.add(start+b, lead(n-12, d*.9, .005, 4200), .17, -.3, wet=.3); s.add(start+b, bell(n, d*1.6, .6), .1, .35, wet=.5)
-            else: s.add(start+b, piano(n-12, d*2), .24, .1, wet=.5); s.add(start+b, bell(n, d*2, .4), .1, -.25, wet=.6)
-        tune(s, M, .5, play)
-    for start in (32, 80): tune(s, '. . . . . . . . . . . . . . 87 91 . . . . . . . . . . . 84 87 84 . . . . . . . . . . . . . . . . 94 91 . . . . . . . . . . 92 89 87 84 . .', .5, lambda b, n, d: s.add(start+b, string_pluck(n, .6, .9), .22, .45, wet=.5) if b < 32 else 0)
-    for b in (32, 80): s.d(b, crash(), .32, .2); s.add(b-4, riser(4*s.b), .32); s.d(b-.5, clap(), .5, wet=.4)
-    s.d(64, crash(), .2, -.2); return s.done('music_rooftop', loud=.2, duck=.6)
-def music_sundown():
-    """Sundown: warm and funky for looking around in the locker. Four on the floor, electric piano, a singing bass. D dorian, 112 bpm, 24 bars"""
-    s = Song(96, 112); P = [(38, (53, 57, 60, 64)), (43, (53, 57, 59, 62)), (36, (52, 55, 59, 62)), (45, (57, 60, 64, 67))]
-    ep = memo(lambda n, d: wave(np.sin(2*np.pi*note(n)*T(d)+1.1*np.exp(-T(d)*5)*np.sin(2*np.pi*note(n)*T(d)))*np.exp(-T(d)*2.2)+.1*np.sin(2*np.pi*note(n)*7*T(d))*np.exp(-T(d)*16))*env(d, .003, .08))
-    for q in range(24):
-        r, c = P[q % 4]; b = q*4; full = q >= 8 and not 16 <= q < 18; beat = q >= 4 and not 16 <= q < 18
-        for k, d in ((0, 1.2), (1.75, .5), (2.5, 1.3)): [s.add(b+k, ep(n, d*s.b*1.6), .19, (j-1.5)*.35, wet=.35) for j, n in enumerate(c)]
-        [s.add(b, strings(n+(12 if full else 0), 4*s.b, .4, .6, 2600), .07, (n % 3-1)*.7, wet=.5) for n in c]
-        for k, o, d in ((0, 0, .5), (.75, 12, .2), (1.5, 7, .25), (2, 0, .4), (2.75, 11 if r == 36 else 10, .25), (3.25, 12, .25), (3.5, 14 if q % 2 else 5, .3)) if beat else ((0, 0, 2.6), (3, 7, .8)): s.add(b+k, bass(r+o-(12 if r+o > 47 else 0), d*s.b*1.25, 1200, 1.9), .62, bus='low')
-        if beat:
-            for i in range(4): s.k(b+i, .86); s.d(b+i+.5, hat(.12, i % 2), .36, .25)
-            for i in (1, 3): s.d(b+i, clap(), .5, wet=.2); full and s.d(b+i, snare(), .3, wet=.12)
-            for i in range(16): s.d(b+i*.25, shaker(i % 3), (.26, .1, .18, .13)[i % 4], -.35)
-            q % 4 == 3 and [s.d(b+3.25+i*.25, tom(140-i*16, .25), .28, .2*i-.2) for i in range(3)]
-        else: pump(s, (b, b+1, b+2, b+3), .25); [s.d(b+k, tek(1), .1, .3, wet=.3) for k in (1, 3)]
-        if full: [s.add(b+i*.25, string_pluck(n, .13, .85), .13, -.5, wet=.15) for i in range(16) if '..x..x.x..x.xx..'[i] == 'x' for n in c[1:]]
-    A = '. . 81 - 79 77 76 - 74 - . 72 74 - - . . . 79 - 76 74 71 - 72 - - - 69 - . . . . 77 - 79 - 81 83 86 - 83 - 79 - - . 76 - 79 - 83 - 79 76 76 - 72 - 69 - - -'
-    for start in (32, 72): tune(s, A, .5, lambda b, n, d: (s.add(start+b, lead(n, d*.95, .007, 2900), .2, -.1, wet=.4), s.add(start+b, ep(n+12, d*1.6), .1, .3, wet=.5)) if start+b < 96 and (start > 32 or b < 16) else 0)
-    tune(s, '86 . 84 . 81 . 79 . 77 . 79 . 81 - - - 83 . 81 . 79 . 77 . 74 . 77 . 79 - - - 84 . 83 . 79 . 76 . 74 . 76 . 79 - - - 83 . 84 . 88 . 86 . 84 . 83 . 81 - - -', .25, lambda b, n, d: [s.add(o+b, marimba(n, .5), .26, .3*(-1)**int(b*4), wet=.45) for o in (16, 64)])
-    for k, n, d in ((48, 69, .4), (48.75, 72, .4), (49.5, 74, 1.2), (52, 74, .4), (52.75, 71, .4), (53.5, 67, 1.2), (56, 67, .4), (56.75, 71, .4), (57.5, 76, 1.2), (60, 76, .4), (60.75, 79, .4), (61.5, 81, 1.8)): [s.add(k, brass(n-o, d*s.b, 3600), .2, p, wet=.35) for o, p in ((0, -.3), (5 if n in (74, 79, 81) else 3 if n in (72, 67) else 4, .3), (12, 0))]
-    for b in (32, 72): s.d(b, crash(), .24, -.25); s.add(b-4, riser(4*s.b), .22)
-    return s.done('music_sundown', loud=.19, duck=.6)
 def music_battle():
     """tension bed for the arena modes: ticking hats, a low pulse, distant drums. E minor, 128 bpm"""
     s = Song(64, 128)
@@ -214,98 +148,6 @@ def music_defeat():
         for n in c: s.add(k, strings(n, 2.7*s.b, .15, .7, 1700), .24, (n % 5-2)*.2, wet=.6); s.add(k, piano(n, 2.4), .24, (n % 3-1)*.3, wet=.5)
     for k, n in ((0, 77), (.75, 76), (1.5, 74), (2.5, 74), (3.25, 72), (4, 70), (5, 69), (6, 73), (7, 74)): s.add(k, piano(n, 2.2), .42, .1, wet=.6)
     s.d(7, taiko(44, 2.2), .7, wet=.5); return s.done('music_defeat', False, .2)
-def music_winter():
-    """Winterfest: bells and sleigh rhythm over a hard half-time beat. E minor, 78 bpm"""
-    s = Song(48, 78); P = [(28, (64, 67, 71)), (36, (64, 67, 72)), (31, (62, 67, 71)), (35, (63, 66, 71))]; M = ((0, 83), (.5, 79), (1, 76), (1.5, 78), (2, 79), (2.75, 78), (3, 76)), ((0, 84), (.5, 79), (1, 76), (1.5, 76), (2, 78), (3, 79)), ((0, 83), (.75, 81), (1, 79), (2, 78), (2.5, 74), (3, 79)), ((0, 78), (.5, 75), (1, 71), (2, 75), (2.5, 78), (3, 83))
-    for q in range(12):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for k, n in M[q % 4]: s.add(b+k, bell(n, 2.0, .7), .3, .15, wet=.6); q >= 8 and s.add(b+k, bell(n+12, 1.4, .5), .12, -.3, wet=.6)
-        for n in c: s.add(b, choir(n, 4*s.b, .3, .6), .28 if hot else .36, (n % 3-1)*.5, wet=.6); s.add(b, strings(n-12, 4*s.b, .2, .5, 2200), .14, (n % 3-1)*-.5, wet=.4)
-        for i in range(8): s.d(b+i*.5, modes(.12, (5200, 6900, 8300, 9900), 30, i)*.5+shaker(i % 3), .28 if i % 2 else .4, -.35, wet=.15)
-        if hot:
-            for k, d, g in ((0, 1.4, .85), (1.5, .45, .6), (2.75, 1.1, .75)): s.add(b+k, boom808(r, d*s.b), g, bus='low'); s.k(b+k, g)
-            s.d(b+2, snare(), .72, wet=.3); s.d(b+2, clap(), .45, wet=.2)
-            for i in range(16): s.d(b+i*.25, hat(.03, i % 2), .32 if i % 2 == 0 else .16, .3)
-            q % 2 and [s.d(b+3.25+i*.125, hat(.02), .2+i*.04, .3) for i in range(6)]
-        else: s.add(b, boom808(r, 3.4*s.b), .55, bus='low')
-        if q >= 8:
-            for k, n, d in ((0, c[0], .3), (1.5, c[2], .4), (2.5, c[1], .3), (3.5, c[2], .35)): s.add(b+k, brass(n-12, d*s.b, 2600), .32, 0, wet=.45)
-        q % 4 == 0 and s.d(b, crash(), .22, .2)
-    s.add(12, riser(4*s.b), .3); s.add(28, riser(4*s.b), .34); return s.done('music_winter')
-def music_breeze():
-    """Blossom Days and Heatwave: warm house beat, plucked strings and marimba, still with weight. A minor / C, 112 bpm"""
-    s = Song(64, 112); P = [(33, (60, 64, 69)), (29, (60, 65, 69)), (36, (60, 64, 67)), (31, (59, 62, 67))]
-    for q in range(16):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for k, g in ((0, .3), (.75, .26), (1.5, .3), (2.5, .26), (3, .22), (3.5, .28)): [s.add(b+k+i*.012, string_pluck(n+12*(i == 0), .9, .45), g*.75, (i-1)*.45, wet=.3) for i, n in enumerate(c)]
-        for k, n in zip((0, .5, .75, 1.5, 2, 2.75, 3.25), (c[2]+12, c[1]+12, c[2]+12, c[0]+24, c[2]+12, c[1]+12, c[0]+12)): q % 8 >= 4 and s.add(b+k, marimba(n, .5), .42, .3, wet=.35)
-        for n in c: s.add(b, strings(n, 4*s.b, .4, .6, 2000), .09, (n % 3-1)*.6, wet=.5)
-        if hot:
-            for k in range(4): s.k(b+k, .9); s.d(b+k+.5, hat(.12), .38, .2)
-            for k in (1, 3): s.d(b+k, clap(), .52, wet=.2)
-            for i in range(16): s.d(b+i*.25, shaker(i % 3), .4 if i % 4 == 2 else .22, -.4)
-            for k, o in ((0, 0), (.75, 0), (1.5, 12), (2, 0), (2.75, 7), (3.5, 12)): s.add(b+k, bass(r+o, .4*s.b, 1100, 1.8), .55, bus='low')
-        else: s.add(b, bass(r, 3.6*s.b, 500, 1.6), .45, bus='low'); [s.d(b+k, tom(110, .4), .3, .3, wet=.3) for k in (1.5, 3.5)]
-        if q >= 8 and q % 2 == 0:
-            for k, n, d in ((0, 76, .9), (1, 79, .4), (1.5, 76, .4), (2, 74, .9), (3, 72, .9), (4, 74, 1.4), (5.5, 72, .4), (6, 69, 1.6)): s.add(b+k, lead(n, d*s.b, .008, 2600), .2, -.1, wet=.5)
-        q % 8 == 0 and s.d(b, crash(), .22, -.2)
-    s.add(12, riser(4*s.b), .28); s.add(28, riser(4*s.b), .28); return s.done('music_breeze')
-def music_night():
-    """Fright Nights, Magma Rising, Starfall: dark cinematic trap with choir and braams. C minor, 74 bpm"""
-    s = Song(48, 74); P = [(36, (60, 63, 67)), (32, (60, 63, 68)), (29, (60, 65, 68)), (31, (59, 62, 67))]
-    for q in range(12):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for n in c: s.add(b, choir(n, 4*s.b, .4, .7), .42, (n % 3-1)*.5, wet=.7); s.add(b, strings(n-12, 4*s.b, .3, .6, 1500), .16, (n % 3-1)*-.5, wet=.5)
-        for i, n in enumerate((c[2]+12, c[1]+12, c[0]+12, c[1]+12, c[2]+12, c[0]+24, c[1]+12, c[0]+12)): s.add(b+i*.5, piano(n, 1.2), .24, (-1)**i*.35, wet=.6)
-        q % 2 == 0 and s.add(b, braam(r if r < 34 else r-12), .4 if hot else .3, 0, wet=.5)
-        if hot:
-            for k, d, g in ((0, 1.2, .9), (1.75, .5, .6), (2.5, 1.3, .8)): s.add(b+k, boom808(r-12 if r > 33 else r, d*s.b, -5 if k == 2.5 and q % 4 == 3 else 0), g, bus='low'); s.k(b+k, g)
-            s.d(b+2, snare(), .7, wet=.35); s.d(b+2, clap(), .42, wet=.3)
-            for i in range(16): s.d(b+i*.25, hat(.028, i % 2), .36 if i % 2 == 0 else .2, .3)
-            [s.d(b+1.5+i/12, hat(.02), .14+i*.025, .3) for i in range(6)]
-            for k, f in ((3, 80), (3.25, 72), (3.5, 64), (3.75, 58)): q % 4 == 3 and s.d(b+k, taiko(f, 1), .6, (f-68)/16, wet=.4)
-        else: s.d(b, taiko(46, 1.8), .6, wet=.5); s.add(b, boom808(r-12 if r > 33 else r, 3*s.b), .5, bus='low')
-        if q >= 8:
-            for i in range(16): s.add(b+i*.25, spicc((c[0], c[2], c[1]+12, c[2])[i % 4]), .26, (-.4, .4)[i % 2], wet=.35)
-    s.add(12, riser(4*s.b), .32); s.add(28, riser(4*s.b), .36); return s.done('music_night')
-def music_neon():
-    """Neon Nights: synthwave with a driving bass and gated drums. F# minor, 104 bpm"""
-    s = Song(64, 104); P = [(30, (61, 66, 69)), (26, (62, 66, 69)), (33, (61, 64, 69)), (28, (59, 64, 68))]
-    for q in range(16):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for i in range(16): s.add(b+i*.25, bass(r+(12 if i % 4 == 2 else 0), .2*s.b, 1500 if hot else 700, 2.2), .46, bus='low')
-        for n in c: s.add(b, supersaw(n, 3.9*s.b, 900, 2600, .8, .05, .4), .13, (n % 3-1)*.7, wet=.4)
-        for i, n in enumerate((c[0], c[1], c[2], c[0]+12, c[1]+12, c[0]+12, c[2], c[1])*2): s.add(b+i*.25, supersaw(n+12, .2*s.b, 500, 5200, 16, .003, .04), .15 if hot else .2, (-1)**i*.55, wet=.35)
-        if hot:
-            for k in ((0, 1, 2, 3) if q >= 8 else (0, 2)): s.k(b+k, .95)
-            for k in (1, 3): s.d(b+k, snare(), .72, wet=.55); s.d(b+k, clap(), .4, wet=.3)
-            for i in range(8): s.d(b+i*.5, hat(.1 if i % 2 else .04), .45 if i % 2 else .3, .25)
-            for k, f in ((3, 130), (3.25, 115), (3.5, 98), (3.75, 84)): q % 4 == 3 and s.d(b+k, tom(f, .5), .6, (f-105)/40, wet=.4)
-        if q >= 8:
-            L = ((0, 73, 1.4), (1.5, 76, .9), (2.5, 78, 1.4)), ((0, 78, .9), (1, 76, .9), (2, 74, 1.9)), ((0, 73, 1.4), (1.5, 76, .9), (2.5, 81, 1.4)), ((0, 80, 1.9), (2, 76, .9), (3, 75, .9))
-            for k, n, d in L[q % 4]: s.add(b+k, lead(n, d*s.b, .007, 4200), .27, 0, wet=.5); s.add(b+k, lead(n-12, d*s.b, .005, 2600), .12, .2, wet=.4)
-        q % 8 == 0 and s.d(b, crash(), .26, -.2)
-    s.add(12, riser(4*s.b), .32); s.add(28, riser(4*s.b), .32); return s.done('music_neon')
-def music_dunes():
-    """Golden Sands: hand drums, plucked strings and a reed flute in the double harmonic scale on D, 96 bpm"""
-    s = Song(64, 96); P = [(26, (57, 62, 66)), (26, (57, 62, 66)), (27, (58, 63, 67)), (26, (57, 62, 66))]
-    for q in range(16):
-        r, c = P[q % 4]; b = q*4; hot = q >= 4
-        for k, x, g in ((0, dum(), .85), (.5, tek(), .4), (1.25, tek(1), .28), (1.5, dum(), .6), (2, tek(), .55), (2.5, dum(), .7), (3, tek(1), .4), (3.25, tek(), .3), (3.5, tek(1), .45), (3.75, tek(), .28)): s.d(b+k, x, g, .15 if g < .6 else -.1, wet=.25)
-        for n in c: s.add(b, strings(n, 4*s.b, .3, .6, 1700), .14, (n % 3-1)*.6, wet=.5)
-        R = (62, 63, 66, 67, 69, 67, 66, 63) if q % 4 != 2 else (63, 67, 70, 69, 67, 66, 63, 62)
-        for i, n in enumerate(R): s.add(b+i*.5, string_pluck(n, 1.0, .75), .42, -.3, wet=.35); i % 2 and s.add(b+i*.5+.25, string_pluck(n, .5, .7), .22, -.3, wet=.3)
-        for i in range(8): s.add(b+i*.5, string_pluck(38, .5, .5), .24 if i % 2 == 0 else .14, .3)
-        if hot:
-            for k, d, g in ((0, 1.3, .85), (1.5, .8, .6), (2.5, 1.2, .75)): s.add(b+k, boom808(r, d*s.b), g, bus='low'); s.k(b+k, g)
-            s.d(b+2, clap(), .5, wet=.3); s.d(b+2, snare(), .4, wet=.2)
-            for i in range(8): s.d(b+i*.5+.25, shaker(i % 3), .35, .4)
-        else: s.add(b, boom808(r, 3*s.b), .5, bus='low')
-        if q >= 8:
-            L = ((0, 74, .9), (1, 75, .4), (1.5, 78, .9), (2.5, 79, .4), (3, 78, .9)), ((0, 81, 1.9), (2, 79, .4), (2.5, 78, .4), (3, 75, .9)), ((0, 82, .9), (1, 81, .4), (1.5, 79, .9), (2.5, 78, .4), (3, 75, .9)), ((0, 74, 2.8), (3, 73, .4), (3.5, 74, .4))
-            for k, n, d in L[q % 4]: s.add(b+k, ney(n, d*s.b), .4, .1, wet=.6)
-        q % 8 == 0 and s.d(b, crash(), .2, -.2)
-    s.add(12, riser(4*s.b), .26); return s.done('music_dunes')
 
 # ------------------------------------------------------------------ dances: short loops, same length and tempo as the steps
 def e_cruise():

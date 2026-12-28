@@ -98,7 +98,7 @@ export function cupScreen(ui, r) {
   };
   const clock = () => { const n = el.querySelector('[data-n]'); if (n) put(n, `It starts by itself in ${Math.max(0, Math.ceil(((g.nextAt || 0) - performance.now()) / 1000))} s`); }, beat = setInterval(() => { if (!el.isConnected) clearInterval(beat); else clock(); }, 250);
   el.onclick = e => {
-    const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; audio.ui('ui_click'); if (x === 're') app.again(m.id); else if (x === 'out') app.leave(); else if (x === 'next') { ready = true; app.net.send({ t: 'next' }); draw(); }
+    const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; audio.ui(x === 're' || x === 'next' ? 'ui_play' : 'ui_click'); if (x === 're') app.again(m.id); else if (x === 'out') app.leave(); else if (x === 'next') { ready = true; app.net.send({ t: 'next' }); draw(); }
     else if (x === 'wear') { const [s, id] = prize().item; if (owns(s, id)) { save.look[s] = id; persist(); app.net.sync(); audio.play('cloth', { fixed: true }); } const q = e.target.closest('button'); q.textContent = 'You are wearing it'; q.disabled = true; }
     else { el.remove(); ui.res = null; ui.hud.classList.remove('ended'); ui.hud.classList.add('watching'); const back = h('button', 'btn watchout', 'Leave the cup'); back.onclick = () => app.leave(); ui.hud.append(back); }
   };

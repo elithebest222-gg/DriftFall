@@ -59,6 +59,7 @@ The switch **Normal / Ranked** stands under the mode in the menu and on the page
 
 - 100 points are one step, up or down. Nobody falls below Bronze I or out of Mythic, where the points go on without an end.
 - Reaching a tier for the first time pays coins, once.
+- When you are out (or have won), the screen shows it before the results: the badge sits in a ring, the percent count up, and at 100 the ring cracks and the next rank comes out. Losing points runs it down the same way. A click, Space, Enter or Escape skips it.
 - AI players get better with your rank instead of the setting under Game Modes. In a party the average rank counts.
 - Leaving early or closing the page counts as the place you had at that moment.
 - Ranked and normal players wait in different queues. In a party the leader chooses, and everybody sees it on the button.
@@ -159,7 +160,7 @@ Everything is in the file `seasons.json`. Nothing about it can be changed in the
 | `goldensands` | Desert, ruins, camels, a sphinx |
 | `my-season` | The template for your own |
 
-Every season has its own music, seven challenges and a reward road.
+Every season has its own look, seven challenges and a reward road.
 
 ### Make your own season
 
@@ -175,7 +176,6 @@ Copy the block of `my-season`, paste it behind a comma, give it a new `id` and c
 | `night` | 0 is day, 1 is night with lit windows and lamps |
 | `sunlight`, `haze` | Brightness of the sun (0.5 to 5), thickness of the haze (0.3 to 3) |
 | `weather` | `snow`, `petals`, `sparkle`, `leaves`, `motes`, `embers`, `dust` or `none` |
-| `music` | `music_lobby`, `music_winter`, `music_breeze`, `music_night`, `music_neon`, `music_dunes` |
 | `props` | `landmark` (one, in the middle), `find` (players search for it), `big`, `stalls`, `small`, `posts`, `wild`, `eaves` (on the houses). The names are in `PROP_NAMES` and `EAVES` in `src/seasons.js` |
 | `finds` | What the thing to find is called in the challenge |
 | `xpBoost` | 1 to 2 |
@@ -257,7 +257,7 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 The tabs are at the top: Home, Compete, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
-The lobby plays three songs one after the other, plus the song of the season. The button with the note at the bottom left skips to the next one, and **Lobby music** under Settings, Audio keeps one of them on. The picture behind the loading bar is a **loading screen**: twelve belong to the game, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
+The lobby has no music. The buttons have their own sounds instead: Play, tabs, cards, arrows, switches, putting something on, buying and closing (`ui_*` in `tools/build_sounds.py`). The picture behind the loading bar is a **loading screen**: twelve belong to the game, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
 
 ## Two ways to play online
 
@@ -343,7 +343,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/sift.js` | Looks at every movement of a `.dfmoves` file on its own: is it there, is it whole, is it what its name says |
 | `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
-| `src/ranks.js`, `badges.js` | The ranked ladder; its badges and the one for tournament points |
+| `src/ranks.js`, `badges.js`, `rankshow.js` | The ranked ladder; its badges and the one for tournament points; the scene after a ranked match |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |

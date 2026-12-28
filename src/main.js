@@ -48,7 +48,7 @@ class App {
   constructor() {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !WEAK && save.settings.quality !== 'low', powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
     this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.admin = false; this.powers = {}; this.accounts = new Accounts(this); this.net = new Link(this); this.board = new WorldBoard(this); this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.version = VERSION; this.applyQuality(); this.resize();
-    addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
+    addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); audio.ready(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
     addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => { if (this.game?.mode.ranked || this.game?.mode.cup) { this.net.rooms?.walkOut(this.game); this.game.quit(); this.board.leave(); saveNow(); } this.net.rooms?.stop(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
   }
@@ -66,7 +66,7 @@ class App {
   }
   /** the menu has its own small scene */
   get stageScene() { return this.lobby?.scene || this.scene; }
-  draw() { const s = this.stageScene; this.renderer.info.reset(); if (this.quality.bloom && this.composer) { this.pass.scene = s; this.composer.render(); } else this.renderer.render(s, this.cam); }
+  draw() { if (this.covered) return; /* something fills the whole screen */ const s = this.stageScene; this.renderer.info.reset(); if (this.quality.bloom && this.composer) { this.pass.scene = s; this.composer.render(); } else this.renderer.render(s, this.cam); }
   drawInfo() { const i = this.renderer.info.render; return `${i.calls} calls · ${(i.triangles / 1e6).toFixed(2)} M tris · ${this.level}`; }
 
   // ---------------------------------------------------------------- what a match needs from the page
