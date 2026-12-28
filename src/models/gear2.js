@@ -4,15 +4,15 @@ import { col, model, shade } from '../lowpoly.js';
 
 const P = Math.PI, H = P / 2, c = h => col(h, 'cloth'), p = h => col(h, 'plain'), g = h => col(h, 'glow'), mt = h => col(h, 'metal'), gl = h => col(h, 'glass'), wd = h => col(h, 'wood'), le = h => col(h, 'leather');
 /** flat outline in the plane of the swing: points are [forward, up] */
-const cut = (l, pts, th, k, x = 0) => l.at(0, 0, 0, { ry: -H }, () => l.extrude(pts, th, k, x));
-const grip = (l, y0, y1, r, k, wrap, n = 6) => { l.beam([0, y0, 0], [0, y1, 0], r, r, n, k); if (wrap) for (let i = 0; i < 5; i++) l.cyl(0, -.1 + i * .05, 0, r * 1.32, .032, n, i % 2 ? shade(wrap, .84) : wrap); l.cyl(0, y0, 0, r * 1.5, .03, n, wrap || k); };
+export const cut = (l, pts, th, k, x = 0) => l.at(0, 0, 0, { ry: -H }, () => l.extrude(pts, th, k, x));
+export const grip = (l, y0, y1, r, k, wrap, n = 6) => { l.beam([0, y0, 0], [0, y1, 0], r, r, n, k); if (wrap) for (let i = 0; i < 5; i++) l.cyl(0, -.1 + i * .05, 0, r * 1.32, .032, n, i % 2 ? shade(wrap, .84) : wrap); l.cyl(0, y0, 0, r * 1.5, .03, n, wrap || k); };
 /** closed or open tube through points */
-const tube = (l, pts, r, n, k, loop = false) => { for (let i = 0; i < pts.length - (loop ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; l.beam(a, b, Array.isArray(r) ? r[i] : r, Array.isArray(r) ? r[i + 1] ?? r[i] : r, n, typeof k === 'function' ? k(i) : k); } };
-const arc = (n, a0, a1, fn) => Array.from({ length: n + 1 }, (_, i) => fn(a0 + (a1 - a0) * i / n, i / n));
+export const tube = (l, pts, r, n, k, loop = false) => { for (let i = 0; i < pts.length - (loop ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; l.beam(a, b, Array.isArray(r) ? r[i] : r, Array.isArray(r) ? r[i + 1] ?? r[i] : r, n, typeof k === 'function' ? k(i) : k); } };
+export const arc = (n, a0, a1, fn) => Array.from({ length: n + 1 }, (_, i) => fn(a0 + (a1 - a0) * i / n, i / n));
 /** wing or sail given as rows of points, visible from both sides */
-const sheet = (l, rows, k, th = .02) => { for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < rows[i].length - 1; j++) { const a = rows[i][j], b = rows[i + 1][j], d = rows[i + 1][j + 1], e = rows[i][j + 1], q = typeof k === 'function' ? k(i, j) : k, dn = v => [v[0], v[1] - th, v[2]], up = (b[0] - a[0]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[0] - a[0]) < 0; if (up) { l.quad(a, b, d, e, q); l.quad(dn(e), dn(d), dn(b), dn(a), shade(q, .82)); } else { l.quad(e, d, b, a, q); l.quad(dn(a), dn(b), dn(d), dn(e), shade(q, .82)); } } };
+export const sheet = (l, rows, k, th = .02) => { for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < rows[i].length - 1; j++) { const a = rows[i][j], b = rows[i + 1][j], d = rows[i + 1][j + 1], e = rows[i][j + 1], q = typeof k === 'function' ? k(i, j) : k, dn = v => [v[0], v[1] - th, v[2]], up = (b[0] - a[0]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[0] - a[0]) < 0; if (up) { l.quad(a, b, d, e, q); l.quad(dn(e), dn(d), dn(b), dn(a), shade(q, .82)); } else { l.quad(e, d, b, a, q); l.quad(dn(a), dn(b), dn(d), dn(e), shade(q, .82)); } } };
 /** the bar everybody holds on to, with struts up to the wing */
-const bar = (l, tops, k = mt('#b8c2d2')) => { l.beam([-.34, 0, 0], [.34, 0, 0], .018, .018, 6, p('#22262e')); for (const [x, y, z] of tops) l.beam([Math.sign(x) * .26 || 0, 0, 0], [x, y, z], .013, .013, 5, k); };
+export const bar = (l, tops, k = mt('#b8c2d2')) => { l.beam([-.34, 0, 0], [.34, 0, 0], .018, .018, 6, p('#22262e')); for (const [x, y, z] of tops) l.beam([Math.sign(x) * .26 || 0, 0, 0], [x, y, z], .013, .013, 5, k); };
 
 export function buildGear2(geo, pivots, V) {
   let seed = 5200; const put = (n, fn) => { geo[n + '_Body'] = model(seed++, l => fn(l)); pivots[n + '_Body'] = new V(); };
