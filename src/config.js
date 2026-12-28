@@ -106,11 +106,8 @@ export const EMOTES = {
   streetspin: em('Street Spin', 'streetspin', 'dance', '🧢', 4, 1200, 'e_spin'), breaks: em('Floor Breaker', 'breaks', 'dance', '🔥', 4, 1200, 'e_break'), handstand: em('Upside Down', 'handstand', 'dance', '🙃', 4, 1200, 'e_hand'), hero: em('Hero Time', 'hero', 'victory', '🏆', 4, 0, 'e_hero', earn('stat', 'wins', 3, 'Win 3 matches')),
   penguin: em('Penguin Waddle', 'penguin', 'funny', '🐧', 2, 0, 'e_waddle', earn('season')), bear: em('Polar Bear Boogie', 'bear', 'dance', '🐻', 3, 0, 'e_bear', earn('season')), icedance: em('Ice Dancer', 'icedance', 'victory', '⛸️', 3, 0, 'e_ice', { loop: false, how: ['season'] }),
 };
-/** pictures for the loading screen: assets/ui/load/<id>.webp, taken in the game's own maps with nobody in them (tools/pictures.cjs). More can be added in custom/loading-screens.json */
-export const LOADINGS = {
-  drop: { name: 'Drop Day', rarity: 0, price: 0 }, squad: { name: 'Squad Goals', rarity: 0, price: 0 }, builds: { name: 'Build Battle', rarity: 1, price: 200 }, rush: { name: 'Reload Rush', rarity: 1, price: 200 }, launch: { name: 'Lift Off', rarity: 2, price: 300 }, storm: { name: 'Outrun the Storm', rarity: 2, price: 300 },
-  snow: { name: 'Snowed In', rarity: 2, price: 300 }, night: { name: 'Night Shift', rarity: 3, price: 400 }, dance: { name: 'Dance Floor', rarity: 3, price: 400 }, sixty: { name: 'Sixty Seconds', rarity: 2, price: 0, how: ['level', 5] }, sweat: { name: 'Sweat Lobby', rarity: 3, price: 0, how: ['level', 15] }, crown: { name: 'Crowned', rarity: 4, price: 0, how: ['stat', 'wins', 1, 'Win a match'] },
-};
+/** the pictures behind the loading bar all come out of custom/loading-screens.json. without any there is only the evening sky */
+export const LOADINGS = { plain: { name: 'Evening Sky', rarity: 0, price: 0 } };
 export const COSMETICS = { outfit: OUTFITS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES, loading: LOADINGS };
 export const COSMETIC_LABEL = { outfit: 'Characters', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes', loading: 'Loading Screens' };
 
@@ -120,8 +117,8 @@ export const CURRENCY = 'Drift Coins';
 
 // battle pass: one reward per level
 export const PASS = [
-  { coins: 100 }, { item: ['emote', 'boxer'] }, { coins: 100 }, { item: ['loading', 'builds'] }, { item: ['back', 'shield'] }, { coins: 150 }, { coins: 300 }, { item: ['loading', 'launch'] }, { item: ['glider', 'wing'] }, { coins: 200 },
-  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'boogie'] }, { coins: 300 }, { coins: 200 }, { item: ['back', 'drone'] }, { item: ['loading', 'night'] }, { item: ['emote', 'barnyard'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { coins: 500 },
+  { coins: 100 }, { item: ['emote', 'boxer'] }, { coins: 100 }, { coins: 150 }, { item: ['back', 'shield'] }, { coins: 150 }, { coins: 300 }, { coins: 200 }, { item: ['glider', 'wing'] }, { coins: 200 },
+  { item: ['pickaxe', 'hammer'] }, { item: ['emote', 'boogie'] }, { coins: 300 }, { coins: 200 }, { item: ['back', 'drone'] }, { coins: 250 }, { item: ['emote', 'barnyard'] }, { coins: 300 }, { item: ['pickaxe', 'neon'] }, { coins: 500 },
   { coins: 200 }, { item: ['emote', 'streetspin'] }, { coins: 200 }, { item: ['back', 'wings'] }, { item: ['glider', 'manta'] },
 ];
 

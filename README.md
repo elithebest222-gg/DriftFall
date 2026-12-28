@@ -217,7 +217,7 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 ## Item shop
 
-Twelve items are on sale every night: three pickaxes, three back blings, three emotes, two gliders and a loading screen. Skins are not sold: the ones of the page belong to everybody. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
+Twelve items are on sale every night: three pickaxes, three back blings, four emotes and two gliders. Skins are not sold: the ones of the page belong to everybody. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
 
 ## Modes
 
@@ -257,7 +257,7 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 The tabs are at the top: Home, Compete, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
-The lobby has no music. The buttons have their own sounds instead: Play, tabs, cards, arrows, switches, putting something on, buying and closing (`ui_*` in `tools/build_sounds.py`). The picture behind the loading bar is a **loading screen**: twelve belong to the game, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
+The lobby has no music. The buttons have their own sounds instead: Play, tabs, cards, arrows, switches, putting something on, buying and closing (`ui_*` in `tools/build_sounds.py`). The picture behind the loading bar is a **loading screen**. The game brings none of its own: all of them come out of `custom/loading-screens.json`, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
 
 ## Two ways to play online
 
@@ -353,7 +353,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
 | `src/net/scores.js`, `board.js` | The leaderboard of the tournaments: the list, and how browsers keep it together |
 | `server/` | Web server, accounts, match threads |
-| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`), `pictures.cjs` the loading screens and the cards of the modes, `trailer.cjs` the trailer. Neither reads the folder `custom/`, so no skin of yours is in them: `shots.cjs` says what happens in every shot, `film.js` is the camera inside the game, `cut.cjs` adds titles, music and sounds |
+| `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`), `pictures.cjs` the cards of the modes, `trailer.cjs` the trailer. Neither reads the folder `custom/`, so no skin of yours is in them: `shots.cjs` says what happens in every shot, `film.js` is the camera inside the game, `cut.cjs` adds titles, music and sounds |
 
 ## Tests
 

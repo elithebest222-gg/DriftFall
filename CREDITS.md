@@ -1,6 +1,6 @@
 # Credits
 
-Everything not listed here (characters, outfits, weapons, pickaxes, gliders, vans, building pieces, trees, landmarks, the island, season decorations, particle textures, gunshots, building and shield sounds, music, songs of the emotes, loading screens, interface) was made for this game.
+Everything not listed here (characters, outfits, weapons, pickaxes, gliders, vans, building pieces, trees, landmarks, the island, season decorations, particle textures, gunshots, building and shield sounds, music, songs of the emotes, interface) was made for this game.
 
 | What | Author | Licence |
 |---|---|---|

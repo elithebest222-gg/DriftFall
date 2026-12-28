@@ -26,7 +26,7 @@ import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
 import { Accounts } from './accounts.js';
 import { gift, isAdmin } from './admin.js';
-import { loadingURL, tip } from './loading.js';
+import { loadingBack, loadingURL, tip } from './loading.js';
 import { ahead, customProblem, customProblems, loadCustom, loadMoves, loadSteps, skinsReady, spareSkins } from './custom.js';
 import { WorldBoard } from './net/board.js';
 import { VERSION } from './pages.js';
@@ -94,7 +94,7 @@ class App {
   async warm() { try { await this.renderer.compileAsync(this.stageScene, this.cam); } catch (e) { console.warn('shader warm-up', e); } this.draw(); await frame(); }
   /** the loading screen between lobby and match: the picture from the locker, what is coming and a tip */
   veil(title, sub = '') {
-    this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; e.style.backgroundImage = `url(${JSON.stringify(loadingURL(save.look.loading))})`; e.innerHTML = '<div class="load-in"><small></small><h2></h2><div class="boot-bar run"><i></i></div><p class="boot-tip"><b>Tip</b><span></span></p></div><h1 class="logo">DRIFT<b>FALL</b></h1>'; e.querySelector('small').textContent = sub; e.querySelector('h2').textContent = title; e.querySelector('span').textContent = tip(); this.uiRoot.append(e);
+    this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; e.style.backgroundImage = loadingBack(save.look.loading); e.innerHTML = '<div class="load-in"><small></small><h2></h2><div class="boot-bar run"><i></i></div><p class="boot-tip"><b>Tip</b><span></span></p></div><h1 class="logo">DRIFT<b>FALL</b></h1>'; e.querySelector('small').textContent = sub; e.querySelector('h2').textContent = title; e.querySelector('span').textContent = tip(); this.uiRoot.append(e);
   }
   /** the page shows this picture before anything else is loaded (index.html) */
   poster() { try { localStorage.setItem('driftfall.picture', loadingURL(save.look.loading)); } catch { /* storage is blocked: the first picture stays */ } }
