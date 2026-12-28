@@ -80,6 +80,8 @@ All keys can be changed in **Settings, Keyboard**. There are three layouts to st
 
 **Chat and voice** are for the friends in your party and nobody else, in the menu and in a match. Enter opens the chat. Links, phone numbers and rude words are taken out. For the voice nothing has to be held: Y (or the big button in the Social panel) switches your microphone on, and it only sends while you speak. Press Y again to mute yourself. The browser asks for the microphone the first time, and it is off again on your next visit. The voice goes through the party leader's browser (or your server) to the others, and nothing is recorded. Whoever talks moves the mouth of their character and has a speaker sign beside their name.
 
+The **emote wheel** opens with B, in the lobby and in a match: hold the key, point at an emote and let go, or press B once and click. It has eight fields, the mouse wheel turns to the pages with all your other emotes, and in the lobby the friends in your party see what you do. What is on the first page is chosen in the locker.
+
 The **Social panel** (the two people at the top right, the **Party** button, or the pause menu in an online match) has everything for it: party chat or team chat, microphone, headphones (hear nobody), who is in the party and who is talking, mute and volume for every friend, the written chat, party codes, and the voice settings: open microphone or hold a key, how loud you have to speak, which microphone, and **Hear yourself** to test it.
 
 ## Ranked

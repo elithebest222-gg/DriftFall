@@ -17,7 +17,7 @@ import { Teamplay } from './teamplay.js';
 import { Traps } from './traps.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
-import { bookCup, bookMatch, matchCoins } from './progress.js';
+import { bookCup, bookMatch, carried, matchCoins } from './progress.js';
 import { rankSkill } from './ranks.js';
 import { CUP_LEVEL, Cup } from './cups.js';
 import { save, bump, persist } from './save.js';
@@ -53,7 +53,7 @@ export class Game {
   join(o) { const a = new Actor(this, o); this.actors.push(a); this.byId.set(a.id, a); a.slot = this.actors.filter(b => b.team === a.team).length - 1; a.color = this.mode.versus ? SIDES[a.team === 1 ? 1 : 0].soft : TEAM_COLORS[a.slot % 4]; return a; }
   bot(o, b = {}) { const a = this.join(o); a.bot = new Bot(this, a, { difficulty: this.difficulty, ...b }); this.bots.push(a.bot); return a; }
   populate(o) {
-    const m = this.mode, W = crowd(this.quality?.lite ? 3 : 5), OWN = [PICKAXES, GLIDERS].map(D => tools(D, this.quality?.lite ? 2 : 4)), names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...(this.app.worn?.(save.look) || save.look) }, emotes: save.emotes, local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
+    const m = this.mode, W = crowd(this.quality?.lite ? 3 : 5), OWN = [PICKAXES, GLIDERS].map(D => tools(D, this.quality?.lite ? 2 : 4)), names = [...BOT_NAMES].sort(() => Math.random() - .5), T = m.team; let n = 0; const people = o.people || [{ name: save.name, team: 0, look: { ...(this.app.worn?.(save.look) || save.look) }, emotes: carried(save), local: true, uid: 'me' }]; for (const p of people) { const a = this.join({ ...p, human: true }); if (a.local) this.player = this.view = a; }
     if (m.br) {
       const teams = Math.ceil(m.players / T), mates = this.server ? [] : save.party.map(id => FRIENDS.find(f => f.id === id)).filter(Boolean).slice(0, T - 1);
       const cast = o.cup?.cast || [], used = new Set(cast.map(c => c[0])); if (used.size) names.splice(0, 999, ...names.filter(q => !used.has(q)));   // later matches of a tournament: the same AI players in the same teams
@@ -204,7 +204,7 @@ export class Game {
     const C = this.cup; r.cup = C.close(p.team); const last = C.round >= C.of; save.cup = { open: last ? null : C.series(save.acct.id), last: r.cup }; if (last) r.prize = bookCup(save, C.record(p)); persist(); this.app.board?.table(r.cup);
   }
   /** what happens on this screen when the local player's match ends */
-  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const dance = () => { if (p.alive && !p.downed && !p.emote && !this.act(p, 'emote', pick(p.emotes.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || pick(p.emotes)) && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
+  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const W = p.emotes.filter(e => save.emotes.includes(e)); const dance = () => { if (p.alive && !p.downed && !p.emote && !this.act(p, 'emote', pick(W.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || pick(W)) && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
   /** the local player walks away before the end */
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; this.quiet = true; const ui = this.ui; this.ui = NOBODY; this.result(p, false, this.lastPlace); this.ui = ui; }
   respawns(dt) {

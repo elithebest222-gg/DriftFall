@@ -1,7 +1,7 @@
 // Online play without a server, seen from one player. This page always talks to a hub: its own, or that of the friend whose party it joined ("home").
 // When matchmaking sends the group to somebody else's match, a second connection ("field") is open until that match is over.
 import { MODES, XP } from '../config.js';
-import { bookCup, bookMatch, bump as count, matchCoins, unlocks } from '../progress.js';
+import { bookCup, bookMatch, bump as count, carried, matchCoins, unlocks } from '../progress.js';
 import { CUPS } from '../cups.js';
 import { nightOf } from '../shop.js';
 import { save, persist } from '../save.js';
@@ -29,7 +29,7 @@ export class Rooms {
   // ---------------------------------------------------------------- lines to a hub
   local() { const hub = this.hub, l = { code: null, open: true, at: performance.now(), send: m => queueMicrotask(() => { if (l.open) end.message(JSON.stringify(m)); }), close: () => { if (!l.open) return; l.open = false; end.closed(); l.lost?.(); } }, end = hub.accept({ local: true, get open() { return l.open; }, load: 0, send: s => queueMicrotask(() => { if (l.open) l.hear?.(JSON.parse(s)); }), close: () => l.close(), kill: () => l.close() }); return l; }
   remote(code, w) { const l = { code, at: performance.now(), get open() { return w.open; }, send: m => w.send(JSON.stringify(m)), close: () => w.close() }; w.onmessage = s => { l.at = performance.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m && typeof m.t === 'string') l.hear?.(m); }; w.onclose = () => l.lost?.(); return l; }
-  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, night: nightOf(), emotes: save.emotes, ...extra }); }
+  hello(l, extra) { const k = l.code || 'own'; l.token = this.tokens[k] ??= newCode(24); l.send({ t: 'hello', v: PROTOCOL, token: l.token, name: this.name, look: save.look, rank: save.rank.p, night: nightOf(), emotes: carried(save), ...extra }); }
   get name() { return myName(); }
   attach(l) { l.hear = m => this.hear(l, m); l.lost = () => this.dropped(l); return l; }
   /** back to this page's own hub, without a party */
@@ -60,7 +60,7 @@ export class Rooms {
     const L = this.L, main = l === this.home; if (!main && l !== this.field && !late) return; switch (m.t) {
       case 'welcome': l.uid = m.uid; if (main) { L.uid = m.uid; L.state = 'on'; L.players = 1; L.changed(); } break;
       case 'pong': if (l === (this.play || this.field || this.home)) { const p = Math.round(performance.now() - l.pt); if (p !== L.ping) { L.ping = p; if (!this.app.game) L.changed(); } } break;
-      case 'party': case 'said': case 'voice': if (main) L.got(m); break;
+      case 'party': case 'dance': case 'said': case 'voice': if (main) L.got(m); break;
       case 'queue': if (l === this.field && !m.queue && !this.play) this.endField(); L.got(m); break;
       case 'match': { const M = Object.hasOwn(MODES, m.mode) && MODES[m.mode]; if (!M?.online || !Array.isArray(m.actors) || m.actors.length > 110 || !Number.isFinite(m.seed) || typeof m.id !== 'string') break; this.play = l; if (l.code) this.keep(l); L.state = 'on'; L.got(m); break; }
       case 'move': if (main) this.toField(m); break;
