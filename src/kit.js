@@ -78,3 +78,24 @@ export function kit(W, R) {
   const covered = () => { const inside = new Set(); for (const a of S.pieces.values()) if (a.kind === 'floor') inside.add(a.i * 1000 + a.j); return (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inside.has((i + a) * 1000 + j + b)) return false; return true; }; };
   return { hts, area, building, at, car, fence, chest, loose, covered };
 }
+/** a bridge is one straight span: the bend where a road meets the river becomes two bends on dry land. r.br: [x, z of the crossing, half the length] */
+export function straighten(roads) {
+  for (const r of roads) if (r.br) {
+    const [bx, bz, half] = r.br, k = r.pts.findIndex(p => Math.abs(p[0] - bx) + Math.abs(p[1] - bz) < 1), toward = q => { const d = Math.hypot(q[0] - bx, q[1] - bz), t = Math.min(half, d * .8) / d; return [bx + (q[0] - bx) * t, bz + (q[1] - bz) * t]; };
+    const A = toward(r.pts[k - 1]), B = toward(r.pts[k + 1]); r.pts.splice(k, 1, A, B); r.br = null; r.span = [A, B];
+    let acc = 0; for (let i = 0; i < k; i++) acc += Math.hypot(r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]); r.bridge = [acc, acc + Math.hypot(B[0] - A[0], B[1] - A[1])];
+  }
+}
+/** the bridges themselves, on pillars */
+export function bridges(W, roads) {
+  const P = W.props;
+  for (const r of roads) if (r.bridge) {
+    const [a, b] = r.bridge, [[ax, az], [bx, bz]] = r.span, len = b - a, ux = (bx - ax) / len, uz = (bz - az) / len, yaw = Math.atan2(ux, uz), n = Math.ceil(len / 4) + 1;
+    for (let k = 0; k < n; k++) { const s = len / 2 + (k - (n - 1) / 2) * 4, x = ax + ux * s, z = az + uz * s, y = Math.max(r.height(a + s), 2.4) + .05, p = P.add('bridge', x, y, z, yaw, { scale: 1, range: 700 }); p.hp = p.max = 1e9; if (k === Math.floor(n * .3) || k === Math.ceil(n * .7) - 1) P.add('pylon', x, y - 1.05, z, yaw, {}); }
+  }
+}
+/** reboot vans close to the wished places [x, z, yaw], each on flat and empty ground */
+export function parkVans(W, list, free) {
+  const P = W.props, F = W.field, hts = (x, z) => F.height(x, z);
+  W.vans = []; for (const [x, z, yaw] of list) { let q = null; for (let k = 0; k < 40 && !q; k++) { const a = k * 2.4, r = k * .55, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, y = hts(u, v); if (y < 1.4 || !free(u, v) || F.slope(u, v) > .16) continue; let hit = false; W.physics.query(u - 2.6, v - 2.6, u + 2.6, v + 2.6, c => { if (c.y1 > y + .3 && c.y0 < y + 3) hit = true; }); if (!hit) q = [u, v, y]; } if (!q) continue; const p = P.add('rebootvan', q[0], q[2] - .02, q[1], yaw, {}); p.van = { isVan: true, id: W.vans.length, x: q[0], y: q[2], z: q[1], yaw, cool: 0, user: null }; W.vans.push(p.van); }
+}

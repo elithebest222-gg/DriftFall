@@ -35,15 +35,16 @@ export const terrace = (h, flat = .62) => { const t = h / STOREY, k = Math.floor
 /** the mountains of the big island [x, z, radius, height] */
 const PEAKS = [[-40, -215, 135, 78], [75, -235, 105, 58], [-140, -190, 85, 40], [215, 60, 60, 24], [-206, -336, 66, 26]];
 /** pads: [{x0,z0,x1,z1,y}] flattened building plots; paths: [{pts,w,kind}]; shore: distance of the coast in every direction, rough: how ragged it is;
- *  hills: how high the land rolls; steep: 2 makes the beach half as wide; limit: nothing but deep sea further out than this */
-export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises = [], coast: shore = coast, rough = 26, peaks = PEAKS, hills: high = 46, steep = 1, limit = 1e9 }, seed = 5) {
+ *  hills: how high the land rolls; steep: 2 makes the beach half as wide, bluff: the same for each direction, high values are cliffs; limit: nothing but deep sea further out than this;
+ *  step: how much the slopes are stepped, lush: how much steeper a slope may be before the grass on it gives way to earth */
+export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises = [], coast: shore = coast, rough = 26, peaks = PEAKS, hills: high = 46, steep = 1, bluff = null, limit = 1e9, step = .6, lush = 0 }, seed = 5) {
   const h = F.h; F.limit = limit;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = i * STEP - HALF, z = j * STEP - HALF; if (x * x + z * z > limit * limit) { h[id(i, j)] = -13; continue; } const a = Math.atan2(z, x), edge = (shore(a) + rough * (fbm(x * .012 + 9, z * .012, 3, seed) - .5) - Math.hypot(x, z * 1.03)) * steep;    // metres inland
+    const x = i * STEP - HALF, z = j * STEP - HALF; if (x * x + z * z > limit * limit) { h[id(i, j)] = -13; continue; } const a = Math.atan2(z, x), edge = (shore(a) + rough * (fbm(x * .012 + 9, z * .012, 3, seed) - .5) - Math.hypot(x, z * 1.03)) * steep * (bluff ? bluff(a) : 1);    // metres inland
     const roll = fbm(x * .0075, z * .0075, 4, seed + 1), hills = Math.max(0, roll - .42) * high;
     const mt = (cx, cz, R, H) => { const d = Math.hypot(x - cx, z - cz) / R; return d < 1 ? H * (1 - d) ** 1.35 * (.78 + .44 * fbm(x * .02, z * .02, 4, seed + 3)) : 0; }, m = Math.max(0, ...peaks.map(p => mt(...p)));
     let up = 0; for (const [cx, cz, R, H] of rises) { const d = Math.hypot(x - cx, z - cz) / R; if (d < 1) up = Math.max(up, H * (1 - smooth(.5, 1, d))); }
-    let y = 1.2 + smooth(8, 70, edge) * (3.4 + hills) + Math.max(m, up); y = terrace(Math.max(0, y), .60) * smooth(4, 26, edge) + (1 - smooth(4, 26, edge)) * lerp(-13, 1.6, smooth(-46, 20, edge));
+    let y = 1.2 + smooth(8, 70, edge) * (3.4 + hills) + Math.max(m, up); y = terrace(Math.max(0, y), step) * smooth(4, 26, edge) + (1 - smooth(4, 26, edge)) * lerp(-13, 1.6, smooth(-46, 20, edge));
     for (const [cx, cz, R] of islets) { const d = Math.hypot(x - cx, z - cz) + 7 * Math.sin(Math.atan2(z - cz, x - cx) * 3 + cx); if (d < R * 1.7) y = Math.max(y, lerp(3.17, -9, smooth(R * .5, R * 1.6, d))); }
     h[id(i, j)] = y;
   }
@@ -69,7 +70,7 @@ export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises 
   const M = F.mask, M2 = F.mask2;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * STEP - HALF, z = j * STEP - HALF, k = id(i, j); if (x * x + z * z > limit * limit) { M[k * 4 + 1] = 255; continue; } const y = h[k], sl = Math.hypot(F.at(i + 1, j) - F.at(i - 1, j), F.at(i, j + 1) - F.at(i, j - 1)) / (2 * STEP), n = fbm(x * .05, z * .05, 3, 3);
-    M[k * 4 + 1] = 255 * (1 - smooth(1.7, 2.7, y + (n - .5) * 1.6)); M[k * 4 + 2] = 255 * smooth(.72, 1.05, sl + (n - .5) * .3); M[k * 4] = 255 * Math.max(M[k * 4] / 255, smooth(.36, .6, sl + (n - .5) * .3) * .75, smooth(.70, .78, n) * .55); M2[k * 4] = 255 * smooth(33, 41, y + (n - .5) * 10); M2[k * 4 + 3] = 255 * fbm(x * .018, z * .018, 4, 8);
+    M[k * 4 + 1] = 255 * (1 - smooth(1.7, 2.7, y + (n - .5) * 1.6)); M[k * 4 + 2] = 255 * smooth(.72 + lush * .4, 1.05 + lush * .4, sl + (n - .5) * .3); M[k * 4] = 255 * Math.max(M[k * 4] / 255, smooth(.36 + lush, .6 + lush, sl + (n - .5) * .3) * .75, smooth(.70, .78, n) * .55); M2[k * 4] = 255 * smooth(33, 41, y + (n - .5) * 10); M2[k * 4 + 3] = 255 * fbm(x * .018, z * .018, 4, 8);
   }
   for (const r of paths) each(span(r.pts, r.w + 4), (x, z, k) => { const [d] = near(r.pts, x, z), w = 1 - smooth(r.w / 2 - .6, r.w / 2 + .9, d); if (w <= 0) return; const c = r.kind === 'road' ? 3 : 0; M[k * 4 + c] = Math.max(M[k * 4 + c], w * 255); if (r.kind === 'road') { M[k * 4 + 2] *= 1 - w; M[k * 4 + 1] *= 1 - w; } });
 }
@@ -127,9 +128,10 @@ export class TerrainMesh {
     const n = C / st + 1, pos = [], nor = [], idx = [], nm = (i, j) => { const x = F.at(i - 1, j) - F.at(i + 1, j), z = F.at(i, j - 1) - F.at(i, j + 1), L = Math.hypot(x, 2 * STEP, z); return [x / L, 2 * STEP / L, z / L]; };
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const i = i0 + a * st, j = j0 + b * st; pos.push(i * STEP - HALF, F.at(i, j), j * STEP - HALF); nor.push(...nm(i, j)); }
     for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) { const k = b * n + a, x = (i0 + a * st) * STEP - HALF + 1, z = (j0 + b * st) * STEP - HALF + 1; if (F.hide && covered(F, i0 + a * st, j0 + b * st, st)) continue; if (st === 1 && F.holes.has(Math.floor((x + HALF) / 4) * 1000 + Math.floor((z + HALF) / 4))) continue; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
-    // coarse chunks hang a strip below their edge that closes the gap to a finer neighbour. it stands a little inside, so it never fights with the ground for the same pixels
-    const skirt = (list, dx, dz) => { const s = pos.length / 3, m = list.length; for (const y of [.12, 2.6]) for (const k of list) { pos.push(pos[k * 3] + dx * .4, pos[k * 3 + 1] - y, pos[k * 3 + 2] + dz * .4); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); } for (let q = 0; q < m - 1; q++) idx.push(s + q, s + q + 1, s + m + q, s + q + 1, s + m + q + 1, s + m + q); };
-    if (st > 1) { const R = [...Array(n).keys()]; skirt(R.slice().reverse(), 0, 1); skirt(R.map(k => (n - 1) * n + k), 0, -1); skirt(R.map(k => k * n), 1, 0); skirt(R.slice().reverse().map(k => k * n + n - 1), -1, 0); }
+    // every chunk hangs a strip below its edge that closes the gap to a finer or coarser neighbour, whichever of the two is higher. it leans inwards, so it never fights with the ground for the same pixels
+    const used = new Set(idx);
+    const skirt = (list, dx, dz) => { const s = pos.length / 3, m = list.length; for (const y of [0, 4]) for (const k of list) { pos.push(pos[k * 3] + dx * y * .1, pos[k * 3 + 1] - y, pos[k * 3 + 2] + dz * y * .1); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); } for (let q = 0; q < m - 1; q++) if (used.has(list[q]) && used.has(list[q + 1])) idx.push(s + q, s + m + q, s + q + 1, s + q + 1, s + m + q, s + m + q + 1); };   // seen from outside
+    if (st > 1 || !F.hide) { const R = [...Array(n).keys()]; skirt(R.slice().reverse(), 0, 1); skirt(R.map(k => (n - 1) * n + k), 0, -1); skirt(R.map(k => k * n), 1, 0); skirt(R.slice().reverse().map(k => k * n + n - 1), -1, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
   }
   update(x, z, far = 170) {

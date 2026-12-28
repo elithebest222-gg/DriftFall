@@ -166,6 +166,7 @@ export const MODES = {
   duos: { name: 'Duos', sub: '50 teams of two', map: 'island', team: 2, players: 100, br: true, online: true },
   trios: { name: 'Trios', sub: '33 teams of three', map: 'island', team: 3, players: 99, br: true, online: true },
   squads: { name: 'Squads', sub: '25 teams of four', map: 'island', team: 4, players: 100, br: true, online: true },
+  homestead: { name: 'Homestead', sub: 'Farms, green hills, 15 squads', map: 'homestead', fresh: true, team: 4, players: 60, br: true, online: true },
   reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
   blitz: { name: 'Blitz', sub: 'One minute, everybody armed', map: 'reload', team: 4, players: 20, br: true, online: true, quick: true, drop: 34, siphon: 50, harvest: 2, pay: .4 },
   redblue: { name: 'Red vs Blue', sub: '4v4, two bases over the sea, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
