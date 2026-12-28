@@ -3,6 +3,7 @@ import { AMMO, CONSUMABLES, MATERIALS, RARITY, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity, weaponStats } from './inventory.js';
 import { levelInfo } from './progress.js';
 import { badge } from './badges.js';
+import { rankShow } from './rankshow.js';
 import { STEP, rankAt, rankSum } from './ranks.js';
 import { audio } from './audio.js';
 import { img, rarityVars } from './thumbs.js';
@@ -10,7 +11,7 @@ import { settingsForm } from './settings.js';
 import { adminSheet } from './admin.js';
 import { COSMETICS } from './config.js';
 import { coin, esc, h } from './dom.js';
-import { clamp, fmtTime } from './util.js';
+import { fmtTime } from './util.js';
 
 export function pauseSheet(ui) {
   const g = ui.g; g.paused = g.role === 'local'; const el = h('div', 'sheet', `<h2>${g.paused ? 'Paused' : 'Menu'}</h2>${g.paused ? '' : '<p class="dim">The match keeps running while this is open.</p>'}<div class="stack"><button class="btn go" data-x="go">Keep playing</button><button class="btn" data-x="set">Settings</button>${g.mayBoost ? '<button class="btn" data-x="adm">Admin</button>' : ''}${g.mode.br || g.role !== 'local' ? '' : '<button class="btn" data-x="re">Restart</button>'}<button class="btn bad" data-x="out">Leave match</button></div>`), at = Date.now(); ui.open(el, e => { if (e.code === 'Escape' && Date.now() - at > 250) ui.closeSheet(); });
@@ -37,16 +38,13 @@ export function resultScreen(ui, r) {
   const stats = [['Eliminations', r.kills], ['Damage', Math.round(T.damage)], ['Accuracy', acc + '%'], ['Headshots', T.headshots], ['Pieces built', T.builds], ...(m.br ? [['Chests', T.chests]] : []), ...(m.br && m.team > 1 ? [['Revives', T.revives], ['Reboots', T.reboots]] : []), ['Time', fmtTime(r.time)]];
   const el = ui.res = h('div', 'res' + (r.won ? ' win' : '')), me = g.player.team, foe = m.versus ? g.sideName(1 - me) : '', points = m.versus ? `${r.score[me]} : ${r.score[1 - me]} against ${esc(foe)}` : 'Session over'; el.innerHTML = `<div class="in sheet"><h2>${r.won ? 'Victory' : m.br ? `#${r.place}` : 'Defeat'}</h2><p class="sub">${m.br ? r.won ? 'Last one standing on the island' : r.by ? `Eliminated by ${esc(r.by)}` : 'The island won this one' : points}</p>
     <dl>${stats.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join('')}</dl>${b?.rank ? rankBox(b.rank) : ''}${b ? `<div class="earn"><div class="lvl"><b></b><div class="prog"><i></i></div><span></span></div><ul>${b.lines.sort((x, y) => y[2] - x[2]).slice(0, 7).map(([k, n, v]) => `<li><span>${esc(labelOf(k))}${n > 1 ? ` ×${n}` : ''}</span><b>+${Math.round(v)}</b></li>`).join('')}</ul><div class="wallet">${b.coinLines.map(([, n, t]) => `<span>${esc(t)}<b>+${n}</b></span>`).join('')}<strong>${coin}<b data-c="0">+0</b></strong></div>${b.unlocked.length ? `<p class="unl">Unlocked: ${b.unlocked.map(([s, id]) => esc(COSMETICS[s][id].name)).join(', ')}</p>` : ''}</div>` : g.boosted ? '<p class="dim">Admin powers were on, so this match does not count.</p>' : ''}<div class="row"><button class="btn go" data-x="re">Play again</button><button class="btn" data-x="out">Lobby</button>${!r.won && m.br && g.aliveCount() > 1 ? '<button class="btn" data-x="watch">Keep watching</button>' : ''}</div></div>`; ui.root.append(el);
-  el.onclick = e => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; audio.ui('ui_click'); if (x === 're') ui.app.again(m.id); else if (x === 'out') ui.app.leave(); else { el.remove(); ui.res = null; ui.hud.classList.remove('ended'); ui.hud.classList.add('watching'); const back = h('button', 'btn watchout', 'Back to the lobby'); back.onclick = () => ui.app.leave(); ui.hud.append(back); } };
-  if (b) fillXp(ui, el, b); if (b?.rank) fillRank(ui, el, b.rank);
+  el.onclick = e => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; audio.ui(x === 're' ? 'ui_play' : 'ui_click'); if (x === 're') ui.app.again(m.id); else if (x === 'out') ui.app.leave(); else { el.remove(); ui.res = null; ui.hud.classList.remove('ended'); ui.hud.classList.add('watching'); const back = h('button', 'btn watchout', 'Back to the lobby'); back.onclick = () => ui.app.leave(); ui.hud.append(back); } };
+  const fill = () => { if (b && ui.res === el) fillXp(ui, el, b); }; if (!b?.rank) { fill(); return; }
+  // ranked: first the scene with the badge, then this page
+  el.classList.add('later'); ui.scene = rankShow(el, b.rank, { by: r.won ? '' : r.by, play: (n, rate) => audio.play(n, { fixed: true, rate }), cover: v => { ui.app.covered = v; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }); ui.scene.done.then(() => { ui.scene = null; el.classList.remove('later'); fill(); });
 }
 /** ranked: where the match took you, with the reasons */
-function rankBox(R) { const n = rankSum(R.lines), r = rankAt(R.from); return `<div class="rkr"><i>${badge(r.k)}</i><div><b>${r.name}</b><div class="prog"><i style="width:${r.top ? 100 : r.into / STEP * 100}%"></i></div><small>${R.lines.filter(l => l[1]).map(([t, v]) => `<span>${esc(t)} <b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</small></div><strong class="${n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</strong></div>`; }
-/** the bar runs to the new points; every step up or down changes the badge on the way */
-function fillRank(ui, el, R) {
-  const q = el.querySelector('.rkr'), [pic, name, bar] = [q.children[0], q.querySelector('b'), q.querySelector('.prog i')], t0 = performance.now() + 500, D = 1500; let k = rankAt(R.from).k;
-  const f = t => { if (ui.res !== el) return; const u = clamp((t - t0) / D), r = rankAt(Math.round(R.from + (R.to - R.from) * (1 - (1 - u) ** 3))); bar.style.width = (r.top ? 100 : r.into / STEP * 100) + '%'; if (r.k !== k) { const up = r.k > k; k = r.k; pic.innerHTML = badge(k); name.textContent = r.name; q.classList.remove('up', 'dn'); void q.offsetWidth; q.classList.add(up ? 'up' : 'dn'); audio.play(up ? 'sting_level' : 'ui_back', { fixed: true, vol: .8 }); } if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
-}
+function rankBox(R) { const n = rankSum(R.lines), r = rankAt(R.to); return `<div class="rkr"><i>${badge(r.k)}</i><div><b>${r.name}</b><div class="prog"><i style="width:${r.top ? 100 : r.into / STEP * 100}%"></i></div><small>${R.lines.filter(l => l[1]).map(([t, v]) => `<span>${esc(t)} <b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</small></div><strong class="${n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</strong></div>`; }
 import { XP } from './config.js';
 const labelOf = k => XP[k]?.[1] || k;
 function fillXp(ui, el, b) {

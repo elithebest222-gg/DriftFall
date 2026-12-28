@@ -33,7 +33,6 @@
       "sunlight": 3.1,
       "haze": 1,
       "weather": "leaves",
-      "music": "music_lobby",
       "props": {
         "landmark": "carousel",
         "find": "balloons",
