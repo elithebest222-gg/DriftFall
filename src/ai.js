@@ -83,7 +83,7 @@ export class Bot {
   sel(i) { const a = this.a; if (a.inv.sel !== i && !a.reloadT && !a.use) { if (a.building) { a.building = false; } a.select(i); } }
   /** how much this bot wants an item */
   worth(it) {
-    const inv = this.a.inv, S = inv.slots, free = S.includes(null); if (it.type === 'mat') return inv.mats[it.id] < 250 ? 1 : 0; if (it.type === 'ammo') return this.guns().some(o => WEAPONS[o.s.id].ammo === it.id) ? (inv.ammo[it.id] < 60 ? 2.4 : .5) : .2; if (it.type === 'item') { const has = S.find(s => s?.type === 'item' && s.id === it.id); if (has) return has.n < CONSUMABLES[it.id].stack ? 1.5 : 0; return free ? 2 : 0; }
+    const inv = this.a.inv, S = inv.slots, free = S.includes(null); if (it.type === 'mat') return inv.mats[it.id] < 250 ? 1 : 0; if (it.type === 'ammo') return this.guns().some(o => WEAPONS[o.s.id].ammo === it.id) ? (inv.ammo[it.id] < 60 ? 2.4 : .5) : .2; if (it.type === 'trap') return inv.traps < 3 ? .6 : 0; if (it.type === 'item') { const has = S.find(s => s?.type === 'item' && s.id === it.id); if (has) return has.n < CONSUMABLES[it.id].stack ? 1.5 : 0; return free ? 2 : 0; }
     const g = this.guns(), v = POWER[it.id] + it.rarity * .9; if (!g.length) return 9; if (g.some(o => o.s.id === it.id && o.s.rarity >= it.rarity)) return 0; if (free && g.length < 3) return 3.4 + it.rarity * .4; const worst = g.reduce((p, o) => { const q = POWER[o.s.id] + o.s.rarity * .9; return q < p.q ? { q, o } : p; }, { q: 99 }); return v > worst.q + 1 ? 2.4 : 0;
   }
   /** knock down a nearby tree, crate or car for materials */

@@ -1,7 +1,7 @@
 // Knocked players, reviving, reboot cards and reboot vans, plus every hold-to-interact action. Runs for people and bots alike.
 import { TEAMPLAY as K } from './config.js';
 import { audio } from './audio.js';
-import { itemDef } from './inventory.js';
+import { itemDef, loose } from './inventory.js';
 import { useItem, weaponItem } from './loot.js';
 import { clamp } from './util.js';
 
@@ -38,7 +38,7 @@ export class Teamplay {
   }
   /** a remote player says what they are using: only things that really are within reach and allowed count */
   reach(a, f) {
-    if (!f || f.gone || f.opened) return false; const k = this.kind(f), d = Math.hypot(f.x - a.x, f.z - a.z), y = f.y - a.y; if (k === 'take') return !(f.lock > 0) && f.it.type !== 'ammo' && f.it.type !== 'mat' && d < 2.9 && y < 2.3 && y > -1.7; if (k === 'box') return d < 2.8 && y < 2.3 && y > -1.7;
+    if (!f || f.gone || f.opened) return false; const k = this.kind(f), d = Math.hypot(f.x - a.x, f.z - a.z), y = f.y - a.y; if (k === 'take') return !(f.lock > 0) && !loose(f.it) && d < 2.9 && y < 2.3 && y > -1.7; if (k === 'box') return d < 2.8 && y < 2.3 && y > -1.7;
     if (!this.on || Math.abs(y) > 2) return false; if (k === 'revive') return f !== a && f.team === a.team && f.alive && f.downed && !f.reviver && d < K.reach + .5; if (k === 'card') return f.team === a.team && d < 2.5; return !(f.cool > 0) && !f.user && d < 4.5 && this.held(a).length > 0;
   }
   held(a) { return this.mates(a).filter(m => !m.alive && m.card === 'held' && !m.gone); }

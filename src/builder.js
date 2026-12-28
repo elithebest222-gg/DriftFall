@@ -7,29 +7,33 @@ import { audio } from './audio.js';
 import { save } from './save.js';
 import { wrap } from './util.js';
 import { onPad } from './trackpad.js';
+import { TrapGhost, refuse, sideOf } from './traps.js';
+import { BETTER, MEND_COST, dented } from './acts.js';
 
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
-export const PIECES = ['wall', 'floor', 'ramp', 'roof'];
+export const PIECES = ['wall', 'floor', 'ramp', 'roof'], PLANS = [...PIECES, 'trap'];
 /** Building speed: seconds between two pieces while the button is held (every new click builds at once), and how long an edit waits for another tile before it closes by itself */
 export const PACE = { slow: [.3, .5], normal: [.15, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
-  constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
+  constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.gv = new TrapGhost(game.scene); this.mendT = 0; this.slot = null; this.cool = 0; this.ed = null; }
   start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) { this.turn = 0; this.cool = 0; } this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
-  stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.slot = null; }
+  stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.gv.hide(); this.slot = null; }
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */
   usable() { const m = this.a.inv.mats; if (this.a.inv.infinite || m[this.mat] >= BUILD_COST) return this.mat; return MATS.find(k => m[k] >= BUILD_COST) || null; }
   aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a, air: !a.grounded, run: a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw) > 2 }; }
   get pace() { return PACE[save.settings.buildSpeed] || PACE.normal; }
   update(dt, input) {
-    const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; if (!a.alive || a.downed || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
+    const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; this.mendT -= dt; this.gv.hide(); if (!a.alive || a.downed || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
     if (this.ed) { // pressing any build or weapon key cancels the edit, edit confirms it
-      if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PIECES.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input, dt); return;
+      if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PLANS.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input, dt); return;
     }
     // without a mouse the key of a piece does the click as well: once more places it, holding it keeps building
-    let click = input.medge[0], down = input.mouse[0]; if (onPad()) { const k = PIECES.find(q => input.hit(q)); if (k) { if (a.building && this.kind === k) click = down = true; this.keyAt = g.time; } else if (a.building && input.down(this.kind) && g.time - this.keyAt > .24) down = true; }
-    for (const k of PIECES) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
+    let click = input.medge[0], down = input.mouse[0]; if (onPad()) { const k = PLANS.find(q => input.hit(q)); if (k) { if (a.building && this.kind === k) click = down = true; this.keyAt = g.time; } else if (a.building && input.down(this.kind) && g.time - this.keyAt > .24) down = true; }
+    if (input.hit('repair') || (input.down('repair') && this.mendT <= 0)) this.mend(input.hit('repair'));
+    for (const k of PLANS) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
+    if (this.kind === 'trap') { this.pv.hide(); this.trapTick(click, down); return; }
     if (input.hit('reload')) { this.turn = (this.turn + 1) % 4; audio.ui('ui_hover'); } if (input.hit('mat') || input.medge[2]) this.nextMat();
     const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); // a click that comes a moment too early is kept: in the middle of a jump or a turn the spot is often free a few frames later
     if (click) this.want = this.kind === 'ramp' && s?.taken ? null : /* two quick clicks are one ramp, not the start of a stair */ { t: .14, kind: this.kind, yaw: a.yaw, pitch: a.pitch }; else if (this.want && ((this.want.t -= dt) <= 0 || this.want.kind !== this.kind || Math.abs(wrap(a.yaw - this.want.yaw)) > .5 || Math.abs(a.pitch - this.want.pitch) > .2 || (this.kind !== 'wall' && a.pitch > .4 !== this.want.pitch > .4))) this.want = null; /* a click counts for where it was aimed */ const w = this.want, held = down && this.cool <= 0; if (!s) return;
@@ -38,6 +42,16 @@ export class Builder {
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
     if (!this.g.act(a, 'build', s.kind, s.i, s.L, s.j, s.ax ?? 0, s.dir ?? 0, m)) return false; if (a.inv.mats[this.mat] < BUILD_COST && !a.inv.infinite) this.mat = m; return true;
+  }
+  /** the blueprint of a trap on the wall, floor or ceiling under the crosshair. one click, one trap */
+  trapTick(click, down) {
+    const a = this.a, g = this.g, h = g.world.physics.ray(...this.ray(), 7, c => c.ref?.isProp && !c.ref.big), p = h?.col?.ref, some = a.inv.infinite || a.inv.traps > 0, why = !some ? 'No traps left. Look for them in chests' : refuse(g, a, p?.isPiece ? p : null), on = p?.isPiece && (p.kind === 'wall' || p.kind === 'floor'); this.slot = why ? { ok: false, reason: why } : { ok: true }; if (on) this.gv.show(p, sideOf(p, a), !why);
+    if (!why && (click || (down && this.cool <= 0))) { if (g.act(a, 'trap', p.key)) this.cool = .45; } else if (click) { audio.ui('ui_error'); g.ui.toast(why); }
+  }
+  /** repairs the piece under the crosshair. first: the key was just pressed, only then a whole piece becomes a better material */
+  mend(first) {
+    const a = this.a, g = this.g, p = this.target(), no = t => { if (first) { audio.ui('ui_error'); g.ui.toast(t); } this.mendT = .3; }, own = p?.isPiece && !p.world && p.owner?.team === a.team, whole = own && !dented(p); if (g.mode.nobuild) return no('No building in this cup'); if (!own) return no('Look at something your team has built to repair it'); if (whole && !first) return;
+    const mat = whole ? BETTER[p.mat] : p.mat, n = whole ? BUILD_COST : MEND_COST; if (!mat) return no(p.hp < p.max - .5 ? 'This is still being built' : 'This is already the strongest material'); if (!a.inv.infinite && a.inv.mats[mat] < n) return no(`Not enough ${mat} to ${whole ? 'upgrade' : 'repair'} this`); this.mendT = whole ? .6 : .34; g.act(a, 'repair', p.key, whole);
   }
   ray() { const a = this.a, r = this.g.rig, c = r.cam, d = r.dir(D), back = Math.max(0, (a.x - c.position.x) * d.x + (a.eye() - .2 - c.position.y) * d.y + (a.z - c.position.z) * d.z); return [c.position.x + d.x * back, c.position.y + d.y * back, c.position.z + d.z * back, d.x, d.y, d.z]; }
   /** the piece under the crosshair, or the closest own piece in front when the ray slips through an opening */
@@ -88,5 +102,5 @@ export class Builder {
     const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.pv.edit(null); this.g.act(a, 'editing', false); const p = e.p; if (to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind]))) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
     if (!this.back && a.building) this.g.act(a, 'mode', false);
   }
-  dispose() { this.pv.dispose(); }
+  dispose() { this.pv.dispose(); this.gv.dispose(); }
 }

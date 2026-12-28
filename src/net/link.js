@@ -52,6 +52,8 @@ export class Link {
       case 'queue': this.queue = m.queue; this.changed(); break;
       case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) this.changed(); } break; }
       case 'rows': this.app.board.hear(m); break;
+      case 'said': this.app.comms.hear(m); break;
+      case 'voice': this.app.comms.hearVoice(m); break;
       case 'note': this.error = m.text; this.say(m.text); break;
       case 'match': this.queue = null; this.matchId = m.id; this.app.joinOnline(m); break;
       default: this.app.game?.net?.(m);

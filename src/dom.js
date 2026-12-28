@@ -7,7 +7,9 @@ export const htm = (e, t) => { if (e._t !== t) { e._t = t; e.innerHTML = t; } };
 export const vis = (e, v) => { v = !!v; if (e._v !== v) { e._v = v; e.hidden = !v; } };
 export const sty = (e, k, v) => { const q = '_' + k; if (e[q] !== v) { e[q] = v; k.startsWith('--') ? e.style.setProperty(k, v) : e.style[k] = v; } };
 export const cls = (e, k, v) => { const q = '_c' + k; v = !!v; if (e[q] !== v) { e[q] = v; e.classList.toggle(k, v); } };
-export const key = a => `<kbd>${keyLabel(a)}</kbd>`;
+export const key = a => `<kbd data-k="${a}">${keyLabel(a)}</kbd>`;
+/** after somebody has changed a key: the hints that are on the screen */
+export const relabel = el => { for (const e of el.querySelectorAll('kbd[data-k]')) e.textContent = keyLabel(e.dataset.k); };
 export const coin = '<i class="coin"></i>';
 const S = (p, v = 24) => `<svg viewBox="0 0 ${v} ${v}" aria-hidden="true">${p}</svg>`;
 /** who made the game, VEXO and gn-math: their logos, shown in the corner of the lobby */
@@ -28,4 +30,4 @@ Object.assign(ICON, {
   spin: Q('M20 12l-3 6-6 2-6-4-1-6 5-6h6l4 3M20 2v6h-6', 3), find: Q('M10 3l5 2 2 5-2 5-5 2-5-2-2-5 2-5zM15 15l7 7', 3), body: F('M12 2l4 2v4l-4 2.500L8 8V4zM4 22l2-9 6-2 6 2 2 9z'), image: F('M2 4h20v16H2zM4.500 6.500v9l4.500-4.500 3.500 3.500 3-3 4 4v-9zM15 8h3v3h-3z'), glide: S('<path d="M1 11L6 4h12l5 7z" fill="currentColor"/><path d="M4 12l8 9 8-9M12 12v9" fill="none" stroke="currentColor" stroke-width="2"/>'), exit: F('M4 2h11v5h-3V5H7v14h5v-2h3v5H4zM15 8l7 4-7 4v-2.500h-5v-3h5z'), info: F('M9 2h6v5H9zM8 9h7v9h3v4H7v-4h3v-5H8z'), full: F('M2 2h8v4H6v4H2zM14 2h8v8h-4V6h-4zM2 14h4v4h4v4H2zM18 14h4v8h-8v-4h4z'), user: F('M12 2l5 3v5l-5 3-5-3V5zM3 22l2-6 7-2 7 2 2 6z'),
 });
 const B = p => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor" stroke="#12263a" stroke-width="1.4" stroke-linejoin="round">${p}</svg>`;
-export const PIECE_ICON = { wall: B('<path d="M5 8l22-4v20L5 28z"/><path d="M5 15l22-3M5 21l22-3M16 6v20" fill="none"/>'), floor: B('<path d="M16 9l13 7-13 7L3 16z"/><path d="M9.500 12.500l13 7M22.500 12.500l-13 7" fill="none"/>'), ramp: B('<path d="M3 25L22 6l7 4-15 18z"/><path d="M9.500 18.500l9 4M16 12l8.500 4" fill="none"/>'), roof: B('<path d="M16 6l13 14-13 7L3 20z"/><path d="M16 6v21" fill="none"/>') };
+export const PIECE_ICON = { wall: B('<path d="M5 8l22-4v20L5 28z"/><path d="M5 15l22-3M5 21l22-3M16 6v20" fill="none"/>'), floor: B('<path d="M16 9l13 7-13 7L3 16z"/><path d="M9.500 12.500l13 7M22.500 12.500l-13 7" fill="none"/>'), ramp: B('<path d="M3 25L22 6l7 4-15 18z"/><path d="M9.500 18.500l9 4M16 12l8.500 4" fill="none"/>'), roof: B('<path d="M16 6l13 14-13 7L3 20z"/><path d="M16 6v21" fill="none"/>'), trap: B('<path d="M3 21h26v6H3z"/><path d="M5 21l3-14 3 14M13 21l3-16 3 16M21 21l3-14 3 14"/>') };

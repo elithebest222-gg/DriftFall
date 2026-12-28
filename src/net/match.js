@@ -14,7 +14,7 @@ import { clamp } from '../util.js';
 export { loadModels };
 
 export const TICK = 1 / 30, REWIND = .32, GRACE = 60, BREAK = 25;   // BREAK: seconds between two matches of a tournament
-const SENDS = new Set(['select', 'drop', 'swap', 'emote', 'stopuse', 'mode', 'build', 'editing', 'edit', 'give']), num = v => typeof v === 'number' && Number.isFinite(v), HISTORY = 16;
+const SENDS = new Set(['select', 'drop', 'swap', 'emote', 'stopuse', 'mode', 'build', 'editing', 'edit', 'give', 'repair', 'trap', 'ping']), num = v => typeof v === 'number' && Number.isFinite(v), HISTORY = 16;
 
 export class Match {
   /** o: {id, mode, seed, season, difficulty, people:[{uid, name, team, look, emotes, night}], cup: a tournament that has already begun, see cups.js}. out: {send(uid, text), post(message)} */
@@ -27,7 +27,8 @@ export class Match {
       shot: (a, it, ends) => { let far = 0; for (let i = 0; i < ends.length; i++) if (i % 4 < 3) ends[i] = q2(ends[i]); void far; relay.add(['s', a.id, it.id, it.rarity || 0, ends], a, 330); },
       projectile: s => { this.nextShot++; relay.add(['j', s.kind, s.a.id, s.id || (s.w ? s.a.inv.current()?.id || 'launcher' : s.what), q2(s.p.x), q2(s.p.y), q2(s.p.z), q2(s.v.x), q2(s.v.y), q2(s.v.z), s.life, s.to?.id || 0], s.p, 330); },
       targetDown: i => relay.state(['tg', i]), boxOpened: b => relay.state(['bo', b.id]), itemNew: e => relay.state(['in', ...M.item(e)]), itemRest: e => relay.state(['ir', e.id, q2(e.x), q2(e.y), q2(e.z)]), itemGone: e => relay.state(['ig', e.id]),
-      pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask, p.dir]), pieceHp: p => relay.hp.set(p, true),
+      pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask, p.dir]), pieceHp: p => relay.hp.set(p, true), pieceMend: p => relay.state(['m', p.key, Math.round(p.hp), p.mat]),
+      trapNew: t => relay.state(['tn', ...M.trap(t)]), trapFire: t => relay.state(['tf', t.id]), trapGone: t => relay.state(['tx', t.id]),
       pieceGone: (p, c) => { relay.hp.delete(p); const r = p.isPiece ? p.key : p.id; if (!p.isPiece || p.world) this.gone.push(r); relay.state(['g', r, c ? 1 : 0]); },
       cardNew: c => relay.state(['cn', ...M.card(c)]), cardGone: (c, s) => relay.state(['cg', c.id, s]), vanUsed: v => relay.state(['vu', v.id, q2(v.cool)]),
     };
@@ -41,6 +42,7 @@ export class Match {
   // ---------------------------------------------------------------- how things are written down
   item(e) { return [e.id, packItem(e.it), q2(e.x), q2(e.y), q2(e.z), q2(e.vx), q2(e.vy), q2(e.vz)]; }
   piece(p) { return [p.kind, p.i, p.L, p.j, p.ax ?? 0, p.dir ?? 0, p.mat, p.mask, p.owner?.id || 0, Math.round(p.hp)]; }
+  trap(t) { return [t.id, t.p.key, t.side, t.by?.id || 0, q2(Math.max(0, t.cool))]; }
   card(c) { return [c.id, c.who.id, q2(c.x), q2(c.y), q2(c.z), q2(c.t)]; }
   /** what changes rarely: health state, what is in the hands, emote, interaction */
   slowOf(a) { const it = a.inv.current(), t = a.task; return [a.alive ? 1 : 0, a.downed ? 1 : 0, a.dummy || a.downed || a.emote || a.mode === 'glide' || a.mode === 'dive' || !a.alive ? '-' : a.building ? 'b' : it ? `${it.type[0]}:${it.id}:${it.rarity || 0}` : 'p', a.emote || 0, a.kills, t ? [TASKS.indexOf(t.kind), packRef(t.ref), t.dur] : 0, a.reviver?.id || 0, a.gone ? 1 : 0, a.away ? 1 : 0, !a.alive && a.backAt ? q2(a.backAt) : 0]; }
@@ -50,7 +52,7 @@ export class Match {
   /** the complete current state */
   full(a) {
     const g = this.g, b = g.bus, S = []; for (const p of g.world.structures.pieces.values()) if (!p.world || p.edited) S.push(this.piece(p)); const { x0, z0, dx, dz, yaw, s, open } = b || {};
-    return { t: 'full', T: q3(g.time), phase: g.phase, count: g.count, go: this.started, score: g.score, yaw: q3(a.yaw), bus: b ? { x0, z0, dx, dz, yaw, s, open } : null, storm: g.storm?.pack() || null, boxes: g.loot.boxes.map(q => [g.world.spots.indexOf(q.s), q.opened ? 1 : 0]), items: [...g.loot.items].map(e => this.item(e)), pieces: S, gone: this.gone, cards: [...g.team.cards].map(c => this.card(c)), held: g.actors.filter(q => q.card).map(q => [q.id, q.card]), vans: g.world.vans.map(v => q2(v.cool)), slow: g.actors.map(q => [q.id, ...this.slowOf(q)]), at: g.actors.map(q => this.rec(q, a)), me: this.me(a), inv: packInv(a.inv), result: a.result ? 1 : 0, xp: 0, pts: g.cup ? g.cup.now(a.team) : 0 };
+    return { t: 'full', T: q3(g.time), phase: g.phase, count: g.count, go: this.started, score: g.score, yaw: q3(a.yaw), bus: b ? { x0, z0, dx, dz, yaw, s, open } : null, storm: g.storm?.pack() || null, boxes: g.loot.boxes.map(q => [g.world.spots.indexOf(q.s), q.opened ? 1 : 0]), items: [...g.loot.items].map(e => this.item(e)), pieces: S, traps: [...g.traps.list.values()].map(t => this.trap(t)), gone: this.gone, cards: [...g.team.cards].map(c => this.card(c)), held: g.actors.filter(q => q.card).map(q => [q.id, q.card]), vans: g.world.vans.map(v => q2(v.cool)), slow: g.actors.map(q => [q.id, ...this.slowOf(q)]), at: g.actors.map(q => this.rec(q, a)), me: this.me(a), inv: packInv(a.inv), result: a.result ? 1 : 0, xp: 0, pts: g.cup ? g.cup.now(a.team) : 0 };
   }
   rec(a, viewer) { const show = a.team === viewer.team || (viewer.marks?.get(a.id) || -9) > this.g.time - 5; return [a.id, Math.round(a.x * 100), Math.round(a.y * 100), Math.round(a.z * 100), Math.round(a.yaw * 1000), Math.round(a.pitch * 100), Math.round(a.vx * 20), Math.round(a.vy * 20), Math.round(a.vz * 20), this.flags(a), show ? Math.ceil(a.hp) : 100, show ? Math.ceil(a.sh) : 0]; }
   me(a) { return [q3(a.x), q3(a.y), q3(a.z), q3(a.vx), q3(a.vy), q3(a.vz), MODE.indexOf(a.mode), q2(a.hp), q2(a.sh), a.task ? TASKS.indexOf(a.task.kind) : 0, q2(Math.max(0, a.chillT)), a.burnT > 0 ? 1 : 0, (a.soft ? 1 : 0) | (a.flung ? 2 : 0)]; }

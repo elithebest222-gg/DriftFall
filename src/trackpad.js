@@ -6,7 +6,7 @@ import { save } from './save.js';
 import { clamp, damp, lerp, smooth, wrap } from './util.js';
 import { audio } from './audio.js';
 import { ICON, h } from './dom.js';
-import { keyLabel } from './input.js';
+import { codeLabel, keyLabel, second } from './input.js';
 
 export const CHROMEBOOK = /\bCrOS\b/.test(globalThis.navigator?.userAgent || '');
 /** auto: a Chromebook is played with its trackpad until somebody says something else */
@@ -57,7 +57,7 @@ export class Trackpad {
 
 const row = (k, t) => `<tr><td>${k}</td><td>${t}</td></tr>`, key = a => `<kbd>${keyLabel(a)}</kbd>`;
 /** what is different with a trackpad, with the keys as they are set */
-export const padList = () => `<table class="padkeys">${[['Tap or click, or ' + key('fire'), 'Shoot, place, swing'], ['Tap with two fingers, or ' + key('aim'), 'Aim. The same again: stop aiming'], ['Swipe with two fingers', 'Next weapon'], [`${key('lookl')} ${key('looku')} ${key('lookd')} ${key('lookr')}`, 'Look around without the trackpad'], [key('turn'), 'Turn around at once'], [`${key('wall')} ${key('floor')} ${key('ramp')} ${key('roof')}`, 'Choose a piece. The same key again places it, holding it keeps building'], [`Hold ${key('edit')}`, 'Move over the tiles, let go: the edit is done']].map(r => row(...r)).join('')}</table>`;
+export const padList = () => `<table class="padkeys">${[['Tap or click, or ' + key('fire'), 'Shoot, place, swing'], ['Tap with two fingers, or ' + key('aim'), 'Aim. The same again: stop aiming'], ['Swipe with two fingers', 'Next weapon'], [['lookl', 'looku', 'lookd', 'lookr'].map(a => `<kbd>${second(a) ? codeLabel(second(a)) : keyLabel(a)}</kbd>`).join(' '), 'Look around without the trackpad'], [key('turn'), 'Turn around at once'], [`${key('wall')} ${key('floor')} ${key('ramp')} ${key('roof')}`, 'Choose a piece. The same key again places it, holding it keeps building'], [`Hold ${key('edit')}`, 'Move over the tiles, let go: the edit is done']].map(r => row(...r)).join('')}</table>`;
 /** asked once on a Chromebook, because the page cannot see whether a mouse is plugged in. set(v): 'on' or 'off' */
 export function padSheet(set, done) {
   const el = h('div', 'sheet read padq', `<h2>Trackpad or mouse?</h2><p>What do you play with? The game sets its controls for it. You can change it any time: Settings, Controls.</p><div class="row"><button class="btn go" data-v="on">Trackpad</button><button class="btn" data-v="off">Mouse</button></div>`);
