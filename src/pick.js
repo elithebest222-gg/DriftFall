@@ -1,5 +1,6 @@
 // What a picked file is, no matter what it is called: the beginning of it tells. And which file of a whole folder is a ground, a building or a picture that belongs to one.
 import { isPack } from './ownmap.js';
+import { headOfSquare } from './squares.js';
 
 const HEAD = 65536, MOST = 4000, PICTURE = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MODEL = /\.(glb|gltf|fbx|obj)$/i, NUMBERS = /\.(txt|csv|tsv|asc)$/i, HELP = /\.(mtl|bin)$/i, PACK = /\.dfmap$/i, KNOWN = [PICTURE, MODEL, NUMBERS, HELP, PACK], known = n => KNOWN.some(r => r.test(n));
 const JUNK = /(^|\/)(\.|__MACOSX\/|Thumbs\.db$|desktop\.ini$)/i, PAPER = /\.(md|html?|json|pdf|url|lnk|js|css|rtf|docx?)$/i, GROUND = /(^|[^a-z])(ground|terrain|landscape|island|world|maps?|level|heights?|heightmap)([^a-z]|$)/i, DULL = /^(model|mesh|scene|object|untitled|source|export)$/i;
@@ -10,10 +11,10 @@ const WHY = {
 };
 const base = p => p.split('/').pop(), bare = n => known(n) ? n.replace(/\.\w+$/, '') : n, pathOf = f => f.path || f.webkitRelativePath || f.name;
 
-/** looks into a file. @returns the ending it should have, or 'paper' (a text for people), 'blend', 'zip', 'game', or null when nobody knows */
+/** looks into a file. @returns the ending it should have, 'square' (a piece of a ground), or 'paper' (a text for people), 'blend', 'zip', 'game', or null when nobody knows */
 export async function kindOf(f) {
   const b = new Uint8Array(await f.slice(0, HEAD).arrayBuffer()), at = (s, i = 0) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0)); if (!b.length) return null;
-  if (at('glTF')) return 'glb'; if (isPack(b)) return 'dfmap'; if (at('Kaydara FBX Binary')) return 'fbx'; if (at('\x89PNG')) return 'png'; if (at('\xff\xd8\xff')) return 'jpg'; if (at('RIFF') && at('WEBP', 8)) return 'webp'; if (at('GIF8')) return 'gif'; if (at('BLENDER')) return 'blend'; if (at('PK\x03\x04')) return 'zip';
+  if (at('glTF')) return 'glb'; if (isPack(b)) return 'dfmap'; if (at('Kaydara FBX Binary')) return 'fbx'; if (at('\x89PNG')) return 'png'; if (at('\xff\xd8\xff')) return 'jpg'; if (at('RIFF') && at('WEBP', 8)) return 'webp'; if (at('GIF8')) return 'gif'; if (at('BLENDER')) return 'blend'; if (at('PK\x03\x04')) return 'zip'; if (headOfSquare(b, f.size)) return 'square';
   const t = new TextDecoder().decode(b).replace(/^\ufeff/, ''); if (/[\0-\x08\x0e-\x1f]/.test(t)) return /\w*Game\/Content\//.test(t.slice(0, 2000)) ? 'game' : null;   // nobody types such signs: not a text
   if (/^\s*\{/.test(t)) { if (f.size > 2e8) return null; try { return JSON.parse(b.length < f.size ? await f.text() : t).asset?.version ? 'gltf' : 'paper'; } catch { return 'paper'; } }
   if (/^\s*;\s*FBX|FBXHeaderExtension\s*:/.test(t)) return 'fbx'; if (/^\s*newmtl\s/m.test(t)) return 'mtl'; if (/^\s*v\s+[-+\d.]\S*\s+[-+\d.]\S*\s+[-+\d.]/m.test(t)) return 'obj';
@@ -21,17 +22,17 @@ export async function kindOf(f) {
 }
 /** a file under a name that says what it is */
 async function look(f, folder) {
-  const path = pathOf(f), n = base(path), out = (file, name) => { const g = name === file.name ? file : new File([file], name); return { file: g, path, dir: path.split('/').slice(0, -1).join('/') }; }; if (PICTURE.test(n)) return out(f, n); const k = await kindOf(f);
+  const path = pathOf(f), n = base(path), out = (file, name) => { const g = name === file.name ? file : new File([file], name); return { file: g, path, dir: path.split('/').slice(0, -1).join('/') }; }; if (PICTURE.test(n)) return out(f, n); const k = await kindOf(f); if (k === 'square') return { ...out(f, n), square: true };
   if (!k || WHY[k] || k === 'paper') { if (known(n) && !(folder && k === 'paper' && NUMBERS.test(n))) return out(f, n); return k === 'paper' && folder ? null : { bad: { name: folder ? path.split('/').slice(1).join('/') || n : n, why: WHY[k] || WHY.none }, ...out(f, n) }; }
   const same = known(n) && ((k === 'txt' && NUMBERS.test(n)) || n.toLowerCase().endsWith('.' + k)); return out(f, same ? n : `${bare(n)}.${k}`);
 }
 /**
  * Sorts what was picked. folder: it was a whole folder, so papers and other things that lie around are left out quietly, and the names say what is the ground.
- * @returns { packs, grounds, models, bad: [{ name, why }] }, the first three as lists of { file, path, others: pictures and more that belong to it }
+ * @returns { packs, grounds, models, squares, bad: [{ name, why }] }, the first four as lists of { file, path, others: pictures and more that belong to it }
  */
 export async function sorted(list, folder, tell = () => {}) {
-  const L = [...list].filter(f => !JUNK.test(pathOf(f)) && !(folder && PAPER.test(pathOf(f)))), S = { packs: [], grounds: [], models: [], bad: [] }, helps = []; if (L.length > MOST) throw new Error(`there are ${L.length} files in it, the Maker takes up to ${MOST} at once. Choose a smaller folder`);
-  for (let i = 0; i < L.length; i += 24) { tell(i, L.length); for (const r of await Promise.all(L.slice(i, i + 24).map(f => look(f, folder)))) { if (!r) continue; const n = r.file.name; if (r.bad) { S.bad.push(r.bad); helps.push(r); } else (PACK.test(n) ? S.packs : NUMBERS.test(n) ? S.grounds : MODEL.test(n) ? S.models : helps).push(r); } }
+  const L = [...list].filter(f => !JUNK.test(pathOf(f)) && !(folder && PAPER.test(pathOf(f)))), S = { packs: [], grounds: [], models: [], squares: [], bad: [] }, helps = []; if (L.length > MOST) throw new Error(`there are ${L.length} files in it, the Maker takes up to ${MOST} at once. Choose a smaller folder`);
+  for (let i = 0; i < L.length; i += 24) { tell(i, L.length); for (const r of await Promise.all(L.slice(i, i + 24).map(f => look(f, folder)))) { if (!r) continue; const n = r.file.name; if (r.square) S.squares.push(r); else if (r.bad) { S.bad.push(r.bad); helps.push(r); } else (PACK.test(n) ? S.packs : NUMBERS.test(n) ? S.grounds : MODEL.test(n) ? S.models : helps).push(r); } }
   if (folder) {   // models that are called ground, island, map ... or lie in a folder with such a name. the biggest of them is it
     const inside = r => r.path.split('/').slice(1).join('/'), G = S.models.filter(r => GROUND.test(inside(r).replace(/\.\w+$/, ''))).sort((a, b) => b.file.size - a.file.size); if (G.length && (G.length < S.models.length || G.length === 1)) { S.grounds.unshift(G[0]); S.models = S.models.filter(r => r !== G[0]); }
     for (const r of [...S.models, ...S.grounds]) { const up = r.dir.split('/').pop(), m = /^(.*)(\.\w+)$/.exec(r.file.name); if (up && DULL.test(m[1])) r.file = new File([r.file], up + m[2]); }   // house/model.obj is the house

@@ -6,6 +6,7 @@ import { HALF, MODES, STOREY } from './config.js';
 import { HeightField, N, STEP } from './terrain.js';
 import { LOOKS } from './seasons.js';
 import { readGround, readModel } from './mapfile.js';
+import { LAND, readLand } from './squares.js';
 import { TriMesh } from './trimesh.js';
 import { addPad } from './pads.js';
 import { clamp, fbm, lerp, rng, smooth } from './util.js';
@@ -116,15 +117,15 @@ class Floors {
 }
 
 // ---------------------------------------------------------------- the land around it
-/** the ground of the game: under a map from a file it only lies below as a safety net, on the others it is what people walk on. everywhere it ends in a beach and the sea. cover(x, z): height, NaN outside. real: it can be seen */
-function landOf(cover, B, look, real, seed) {
+/** the ground of the game: under a map from a file it only lies below as a safety net, on the others it is what people walk on. everywhere it ends in a beach and the sea. cover(x, z): height, NaN outside. real: it can be seen. green(x, z): how much grass grows there, for a ground that knows it */
+function landOf(cover, B, look, real, seed, green) {
   const F = new HeightField(), h = F.h, src = new Int32Array(N * N).fill(-1), dist = new Float32Array(N * N).fill(1e9), top = new Float32Array(N * N).fill(NaN); F.look = look; F.hide = real ? null : new Uint8Array(N * N); let far = 0;
   const i0 = Math.max(0, Math.floor((B.x0 + HALF) / STEP)), i1 = Math.min(N - 1, Math.ceil((B.x1 + HALF) / STEP)), j0 = Math.max(0, Math.floor((B.z0 + HALF) / STEP)), j1 = Math.min(N - 1, Math.ceil((B.z1 + HALF) / STEP)), low = (x, z) => { let y = cover(x, z); if (!real && y === y) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (a || b) { const q = cover(x + a, z + b); if (q < y) y = q; } return y; };
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * STEP - HALF, z = j * STEP - HALF, y = cover(x, z); if (y !== y) continue; const k = j * N + i; top[k] = y; src[k] = k; dist[k] = 0; h[k] = real ? y : low(x, z) - .3; if (F.hide) F.hide[k] = 1; far = Math.max(far, Math.hypot(x, z)); }
   // how far it is to the edge of the map, and how high it is there
   const D = Math.SQRT2 * STEP, look2 = (k, q, d) => { if (src[q] >= 0 && dist[q] + d < dist[k]) { dist[k] = dist[q] + d; src[k] = src[q]; } }; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (i) look2(k, k - 1, STEP); if (j) { look2(k, k - N, STEP); if (i) look2(k, k - N - 1, D); if (i < N - 1) look2(k, k - N + 1, D); } } for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) { const k = j * N + i; if (i < N - 1) look2(k, k + 1, STEP); if (j < N - 1) { look2(k, k + N, STEP); if (i < N - 1) look2(k, k + N + 1, D); if (i) look2(k, k + N - 1, D); } }
   F.limit = far + 150; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (!dist[k]) continue; if (src[k] < 0) { h[k] = -13; continue; } const x = i * STEP - HALF, z = j * STEP - HALF, s = src[k], d = Math.max(0, Math.hypot(x - (s % N * STEP - HALF), z - (Math.floor(s / N) * STEP - HALF))), e = top[s] - (real ? 0 : .12), rim = Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 ? 1 : 0, wild = .7 + .6 * fbm(x * .02 + 3, z * .02, 3, seed), run = (12 + Math.max(0, e) * 1.7) * wild; h[k] = rim ? -13 : e > 0 ? e * (1 - smooth(0, run, d)) - 13 * smooth(run * .72, run + 46, d) : lerp(e, Math.min(e, -13), smooth(0, 46, d)); }
-  const A = F.mask, C = F.mask2; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = i * STEP - HALF, z = j * STEP - HALF, y = h[k]; if (F.hide?.[k]) { A[k * 4] = 255; continue; } const sl = Math.hypot(F.at(i + 1, j) - F.at(i - 1, j), F.at(i, j + 1) - F.at(i, j - 1)) / (2 * STEP), n = fbm(x * .05, z * .05, 3, 3); A[k * 4 + 1] = 255 * (1 - smooth(1.6, 2.6, y + (n - .5) * 1.6)); A[k * 4 + 2] = 255 * smooth(.72, 1.05, sl + (n - .5) * .3); A[k * 4] = 255 * Math.max(smooth(.36, .6, sl + (n - .5) * .3) * .75, smooth(.70, .78, n) * .55); C[k * 4] = 255 * smooth(33, 41, y + (n - .5) * 10); C[k * 4 + 3] = 255 * fbm(x * .018, z * .018, 4, 8); }
+  const A = F.mask, C = F.mask2; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = i * STEP - HALF, z = j * STEP - HALF, y = h[k]; if (F.hide?.[k]) { A[k * 4] = 255; continue; } const sl = Math.hypot(F.at(i + 1, j) - F.at(i - 1, j), F.at(i, j + 1) - F.at(i, j - 1)) / (2 * STEP), n = fbm(x * .05, z * .05, 3, 3); A[k * 4 + 1] = 255 * (1 - smooth(1.6, 2.6, y + (n - .5) * 1.6)); A[k * 4 + 2] = 255 * smooth(.72, 1.05, sl + (n - .5) * .3); A[k * 4] = 255 * Math.max(smooth(.36, .6, sl + (n - .5) * .3) * .75, smooth(.70, .78, n) * .55); C[k * 4] = 255 * smooth(33, 41, y + (n - .5) * 10); C[k * 4 + 3] = 255 * fbm(x * .018, z * .018, 4, 8); if (green) { const g = green(x, z); C[k * 4] = 0; if (g === g) A[k * 4] = 255 * Math.max(1 - g, smooth(.5, .7, sl)); } }
   F.R = far; return F;
 }
 
@@ -153,8 +154,11 @@ const METRES = (wide, a, b) => wide >= a && wide <= b ? 1 : wide / 100 >= a && w
 export async function buildMap(e, say) {
   const P = e.plan, notes = [], models = new Map(), G = P.ground, seed = [...(e.id || 'map')].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0, look = { ...LOOKS[P.look], still: undefined, decor: undefined }, pics = [];
   const model = async f => { if (!models.has(f)) { say?.('Loading ' + f.split('/').pop()); let m; try { m = await readModel(await e.get(f), f); } catch (q) { throw new Error(`${f.split('/').pop()}: ${q.message === 'gone' ? 'the file is not there' : q.message}`); } const at = pics.push(m.picture) - 1; for (const p of m.parts) { p.mat = m.mats?.get(p.mat) || p.mat; p.mat.from ??= at; } models.set(f, m); } return models.get(f); };
-  let ground = null, soft = [], marks = [], cover = null, B, size = P.size;
-  if (G.kind === 'file' && G.file && !TEXT.test(G.file)) {
+  let ground = null, soft = [], marks = [], cover = null, green = null, B, size = P.size;
+  if (G.kind === 'file' && LAND.test(G.file || '')) {   // squares from the board of the Maker. all of it grows and shrinks together, so the hills keep their shape
+    let g; try { g = readLand(await e.get(G.file)); } catch (q) { throw new Error(q.message === 'gone' ? 'the squares are not there' : q.message); } size = clamp(size || g.metres, SMALL, LARGE); const k = size / g.metres, w = size * g.wide / 2, d = size * g.deep / 2, sea = P.water !== null ? P.water : g.sea, u = x => (x + w) / (2 * w), v = z => (z + d) / (2 * d), out = (x, z) => Math.abs(x) > w || Math.abs(z) > d;
+    cover = (x, z) => out(x, z) ? NaN : Math.max(-14, (g.heights(u(x), v(z)) - sea) * k); green = (x, z) => out(x, z) ? NaN : g.grass(u(x), v(z)); B = { x0: -w, x1: w, z0: -d, z1: d, y0: 0, y1: 0 };
+  } else if (G.kind === 'file' && G.file && !TEXT.test(G.file)) {
     const m = await model(G.file), S = sort(m.parts); if (!S.solid.length) throw new Error('there is nothing in it to stand on'); const b = boxOf(S.solid), wide = Math.max(b.x1 - b.x0, b.z1 - b.z0); if (!(wide > 0)) throw new Error('it has no size'); let k = size ? size / wide : METRES(wide, SMALL, LARGE); if (!k) { k = 250 / wide; notes.push(`it is ${wide < 10 ? wide.toFixed(1) : Math.round(wide)} metres wide in the file, a map has ${SMALL} to ${LARGE}. The game makes it 250. Write "size" to change that`); } size = wide * k;
     const M = new THREE.Matrix4().makeRotationY(P.turn * Math.PI / 180).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-(b.x0 + b.x1) / 2, 0, -(b.z0 + b.z1) / 2)); ground = S.solid.map(p => move(p, M)); soft = S.soft.map(p => move(p, M)); const v = new THREE.Vector3(); marks = m.marks.map(q => { v.set(q.x, q.y, q.z).applyMatrix4(M); return { ...q, x: v.x, y: v.y, z: v.z, yaw: q.yaw + P.turn * Math.PI / 180 }; });
     say?.('Building the map'); const T = meshOf(ground); if (!T) throw new Error('there is nothing in it to stand on'); B = T.box; const sea = P.water !== null ? P.water * k : S.sea ? S.sea.y * k : null; let dy; if (sea !== null) dy = -sea; else { const F = new Floors(T, null, B, marks.find(q => q.kind === 'spawn')), L = [...F.lev].filter(y => y === y).sort((a, b) => a - b); if (!L.length) throw new Error('there is nothing in it to stand on'); dy = 1.4 - L[Math.floor(L.length * .02)]; }
@@ -164,7 +168,7 @@ export async function buildMap(e, say) {
     else { size = size || 200; const R = size / 2, hill = G.kind === 'hills'; H = (x, z) => { const a = Math.atan2(z, x), r = Math.hypot(x, z); if (r > R * (.95 + .05 * Math.sin(a * 3 + seed % 7))) return NaN; if (!hill) return STOREY; const n = fbm(x * .013 + G.seed * 7.3, z * .013 - G.seed * 3.1, 4, G.seed + 1), t = Math.max(0, n - .38) / .4 * G.high / STOREY, k = Math.floor(t); return STOREY + (k + smooth(.6, 1, t - k)) * STOREY * smooth(R, R * .8, r) - 1.4 * smooth(R * .9, R, r); }; B = { x0: -R, x1: R, z0: -R, z1: R, y0: 0, y1: 0 }; }
     cover = H;
   }
-  let field = null; if (cover) { field = landOf(cover, B, look, true, seed % 97); const c = cover; cover = (x, z) => c(x, z) === c(x, z) ? field.height(x, z) : NaN; }
+  let field = null; if (cover) { field = landOf(cover, B, look, true, seed % 97, green); const c = cover; cover = (x, z) => c(x, z) === c(x, z) ? field.height(x, z) : NaN; }
   // buildings: on the ground, wherever they are meant to stand
   const R = rng(seed), first = P.things.length ? new Floors(ground?.mesh || null, cover, B, marks.find(q => q.kind === 'spawn')) : null, houses = [], taken = []; const at = (x, z) => { const y = first.low(x, z); return y === y ? y : ground ? 0 : 1; };
   for (const t of P.things) {

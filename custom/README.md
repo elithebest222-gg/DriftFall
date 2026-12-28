@@ -184,6 +184,8 @@ After a minute or two reload the game. To change it, upload a new one with the s
 
 In a folder the ground is a text file with rows of heights, or a model whose name or folder says ground, terrain, landscape, island, map, world or level. All other models are buildings. Models have to be `.glb`, `.gltf`, `.fbx` or `.obj` inside, whatever the file is called; files out of other games are not taken.
 
+**Ground squares, only for testing.** A landscape that was cut into square files without an ending can be tried out: choose all of them at once with **Choose files**. The ones that fit together lie on the board right away, the others next to it. Click a square, then one of the 4 x 4 places; click a square on the board and then another place to move it, or the same place again to take it away. **Try it in the game** plays the map in your browser. Such a map has no download for GitHub, and the game does not take one from `custom/maps`.
+
 A minute or two later the map is on the page with the game modes, at the bottom. To change it, open the tab **Map** again: your map has a button there. For a second map choose **I have a map already and want one more** in the Maker, then it also gives you the text for `maps.json`.
 
 #### The other way: single files and the list
