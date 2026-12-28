@@ -30,13 +30,19 @@ function rail({ a, b, n, P }, w) {
   let R = [[a[0] - n[0] * OUT, a[1] - n[1] * OUT], [b[0] - n[0] * OUT, b[1] - n[1] * OUT], [b[0] + n[0] * w, b[1] + n[1] * w], [a[0] + n[0] * w, a[1] + n[1] * w]]; const c = mid(P);
   for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; let e = [q[1] - p[1], p[0] - q[0]]; if ((c[0] - p[0]) * e[0] + (c[1] - p[1]) * e[1] > 0) e = [-e[0], -e[1]]; const L = Math.hypot(...e); if (L < 1e-6) continue; e = [e[0] / L, e[1] / L]; if (e[0] * n[0] + e[1] * n[1] < -.999 && Math.abs((a[0] - p[0]) * e[0] + (a[1] - p[1]) * e[1]) < 1e-3) continue; R = clip(R, e[0], e[1], p[0] * e[0] + p[1] * e[1]); } return R;
 }
+/** a round log along an edge, inside the area */
+const timber = (l, { a, b, n }, at, k, r = .1) => l.beam(at(a[0] + n[0] * .09, a[1] + n[1] * .09), at(b[0] + n[0] * .09, b[1] + n[1] * .09), r, r, 6, k);
+/** a hewn board: the part of P between u0 and u1 (u = x * p[0] + z * p[1]), thicker in the middle. skin(e, s) = how far side s is out at the edge (e = 0) and at the ridge (1) */
+function hewn(l, P, x, z, u0, u1, i, put, k) {
+  const q = u0 + (u1 - u0) * (.36 + .28 * ((i * 7 + 38) % 5) / 4); for (const [lo, hi, e, f] of [[u0, q, 0, 1], [q, u1, 1, 0]]) { const R = clip(clip(P, x, z, hi), -x, -z, -lo); prism(l, R, (u, v, s) => put(u, v, s, e + (f - e) * Math.max(0, Math.min(1, ((u * x + v * z) - lo) / (hi - lo)))), k, true); }
+}
 const upright = (h, o = 0) => (u, v, s) => [u, v, o + (s ? h : -h)];
 
 function wall(l, m, p, area) {
   const K = [p.a, p.b, p.c], S = area.map(strip), E = edges(area);
   if (m === 'wood') {
-    const s = T / 9; for (let i = 0; i < 9; i++) for (const P of S) prism(l, cut(P, -F + i * s + .025, -F + (i + 1) * s - .025, .01, H - .01), upright(th * .7, i & 1 ? .012 : -.012), K[(i * 2) % 3]);
-    for (const e of E) prism(l, rail(e, W), upright(th), p.dark);
+    const s = T / 9; for (let i = 0; i < 9; i++) for (const P of S) hewn(l, P, 1, 0, -F + i * s + .012, -F + (i + 1) * s - .012, i, (u, v, q, e) => [u, v, (q ? 1 : -1) * th * (.5 + .42 * e)], K[(i * 2) % 3]);
+    for (const P of S) prism(l, P, upright(th * .3), p.dark, true); for (const e of E) timber(l, e, (u, v) => [u, v, 0], p.frame);
   } else if (m === 'stone') {
     const s = H / 6, w = T / 3; for (const P of S) prism(l, P, upright(th * .7), p.dark, true);
     for (let r = 0; r < 6; r++) for (let i = -1; i < 3; i++) { const o = r & 1 ? .5 : 0, h = th * (.93 + ((r * 3 + i * 5 + 9) % 3) * .035); for (const P of S) prism(l, cut(P, -F + (i + o) * w + .015, -F + (i + 1 + o) * w - .015, r * s + .015, (r + 1) * s - .015), upright(h), K[(r * 2 + i + 4) % 3]); }
@@ -50,9 +56,9 @@ function wall(l, m, p, area) {
 function sheet(l, m, p, faces) {
   const K = [p.a, p.b, p.c], hh = .08, step = m === 'metal' ? 1 : .5; for (const { P, h, g, rim } of faces) {
     const L = Math.hypot(...g), x = g[0] / L, z = g[1] / L, D = P.map(q => q[0] * x + q[1] * z), C = P.map(q => q[0] * z - q[1] * x), y = (u, v) => h[2] + h[0] * u + h[1] * v, at = (lo, hi) => (u, v, s) => [u, y(u, v) + (s ? hi : lo), v], k = L > 1.2 ? step * Math.SQRT2 * .75 : step;
-    for (let i = Math.floor(Math.min(...D) / k + 1e-6); i * k < Math.max(...D) - 1e-6; i++) { const R = clip(clip(P, x, z, (i + 1) * k - .0175), -x, -z, -i * k - .0175), c = K[((i % 3) + 3) % 3]; if (R.length < 3) continue; if (m !== 'stone') { prism(l, R, at(-hh * 1.05, hh * .45), c); continue; } const w = T / 3, o = i & 1 ? w / 2 : 0; for (let j = Math.floor((Math.min(...C) - o) / w); j * w + o < Math.max(...C) - 1e-6; j++) prism(l, clip(clip(R, z, -x, (j + 1) * w + o - .015), -z, x, -j * w - o - .015), at(-hh * 1.05, hh * .45), K[(((i + j * 2) % 3) + 3) % 3]); }
+    for (let i = Math.floor(Math.min(...D) / k + 1e-6); i * k < Math.max(...D) - 1e-6; i++) { const R = clip(clip(P, x, z, (i + 1) * k - .0175), -x, -z, -i * k - .0175), c = K[((i % 3) + 3) % 3]; if (R.length < 3) continue; if (m === 'wood') { hewn(l, P, x, z, i * k + .014, (i + 1) * k - .014, i, (u, v, s, e) => [u, y(u, v) + (s ? .014 + .032 * e : -.07 - .03 * e), v], c); continue; } if (m !== 'stone') { prism(l, R, at(-hh * 1.05, hh * .45), c); continue; } const w = T / 3, o = i & 1 ? w / 2 : 0; for (let j = Math.floor((Math.min(...C) - o) / w); j * w + o < Math.max(...C) - 1e-6; j++) prism(l, clip(clip(R, z, -x, (j + 1) * w + o - .015), -z, x, -j * w - o - .015), at(-hh * 1.05, hh * .45), K[(((i + j * 2) % 3) + 3) % 3]); }
     prism(l, P, at(-hh * .9, hh * .1), p.dark, true);   // no light through the joints
-    for (const e of rim) prism(l, rail(e, W), at(-hh * 2.1, -hh * .15), p.dark);
+    for (const e of rim) if (m === 'wood') timber(l, e, (u, v) => [u, y(u, v) - .045, v], p.frame); else prism(l, rail(e, W), at(-hh * 2.1, -hh * .15), p.dark);
   }
 }
 const poly = (P, skip = []) => P.map((a, i) => { const b = P[(i + 1) % P.length], c = mid(P); let n = [b[1] - a[1], a[0] - b[0]]; const L = Math.hypot(...n); n = [n[0] / L, n[1] / L]; if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = [-n[0], -n[1]]; return { a, b, n, P }; }).filter((_, i) => !skip.includes(i));
@@ -61,14 +67,14 @@ const floor = (l, m, p, area) => { const E = edges(area); sheet(l, m, p, area.ma
 function roof(l, m, p, d) {
   const same = d.a.every((v, i) => v === d.b[i]), lift = v => [v[0], v[1], v[2]], up = v => [v[0], v[1]]; if (same) { const P = [[-F, -F], [F, -F], [F, F], [-F, F]]; sheet(l, m, p, [{ P, h: lift(d.a), g: up(d.a), rim: poly(P) }]); return; }
   const A = [[-F, -F], [F, -F], [F, F]], B = [[-F, -F], [F, F], [-F, F]]; sheet(l, m, p, [{ P: A, h: lift(d.a), g: up(d.a), rim: poly(A, [2]) }, { P: B, h: lift(d.b), g: up(d.b), rim: poly(B, [0]) }]);
-  const y = x => d.a[2] + (d.a[0] + d.a[1]) * x - .13; l.beam([-F + .06, y(-F + .06), -F + .06], [F - .06, y(F - .06), F - .06], .07, .07, 4, p.dark);
+  const y = x => d.a[2] + (d.a[0] + d.a[1]) * x - .13; l.beam([-F + .06, y(-F + .06), -F + .06], [F - .06, y(F - .06), F - .06], .07, .07, 4, p.frame);
 }
 function ramp(l, m, p, parts) {
   const k = H / T; sheet(l, m, p, parts.map(([x, z, d, y, hw, hl]) => { const P = [[x - (d & 1 && d > 0 ? hl : hw), z - (d & 1 && d > 0 ? hw : hl)], [x + (d & 1 && d > 0 ? hl : hw), z - (d & 1 && d > 0 ? hw : hl)], [x + (d & 1 && d > 0 ? hl : hw), z + (d & 1 && d > 0 ? hw : hl)], [x - (d & 1 && d > 0 ? hl : hw), z + (d & 1 && d > 0 ? hw : hl)]]; if (d < 0) return { P, h: [0, 0, y], g: [0, 1], rim: poly(P) }; const g = [[0, 1], [1, 0], [0, -1], [-1, 0]][d]; return { P, h: [g[0] * k, g[1] * k, y + hl * k - (x * g[0] + z * g[1]) * k], g, rim: poly(P) }; }));
 }
 /** a door leaf that hangs at x = 0 and reaches to x = w: planks below, bars above */
 function gate(l, m, p, w, h, C) {
-  const f = m === 'wood' ? p.c : C.steel, d = m === 'wood' ? p.a : C.dark, t = .035, y1 = h - .06, x1 = w - .05, r = (x, y, a, b, z = t, k = f) => l.box(x, y, 0, a, b, z * 2, k); r(.09, (y1 + .08) / 2, .1, y1 - .08); r(x1 - .05, (y1 + .08) / 2, .1, y1 - .08);
+  const f = m === 'wood' ? p.frame : C.steel, d = m === 'wood' ? p.a : C.dark, t = .035, y1 = h - .06, x1 = w - .05, r = (x, y, a, b, z = t, k = f) => l.box(x, y, 0, a, b, z * 2, k); r(.09, (y1 + .08) / 2, .1, y1 - .08); r(x1 - .05, (y1 + .08) / 2, .1, y1 - .08);
   const tall = h > 1.5, k = tall ? h * .42 : .1; for (const y of tall ? [.14, k, y1 - .05] : [.14, y1 - .05]) r((x1 + .04) / 2, y, x1 - .04, .11, t * 1.08); if (tall) for (let i = 0; i < 4; i++) r(.14 + (i + .5) * (x1 - .24) / 4, (k + .2) / 2, (x1 - .24) / 4 - .02, k - .2, t * .6, i & 1 ? d : f); for (let i = 1; i < 5; i++) { const lo = tall ? k : .14, hi = y1 - .1; l.box(.09 + i * (x1 - .14) / 5, (lo + hi) / 2, 0, .035, hi - lo, .035, C.steel); }
   for (const z of [-1, 1]) l.box(x1 - .05, Math.min(1.02, h * .62), z * (t + .02), .05, .16, .04, C.gold); for (const y of [h * .16, h * .82]) l.box(.03, y, 0, .07, .14, t * 2.6, C.dark);
 }

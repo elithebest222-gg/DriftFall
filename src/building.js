@@ -24,12 +24,12 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
 }
 /** a strip with sloping edges as upright boxes */
 function strips([x0, x1, a0, a1, b0, b1], box) { const n = a0 === a1 && b0 === b1 ? 1 : Math.max(1, Math.ceil((x1 - x0) / .25)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, lo = a0 + (a1 - a0) * t, hi = b0 + (b1 - b0) * t; if (hi - lo > .02) box(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, lo, hi); } }
-const STAGE = 4, frac = v => clamp(v);
-/** the glass of every unfinished piece in four draw calls */
+const STAGE = 4, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
+/** the milky boards of every unfinished piece in four draw calls */
 class Panes {
   constructor(root) { this.k = {}; const mat = paneMaterial(); for (const k of KINDS) { const g = need('pane_' + k).clone(), t = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3); g.setAttribute('instanceTint', t); const im = new THREE.InstancedMesh(g, mat, 96); im.count = 0; im.frustumCulled = false; im.renderOrder = 4; root.add(im); this.k[k] = { im, t }; } }
   begin() { for (const k in this.k) this.k[k].n = 0; }
-  add(kind, matrix, left, flash) { const K = this.k[kind]; if (!K || K.n >= 96) return; K.im.setMatrixAt(K.n, matrix); K.t.setXYZ(K.n++, left, flash, 0); }
+  add(kind, matrix, left, flash, mat) { const K = this.k[kind]; if (!K || K.n >= 96) return; K.im.setMatrixAt(K.n, matrix); K.t.setXYZ(K.n++, left, flash, mat); }
   end() { for (const k in this.k) { const K = this.k[k]; if (K.n || K.im.count) { K.im.count = K.n; K.im.instanceMatrix.needsUpdate = K.t.needsUpdate = true; } K.im.visible = K.n > 0; } }
 }
 export class Structures {
@@ -153,12 +153,12 @@ export class Structures {
       if (!busy) this.anim.splice(k, 1);
     } this.panes?.end(); if (this.gates.size) this.doors(dt);
   }
-  /** new pieces start as a few pale boards with blue glass between them and fill up while they gain strength. every hit makes a piece flash red */
+  /** new pieces start as a frame of logs with milky boards in it. the real boards go in one after the other while it gains strength. every hit makes a piece flash red */
   dress(a, busy) {
-    const B = this.w.batch, full = a.mask === FULL[a.kind], g = MATERIALS[a.mat]?.grow ?? 0, long = Math.min(STAGE, g), t = a.world || a.t === undefined || a.t >= g ? 9 : a.t, st = !full || t >= long * .8 ? 0 : t < long * .35 ? 1 : 2;
+    const B = this.w.batch, full = a.mask === FULL[a.kind], g = MATERIALS[a.mat]?.grow ?? 0, long = Math.min(STAGE, g), t = a.world || a.t === undefined || a.t >= g ? 9 : a.t, u = t / long, st = !full || u >= .8 ? 0 : u < .3 ? 1 : u < .55 ? 2 : 3, put = st === 1 || u > 1.2 ? 0 : frac(1 - (u - (st ? st === 2 ? .3 : .55 : .8)) * long / .22);
     if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const pale = Math.max(frac(1 - t / long), a.fresh === undefined ? 0 : frac(1.25 - a.fresh * 1.1)), hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
-    const r = 1 + pale * .22 + hit * .7, q = (1 + pale * .34) * (1 - hit * .72), b = (1 + pale * .85) * (1 - hit * .8); if (a.glow !== r + q * 7 + b * 49) { a.glow = r + q * 7 + b * 49; for (const id of a.inst) B.glow(id, r, q, b); }
-    if (full && t < long * .8) this.panes.add(a.kind, m, frac((long * .8 - t) * 2), frac(1 - t / .22));
+    const lit = pale * pale * .3 + put * .22, r = 1 + lit + hit * .7, q = (1 + lit) * (1 - hit * .72), b = (1 + lit * 1.25) * (1 - hit * .8); if (a.glow !== r + q * 7 + b * 49) { a.glow = r + q * 7 + b * 49; for (const id of a.inst) B.glow(id, r, q, b); }
+    if (full && t < long * .8) this.panes.add(a.kind, m, frac((long * .8 - t) * 2), frac(1 - t / .3), KIND[a.mat] ?? 0);
   }
   /** a wall on side s of a tile that nobody can walk through */
   walled(i, j, L, s) { const a = s === 0 ? this.get('wall', i, L, j + 1, 0) : s === 1 ? this.get('wall', i + 1, L, j, 1) : this.get('wall', i, L, j, s === 2 ? 0 : 1); return !!a && !a.dead && (a.world && !a.edited ? a.open !== 'door' && a.open !== 'garage' : a.shape?.def?.way === undefined); }
@@ -221,19 +221,21 @@ export class BuildPreview {
 /** an arrow head with a notch, flat on the ramp */
 const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .42, -.46, 0, -.16, -.46, 0, .1, 0, 0, .68, .46, 0, -.16, .46, 0, .1], 3)); arrow.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]);
 /**
- * One tile of the blueprint. The corners know their place on the tile in metres, so the frame is equally thick everywhere. on: it stays (blue glass with a fine raster),
- * off: it is taken out (only a dashed white frame is left), hot: the crosshair is on it
+ * One tile of the blueprint. The corners know their place on the tile in metres, so the lines are equally thick everywhere. on: it stays (flat sky blue with fine white lines),
+ * off: it is taken out (almost clear, with a cross), hot: the crosshair is on it
  */
 const tileMaterial = on => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { on: { value: on }, hot: { value: 0 }, t: U.time },
   vertexShader: 'attribute vec4 spot;varying vec4 q;void main(){q=spot;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float on,hot,t;varying vec4 q;
-    void main(){vec2 h=q.zw-.03,d=abs(q.xy)-h+.1;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.1;if(s>0.)discard;
-    float px=fwidth(s),w=mix(.034,.06,hot),rim=smoothstep(-w-px,-w,s),dash=smoothstep(.42,.5,abs(fract((q.x+q.y)*3.6)-.5)*1.9);vec2 g=abs(fract(q.xy/.222+.5)-.5)*.222,f=fwidth(q.xy);
-    float grid=1.-min(smoothstep(0.,f.x*1.4,g.x),smoothstep(0.,f.y*1.4,g.y)),up=.5+.5*q.y/h.y,glow=smoothstep(-.34,0.,s);
-    vec4 A=vec4(mix(vec3(.004,.10,.62),vec3(.012,.26,.95),up)+vec3(.02,.16,.30)*glow*.7+hot*vec3(.03,.16,.20),.62+.18*glow+.12*hot);A=mix(A,vec4(.12,.52,1.,.80),grid*.42);A=mix(A,vec4(.42,.84,1.,.98),rim);
-    vec4 B=vec4(1.,1.,1.,.05+.13*hot);B=mix(B,vec4(1.,1.,1.,mix(.72*dash,.95,hot)),rim);
-    gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.10*sin(t*7.);
+    float line(float d,float w){return 1.-smoothstep(w,w+fwidth(d)*1.3,abs(d));}
+    void main(){vec2 h=q.zw,r=h-abs(q.xy);float e=min(r.x,r.y),up=.5+.5*q.y/h.y;
+    float rim=line(e,mix(.022,.045,hot)),two=line(e-.085,.006);vec2 g=abs(fract(q.xy/.2222+.5)-.5)*.2222,f=fwidth(q.xy);float grid=1.-min(smoothstep(0.,f.x*1.2,g.x),smoothstep(0.,f.y*1.2,g.y));
+    float shine=smoothstep(.02,.0,abs(fract((q.x*.8+q.y)*.42+.2)-.5)-.10)*.10;
+    vec4 A=vec4(mix(vec3(.035,.33,.80),vec3(.075,.47,.93),up)+shine+hot*vec3(.10,.16,.07),.80+.10*hot);A.rgb=mix(A.rgb,vec3(.30,.70,1.),grid*.22);A=mix(A,vec4(.80,.95,1.,.95),max(rim,two*.75));
+    float x=max(line((q.x/h.x-q.y/h.y)*min(h.x,h.y)*.7071,.014),line((q.x/h.x+q.y/h.y)*min(h.x,h.y)*.7071,.014))*step(.16,e);
+    vec4 B=vec4(.86,.93,1.,.10+.14*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.55+.35*hot)));
+    gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.07*sin(t*7.);
     #include <colorspace_fragment>
     }`,
 });
