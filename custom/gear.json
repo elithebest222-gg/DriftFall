@@ -1,0 +1,12 @@
+{
+  "help": [
+    "Your own pickaxes and gliders. The easy way is the Maker (maker.html), tab Pickaxes & gliders: it saves all of them in one finished file, my-gear.dfgear. Put that into the folder custom/gear and it is in the game. You do not have to write anything in here for it.",
+    "This list is for single 3D files (.glb or .fbx) in the folder custom/gear. Write the exact name of the file, say what it is with \"kind\": \"pickaxe\" or \"glider\", and change  \"on\": false  to  \"on\": true .",
+    "It points the wrong way? \"turn\": 90 turns it, \"size\": 1.5 makes it bigger. Every field is explained in custom/README.md.",
+    "Only use models you made or are allowed to share: everybody can see and download what is on this page."
+  ],
+  "gear": [
+    { "on": false, "id": "my-pickaxe", "name": "My Pickaxe", "kind": "pickaxe", "rarity": "epic", "file": "my-pickaxe.glb" },
+    { "on": false, "id": "my-glider", "name": "My Glider", "kind": "glider", "rarity": "legendary", "file": "my-glider.glb", "turn": 180, "size": 1.2 }
+  ]
+}

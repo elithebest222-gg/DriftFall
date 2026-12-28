@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { anims, geo, points, pivots } from './assets.js';
 import { detailMaterial } from './materials.js';
 import { LOOKS, makePerson } from './models/people.js';
+import { GEAR } from './gear.js';
 import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY, skinFor } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
@@ -35,6 +36,7 @@ const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z))
 
 /** builds a model made of gear meshes: { root, mag, bolt, pump, ... } */
 export function makeItem(model, rarity = 0, shadow = true) {
+  if (GEAR[model]) return GEAR[model].make(m => makeItem(m, rarity, shadow), shadow);
   const root = new THREE.Group(), parts = { root, points: points[model] || {} }; root.name = model;
   for (const p of ['Body', 'Accent', 'Mag', 'Bolt', 'Pump', 'Lid', 'PropL', 'PropR', 'Barrel', 'Lever']) {
     const g = geo[`${model}_${p}`]; if (!g) continue; const m = new THREE.Mesh(g, p === 'Accent' ? accentMat(rarity) : gearMat()); m.castShadow = shadow; m.receiveShadow = shadow; m.position.copy(pivots[`${model}_${p}`]); root.add(m); parts[p.toLowerCase()] = m; m.userData.home = m.position.clone();
@@ -82,6 +84,7 @@ export class Character {
   }
   /** a skin from a 3D file (skinfile.js): the same bones, another body. its shoulders may be narrower than ours or its arms longer, so the joints go where it has them, and the bones remember the pose it was made in */
   suit(s) {
+    if (this.over) return; if (this.shape) this.shape.users--; s.users = (s.users || 0) + 1;
     const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
     this.shape = s; if (s.soft) this.limber(); this.body(); this.posed = true;
   }
@@ -146,9 +149,9 @@ export class Character {
   // ------------------------------------------------------------ items
   attach(key, parts, bone, side, off, q) {
     // place an item so that its own axes map onto rest-pose model axes, then store relative to the hand bone
-    const b = this.bones[bone], inv = b.rq.clone().invert(); parts.root.quaternion.copy(inv).multiply(q); parts.root.position.copy(off).applyQuaternion(inv); b.add(parts.root); this.items[key] = parts;
+    const b = this.bones[bone], inv = b.rq.clone().invert(); parts.root.quaternion.copy(inv).multiply(q); parts.root.position.copy(off).applyQuaternion(inv); b.add(parts.root); this.items[key] = parts; parts.far?.(this.lod || 0);
   }
-  drop(key) { this.posed = true; const p = this.items[key]; if (p) { p.root.removeFromParent(); delete this.items[key]; } }
+  drop(key) { this.posed = true; const p = this.items[key]; if (p) { p.gone?.(); p.root.removeFromParent(); delete this.items[key]; } }
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
@@ -160,7 +163,7 @@ export class Character {
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
     else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }
-  setGlider(id) { this.posed = true; if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
+  setGlider(id) { this.posed = true; if (this.glider) { this.glider.gone?.(); this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); this.glider.far?.(this.lod || 0); } }
   /** the gun that fires: of two they take turns */
   get firing() { return this.gun2 && this.left ? this.gun2 : this.gun; }
   muzzle(out) { this.now(); if (!this.gun) return null; const g = this.firing; g.root.updateWorldMatrix(true, false); return out.copy(g.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(g.root.matrixWorld); }
@@ -170,7 +173,7 @@ export class Character {
 
   // ------------------------------------------------------------ per-frame
   /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
-  setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; this.body(); for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; this.body(); for (const k in this.items) this.items[k].far?.(l); this.glider?.far?.(l); for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
   body() { const s = this.shape, m = this.full[0]; if (!s) return; const far = this.lod > 1 && s.small; m.geometry = far ? s.small : this.fine ? s.near : s.far; m.material = far ? s.plainly : s.materials; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
@@ -211,7 +214,7 @@ export class Character {
     this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     for (let t = Math.min(dt, .5); t > 1e-6; t -= 1 / 60) { const h = Math.min(t, 1 / 60); this.rec += this.recV * h; this.recV += (-this.rec * 420 - this.recV * 26) * h; }   // in small steps: people far away or behind the camera are animated every few frames only, and a spring grows without end when its step is too long
     this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
-    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !(this.lod > 2) && !s.swim && !s.glide && !s.skydive && !s.climb; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
+    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) { const I = this.items[k]; I.root.visible = !(this.lod > 2) && !s.swim && !s.glide && !s.skydive && !s.climb; if (I.tick && I.root.visible) I.tick(dt); } this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
     if (full && !s.skydive) {
       const lean = clamp(s.lean, -1, 1) * (1 - (s.glide && this.tiltW || 0)); if (Math.abs(this.hip) > .005 || lean) { q1.setFromAxisAngle(Y, this.hip); q2.setFromAxisAngle(Z, -lean * .13); this.spin(pelvis, q1.premultiply(q2)); }
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground
@@ -328,8 +331,9 @@ export class Character {
   grab({ w, y, z }) { if (w < .02) return; const B = this.bones, k = this.group.scale.x || 1; for (const s of ['l', 'r']) { const m = s === 'l' ? 1 : -1; this.ik(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], t7.set(m * .23, y / k + .05, z / k), t8.set(m * .7, -.5, -.5), this.len['arm' + s], w); } }
   hang(dt) {
     const B = this.bones, g = this.glider; this.gliderOpen = Math.min(1, (this.gliderOpen || 0) + dt * 3.2); const e = 1 - (1 - this.gliderOpen) ** 3, sw = Math.sin(this.t * 1.6) * .03;
-    for (const [s, x] of [['l', 1], ['r', -1]]) { _a.set(x * .27, 2.02 + sw * x, .06); this.ik(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], _a, _p.set(x * .8, -.4, -.5), this.len['arm' + s], 1); this.hand(B['hand_' + s], s, _q.identity(), 'bar', 1); }
-    if (g) { g.root.position.copy(B.hand_l.mp).add(B.hand_r.mp).multiplyScalar(.5); g.root.position.y += .07; g.root.position.z += .03; g.root.scale.set(.2 + .8 * e, .25 + .75 * e, .2 + .8 * e); g.root.rotation.z = -this.s.lean * .18; }
+    // most have a bar across. a broom is held with one hand behind the other, a pole with one above the other
+    const grip = g?.grip; for (const [s, x] of [['l', 1], ['r', -1]]) { if (grip === 'stick') _a.set(x * .015, 2.02 + sw * x * .4, .06 + x * .14); else if (grip === 'pole') _a.set(x * .02, 1.97 + x * .075 + sw * .5, .1); else _a.set(x * .27, 2.02 + sw * x, .06); this.ik(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], _a, _p.set(x * .8, -.4, -.5), this.len['arm' + s], 1); this.hand(B['hand_' + s], s, grip === 'stick' ? _q.setFromAxisAngle(Y, -x * Math.PI / 2) : _q.identity(), grip === 'pole' ? 'haft' : 'bar', 1); }
+    if (g) { g.tick?.(dt); g.root.position.copy(B.hand_l.mp).add(B.hand_r.mp).multiplyScalar(.5); g.root.position.y += .07; g.root.position.z += .03; g.root.scale.set(.2 + .8 * e, .25 + .75 * e, .2 + .8 * e); g.root.rotation.z = -this.s.lean * .18; }
   }
   feet(dt) {
     // lift feet to the real ground under them and lower the pelvis so both can reach
@@ -381,7 +385,7 @@ export class Character {
     y[2] = lerp(y[2], clamp(drop, 0, .42), k); if (far === 1 && Math.abs(y[0]) + Math.abs(y[1]) + y[2] < .004) return; _v.set(0, -y[2], 0).applyQuaternion(q1.copy(p.par ? p.par.mq : this.topQ).invert()); const keep = ['l', 'r'].map(f => B['foot_' + f].mq.clone()), toe = ['l', 'r'].map(f => B['ball_' + f].mq.clone()); p.position.add(_v); this.fk(this.chain);
     ['l', 'r'].forEach((f, i) => { const a = B['thigh_' + f], c = B['calf_' + f], e = B['foot_' + f], b = B['ball_' + f]; _pole.copy(Z).applyQuaternion(q2.copy(e.rq).invert().premultiply(keep[i])).setY(0).multiplyScalar(.05).add(c.mp).sub(t7.lerpVectors(a.mp, e.mp, .5)); this.ik(a, c, e, _s[i], _pole, this.len['leg' + f], 1); e.mq.copy(keep[i]); this.local(e); b.mq.copy(toe[i]); this.local(b); });
   }
-  dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); this.group.removeFromParent(); this.skeleton.dispose(); }
+  dispose() { if (this.shape && !this.over) this.shape.users--; this.over = true; for (const k in this.items) this.items[k].gone?.(); this.glider?.gone?.(); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); this.group.removeFromParent(); this.skeleton.dispose(); }
 }
 const toward1 = (a, b, d) => a < b ? Math.min(b, a + d) : Math.max(b, a - d);
 const _a = new V(), _p = new V(), _c = new V(), _g = new V(), _h = new V(), _v = new V(), _v2 = new V(), _v3 = new V(), _v4 = new V(), _v5 = new V(), _q = new Q(), _qa = new Q(), _qh = new Q(), _sq = new Q(), _gp = new V(), _gq = new Q(), _s = [new V(), new V()], _pole = new V(), _e = new THREE.Euler();

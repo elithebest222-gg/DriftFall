@@ -7,7 +7,7 @@ import { UnrealBloomPass } from '../vendor/three/addons/postprocessing/UnrealBlo
 import { OutputPass } from '../vendor/three/addons/postprocessing/OutputPass.js';
 import { loadAssets } from './assets.js';
 import { audio } from './audio.js';
-import { CONSUMABLES, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
+import { CONSUMABLES, COSMETICS, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
 import { Game } from './game.js';
 import { addMap, fileIn, headOf, isOwn, needMap, usual } from './ownmap.js';
 import { Character, STYLE, worn } from './animation.js';
@@ -29,6 +29,7 @@ import { Accounts } from './accounts.js';
 import { gift, isAdmin } from './admin.js';
 import { loadingBack, loadingURL, tip } from './loading.js';
 import { ahead, customProblem, customProblems, loadCustom, loadMoves, loadSteps, skinsReady, spareSkins } from './custom.js';
+import { GEAR, gearReady, sampleGear, spareGear } from './gear.js';
 import { WorldBoard } from './net/board.js';
 import { VERSION } from './pages.js';
 
@@ -73,7 +74,7 @@ class App {
   // ---------------------------------------------------------------- what a match needs from the page
   makeFx() { return new Effects(this.scene, this.quality); }
   makeChar(look) { return new Character(look); }
-  worn(look) { return worn(look); }
+  worn(look) { const l = worn(look); for (const s of ['pickaxe', 'glider']) if (COSMETICS[s][save.look[s]]?.mine) l[s] = save.look[s]; return l; }   // what only this browser has, nobody else can send back
   /** camera, controls and presentation for the player on this screen. called once the match knows who that is */
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
   note(t) { if (this.game) this.ui.toast(t); }
@@ -89,8 +90,10 @@ class App {
   // ---------------------------------------------------------------- flow
   async boot() {
     initThumbs(this.renderer); $('hint').textContent = tip(); const hints = setInterval(() => { $('hint').textContent = tip(); }, 5000), news = Promise.all([loadSeasons(), this.accounts.read(), loadCustom()]); await loadAssets((d, t, l) => { $('bar').style.width = d / t * 88 + '%'; $('pct').textContent = Math.round(d / t * 88) + '%'; if (l) $('tip').textContent = 'Loading ' + l; }); await news; let told = 0; const tell = () => { for (const p of customProblems().slice(told)) { console.warn(p); told++; } }; await loadSteps((i, n) => { $('tip').textContent = `Getting the animations of this page ready, ${i} of ${n}`; }); if (!ahead) STYLE.dash = false; for (const sex of ['m', 'f']) { install({}, [sex]); await frame(); } STYLE.fresh = true; await loadMoves(() => { if (this.ready && customProblems().length > told) this.net.say(customProblems()[told]); tell(); trimSave(); }); trimSave(); if (TEST || mine()) { const T = await import('./testset.js'); await (TEST ? T.startTest(this) : T.startMine(this)); } this.poster(); tell(); for (const p of [seasonProblem(), customProblem()]) if (p) { if (p === seasonProblem()) console.warn(p); this.net.say(p); } await Promise.all(['600 20px Mont', '700 20px Mont', '800 20px Mont', 'italic 800 20px Mont'].map(f => document.fonts.load(f))).catch(() => {}); $('tip').textContent = 'Growing the island'; await frame(); if (TRY) try { const { kept } = await import('./keep.js'), b = await kept('try'), H = b && headOf(b); if (H?.plan) { const p = H.plan; addMap('try', { ...p, modes: [...new Set([...(p.modes.length ? p.modes : usual(p.size || 250)), 'creative'])] }, async f => fileIn(b, H, f)); save.mode = 'm_try_creative'; this.net.say(`"${p.name}" is your map from the Maker. Only you can see it here. Press Play`); } } catch (e) { console.warn(e); this.net.say(`The map from the Maker cannot be opened: ${e.message}`); } if (!Object.hasOwn(MODES, save.mode)) save.mode = 'solo'; this.lobby = new Lobby(this); this.accounts.start().then(() => { if (this.accounts.problem) this.net.say(this.accounts.problem); }); await this.warm(); if (save.settings.online && !TEST && !TRY && !/[?&]offline\b/.test(location.search)) this.net.start(); $('bar').style.width = '94%'; $('pct').textContent = '94%';
-    for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); clearInterval(hints); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true; if (save.settings.stats && !navigator.globalPrivacyControl) setTimeout(() => this.accounts.cloud?.stats(true), 3000);   // after everything else, so that starting takes no longer
+    for (const w in WEAPONS) for (let r = 0; r < 5; r++) thumb('weapon', w, r); for (const c in CONSUMABLES) thumb('item', c, CONSUMABLES[c].rarity); for (const m in MATERIALS) thumb('mat', m); for (const p in PICKAXES) if (!PICKAXES[p].custom) thumb('pickaxe', p); while (tickThumbs(6)) await frame(); $('bar').style.width = '100%'; $('pct').textContent = '100%'; this.settle = 3; this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); clearInterval(hints); $('boot').classList.add('off'); setTimeout(() => { if (!this.dead) $('boot')?.remove(); }, 800); this.ready = true; if (save.settings.stats && !navigator.globalPrivacyControl) setTimeout(() => this.accounts.cloud?.stats(true), 3000);   // after everything else, so that starting takes no longer
   }
+  /** loads the pickaxes and gliders made of files that this match needs, and forgets others */
+  async unpack() { const L = new Set(); for (const a of this.game.actors) for (const s of ['pickaxe', 'glider']) { const m = COSMETICS[s][a.look?.[s]]?.model; if (GEAR[m]) L.add(m); } spareGear(this.game.quality?.lite ? 6 : 12, L); for (const m of L) GEAR[m].load(); }
   /** build shader programs before anything is shown */
   async warm() { try { await this.renderer.compileAsync(this.stageScene, this.cam); } catch (e) { console.warn('shader warm-up', e); } this.draw(); await frame(); }
   /** the loading screen between lobby and match: the picture from the locker, what is coming and a tip */
@@ -116,7 +119,7 @@ class App {
   async play(mode, make) {
     if (this.busy) return; this.busy = true; this.capture(); const m = MODES[mode] || MODES.solo; this.veil(m.name, m.sub.split(',')[0]); this.input.enabled = false; await frame();
     if (isOwn(m.map)) { try { const say = t => { const q = this.cover?.querySelector('small'); if (q) q.textContent = t; }, own = await needMap(m.map, say); if (make && make.print !== own.print) throw new Error('This map was changed a moment ago. Reload the page, then you can play it together'); await (await import('./ownview.js')).showMap(own, this.quality); } catch (e) { console.warn(e); this.busy = false; this.unveil(); this.input.enabled = true; this.input.unlock(); if (make) this.net.send({ t: 'leave' }); this.net.say(e.message); return; } }
-    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); spareSkins(new Set(this.game.actors.map(a => a.look?.outfit)), this.game.quality?.lite ? 5 : 9); await skinsReady(); await this.warm(); } catch (e) { this.fail(e); return; }
+    try { let world = null; if (this.lobby) { if (m.map === 'island' && islandKey(make ? make.season : season()) === this.lobby.world.key) world = this.lobby.takeWorld(); this.lobby.dispose(); this.lobby = null; } if (this.game) { this.ui.end(); this.game.dispose(); this.game = null; } save.mode = mode; persist(); this.input.clear(); this.game = make ? make(world) : new Game(this, mode, { world, cup: m.cup ? openCup(mode) : null }); this.game.update(1e-3); spareSkins(new Set(this.game.actors.map(a => a.look?.outfit)), this.game.quality?.lite ? 5 : 9); await this.unpack(); await skinsReady(); await gearReady(); const G = sampleGear(); this.scene.add(G); await this.warm(); G.removeFromParent(); } catch (e) { this.fail(e); return; }
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {

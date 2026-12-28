@@ -1,4 +1,4 @@
-# Your own skins, emotes, animations, maps and loading screens
+# Your own skins, emotes, pickaxes, gliders, animations, maps and loading screens
 
 Everything in this folder belongs to you. Change a file here on GitHub, press the green button, and a minute or two later it is in the game for every player. You never have to touch the code.
 
@@ -6,6 +6,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | --- | --- | --- |
 | a skin | [`skins.json`](skins.json) | 3D models in [`skins/`](skins), or nothing: a skin can also be only text |
 | an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
+| a pickaxe or a glider | nothing, if you upload `my-gear.dfgear` from the Maker. Otherwise [`gear.json`](gear.json) | the finished file or 3D models in [`gear/`](gear) |
 | other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
 | a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
@@ -45,6 +46,7 @@ There are two ways to make a skin: your own 3D model (`file`), or one built from
 | `bright` | `1` is normal, `1.5` brighter, `0.7` darker |
 
 - **Use the small file from the Maker.** A character is often 20 MB or more, and GitHub's upload page only takes 25. The Maker turns it into less than 1 MB: at most 14,000 triangles and smaller pictures, so that it runs on a Chromebook.
+- **A big file works too.** The game then only loads the part of it that it needs, makes it small while it loads, and keeps the small copy in the player's browser until the file changes. Only the first look at such a skin takes longer. The list may have up to 200 skins, and the locker only loads the ones that are on the screen.
 - **No bones?** If it is a person who stands upright with the arms away from the body, the game makes simple bones from the shape. Better ones, with fingers: upload the model at [mixamo.com](https://www.mixamo.com) (Upload Character), it puts them in for free. Then download it as FBX, "With Skin". Mixamo also has ready characters.
 - **Wrong colours?** Then the file came with the wrong pictures. The Maker shows a list where you can swap them.
 - Every skin is as tall as the others and is hit in the same places, so no skin has an advantage.
@@ -89,6 +91,41 @@ A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leathe
 | `seconds` | how long it lasts. The Maker fills this in. Only needed for emotes that do not repeat |
 
 Good places for free animations: [Mixamo](https://www.mixamo.com) (choose FBX, "Without Skin") and the [CMU motion capture database](http://mocap.cs.cmu.edu).
+
+### Pickaxes and gliders: `my-gear.dfgear` or `gear.json`
+
+#### The easy way: one finished file
+
+1. Open the Maker, tab **Pickaxes & gliders**, and pick your 3D files: `.glb` or `.fbx`, as many as you like at once. The game finds out what is a pickaxe and what is a glider, makes them small enough for a Chromebook and puts them into the hands.
+2. Click one to see it. Give it a name and a rarity. If it points the wrong way, press **Turn around** or one of the other buttons; **Size** and **Higher or lower** do the rest. A glider can be held at a bar across, at a stick pointing ahead (a broom) or at a pole hanging down (an umbrella). If the file has a movement in it, such as beating wings, the glider uses it: choose which one, or none.
+3. Press **Save the file for GitHub**. You get `my-gear.dfgear` with all of them in it.
+4. Upload it into the folder [`custom/gear`](gear), over the file with the same name, and press **Commit changes**. There is nothing to write into a list.
+
+A minute or two later they are in the locker of every player, for free, and the AI players use some of them. To change something, open the tab again: what is on your page is there already. Pick more files, change them, or take some out, then save and upload again.
+
+**Only for yourself:** press **Use them in my game** instead. Then they are in the locker of your own browser and nowhere else. Nobody can download them, and other players see you with the pickaxe and glider the game starts with. That is the right place for models that are not yours to share.
+
+#### The other way: single files and the list
+
+Put a `.glb` or `.fbx` into [`custom/gear`](gear) and write it into [`gear.json`](gear.json):
+
+```json
+{ "on": true, "id": "garden-pick", "name": "Garden Pick", "kind": "pickaxe", "rarity": "rare", "file": "garden-pick.glb" }
+```
+
+| Field | What you can write |
+| --- | --- |
+| `id`, `name`, `rarity` | as above |
+| `kind` | `pickaxe` or `glider` |
+| `file` | the model in `custom/gear` |
+| `turn` | turns it, in degrees: `180` if the front is behind. Three numbers, `[180, 15, 0]`, also tip it forward and sideways |
+| `size`, `lift` | `1.5` is half as big again. `lift` moves it up or down in the hands, in metres |
+| `hold` | for gliders: `bar`, `stick` or `pole`. Left out, the game decides |
+| `clip` | for gliders with movements in the file: the name of the one to use, or `false` for none |
+| `bright` | `1` is normal, `1.5` brighter, `0.7` darker |
+| `by` | who made it, for the locker. Left out, it is read from the file |
+
+The game takes at most 200 of them, simplifies each to 3,000 (pickaxe) or 7,000 triangles (glider), and only loads one when somebody has it in their hands. In a match the AI players use at most four different pickaxes and four gliders of yours, on the lowest graphics setting two.
 
 ### Animations: `animations.json`
 
