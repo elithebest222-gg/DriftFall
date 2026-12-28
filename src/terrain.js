@@ -103,6 +103,8 @@ export function terrainMaterial(F) {
   m.customProgramCacheKey = () => 'ground' + still; return m;
 }
 const ONE = new THREE.Matrix4();
+/** land that lies under a map from a file is never drawn */
+const covered = (F, i, j, st) => { for (let b = 0; b <= st; b++) for (let a = 0; a <= st; a++) if (!F.hide[id(Math.min(N - 1, i + a), Math.min(N - 1, j + b))]) return false; return true; };
 /** chunked terrain with two levels of detail and skirts */
 export class TerrainMesh {
   constructor(F, scene) {
@@ -111,7 +113,7 @@ export class TerrainMesh {
     for (let cj = 0; cj < (N - 1) / C; cj++) for (let ci = 0; ci < (N - 1) / C; ci++) {
       const off = c => Math.max(0, Math.abs((c + .5) * C * STEP - HALF) - C); if (Math.hypot(off(ci), off(cj)) > F.limit) continue;   // deep sea all over: nobody ever sees the bottom
       const lod = []; for (const st of [1, 5]) lod.push(this.build(F, ci * C, cj * C, C, st));
-      const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y, sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
+      if (!lod[0].index.count) { lod.forEach(g => g.dispose()); continue; } const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y, sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
     }
     let v = 0, n = 0; for (const l of geos.flat()) { v += l.attributes.position.count; n += l.index.count; } const m = this.mesh = new THREE.BatchedMesh(this.chunks.length, v, n, mat); m.sortObjects = false; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1;
     geos.forEach((l, i) => { const c = this.chunks[i], q = l.map(g => m.addGeometry(g)); l.forEach(g => g.dispose()); c.lod = q; const id = m.addInstance(q[0]); m.setMatrixAt(id, ONE); c.items = [{ ...c, id, g: q[0], vis: true }]; }); this.order = [...this.chunks]; this.cull = cullable(m, () => this.order); for (const c of this.chunks) this.cull.put(c.items[0], this.chunks.length); this.group.add(m); scene.add(this.group);
@@ -119,7 +121,7 @@ export class TerrainMesh {
   build(F, i0, j0, C, st) {
     const n = C / st + 1, pos = [], nor = [], idx = [], nm = (i, j) => { const x = F.at(i - 1, j) - F.at(i + 1, j), z = F.at(i, j - 1) - F.at(i, j + 1), L = Math.hypot(x, 2 * STEP, z); return [x / L, 2 * STEP / L, z / L]; };
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const i = i0 + a * st, j = j0 + b * st; pos.push(i * STEP - HALF, F.at(i, j), j * STEP - HALF); nor.push(...nm(i, j)); }
-    for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) { const k = b * n + a, x = (i0 + a * st) * STEP - HALF + 1, z = (j0 + b * st) * STEP - HALF + 1; if (st === 1 && F.holes.has(Math.floor((x + HALF) / 4) * 1000 + Math.floor((z + HALF) / 4))) continue; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
+    for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) { const k = b * n + a, x = (i0 + a * st) * STEP - HALF + 1, z = (j0 + b * st) * STEP - HALF + 1; if (F.hide && covered(F, i0 + a * st, j0 + b * st, st)) continue; if (st === 1 && F.holes.has(Math.floor((x + HALF) / 4) * 1000 + Math.floor((z + HALF) / 4))) continue; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
     // coarse chunks hang a strip below their edge that closes the gap to a finer neighbour. it stands a little inside, so it never fights with the ground for the same pixels
     const skirt = (list, dx, dz) => { const s = pos.length / 3, m = list.length; for (const y of [.12, 2.6]) for (const k of list) { pos.push(pos[k * 3] + dx * .4, pos[k * 3 + 1] - y, pos[k * 3 + 2] + dz * .4); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); } for (let q = 0; q < m - 1; q++) idx.push(s + q, s + q + 1, s + m + q, s + q + 1, s + m + q + 1, s + m + q); };
     if (st > 1) { const R = [...Array(n).keys()]; skirt(R.slice().reverse(), 0, 1); skirt(R.map(k => (n - 1) * n + k), 0, -1); skirt(R.map(k => k * n), 1, 0); skirt(R.slice().reverse().map(k => k * n + n - 1), -1, 0); }

@@ -1,4 +1,5 @@
 // Kinematic character physics + raycasts against boxes, slopes, cones, cylinders and a height field, in a 2D spatial hash.
+// On a map that somebody made themselves there is a whole 3D model as well (this.mesh, see trimesh.js).
 import { clamp } from './util.js';
 
 const CELL = 8, SPAN = 128, OFF = SPAN / 2;            // covers +-512 m
@@ -6,7 +7,7 @@ export const BOX = 0, RAMP = 1, CONE = 2, CYL = 3, FOLD = 4;
 let stamp = 1;
 
 export class Physics {
-  constructor() { this.cells = new Array(SPAN * SPAN); this.height = () => -1e3; this.slope = () => 0; this.count = 0; this.waterY = -1e3; }
+  constructor() { this.cells = new Array(SPAN * SPAN); this.height = () => -1e3; this.slope = () => 0; this.count = 0; this.waterY = -1e3; this.mesh = null; }
   /** box: centre + half extents + yaw */
   box(x, y, z, hx, hy, hz, yaw = 0, ref = null, mat = 'stone') {
     const c = Math.cos(yaw), s = Math.sin(yaw), ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
@@ -53,14 +54,15 @@ export class Physics {
       } else if (c.t === CYL) { if (c.y1 <= y + step && c.y1 > best && Math.hypot(x - c.x, z - c.z) < c.r + r) { best = c.y1; ref = c; } }
       else { const h = this.surf(c, x, z, .12); if (h !== null && h > best && h <= y + step + .25) { best = h; ref = c; } }
     });
-    if (out) out.ref = ref; return best;
+    let ny = 1; if (this.mesh) { const M = this.mesh, h = M.ground(x, z, y + step + .1, r, best); if (M.hit >= 0) { best = h; ref = M.kinds[M.kind[M.hit]]; ny = Math.abs(M.nor[M.hit * 3 + 1]); } }
+    if (out) { out.ref = ref; out.ny = ny; } return best;
   }
   ceiling(x, z, y, r = .2) {
     let best = 1e4;
     this.query(x - r, z - r, x + r, z + r, c => {
       if (c.t === BOX) { if (c.y0 < y || c.y0 >= best) return; const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.c - dz * c.s) - c.hx < r && Math.abs(dx * c.s + dz * c.c) - c.hz < r) best = c.y0; }
       else if (c.t !== CYL) { const h = this.surf(c, x, z); if (h !== null && h - c.th >= y && h - c.th < best) best = h - c.th; }
-    }); return best;
+    }); return this.mesh ? this.mesh.ceiling(x, z, y, r, best) : best;
   }
   /** push a vertical capsule out of everything it overlaps sideways. returns true when blocked */
   resolve(a, step) {
@@ -85,7 +87,7 @@ export class Physics {
           a.x += bx * Math.min(best, .3); a.z += bz * Math.min(best, .3); moved = true;
         }
       });
-      hit ||= moved; if (!moved) break;
+      if (this.mesh?.resolve(a, lo, hi)) moved = true; hit ||= moved; if (!moved) break;
     }
     return hit;
   }
@@ -133,6 +135,7 @@ export class Physics {
     let i = Math.floor(ox / CELL), j = Math.floor(oz / CELL); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, tdx = Math.abs(dx) > 1e-9 ? CELL / Math.abs(dx) : 1e9, tdz = Math.abs(dz) > 1e-9 ? CELL / Math.abs(dz) : 1e9;
     let tx = Math.abs(dx) > 1e-9 ? ((dx > 0 ? (i + 1) * CELL : i * CELL) - ox) / dx : 1e9, tz = Math.abs(dz) > 1e-9 ? ((dz > 0 ? (j + 1) * CELL : j * CELL) - oz) / dz : 1e9;
     for (let k = 0; k < 400; k++) { const a = i + OFF, b = j + OFF; if (a >= 0 && b >= 0 && a < SPAN && b < SPAN) { const L = this.cells[b * SPAN + a]; if (L) for (let q = 0; q < L.length; q++) test(L[q]); } const t = Math.min(tx, tz); if (t > best) break; if (tx < tz) { tx += tdx; i += si; } else { tz += tdz; j += sj; } }
+    if (this.mesh) { const M = this.mesh, t = M.ray(ox, oy, oz, dx, dy, dz, best); if (t < best) { const q = M.hit * 3, f = M.front; best = t; hit = M.kinds[M.kind[M.hit]]; nx = M.nor[q] * f; ny = M.nor[q + 1] * f; nz = M.nor[q + 2] * f; } }
     // terrain march
     let above = oy >= this.height(ox, oz), t0 = 0;
     for (let t = 0; t < best;) {

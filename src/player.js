@@ -46,7 +46,7 @@ export class Actor {
   ledge(ux, uz, reach, low = .3) {
     const ph = this.g.world.physics, F = {}; for (const d of [.5, .68, .88]) {
       const x = this.x + ux * d, z = this.z + uz * d, y = ph.ground(x, z, this.y + reach, 0, .1, F); if (y < this.y + low || y > this.y + reach || ph.ceiling(x, z, y + .1) < y + 1.2 || ph.ceiling(this.x, this.z, this.y + .9) < y + 1) continue;
-      if (!F.ref && Math.abs(ph.height(x + ux * .6, z + uz * .6) - y) > .4) continue;   // a steep hillside is not a ledge
+      if (F.ref ? F.ny < .8 : Math.abs(ph.height(x + ux * .6, z + uz * .6) - y) > .4) continue;   // a steep hillside is not a ledge
       const p = { x, y: y + .02, z, r: .28, h: 1.1 }; ph.resolve(p, .35); if (Math.hypot(p.x - x, p.z - z) > .3 || !ph.clear(this.x, y + .5, this.z, p.x, y + .5, p.z)) continue; return { x: p.x, y, z: p.z };
     } return null;
   }

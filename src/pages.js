@@ -12,11 +12,12 @@ import { cupPage } from './cupview.js';
 import { STYLE } from './animation.js';
 import { loadingStyle } from './loading.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
+import { MAPS, ownModes } from './ownmap.js';
 
-export const VERSION = '4.8.1', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
+export const VERSION = '4.9.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' };
 /** modes that share a card on the home screen: the arrows step through them */
-export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], kindOf = m => KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
+export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
 /** the plain mode behind a ranked one, and the one a card stands for right now */
 export const baseOf = m => MODES[m]?.base || m, withRank = (m, on = save.settings.ranked) => { if (MODES[m]?.cup) return m; const b = baseOf(m); return on && MODES['r_' + b] ? 'r_' + b : b; };
 /** does Play go through the network? practice and creative only do with somebody else in the party */
@@ -27,7 +28,8 @@ const n0 = n => Math.floor(n || 0).toLocaleString('en'), fav = (s, id) => save.f
 /** the name on this screen: online guests who never chose one get a number */
 export const nick = L => save.name === 'You' ? L.app.net.rooms?.alias || 'You' : save.name;
 export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${EMOTES[id].icon}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar), bar = (k, t = '') => `<div class="prog"><i style="width:${(clamp(k) * 100).toFixed(1)}%"></i>${t && `<b>${t}</b>`}</div>`, money = n => `${coin}${n0(n)}`;
-const shot = m => `style="background-image:url(${new URL(`../assets/ui/${baseOf(m)}.webp`, import.meta.url).href})"`, hex = (n, t = 'Level') => `<span class="hex"><i><small>${t}</small><b>${n}</b></i></span>`, title = (a, b = '') => `<h2 class="ttl">${a}${b && ` <em>${b}</em>`}</h2>`, box = (cls, html) => `<section class="box ${cls}">${html}</section>`;
+/** the picture of a mode. a map of one's own shows its own picture, if it has one */
+const shot = m => { const M = MODES[m], own = M?.own && MAPS[M.own]?.image; return `style="background-image:url(${own || new URL(`../assets/ui/${M?.own ? M.kind : baseOf(m)}.webp`, import.meta.url).href})"`; }, hex = (n, t = 'Level') => `<span class="hex"><i><small>${t}</small><b>${n}</b></i></span>`, title = (a, b = '') => `<h2 class="ttl">${a}${b && ` <em>${b}</em>`}</h2>`, box = (cls, html) => `<section class="box ${cls}">${html}</section>`;
 
 // ---------------------------------------------------------------- ranked
 const into = r => r.top ? `${n0(r.into)} points` : `${r.into} / ${STEP}`;
@@ -79,7 +81,7 @@ const PAGES = {
   compete: cupPage,
   modes(L) {
     const N = L.app.net, c = q => { const k = withRank(q), m = MODES[k]; return `<button data-m="${k}" class="mode${save.mode === k ? ' on' : ''}" ${shot(k)}><em>${m.ranked ? 'Ranked' : m.quick && !m.cup ? 'New' : N.ready ? m.friends ? 'With friends' : 'Online' : m.friends ? 'Free play' : 'With AI'}</em><small>${ICON.pals}${seats(m)}</small><b>${m.name}</b><span>${m.sub}</span></button>`; };
-    return box('pane full', `<div class="hd">${title('Game modes')}<div class="chips"><span class="lab">AI players</span>${Object.entries(DIFFICULTY).map(([k, n]) => `<button class="chip${save.settings.difficulty === k ? ' on' : ''}" data-diff="${k}">${n}</button>`).join('')}<button class="btn slim" data-tab="play">${ICON.left}Back</button></div></div><div class="sc">${KINDS.map(([n, l]) => `<div class="sub two2"><h3 class="sub">${n}</h3>${MODES[l[0]].br ? queues() : ''}</div><div class="modes${l.length > 5 ? ' six' : l.length > 4 ? ' five' : ''}">${l.map(c).join('')}</div>`).join('')}</div>`);
+    return box('pane full', `<div class="hd">${title('Game modes')}<div class="chips"><span class="lab">AI players</span>${Object.entries(DIFFICULTY).map(([k, n]) => `<button class="chip${save.settings.difficulty === k ? ' on' : ''}" data-diff="${k}">${n}</button>`).join('')}<button class="btn slim" data-tab="play">${ICON.left}Back</button></div></div><div class="sc">${[...KINDS, ...ownKinds()].map(([n, l]) => `<div class="sub two2"><h3 class="sub">${n}</h3>${MODES[l[0]].own ? `<span class="lab">${esc(MAPS[MODES[l[0]].own].plan.text || 'Custom map')}</span>` : MODES[l[0]].br ? queues() : ''}</div><div class="modes${MODES[l[0]].own ? '' : l.length > 5 ? ' six' : l.length > 4 ? ' five' : ''}">${l.map(c).join('')}</div>`).join('')}</div>`);
   },
 
   // -------------------------------------------------------------- battle pass and reward road share one layout

@@ -46,15 +46,15 @@ export class Structures {
   /** terrain samples along the foot of a piece */
   feet(a) { const x = a.i * T, z = a.j * T; return a.kind === 'wall' ? (a.ax === 0 ? [[x + .2, z], [x + 2, z], [x + 3.8, z]] : [[x, z + .2], [x, z + 2], [x, z + 3.8]]) : a.kind === 'ramp' ? [[[x + .3, z + .2], [x + 3.7, z + .2]], [[x + .2, z + .3], [x + .2, z + 3.7]], [[x + .3, z + 3.8], [x + 3.7, z + 3.8]], [[x + 3.8, z + .3], [x + 3.8, z + 3.7]]][a.dir] : [[x + .2, z + .2], [x + 3.8, z + .2], [x + 2, z + 2], [x + .2, z + 3.8], [x + 3.8, z + 3.8]]; }
   /** touches the terrain: buried in it, or close enough for its skirt or posts to reach down */
-  grounded(a) { if (a.anchor) return true; if (EXTRA[a.kind]) return false; const h = this.w.heightAt, y = a.L * H; return this.feet(a).some(([u, v]) => { const g = h(u, v); return g >= y - GAP && g < y + H + .5; }); }
+  grounded(a) { if (a.anchor) return true; if (EXTRA[a.kind]) return false; const y = a.L * H; return this.feet(a).some(([u, v]) => { const g = this.w.near(u, v, y); return g >= y - GAP && g < y + H + .5; }); }
   supported(a) { return this.grounded(a) || this.edgeIds(a).some(e => this.edges.get(e)?.size); }
   /** how far the foot of a piece has to be extended to meet the ground (0 = not needed) */
-  drop(a) { if (a.world || a.L > 12) return 0; if (a.kind === 'wall' && this.get('wall', a.i, a.L - 1, a.j, a.ax)) return 0; const h = this.w.heightAt, y = a.L * H; let d = 0; for (const [u, v] of this.feet(a)) { const g = y - h(u, v); if (g > GAP + .6) return 0; d = Math.max(d, g); } return d > .06 ? d + .1 : 0; }
+  drop(a) { if (a.world || a.L > 12) return 0; if (a.kind === 'wall' && this.get('wall', a.i, a.L - 1, a.j, a.ax)) return 0; const y = a.L * H; let d = 0; for (const [u, v] of this.feet(a)) { const g = y - this.w.near(u, v, y); if (g > GAP + .6) return 0; d = Math.max(d, g); } return d > .06 ? d + .1 : 0; }
   /** why a piece cannot go somewhere, or null when it can. by = the actor who wants to build it */
   refuse(a, by) {
     if (Math.abs(a.i * T) > HALF - 4 || Math.abs(a.j * T) > HALF - 4 || a.L < -2 || a.L > this.w.maxLevel) return 'Out of bounds';
     if (this.pieces.has(Structures.key(a.kind, a.i, a.L, a.j, a.ax))) return 'Space is taken'; if (this.w.buildable && !this.w.buildable(a)) return 'Out of bounds';
-    const o = this.origin(a), h = this.w.heightAt, y = o.y, mid = h(o.x, o.z); if (a.kind === 'wall' ? Math.min(...this.feet(a).map(([u, v]) => h(u, v))) > y + 1.35 : mid > y + { floor: .4, ramp: H / 2 + .3, roof: 1.1 }[a.kind]) return 'Underground';
+    const o = this.origin(a), y = o.y, h = (x, z) => this.w.near(x, z, y), mid = h(o.x, o.z); if (a.kind === 'wall' ? Math.min(...this.feet(a).map(([u, v]) => h(u, v))) > y + 1.35 : mid > y + { floor: .4, ramp: H / 2 + .3, roof: 1.1 }[a.kind]) return 'Underground';
     if (!this.supported(a)) return 'Needs support'; if (this.blocker(a, o)) return 'Blocked'; return this.shove(a, by, true);
   }
   /** something solid that must not be built through: vans and other permanent props */

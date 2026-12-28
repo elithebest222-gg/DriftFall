@@ -1,4 +1,4 @@
-# Your own skins, emotes, animations and loading screens
+# Your own skins, emotes, animations, maps and loading screens
 
 Everything in this folder belongs to you. Change a file here on GitHub, press the green button, and a minute or two later it is in the game for every player. You never have to touch the code.
 
@@ -7,6 +7,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | a skin | [`skins.json`](skins.json) | 3D models in [`skins/`](skins), or nothing: a skin can also be only text |
 | an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
 | other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
+| a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 
 ## The easy way: the Maker
@@ -170,6 +171,55 @@ After a minute or two reload the game. To change it, upload a new one with the s
 
 `n` is ahead, `s` back, `e` right, `w` left.
 
+### Maps: `my-map.dfmap` or `maps.json`
+
+#### The easy way: one finished file
+
+1. Open the Maker, tab **Map**. Choose a ground: a flat island, hills, or your own file.
+2. Click a building, then click on the map where it goes. Drag a building to move it, **Q** and **E** turn it, **+** and **-** change its size, **Ctrl + D** copies it, **Delete** takes it away, **Ctrl + Z** takes the last step back. Drag the ground to move the view, turn it with the right mouse button, zoom with the wheel.
+3. Press **Try it in the game**. Only you see the map there.
+4. Press **Save the finished map**. You get `my-map.dfmap` with everything in it: ground, buildings, places, picture.
+5. Upload it into the folder [`custom/maps`](maps), over the file with the same name, and press **Commit changes**. That is all, there is nothing to write into a list.
+
+A minute or two later the map is on the page with the game modes, at the bottom. To change it, open the tab **Map** again: your map has a button there. For a second map choose **I have a map already and want one more** in the Maker, then it also gives you the text for `maps.json`.
+
+#### The other way: single files and the list
+
+Put a ground into [`custom/maps`](maps) and buildings into [`custom/buildings`](buildings), then say in `maps.json` what stands where. `Pine Cove` in that file is made this way, copy it to start with.
+
+| Field | What you can write |
+| --- | --- |
+| `on`, `id`, `name`, `text` | as above. `text` is the line under the name |
+| `file` | a whole map in one file: `.glb`, `.obj` or a `.dfmap` from the Maker |
+| `ground` | `"flat"`, `"hills"`, or a file in `custom/maps`: `.glb`, `.obj` or `.txt` |
+| `buildings` | a list like `{ "file": "house.glb", "at": [[20, -35, 90], [0, 10]] }`. A place is metres to the east, metres to the south, degrees it is turned. `"count": 5` lets the game find five more places. `"scale": 1.5` changes the size |
+| `modes` | `"solo"`, `"duos"`, `"trios"`, `"squads"`, `"reload"`, `"1v1"`, `"red vs blue"`, `"creative"`. Left out, the game picks what fits the size |
+| `size` | how many metres the map is wide, 40 to 800. Battle royale needs about 200 or more |
+| `look` | `regular`, `winter`, `tropic`, `blossom`, `desert`, `haunted`, `neon`, `magma` or `cosmic` |
+| `nature` | trees and bushes the game adds: 0 none, 1 normal, 2 a lot |
+| `water` | at which height the sea is |
+| `places`, `spawns`, `chests`, `pads`, `vans` | lists of spots, for example `"places": [["Harbour", 10, 56]]` and `"chests": [[20, 5]]`. Left out, the game finds good spots itself |
+| `image` | a picture in `custom/images` for the menu |
+| `everybody` (at the top of the file) | the `id` of a map on which every battle royale is played, instead of the big island |
+
+**A ground as text** is a `.txt` file with rows of heights in metres. Every row needs the same amount of numbers, and everything below 0 is under the sea. A line `size 256` says how wide it is, lines with `#` are notes:
+
+```
+# my island
+size 200
+-3 -3 -3 -3 -3
+-3  2  3  2 -3
+-3  3 12  4 -3
+-3  2  4  2 -3
+-3 -3 -3 -3 -3
+```
+
+**A building as text** is an `.obj` file, every 3D program can write one. In a `.obj` the name of the material gives the colour (`Wood`, `Brick`, `RoofRed` ...), pictures only work in a `.glb`. The Maker also takes `.fbx`, and `.obj` together with its `.mtl` and pictures, and makes a `.glb` out of it.
+
+**In Blender** you can mark things with an empty: name it `chest`, `chest gold`, `loot`, `ammo`, `spawn`, `spawn blue`, `spawn red`, `pad`, `van` or `place Harbour`, and it is there in the game.
+
+Keep it light: up to 300 thousand triangles run well on a Chromebook, 900 thousand is the most. GitHub takes files up to 25 MB through the web page.
+
 ### Loading screens: `loading-screens.json`
 
 | Field | What you can write |
@@ -183,6 +233,7 @@ Players pick theirs in the locker under **Loading**.
 ## Good to know
 
 - **Capital letters count.** `Dance.FBX` and `dance.fbx` are two different files.
-- Your page is public. Only use models, animations, songs and pictures that you made or are allowed to share. Files taken out of other games are not: they belong to the people who made that game, and they can have your page taken down.
+- Your page is public. Only use models, maps, animations, songs and pictures that you made or are allowed to share. Files taken out of other games are not: they belong to the people who made that game, and they can have your page taken down.
+- Friends can play on your map with you when they have the same version of the page. If you changed the map a moment ago, the game asks them to reload.
 - Friends in an online match see your skins and emotes when they use the same page with the same version. If somebody still has the old version open, they see a normal skin until they reload.
 - With your own server (`server/`), the folder is read when the server starts.
