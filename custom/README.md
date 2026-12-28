@@ -10,6 +10,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
 | a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
+| to choose what is in the shop, the battle pass or a cup, and for how much | [`shop.json`](shop.json) | nothing |
 
 ## The easy way: the Maker
 
@@ -21,7 +22,7 @@ Open `maker.html` on your page: the address of the game with `maker.html` at the
 4. Press the green button **Commit changes**.
 5. Wait a minute or two and reload the game.
 
-Your things show up in the locker, for everybody and for free. **Your skins are the only skins of the game:** the AI players and the AI friends wear them too. Without any, everybody is the same plain figure. The tab **In the game now** in the Maker shows what the game reads from this folder, and says in plain words what is wrong if something is missing.
+Your things are in the item shop by themselves, can be won in the cups, and some skins are in the battle pass. The tab **Shop** changes that. The first skin of your list belongs to everybody. **Your skins are the only skins of the game:** the AI players and the AI friends wear them too. Without any, everybody is the same plain figure. The tab **In the game now** in the Maker shows what the game reads from this folder, and says in plain words what is wrong if something is missing.
 
 ## The other way: change the files yourself
 
@@ -101,7 +102,7 @@ Good places for free animations: [Mixamo](https://www.mixamo.com) (choose FBX, "
 3. Press **Save the file for GitHub**. You get `my-gear.dfgear` with all of them in it.
 4. Upload it into the folder [`custom/gear`](gear), over the file with the same name, and press **Commit changes**. There is nothing to write into a list.
 
-A minute or two later they are in the locker of every player, for free, and the AI players use some of them. To change something, open the tab again: what is on your page is there already. Pick more files, change them, or take some out, then save and upload again.
+A minute or two later they are in the item shop and the cups, and the AI players use some of them. To change something, open the tab again: what is on your page is there already. Pick more files, change them, or take some out, then save and upload again.
 
 **Only for yourself:** press **Use them in my game** instead. Then they are in the locker of your own browser and nowhere else. Nobody can download them, and other players see you with the pickaxe and glider the game starts with. That is the right place for models that are not yours to share.
 
@@ -271,6 +272,41 @@ Keep it light: up to 300 thousand triangles run well on a Chromebook, 900 thousa
 | `everybody` (at the top of the file) | the `id` of the screen that everybody sees who has not picked another one. Empty: the first one that is on |
 
 Players pick theirs in the locker under **Loading**. The game has no loading screens of its own: only the ones in this list are in it. If none is on, there is a plain evening sky.
+
+### The shop, the battle pass and the cups: `shop.json`
+
+You do not have to write anything here. **Everything in this folder is sold by itself**, can be a prize in the cups (skins, pickaxes and gliders), and eight skins are in the battle pass. This file is for what you want to be different.
+
+The easy way: open the Maker, tab **Shop**. Choose with the mouse, press **Copy the text**, then **Open custom/shop.json**, **Ctrl + A**, **Ctrl + V**, **Commit changes**.
+
+By hand, copy one of the examples in `"items"`, write the `id` of your thing and change `"on": false` to `"on": true`:
+
+```json
+{ "on": true, "id": "robo", "shop": 1500, "always": true, "pass": 10, "cup": "solo" }
+```
+
+| Field | What you can write |
+| --- | --- |
+| `id` | the `id` or the name of a skin, emote, pickaxe, glider or loading screen of yours. The things of the game work as well |
+| `shop` | the price in Drift Coins. `true`: the usual price. `false`: not sold |
+| `always` | `true`: in the shop every night, not only when it has its turn |
+| `pass` | the level of the battle pass that gives it, 1 to 100. The pass has 25 levels and gets longer if you write a higher one. `false`: not in the pass |
+| `cup` | the cup that gives it to the winner: `solo` `blitz` `sniper` `shotgun` `gold` `nobuild` `duos` `trios` `squads` `reload`, or a list such as `["solo", "duos"]`. `true`: it can come up in any cup. `false`: in none. Several things for the same cup take turns, one a day |
+| `free` | `true`: everybody has it |
+| `kind` | `skin` `pickaxe` `glider` `back` `emote` `screen`. Only needed if two of your things have the same name |
+
+What you leave out stays as usual. For the whole shop, at the top of the file:
+
+| Field | What you can write |
+| --- | --- |
+| `night` | how many of each kind are in the shop every night, 0 to 12 |
+| `rest` | what happens to everything without a line of its own: `shop` and `cup` are `true` or `false`, `pass` is how many skins go into the battle pass by themselves |
+
+- The usual price depends on the `rarity`: common 200, uncommon 300, rare 500, epic 800, legendary 1,200. Loading screens cost 100 to 500.
+- Coins are only earned by playing. There is no way to buy them, and nobody can get a thing by chance: the shop always says what it is and what it costs.
+- Somebody has to be there from the start, so one skin is always free: the first one of `skins.json`, or those with `"free": true`. The same goes for the loading screen that everybody sees.
+- Players keep what they have, also if you take it out of the shop or change its price. If you put something on a level of the pass that somebody has passed already, they get it too.
+- Keep the `id` of a thing once people have bought it. With a new `id` it is a new thing.
 
 ## Good to know
 

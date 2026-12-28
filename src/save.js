@@ -23,7 +23,7 @@ export const saveNow = () => { if (timer) flush(); };
 globalThis.addEventListener?.('pagehide', saveNow);
 
 /** once the custom folder has been read (custom.js) */
-export const trimSave = () => { P.trim(save); };
+export const trimSave = () => { P.trim(save); if (!offline) P.unlocks(save); };
 export const level = (xp = save.xp) => P.levelInfo(xp).level;
 export const owns = (slot, id) => P.owns(save, slot, id);
 export const questProgress = q => P.questProgress(save, q);

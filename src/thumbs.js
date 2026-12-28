@@ -1,14 +1,15 @@
 // Item icons are photographs of the real 3D models, taken once and cached.
 import * as THREE from '../vendor/three/three.module.js';
-import { AMMO, BACKBLING, CONSUMABLES, GLIDERS, MATERIALS, PICKAXES, RARITY, WEAPONS, skinFor } from './config.js';
+import { AMMO, BACKBLING, CONSUMABLES, EMOTES, GLIDERS, MATERIALS, PICKAXES, RARITY, WEAPONS, skinFor } from './config.js';
 import { Character, makeItem } from './animation.js';
 import { LOOKS } from './models/people.js';
 import { GEAR, spareGear } from './gear.js';
 import { spareSkins } from './custom.js';
+import { loadingStyle } from './loading.js';
 
 const S = 224, cache = new Map(), queue = []; let R = null, rt, scene, cam, buf, cv, cx;
 export function initThumbs(renderer) {
-  R = renderer; rt = new THREE.WebGLRenderTarget(S, S, { samples: 4, colorSpace: THREE.SRGBColorSpace }); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(24, 1, .05, 40); scene.add(new THREE.HemisphereLight('#ffffff', '#9aa6d8', 2.1)); const k = new THREE.DirectionalLight('#fff4dc', 3.2); k.position.set(2, 3, 3); const r = new THREE.DirectionalLight('#9fd0ff', 2.2); r.position.set(-3, 2, -3); scene.add(k, r); buf = new Uint8Array(S * S * 4); cv = document.createElement('canvas'); cv.width = cv.height = S; cx = cv.getContext('2d');
+  if (R === renderer) return; R = renderer; rt = new THREE.WebGLRenderTarget(S, S, { samples: 4, colorSpace: THREE.SRGBColorSpace }); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(24, 1, .05, 40); scene.add(new THREE.HemisphereLight('#ffffff', '#9aa6d8', 2.1)); const k = new THREE.DirectionalLight('#fff4dc', 3.2); k.position.set(2, 3, 3); const r = new THREE.DirectionalLight('#9fd0ff', 2.2); r.position.set(-3, 2, -3); scene.add(k, r); buf = new Uint8Array(S * S * 4); cv = document.createElement('canvas'); cv.width = cv.height = S; cx = cv.getContext('2d');
 }
 const isBody = kind => kind === 'outfit' || kind === 'body';
 /** returns a data URL, or null while the picture is still waiting to be taken */
@@ -20,6 +21,8 @@ function hang(k, u) { cache.set(k, u); for (const e of document.querySelectorAll
 export function renew(kind, id) { for (const k of cache.keys()) if (k.startsWith(`${kind}:${id}:`)) { cache.delete(k); const i = queue.findIndex(q => q[0] === k); if (i >= 0) queue.splice(i, 1); } }
 /** <img> that fills itself in when ready */
 export function img(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const u = thumb(kind, id, rarity); return `<img alt="" data-th="${kind}:${id}:${rarity}" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`; }
+/** the picture of anything that can be in the locker */
+export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${EMOTES[id].icon}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar);
 /** a skin from a 3D file has to be loaded before its picture can be taken */
 const from = (kind, id) => isBody(kind) ? LOOKS[id] : GEAR[(kind === 'pickaxe' ? PICKAXES : kind === 'glider' ? GLIDERS : {})[id]?.model], slow = ([, kind, id]) => /^(new|loading)$/.test(from(kind, id)?.state || '');
 /** can somebody see its place, or do they only have to scroll a little? */

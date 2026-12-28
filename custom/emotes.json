@@ -1,6 +1,6 @@
 {
   "help": [
-    "YOUR OWN EMOTES. Change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: the emote is in the locker of every player.",
+    "YOUR OWN EMOTES. Change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two reload the game: the emote is in the item shop. custom/shop.json changes what it costs.",
     "\"file\": your own animation (.fbx, .glb or .bvh) from the folder custom/emotes.   \"moves\": emotes of the game instead, one or several in a row.",
     "\"sound\": your own song (.mp3) from the folder custom/sounds, or the name of an emote of the game, or \"none\".",
     "Only use animations and songs you are allowed to use: everybody can see this page. Every field is explained in custom/README.md."

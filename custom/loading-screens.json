@@ -1,7 +1,7 @@
 {
   "help": [
     "YOUR OWN LOADING SCREENS. Put a picture (.png, .jpg or .webp, best 1920 x 1080) into the folder custom/images: open the folder, press Add file, Upload files.",
-    "Write its exact name below, change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two it is in the locker of every player.",
+    "Write its exact name below, change  \"on\": false  to  \"on\": true  and press the green Commit button. After a minute or two it is in the item shop. custom/shop.json changes what it costs.",
     "\"everybody\": the id of a screen that all players see who have not chosen another one. Leave it empty if you do not want that."
   ],
 

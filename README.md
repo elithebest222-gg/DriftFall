@@ -86,7 +86,7 @@ The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
 
 ## Tournaments
 
-The tab **Compete** (the trophy) has ten cups that are open every day. Whoever is **#1 of the table at the end wins what is on the poster for free**: a pickaxe, a back bling or a glider of the item shop. Every cup gives away another one each day, all ten are different, and the day changes at 8 pm like the item shop. **Tomorrow** shows what comes next.
+The tab **Compete** (the trophy) has ten cups that are open every day. Whoever is **#1 of the table at the end wins what is on the poster for free**: a skin, a pickaxe or a glider out of the folder `custom` (while there are fewer than twenty of those, also the good pickaxes, back blings and gliders of the item shop). Every cup gives away another one each day, all ten are different, and the day changes at 8 pm like the item shop. **Tomorrow** shows what comes next.
 
 | Cup | Players | What is special | Placement |
 |---|---|---|---|
@@ -106,7 +106,7 @@ In every cup an **elimination is worth 10 points** (for the whole team) and a **
 - The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
 - After every match comes the table with all players of the lobby. Real people and AI players are marked. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button **Last cup** on the page Compete opens the last one again.
 - Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
-- Every cup goes through all the good pickaxes, back blings and gliders of the shop in turn.
+- Every cup goes through all the prizes in turn. `custom/shop.json` can tie a thing to one cup, or keep it out of the cups.
 - Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the prize.
 - Leaving a match or closing the page counts as the place you had at that moment. AI players are always Medium in a cup.
 
@@ -214,17 +214,18 @@ Copy the block of `my-season`, paste it behind a comma, give it a new `id` and c
 
 ## Your own skins, emotes and loading screens
 
-The folder [`custom`](custom) is yours. What you put into it (skins, emotes, pickaxes, gliders, animations, maps, loading screens) is in the game for everybody, without touching the code.
+The folder [`custom`](custom) is yours. What you put into it (skins, emotes, pickaxes, gliders, animations, maps, loading screens) is in the game, without touching the code.
 
-The easy way is the **Maker**: add `maker.html` to the end of your page's address (admins also find it in the **Locker** under **Make your own**). It shows the character live, you choose everything with the mouse, and it writes the text for the file. Copy it, press **Open on GitHub**, paste, commit. A minute or two later it is in the locker of every player.
+The easy way is the **Maker**: add `maker.html` to the end of your page's address (admins also find it in the **Locker** under **Make your own**). It shows the character live, you choose everything with the mouse, and it writes the text for the file. Copy it, press **Open on GitHub**, paste, commit. A minute or two later it is in the game and in the item shop.
 
-- **The skins in this folder are the only characters of the game.** You, your friends, the AI players and the dummies all wear them, and every player has them for free. While there are none, everybody is the same plain figure (**Drifter**). In one match the AI players wear at most five different skins from 3D files, on the lowest graphics setting three, so that a Chromebook can hold them. A model without bones gets simple ones from its shape.
+- **The skins in this folder are the only characters of the game.** You, your friends, the AI players and the dummies all wear them. Players **buy them in the item shop** with coins they earned by playing, or get them out of the battle pass and the cups; the first one of the list belongs to everybody. While there are none, everybody is the same plain figure (**Drifter**). In one match the AI players wear at most five different skins from 3D files, on the lowest graphics setting three, so that a Chromebook can hold them. A model without bones gets simple ones from its shape.
 - **Skins** can be your own 3D model: a `.glb`, `.vrm` or `.fbx` with bones, from Blender, Mixamo, VRoid or any other program. The game puts it on its own skeleton, so it runs, shoots and dances like every other skin, and the Maker makes it small enough for a Chromebook. Or they are put together from parts (14 kinds of hair, 17 hats, tops, patterns, trousers, shoes, logos or a number, 15 extras) in your colours.
 - **Emotes** use your own animation (`.fbx` from Mixamo, `.glb` or `.bvh`), which is fitted to every character by itself, or a mix of the emotes of the game, with your own song.
 - **Pickaxes and gliders** are made in the Maker, under **Pickaxes & gliders**: pick your `.glb` or `.fbx` files, all at once. The game finds out which is which, makes them small, turns them the right way and puts them into the hands; a glider with a movement of its own beats its wings. **Save the file for GitHub** gives one file with all of them, `my-gear.dfgear`: upload it into `custom/gear`, that is all. **Use them in my game** keeps them in your own browser instead, where nobody else can see or download them. Who made a model is shown in the locker. The AI players use a few of them.
 - **Animations** change how everybody moves, the bots too. All of them in one file: call it `my-animations.dfmoves` and put it into `custom/animations`, that is all (the Maker makes this file, under **Animations**). The game looks at every movement in it, uses what is there and fits, and keeps its own for the rest. Or one by one: put a `.glb` into the same folder and write its name into `custom/animations.json`, for example `{ "on": true, "file": "my-run.glb", "for": "jog_n" }`. The game only loads the part of the file with the moves in it, so a big file does not slow anybody down.
 - **Maps** are put together in the Maker, under **Map**: choose a ground, click buildings onto it, or choose a whole folder with your own files (they do not even need an ending, the Maker looks inside), try it, and press **Download for GitHub** for one finished file, `my-map.dfmap`. Upload it into `custom/maps` and it is a map of the game, with its own cards on the page with the modes, bots, loot, storm, bus and online play. Your own ground can be a `.glb`, `.obj`, `.fbx` or a text file with heights, your own buildings go into `custom/buildings`. **Pine Cove** is an example. Ground squares (a landscape cut into square files) work for testing: they go onto a board of 4 x 4 places and are played in your own browser, there is no download for them.
 - **Loading screens** are pictures.
+- **The shop** is yours too: `custom/shop.json`, or the tab **Shop** of the Maker, says what each thing costs, what is on sale every night, which level of the battle pass gives it, which cup gives it away and what everybody gets for free. [How it works](custom/README.md#the-shop-the-battle-pass-and-the-cups-shopjson)
 
 A mistake never breaks the game: what cannot be used is left out, and the Maker says in plain words what is wrong. [custom/README.md](custom/README.md) explains every field.
 
@@ -249,7 +250,7 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 ## Item shop
 
-Twelve items are on sale every night: three pickaxes, three back blings, four emotes and two gliders. Skins are not sold: the ones of the page belong to everybody. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. `SHOP_HOUR` and `PER` in `src/shop.js` change the hour and the numbers.
+Every night four skins, three pickaxes, three back blings, two gliders, four emotes and a loading screen are on sale. The four big ones on the left are the skins. Everything in the folder `custom` is sold by itself: common 200 coins, uncommon 300, rare 500, epic 800, legendary 1,200, loading screens 100 to 500. Coins are only earned by playing. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. The numbers, the prices and what is there every night are in [`custom/shop.json`](custom/shop.json); a mistake there never breaks the game. `SHOP_HOUR` in `src/shop.js` changes the hour.
 
 ## Modes
 
@@ -374,7 +375,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
 | `src/world.js`, `terrain.js`, `island.js`, `homestead.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The big island, Homestead, the small map of Reload, the building tools for all of them, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
-| `src/shop.js` | The nightly item shop |
+| `src/shop.js`, `stock.js`, `shopmaker.js` | The nightly item shop; what is sold, in the pass, in a cup or free (`custom/shop.json`); the tab of the Maker for it |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations, maps and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js`, `mapmaker.js`, `squares.js`, `mapwrite.js`, `keep.js` | The page that puts them together with the mouse |
 | `src/ownmap.js`, `mapfile.js`, `ownview.js`, `trimesh.js` | Maps of whoever owns the page: reading `.glb`, `.obj` and text files, the plan and the finished `.dfmap` file, where loot, vans, bus and storm go, drawing it, and walking and shooting on any 3D model |

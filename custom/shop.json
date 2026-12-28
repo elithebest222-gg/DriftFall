@@ -1,0 +1,23 @@
+{
+  "help": [
+    "WHAT IS SOLD WHERE. Everything you add to this folder is in the item shop by itself, can be a prize in the cups, and some skins are in the battle pass. You do not have to write anything here for that.",
+    "If you want something special for one thing, copy a line from \"items\" below, write the \"id\" of your skin, pickaxe, glider, emote or loading screen (it stands in skins.json, gear.json, emotes.json or loading-screens.json, the name works too) and change  \"on\": false  to  \"on\": true . Then press the green Commit button.",
+    "\"shop\": the price in Drift Coins, or false: not sold.   \"always\": true = in the shop every night.   \"pass\": the level of the battle pass, 1 to 100, or false.   \"free\": true = everybody has it.",
+    "\"cup\": the cup that gives it away: solo, blitz, sniper, shotgun, gold, nobuild, duos, trios, squads or reload.   true = it can come up in any cup.   false = in none.   What you leave out stays as usual.",
+    "\"night\": how many of each kind are in the shop every night.   \"rest\": what happens to everything without a line of its own. \"pass\" there is how many skins go into the battle pass by themselves.",
+    "The easy way is the Maker (maker.html), tab Shop: choose everything with the mouse and copy the finished text. Every field is explained in custom/README.md."
+  ],
+
+  "night": { "skin": 4, "pickaxe": 3, "back": 3, "glider": 2, "emote": 4, "screen": 1 },
+
+  "rest": { "shop": true, "cup": true, "pass": 8 },
+
+  "items": [
+    { "on": false, "id": "my-skin", "shop": 800 },
+    { "on": false, "id": "my-best-skin", "shop": 1500, "always": true },
+    { "on": false, "id": "my-pass-skin", "shop": false, "pass": 10, "cup": false },
+    { "on": false, "id": "my-cup-skin", "shop": false, "pass": false, "cup": "solo" },
+    { "on": false, "id": "my-present", "free": true },
+    { "on": false, "id": "my-pickaxe", "kind": "pickaxe", "shop": 500, "pass": 25, "cup": "gold" }
+  ]
+}

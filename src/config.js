@@ -74,15 +74,18 @@ export const MAT_MAX = 500, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
 // The characters are the ones of the page: whatever is in custom/skins.json (custom.js puts it in here). The game itself only has this plain figure, which steps in while there are none.
-// how: how a thing is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | custom (everybody has it)
+// how: how a thing is unlocked. free | shop (price) | pass (battle pass) | level (n) | stat (goal of a counter) | season (reward road of a season, see seasons.js) | gone (nobody can get it right now).
+// What belongs to the page itself is given its place in stock.js, which can also move the things of the game: cup (true: a prize in any cup, or the names of cups), always (in the shop every night)
 export const COLLECTIONS = { custom: 'Custom' };
 export const OUTFITS = {
   ranger: { name: 'Drifter', sex: 'm', rarity: 0, how: ['free'], desc: 'Stands in until this page has skins of its own.' },
 };
 /** who can be worn */
 export const wardrobe = () => { const L = Object.keys(OUTFITS).filter(k => OUTFITS[k].custom); return L.length ? L : ['ranger']; };
-/** the character that is shown for an id: the same one if it is there, otherwise the first one there is */
-export const skinFor = id => Object.hasOwn(OUTFITS, id) && OUTFITS[id].custom ? id : wardrobe()[0];
+/** the character everybody has */
+export const starter = () => { const L = wardrobe(); return L.find(k => OUTFITS[k].how?.[0] === 'free') || L[0]; };
+/** the character that is shown for an id: the same one if it is there, otherwise the one everybody has */
+export const skinFor = id => Object.hasOwn(OUTFITS, id) && OUTFITS[id].custom ? id : starter();
 /** AI friend number i, dummy number i: they share out what there is */
 export const skinNo = i => { const L = wardrobe(); return L[i % L.length]; };
 export const BACKBLING = {
