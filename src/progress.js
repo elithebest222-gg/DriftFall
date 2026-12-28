@@ -31,6 +31,8 @@ export function audit(p) { if (!Array.isArray(p.ledger) || !p.ledger.length) { p
 // ---------------------------------------------------------------- ownership
 /** what somebody has got. some things of the page itself belong to everybody (stock.js), and so does what a person only tries on in their own browser */
 export const owns = (p, slot, id) => { if (p.owned[slot]?.includes(id)) return true; const c = COSMETICS[slot]?.[id]; return !!c?.custom && (c.how?.[0] === 'free' || c.how?.[0] === 'custom'); };
+/** every emote somebody can do in a match: first the ones on their wheel, then the others they own. the wheel shows them on further pages */
+export const EMOTES_MAX = 64, carried = p => [...new Set([...p.emotes, ...p.owned.emote])].filter(id => Object.hasOwn(COSMETICS.emote, id)).slice(0, EMOTES_MAX);
 export function grant(p, slot, id) { if (!COSMETICS[slot]?.[id] || owns(p, slot, id)) return false; (p.owned[slot] ??= []).push(id); if (slot === 'emote' && !p.emotes.includes(id) && p.emotes.length < 8) p.emotes.push(id); return true; }
 export function buy(p, slot, id) { const c = COSMETICS[slot]?.[id], cost = c && priceOf(slot, id); if (!c || cost === null || !cost || owns(p, slot, id) || !onSale(slot, id)) return false; if (!transact(p, `buy:${slot}:${id}`, 'purchase', -cost, c.name)) return false; return grant(p, slot, id); }
 /** things that unlock by themselves: returns the newly unlocked [slot, id] pairs */

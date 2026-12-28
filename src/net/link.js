@@ -3,6 +3,7 @@ import { save, persist, useProfile, setRemote } from '../save.js';
 import { PROTOCOL } from './hub.js';
 import { Rooms } from './rooms.js';
 import { nightOf } from '../shop.js';
+import { carried } from '../progress.js';
 
 /** a server that hands out the page says so in a meta tag; otherwise the address comes from the settings */
 export function serverURL() {
@@ -33,7 +34,7 @@ export class Link {
   /** ask the server to change the profile; resolves with its answer */
   call(name, args) { return new Promise(r => { if (!this.ready) { r(null); return; } const id = ++this.n; this.calls.set(id, r); this.send({ t: 'act', id, name, args }); setTimeout(() => { if (this.calls.delete(id)) r(null); }, 6000); }); }
   // ---------------------------------------------------------------- lobby
-  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: save.emotes, fav: save.fav, rank: save.rank.p, night: nightOf(), hide: !save.settings.listed }); }
+  sync() { if (this.ready) this.send({ t: 'look', name: save.name, look: save.look, emotes: this.rooms ? carried(save) : save.emotes, fav: save.fav, rank: save.rank.p, night: nightOf(), hide: !save.settings.listed }); }
   squad(op, code) { this.send({ t: 'party', op, code: String(code || '').trim().toUpperCase(), mode: save.mode }); }
   /** red or blue, for the modes with two sides */
   side(uid, side) { this.send({ t: 'party', op: 'side', uid, side }); }
@@ -52,7 +53,7 @@ export class Link {
       case 'queue': this.queue = m.queue; this.changed(); break;
       case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) this.changed(); } break; }
       case 'rows': this.app.board.hear(m); break;
-      case 'said': this.app.comms.hear(m); break;
+      case 'said': this.app.comms.hear(m); break; case 'dance': this.app.lobby?.seen(m); break;
       case 'voice': this.app.comms.hearVoice(m); break;
       case 'note': this.error = m.text; this.say(m.text); break;
       case 'match': this.queue = null; this.matchId = m.id; this.app.joinOnline(m); break;

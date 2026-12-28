@@ -5,6 +5,7 @@ import { SKILL } from '../ai.js';
 import { rankSkill } from '../ranks.js';
 import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
+import { carried } from '../progress.js';
 import { cleanText } from './wire.js';
 
 export const PROTOCOL = 13, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -69,7 +70,7 @@ export class Hub {
   tell(P) { const s = this.show(P); for (const m of P.list) m.send(s); }
   leaveParty(p) { const P = p.party; if (!P) return; this.unqueue(p); p.party = null; P.list.splice(P.list.indexOf(p), 1); p.send({ t: 'party', party: null }); if (P.list.length) this.tell(P); else this.parties.delete(P.code); }
   party(p, m) {
-    if (m.op === 'leave') { this.leaveParty(p); return; } if (m.op === 'me') { this.state(p, m); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p], mode: null }; p.side = 0; if (Object.hasOwn(MODES, m.mode)) P.mode = m.mode; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
+    if (m.op === 'leave') { this.leaveParty(p); return; } if (m.op === 'me') { this.state(p, m); return; } if (m.op === 'dance') { if (p.party && typeof m.id === 'string' && /^[\w-]{1,48}$/.test(m.id) && this.often(p, 'steps', 4, 1200)) for (const q of p.party.list) if (q !== p && !q.match) q.send({ t: 'dance', uid: p.uid, id: m.id }); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p], mode: null }; p.side = 0; if (Object.hasOwn(MODES, m.mode)) P.mode = m.mode; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
     if (m.op === 'join') { const P = this.parties.get(String(m.code || '').toUpperCase().slice(0, 8)); if (!P) { p.note('No party has that code'); return; } if (P === p.party) return; if (P.list.length >= 4) { p.note('That party is full'); return; } if (P.list[0].queue) { p.note('That party is already looking for a match'); return; } this.leaveParty(p); this.unqueue(p); p.side = P.list.filter(q => q.side).length * 2 < P.list.length ? 1 : 0; P.list.push(p); p.party = P; this.tell(P); return; }
     const P = p.party; if (!P) return; if (m.op === 'side') { const q = P.list.find(x => x.uid === m.uid); if (!q || (q !== p && P.list[0] !== p) || (m.side !== 0 && m.side !== 1)) return; q.side = m.side; this.tell(P); }   // everybody picks their own side, the leader anybody's
     else if (m.op === 'mode' && P.list[0] === p && Object.hasOwn(MODES, m.mode) && P.mode !== m.mode) { P.mode = m.mode; this.tell(P); }
@@ -103,7 +104,7 @@ export class Hub {
   tick() { for (const Q of [...this.queues.values()]) { const [n, left] = this.news(Q); if (Q.hold || !n) continue; if (left <= 0 || n >= Math.min(this.seats, MODES[Q.mode].players)) { this.shut(Q); this.launch(Q); } } }
   launch(Q) {
     const m = MODES[Q.mode], teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone)) rest.push(G); else n += G.list.length; }
-    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: [...p.acc.profile.emotes], night: p.night, hide: p.hide }); }); if (!people.length) return;
+    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: p.acc.profile.owned ? carried(p.acc.profile) : [...p.acc.profile.emotes], night: p.night, hide: p.hide }); }); if (!people.length) return;
     const id = hex(8), thread = this.spare || this.fresh(), M = { id, mode: Q.mode, thread, people: new Set(people.map(p => p.uid)), left: new Set(), up: false }; this.spare = null; this.matches.set(id, M); for (const G of groups) if (!rest.includes(G)) for (const p of G.list) { p.queue = null; p.match = M; }
     thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : m.cup ? CUP_LEVEL : groups[0].difficulty, people, board: !!this.board } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
   }
