@@ -164,7 +164,7 @@ const broken = (e, f) => { problems.push(e.message === 'gone' ? missing(f) : `cu
 function fromFile(id, r) {
   const L = LOOKS[id], who = new Set(); let job = null; L.state = 'new';
   L.load = () => { if (!job) { L.state = 'loading'; job = line = line.then(async () => { try { const [{ readSkinFile }, buf] = await Promise.all([import('./skinfile.js'), bytes(r.file)]); L.suit = await readSkinFile(buf, r.file, { ...r.o, dir: new URL('./', address(r.file)).href }); L.state = 'ready'; for (const c of who) c.suit(L.suit); } catch (e) { L.state = 'broken'; broken(e, r.file); } who.clear(); }); } return job; };
-  L.drop = () => { const S = L.suit; if (!S) return; L.suit = job = null; L.state = 'new'; for (const g of [S.near, S.far]) g.dispose(); for (const m of S.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } };
+  L.drop = () => { const S = L.suit; if (!S) return; L.suit = job = null; L.state = 'new'; for (const g of [S.near, S.far, S.small, S.plainly]) g.dispose(); for (const m of S.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } };
   L.dress = c => { if (L.suit) c.suit(L.suit); else if (L.state !== 'broken') { who.add(c); L.load(); } };
 }
 /** waits for the skins that somebody has just put on, but not longer than that many milliseconds: whoever comes later changes clothes during the match */

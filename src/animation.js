@@ -81,7 +81,7 @@ export class Character {
   /** a skin from a 3D file (skinfile.js): the same bones, another body. its shoulders may be narrower than ours or its arms longer, so the joints go where it has them, and the bones remember the pose it was made in */
   suit(s) {
     const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
-    this.shape = s; if (s.soft) this.limber(); m.geometry = this.fine ? s.near : s.far; m.material = s.materials; this.posed = true;
+    this.shape = s; if (s.soft) this.limber(); this.body(); this.posed = true;
   }
   /** the helpers between the bones for a body from a file (skinfile.js: supple), in its order: which bone they follow, how much of its swing and of its turning */
   limber() {
@@ -166,7 +166,8 @@ export class Character {
 
   // ------------------------------------------------------------ per-frame
   /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
-  setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; if (this.shape) this.full[0].geometry = fine ? this.shape.near : this.shape.far; for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; this.body(); for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  body() { const s = this.shape, m = this.full[0]; if (!s) return; const far = this.lod > 1 && s.small; m.geometry = far ? s.small : this.fine ? s.near : s.far; m.material = far ? s.plainly : s.materials; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
     for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }
@@ -206,7 +207,7 @@ export class Character {
     this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     for (let t = Math.min(dt, .5); t > 1e-6; t -= 1 / 60) { const h = Math.min(t, 1 / 60); this.rec += this.recV * h; this.recV += (-this.rec * 420 - this.recV * 26) * h; }   // in small steps: people far away or behind the camera are animated every few frames only, and a spring grows without end when its step is too long
     this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
-    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !s.swim && !s.glide && !s.skydive && !s.climb; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
+    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) this.items[k].root.visible = !(this.lod > 2) && !s.swim && !s.glide && !s.skydive && !s.climb; this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
     if (full && !s.skydive) {
       const lean = clamp(s.lean, -1, 1) * (1 - (s.glide && this.tiltW || 0)); if (Math.abs(this.hip) > .005 || lean) { q1.setFromAxisAngle(Y, this.hip); q2.setFromAxisAngle(Z, -lean * .13); this.spin(pelvis, q1.premultiply(q2)); }
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground

@@ -31,7 +31,7 @@ export class Show {
     const lite = !!g.quality?.lite;
     for (const a of g.actors) {
       const G = a.char.group; if (a.mode === 'bus' || a.hidden) { G.visible = false; continue; } const dx = a.x - cp.x, dz = a.z - cp.z, d = Math.hypot(dx, dz, a.y - cp.y), sky = a.mode === 'dive' || a.mode === 'glide', gone = !a.alive && a.deadT > 3.2; let vis = !gone && d < (sky ? 520 : 210); const behind = dx * cf.x + dz * cf.z < -4 && d > 14; if (a === p && !cine) vis = vis && !(p.alive && (r.near || scoped)); if (vis !== G.visible) G.visible = vis; if (!vis && a !== p) { a.char.phase = Math.random(); continue; }
-      a.char.setLOD(d < 24 ? 0 : d < 62 ? 1 : 2, a === p || d < (lite ? 8 : 14)); a.acc = (a.acc || 0) + dt; const ev = a === p || (d < (lite ? 20 : 32) && !behind) ? 1 : behind ? 6 : d < (lite ? 50 : 90) ? 2 : 4; if ((g.frame + a.id) % ev === 0 || !dt) { a.animate(a.acc); a.acc = 0; } if (!a.alive && a.deadT > 2.4) G.position.y -= (a.deadT - 2.4) * .6;
+      a.char.setLOD(d < 24 ? 0 : d < 62 ? 1 : lite && d > 120 && !scoped ? 3 : 2, a === p || d < (lite ? 8 : 14)); a.acc = (a.acc || 0) + dt; const ev = a === p || (d < (lite ? 20 : 32) && !behind) ? 1 : behind ? 8 : d < (lite ? 50 : 90) ? 2 : d < (lite ? 100 : 160) || scoped ? 4 : lite ? 8 : 6; /* so many frames pass before a body moves again */ if ((g.frame + a.id) % ev === 0 || !dt) { a.animate(a.acc); a.acc = 0; } if (!a.alive && a.deadT > 2.4) G.position.y -= (a.deadT - 2.4) * .6;
     }
     g.world.update(dt, g.cam, g.lv); g.ui.frame(g, dt);
   }

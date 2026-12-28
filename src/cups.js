@@ -30,11 +30,11 @@ export const standings = (teams, m) => teams.map(r => sumOf(r, m)).sort(better).
 const int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 /** a table that comes from somewhere else (another player's browser, storage): only numbers where numbers belong */
 export function cleanCup(o) {
-  if (!o || typeof o !== 'object' || !MODES[o.mode]?.cup || !Array.isArray(o.teams)) return null; const m = MODES[o.mode], teams = o.teams.slice(0, 40).filter(Array.isArray).map(([t, names, R, real]) => [int(t, 0, 99), String(names ?? '').slice(0, 90), (Array.isArray(R) ? R : []).slice(0, m.cup).filter(Array.isArray).map(r => [int(r[0], 1, 99), int(r[1], 0, 99), worth(m, int(r[0], 1, 99))]), int(real, 0, 4)]); if (!teams.length) return null;
+  if (!o || typeof o !== 'object' || !MODES[o.mode]?.cup || !Array.isArray(o.teams)) return null; const m = MODES[o.mode], teams = o.teams.slice(0, 100).filter(Array.isArray).map(([t, names, R, real]) => [int(t, 0, 99), String(names ?? '').slice(0, 90), (Array.isArray(R) ? R : []).slice(0, m.cup).filter(Array.isArray).map(r => [int(r[0], 1, 100), int(r[1], 0, 99), worth(m, int(r[0], 1, 100))]), int(real, 0, 4)]); if (!teams.length) return null;
   return { id: String(o.id || '').slice(0, 60), mode: o.mode, round: int(o.round, 1, m.cup), of: m.cup, night: int(o.night, 0, 1e6), mine: int(o.mine, 0, 99), teams };
 }
 /** the cup that waits on this device for its next match, together with the AI players in it */
-export function cleanSeries(o, who = '') { const c = cleanCup(o); if (!c || c.round >= c.of || (o.who || '') !== who || !Array.isArray(o.cast)) return null; return { ...c, who, cast: o.cast.slice(0, 40).filter(b => Array.isArray(b) && b[2] && typeof b[2] === 'object').map(b => [String(b[0]).slice(0, 24), int(b[1], 0, 99), Object.fromEntries(Object.entries(b[2]).filter(([s, id]) => typeof id === 'string' && COSMETICS[s] && Object.hasOwn(COSMETICS[s], id)))]) }; }
+export function cleanSeries(o, who = '') { const c = cleanCup(o); if (!c || c.round >= c.of || (o.who || '') !== who || !Array.isArray(o.cast)) return null; return { ...c, who, cast: o.cast.slice(0, 100).filter(b => Array.isArray(b) && b[2] && typeof b[2] === 'object').map(b => [String(b[0]).slice(0, 24), int(b[1], 0, 99), Object.fromEntries(Object.entries(b[2]).filter(([s, id]) => typeof id === 'string' && COSMETICS[s] && Object.hasOwn(COSMETICS[s], id)))]) }; }
 
 // ---------------------------------------------------------------- one match of a cup
 export class Cup {

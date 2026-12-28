@@ -62,7 +62,7 @@ export class Rooms {
       case 'pong': if (l === (this.play || this.field || this.home)) { const p = Math.round(performance.now() - l.pt); if (p !== L.ping) { L.ping = p; if (!this.app.game) L.changed(); } } break;
       case 'party': if (main) L.got(m); break;
       case 'queue': if (l === this.field && !m.queue && !this.play) this.endField(); L.got(m); break;
-      case 'match': { const M = Object.hasOwn(MODES, m.mode) && MODES[m.mode]; if (!M?.online || !Array.isArray(m.actors) || m.actors.length > 60 || !Number.isFinite(m.seed) || typeof m.id !== 'string') break; this.play = l; if (l.code) this.keep(l); L.state = 'on'; L.got(m); break; }
+      case 'match': { const M = Object.hasOwn(MODES, m.mode) && MODES[m.mode]; if (!M?.online || !Array.isArray(m.actors) || m.actors.length > 110 || !Number.isFinite(m.seed) || typeof m.id !== 'string') break; this.play = l; if (l.code) this.keep(l); L.state = 'on'; L.got(m); break; }
       case 'move': if (main) this.toField(m); break;
       case 'alone': if (!l.code) { L.queue = null; this.app.play(MODES[m.mode]?.online ? m.mode : 'solo'); } break;
       case 'home': if (main && l.code) this.own(String(m.text || '').slice(0, 120)); break;
@@ -80,7 +80,7 @@ export class Rooms {
   walkOut(g) { const p = g.player; if (g.role !== 'client' || !p || g.over) return; this.book({ id: `${g.id}:${this.play?.uid ?? this.L.uid}`, mode: g.mode.id, place: g.lastPlace, won: false, kills: p.kills, season: g.season?.id, xp: [] }); }
   /** rewards of a hosted match, worked out here from the record: only possible values count */
   book(rec) {
-    if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const M = MODES[rec.mode], place = int(rec.place, 1, M.br ? 30 : 2), won = rec.won === true && place === 1 && (M.br || !!M.versus), kills = int(rec.kills, 0, M.br && !M.lives ? 29 : 60), xp = []; let left = 8000;
+    if (!rec || typeof rec !== 'object' || !MODES[rec.mode]?.online || typeof rec.id !== 'string') return null; const M = MODES[rec.mode], place = int(rec.place, 1, M.br ? 100 : 2), won = rec.won === true && place === 1 && (M.br || !!M.versus), kills = int(rec.kills, 0, M.br && !M.lives ? M.players - 1 : 60), xp = []; let left = 8000;
     for (const e of Array.isArray(rec.xp) ? rec.xp.slice(0, 30) : []) { if (!Array.isArray(e) || !Object.hasOwn(XP, e[0])) continue; const n = int(e[1], 0, 200), v = Math.min(left, int(e[2], 0, n * XP[e[0]][0] * 2)); left -= v; if (v > 0) xp.push([e[0], n, v]); }
     const r = bookMatch(save, { id: 'p:' + rec.id.slice(0, 60), mode: rec.mode, br: !!M.br, place, won, kills, season: M.br && typeof rec.season === 'string' ? rec.season : null, xp }, matchCoins(M, kills, won, place)); unlocks(save); persist(); return r;
   }

@@ -27,6 +27,8 @@ export class Storm {
   }
   /** seconds until the last circle has closed */
   get left() { let n = this.state === 'done' ? 0 : Math.max(0, this.t); this.phases.forEach((p, i) => { if (i > this.phase) n += p.wait + p.shrink; else if (i === this.phase && this.state === 'wait') n += p.shrink; }); return n; }
+  /** how much of the whole storm is over, 0 to 1 */
+  get passed() { const L = this.phases, cost = p => p.wait + p.shrink, all = L.reduce((s, p) => s + cost(p), 0); if (this.state === 'done') return 1; let t = 0; for (let i = 0; i < this.phase; i++) t += cost(L[i]); const p = L[this.phase]; return p ? clamp((t + (this.state === 'wait' ? p.wait : cost(p)) - this.t) / all) : 0; }
   /** negative inside the circle */
   outside(x, z) { return Math.hypot(x - this.x, z - this.z) - this.r; }
   update(dt) {
