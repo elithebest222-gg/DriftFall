@@ -8,7 +8,7 @@ import { nightsUntil, onSale } from './shop.js';
 
 export const VERSION = 6;
 export const freshProfile = () => ({
-  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'] },
+  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default', 'crowbar'], glider: ['canopy', 'trooper'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'] },
   look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain' }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
