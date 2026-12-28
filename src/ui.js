@@ -9,6 +9,7 @@ import { save, level } from './save.js';
 import { levelInfo } from './progress.js';
 import { badge } from './badges.js';
 import { rankAt } from './ranks.js';
+import { loaded } from './weapons.js';
 import { audio } from './audio.js';
 import { clamp, fmtTime, wrap } from './util.js';
 import { ICON, PIECE_ICON, cls, esc, h, htm, key, put, sty, vis } from './dom.js';
@@ -66,7 +67,7 @@ export class UI {
     // ammo
     vis(this.ammo, live && up && !p.building && it && !air); if (it) { const W = w || itemDef(it); put(this.amW, W.name); sty(this.amW, '--k', itemColor(it)); put(this.amA, String(w ? it.mag : it.n)); put(this.amB, w ? ' / ' + (inv.reserve(w.ammo) === 999 ? '∞' : inv.ammo[w.ammo]) : ''); cls(this.amA, 'low', w && it.mag <= w.mag * .25); }
     // progress of healing, reloading and holding
-    const us = p.use, rl = p.reloadT > 0 && w, tk = p.task; vis(this.useEl, live && (us || rl || tk)); if (us || rl || tk) { put(this.useEl.firstChild, tk ? { box: 'Opening', card: 'Collecting card', revive: `Reviving ${tk.ref.name || ''}`, reboot: 'Rebooting your team' }[tk.kind] : us ? us.c.name : 'Reloading'); sty(this.useEl.lastChild, '--h', (100 * (tk ? tk.t / tk.dur : us ? us.t / us.dur : 1 - p.reloadT / p.reloadS.dur)).toFixed(0) + '%'); }
+    const us = p.use, rl = p.reloadT > 0 && w, tk = p.task; const ch = w?.charge && p.charge > 0 ? loaded(p, w) : 0; vis(this.useEl, live && (us || rl || tk || ch)); cls(this.useEl, 'full', ch >= 1); if (us || rl || tk || ch) { put(this.useEl.firstChild, tk ? { box: 'Opening', card: 'Collecting card', revive: `Reviving ${tk.ref.name || ''}`, reboot: 'Rebooting your team' }[tk.kind] : us ? us.c.name : ch ? ch < 1 ? 'Charging' : 'Let go!' : 'Reloading'); sty(this.useEl.lastChild, '--h', (100 * (tk ? tk.t / tk.dur : us ? us.t / us.dur : ch || 1 - p.reloadT / p.reloadS.dur)).toFixed(0) + '%'); }
     this.promptUI(g, live && up, inv); if (this.pieceT > 0) { this.pieceT -= dt; const r = this.pieceR; vis(this.pieceEl, this.pieceT > 0 && live && !ed && this.pieceR !== this.tag); const hp = Math.max(0, r.hp), mx = r.max || r.hp || 1; put(this.pieceEl.firstChild, r.dead ? 'Destroyed' : `${Math.ceil(hp)} / ${Math.round(mx)}`); sty(this.pieceEl.lastChild, '--h', (hp / mx * 100).toFixed(0) + '%'); if (r.dead && this.pieceT > .35) this.pieceT = .35; }
     // knocked
     vis(this.downEl, p.alive && p.downed && !over); if (p.downed) { sty(this.downEl.children[1].firstChild, 'transform', `scaleX(${clamp(p.hp / 100).toFixed(3)})`); const r = p.reviver; put(this.downEl.children[2], r ? `${r.name} is reviving you ${Math.round(clamp((r.task?.t || 0) / (r.task?.dur || 1)) * 100)}%` : 'Crawl to a teammate or into cover'); } sty(this.vdn, 'opacity', p.alive && p.downed ? '1' : '0');

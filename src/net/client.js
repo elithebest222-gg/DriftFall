@@ -168,10 +168,10 @@ export class NetGame extends Game {
   shot(a, id, rarity, ends) {
     const w = WEAPONS[id]; if (!w) return; a.shotAt = this.time; a.lastShot = a.clock; a.char.kick(kickOf(w)); audio.play(w.snd, { at: { x: a.x, y: a.y + 1.2, z: a.z }, vol: 1.5, echo: true, range: carry(w), rate: 1 }); const vis = a.char.group.visible, v = vis && a.char.gun ? a.char.muzzle(M) : null, m = v ? { x: v.x, y: v.y, z: v.z } : { x: a.x + Math.sin(a.yaw) * .7, y: a.eye() - .12, z: a.z + Math.cos(a.yaw) * .7 };
     if (vis) this.fx.muzzle(m, Math.sin(a.yaw), Math.sin(a.pitch), Math.cos(a.yaw), flashOf(w), w.flash); const c = Math.cos(a.pitch); if (!w.projectile) this.combat.whiz(a, Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c);
-    for (let i = 0; i < ends.length; i += 4) { const x = ends[i], y = ends[i + 1], z = ends[i + 2], k = ends[i + 3]; if (w.pierce ? i + 4 >= ends.length : !w.pellets || i % 8 === 0) this.combat.trail(w, m, { x, y, z }, k); if (k !== 1 || i > 12 || this.near(x, z) > 70) continue; const dx = x - m.x, dy = y - m.y, dz = z - m.z, d = Math.hypot(dx, dy, dz) || 1, h = this.world.physics.ray(x - dx / d * .6, y - dy / d * .6, z - dz / d * .6, dx / d, dy / d, dz / d, 1.2); if (h) this.combat.hitWorld(a, h, 0, true); }
+    for (let i = 0; i < ends.length; i += 4) { const x = ends[i], y = ends[i + 1], z = ends[i + 2], k = ends[i + 3]; if (w.bounce && i) { m.x = ends[i - 4]; m.y = ends[i - 3]; m.z = ends[i - 2]; } if (w.pierce ? i + 4 >= ends.length : !w.pellets || i % 8 === 0) this.combat.trail(w, m, { x, y, z }, k); if (k !== 1 || i > 12 || this.near(x, z) > 70) continue; const dx = x - m.x, dy = y - m.y, dz = z - m.z, d = Math.hypot(dx, dy, dz) || 1, h = this.world.physics.ray(x - dx / d * .6, y - dy / d * .6, z - dz / d * .6, dx / d, dy / d, dz / d, 1.2); if (h) this.combat.hitWorld(a, h, 0, true); }
   }
   /** grenades, rockets and sniper bullets in flight. they only hurt on the server, here they are just seen */
-  flying([, kind, by, id, x, y, z, vx, vy, vz, life]) { this.combat.show(kind, this.byId.get(by), id, x, y, z, vx, vy, vz, life); }
+  flying([, kind, by, id, x, y, z, vx, vy, vz, life, to]) { this.combat.show(kind, this.byId.get(by), id, x, y, z, vx, vy, vz, life, to); }
   get lag() { return now() - this.lastSnap; }
 }
 const DRINK = { pose: 'drink' }, WRAP = { pose: 'wrap' }, M = new Vector3();
