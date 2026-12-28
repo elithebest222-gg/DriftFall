@@ -65,21 +65,24 @@ export class Physics {
     }); return this.mesh ? this.mesh.ceiling(x, z, y, r, best) : best;
   }
   /** push a vertical capsule out of everything it overlaps sideways. returns true when blocked */
-  resolve(a, step) {
-    let hit = false; const r = a.r;
+  resolve(a, step, slope) {
+    let hit = false, gx = 0, gz = 0, gm = 0; const r = a.r;
     for (let it = 0; it < 3; it++) {
-      let moved = false; const lo = a.y + step, hi = a.y + a.h;
+      let moved = false; const lo = a.y + step, hi = a.y + a.h - .005, over = a.y + a.h * .6;
       this.query(a.x - r, a.z - r, a.x + r, a.z + r, c => {
         if (c.y0 >= hi || c.y1 <= lo) return;
         if (c.t === BOX) {
           const dx = a.x - c.x, dz = a.z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c, qx = clamp(lx, -c.hx, c.hx), qz = clamp(lz, -c.hz, c.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez), push;
-          if (d >= r) return;
+          if (d >= r) return; 
+          if (c.y0 > over && hi - c.y0 < (slope ? .55 : .3)) {     // over the head: that is a ceiling, nothing to be pushed aside by. only the edge of an opening guides a body gently into the opening
+            this.low = true; if (hi - c.y0 > .35 && d > 1e-6 && r - d > .12) this.deep = true; if (!it && d > 1e-6 && r - d > gm) { gm = r - d; push = Math.min(gm, .06) / d; gx = (ex * c.c + ez * c.s) * push; gz = (-ex * c.s + ez * c.c) * push; } return;
+          }
           if (d > 1e-6) { push = (r - d) / d; ex *= push; ez *= push; } else { const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz); if (px < pz) { ex = (px + r) * (lx < 0 ? -1 : 1); ez = 0; } else { ez = (pz + r) * (lz < 0 ? -1 : 1); ex = 0; } }
           a.x += ex * c.c + ez * c.s; a.z += -ex * c.s + ez * c.c; moved = true;
         } else if (c.t === CYL) {
           let dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz); const R = r + c.r; if (d >= R) return; if (d < 1e-6) { dx = 1; dz = 0; d = 1; } a.x = c.x + dx / d * R; a.z = c.z + dz / d * R; moved = true;
         } else {
-          const h = this.surf(c, a.x, a.z, r * .5); if (h === null || h <= lo + .25 || h - c.th >= hi) return;     // walking on it, or it is overhead
+          const h = this.surf(c, a.x, a.z, r * .5); if (h === null || h <= lo + .25 || h - c.th >= hi) return; if (h - c.th > over && hi - h + c.th < .3) { this.low = true; if (hi - h + c.th > .15) this.deep = true; return; }     // walking on it, or it is overhead
           // blocked by the slab: leave through the closest free side
           let best = 1e9, bx = 0, bz = 0; const tryOut = (dx, dz, d) => { if (d < best) { best = d; bx = dx; bz = dz; } };
           tryOut(-1, 0, a.x - c.x0 + r); tryOut(1, 0, c.x1 - a.x + r); tryOut(0, -1, a.z - c.z0 + r); tryOut(0, 1, c.z1 - a.z + r);
@@ -87,27 +90,54 @@ export class Physics {
           a.x += bx * Math.min(best, .3); a.z += bz * Math.min(best, .3); moved = true;
         }
       });
-      if (this.mesh?.resolve(a, lo, hi)) moved = true; hit ||= moved; if (!moved) break;
+      if (!it) { a.x += gx; a.z += gz; } if (this.mesh?.resolve(a, lo, hi)) moved = true; hit ||= moved; if (!moved) break;
     }
     return hit;
   }
   /** integrate one actor. Uses/sets x y z vx vy vz grounded, returns landing speed (0 when not landing). */
   move(a, dt) {
-    const sp = Math.max(Math.hypot(a.vx, a.vz), Math.abs(a.vy)), n = Math.min(12, Math.max(1, Math.ceil(sp * dt / .24))), d = dt / n; let landed = 0; a.blocked = false;
+    const sp = Math.max(Math.hypot(a.vx, a.vz), Math.abs(a.vy)), n = Math.min(12, Math.max(1, Math.ceil(sp * dt / .24))), d = dt / n; let landed = 0; a.blocked = false; a.floor ??= {};
     for (let i = 0; i < n; i++) {
-      const was = a.grounded, step = was ? .55 : .38, ox = a.x, oz = a.z, oy = a.y; a.x += a.vx * d; a.z += a.vz * d;
-      if (this.resolve(a, step)) a.blocked = true;
-      const h0 = this.height(a.x, a.z), hp = this.height(ox, oz), run = Math.hypot(a.x - ox, a.z - oz);
-      if (run > 1e-5 && hp > -500 && h0 > a.y + .02 && a.y > hp - .6 && (h0 - Math.max(hp, a.y - .3)) / run > 1.45) { a.x = ox; a.z = oz; a.blocked = true; }      // too steep
-      // a rock or a wall that pushes somebody sideways must not push them into the hill: from above the land nobody gets below it (cellars are entered through a gap in the land)
-      else if (h0 > oy + .9 && hp > -500 && oy >= hp - .6) { a.x = ox; a.z = oz; a.blocked = true; }
-      a.y += a.vy * d; const g = this.ground(a.x, a.z, a.y, step, .24, a.floor ??= {});
-      if (a.vy <= 0 && a.y <= g + (was ? .5 : 0)) { if (!was) landed = Math.max(landed, -a.vy); a.y = g; a.vy = 0; a.grounded = true; }
-      else a.grounded = false;
-      if (a.vy > 0) { const c = this.ceiling(a.x, a.z, a.y + a.h * .6); if (a.y + a.h > c) { a.y = c - a.h; a.vy = 0; } }
-      if (!a.grounded && was) a.vy = Math.min(a.vy, 0);
+      const was = a.grounded, step = was ? .55 : .38, ox = a.x, oz = a.z, oy = a.y, vy = a.vy, mx = a.vx * d, mz = a.vz * d, slope = was && a.floor.ref && a.floor.ref.t !== BOX && a.floor.ref.t !== CYL, wide = Math.abs(mx) >= Math.abs(mz);
+      // the whole way first. where that does not fit a body stops, it is never thrown out at the other end of a piece: then only along one side, then not at all
+      this.stopped = false; for (let t = 0; t < 4; t++) {
+        const ux = t === 0 || t === (wide ? 1 : 2) ? mx : 0, uz = t === 0 || t === (wide ? 2 : 1) ? mz : 0; if (t && t < 3 && !ux && !uz) continue; a.x = ox + ux; a.z = oz + uz; a.y = oy; a.vy = vy; this.low = this.deep = false;
+        if (this.resolve(a, step, slope)) a.blocked = true; if (t) a.blocked = true;
+        if (Math.hypot(a.x - ox, a.z - oz) > Math.hypot(ux, uz) + .14 || (slope && this.deep)) { this.stopped = true; if (t < 3) continue; const px = a.x, pz = a.z; a.x = ox; a.z = oz; if (!this.escape(a)) { a.x = px; a.z = pz; } }
+        if (t === 3 && slope && this.stopped) this.aside(a, wide ? Math.sign(mx) : 0, wide ? 0 : Math.sign(mz));
+        const h0 = this.height(a.x, a.z), hp = this.height(ox, oz), run = Math.hypot(a.x - ox, a.z - oz);
+        if (run > 1e-5 && hp > -500 && h0 > a.y + .02 && a.y > hp - .6 && (h0 - Math.max(hp, a.y - .3)) / run > 1.45) { a.x = ox; a.z = oz; a.blocked = true; }      // too steep
+        // a rock or a wall that pushes somebody sideways must not push them into the hill: from above the land nobody gets below it (cellars are entered through a gap in the land)
+        else if (h0 > oy + .9 && hp > -500 && oy >= hp - .6) { a.x = ox; a.z = oz; a.blocked = true; }
+        const y0 = a.y; a.y += a.vy * d; const g = this.ground(a.x, a.z, a.y, step, .24, a.floor);
+        if (was && g < oy - .6 && Math.hypot(a.x - ox - ux, a.z - oz - uz) > .002 && this.ground(ox + ux, oz + uz, oy, step, .24) > oy - .6) { if (t < 3) continue; a.x = ox; a.z = oz; a.y = oy; a.vy = 0; break; }     // being pushed aside never pushes anybody over an edge
+        if (a.vy <= 0 && a.y <= g + (was ? .5 : 0)) {
+          // up a ramp until the head meets what is above it. the head may duck a little, so that half an opening over a ramp is enough
+          if (t < 3 && (this.low || g > y0 + .001) && g + a.h > this.ceiling(a.x, a.z, y0 + a.h * .6, .06) + (slope ? .12 : .02) && g + a.h - this.ceiling(a.x, a.z, y0 + a.h * .6, .06) > oy + a.h - this.ceiling(ox, oz, oy + a.h * .6, .06) + .001) { this.stopped = true; continue; }
+          if (!was) landed = Math.max(landed, -a.vy); a.y = g; a.vy = 0; a.grounded = true;
+        } else a.grounded = false;
+        if (a.vy > 0) {
+          const on = a.floor.ref, tilt = on && on.t !== BOX && on.t !== CYL; if (tilt && g > a.y) a.y = g; /* running uphill the ramp comes up faster than the jump does */ const c = this.ceiling(a.x, a.z, y0 + a.h * .6);
+          if (a.y + a.h > c) { if (t < 3 && c - a.h < g - (tilt ? .12 : .02) && g < oy + step) { this.stopped = true; continue; } /* no jumping into the gap between a ramp and a ceiling */ a.y = c - a.h; a.vy = 0; if (tilt && a.y < g && a.y > g - .125) { a.y = g; a.grounded = true; } }
+        }
+        if (!a.grounded && was) a.vy = Math.min(a.vy, 0); break;
+      }
     }
     return landed;
+  }
+  /** running up a ramp right beside the opening above it: the body goes a little to the side, into the opening */
+  aside(a, fx, fz) {
+    if (!fx && !fz) return; for (const e of [.2, .4, .6]) for (const s of [1, -1]) { const x = a.x + fz * s * e, z = a.z + fx * s * e, y = this.ground(x + fx * .3, z + fz * .3, a.y, .55, .1); if (y > a.y && y < a.y + .6 && this.fits(x + fx * .3, y, z + fz * .3, a.r - .06, a.h) && this.fits(x, a.y + .001, z, a.r, a.h)) { a.x += fz * s * .06; a.z += fx * s * .06; return; } }
+  }
+  /** a body fits here: nothing pushes it aside and nothing is in its head */
+  fits(x, y, z, r, h) { const t = this.tmp ??= {}; t.x = x; t.y = y; t.z = z; t.r = r; t.h = h; this.resolve(t, .55, true); return Math.hypot(t.x - x, t.z - z) < .05 && this.ceiling(x, z, y + h * .6, .06) >= y + h - .13; }
+  /** something was closed around a body: puts it on the nearest place where it fits, with ground under the feet and nothing solid in between, if there is one */
+  escape(a) {
+    let best = 1e9, at = null; for (let k = 0; k < 97; k++) {
+      const R = Math.ceil(k / 16) * .35, x = a.x + Math.sin(k * Math.PI / 8) * R, z = a.z + Math.cos(k * Math.PI / 8) * R, y = this.ground(x, z, a.y + .55, .55, .2); if (y < a.y - 3.5) continue;
+      const s = R + Math.abs(y - a.y) * .7 + (y < a.y - 1.2 ? 5 : 0); if (s >= best || !this.fits(x, y + .001, z, a.r, a.h)) continue; const v = s + (this.clear(a.x, a.y + .5, a.z, x, y + .5, z) ? 0 : 3); if (v < best) { best = v; at = [x, y + .001, z]; }
+    }
+    if (!at) return false; [a.x, a.y, a.z] = at; return true;
   }
   canStand(a, h) { return this.ceiling(a.x, a.z, a.y + .9) >= a.y + h; }
 

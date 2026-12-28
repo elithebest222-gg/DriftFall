@@ -23,6 +23,13 @@ const T = {
     for (const v of [3, 8, 21]) for (const top of [3, 6, 20]) { const p = mk(); p.height = x => x > 1 ? top : 0; p.box(-.2, 1, 0, .8, 1, 3); const a = actor({ x: .55 }); sim(p, a, 1.5, a => { a.vx = v; a.vz = Math.sin(a.z * 3) * v; }); assert.ok(a.y >= p.height(a.x) - .01, `v ${v} top ${top}: x ${a.x} y ${a.y}`); }
     for (const top of [1.25, 1.6, 3]) { const p = mk(); let n = 0; p.height = x => x > 1 ? top : 0; p.resolve = a => { if (n++) return false; a.x += 1.2; return true; }; const a = actor({ x: .55 }); sim(p, a, 1); assert.ok(a.y > -1, `top ${top}: fell to ${a.y}`); }
   },
+  'a ceiling over a ramp stops a body, it never throws it out'() { // floor, pyramid or both above the ramp, at every place across it, walking and jumping
+    for (let dir = 0; dir < 4; dir++) for (const over of ['floor', 'cone', 'both']) for (const u of [-1.5, -.6, 0, .6, 1.5]) for (const jump of [0, 7.1]) {
+      const p = mk(), ux = [0, 1, 0, -1][dir], uz = [1, 0, -1, 0][dir]; p.height = () => -20; p.ramp(0, 0, 0, dir, 3.2); if (over !== 'cone') p.box(0, 3.2, 0, 2, .08, 2); if (over !== 'floor') p.cone(0, 3.2, 0, 1.6);
+      const a = actor({ x: uz * u - ux * 1.5, z: ux * u - uz * 1.5, y: .42, r: .32, h: 1.62 }); let far = 0; for (let k = 0; k < 90; k++) { const x = a.x, z = a.z; a.vx = ux * 8; a.vz = uz * 8; if (jump && a.grounded) { a.vy = jump; a.grounded = false; } a.vy -= 19 / 60; p.move(a, 1 / 60); far = Math.max(far, Math.hypot(a.x - x, a.z - z)); }
+      assert.ok(a.y > .4 && Math.abs(a.x) < 2.1 && Math.abs(a.z) < 2.1 && far < .2, `${over} dir ${dir} at ${u}${jump ? ' jumping' : ''}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)}, ${far.toFixed(2)} m in a frame`);
+    }
+  },
   'removed colliders stop colliding'() { const p = mk(), c = p.box(0, 1, 3, 2, 1, .1); p.remove(c); const a = actor(); sim(p, a, 1, a => { a.vz = 6; }); assert.ok(a.z > 5); assert.equal(p.count, 0); },
   'never NaN when starting inside geometry'() { const p = mk(); p.box(0, 1, 0, 1, 1, 1); p.cyl(0, 0, 0, .5, 3); p.ramp(0, 0, 0, 1, 3.2); const a = actor(); sim(p, a, 1); assert.ok(Number.isFinite(a.x + a.y + a.z)); },
 };
