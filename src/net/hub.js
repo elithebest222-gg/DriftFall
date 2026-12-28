@@ -7,12 +7,12 @@ import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
 import { cleanText } from './wire.js';
 
-export const PROTOCOL = 12, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 13, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
 export class Person {
-  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; this.hide = false; this.watch = 0; this.day(); }
+  constructor(acc, sock) { this.acc = acc; this.uid = acc.uid; this.sock = sock; this.party = null; this.queue = null; this.match = null; this.out = false; this.side = 0; this.hide = false; this.watch = 0; this.mic = 0; this.deaf = false; this.at = null; this.day(); }
   /** which day it is where this person sits (it changes at 8 pm there): decides what a tournament gives them */
   day(n) { const t = nightOf(); this.night = Number.isInteger(n) && Math.abs(n - t) < 2 ? n : t; }
   get name() { return this.acc.profile.name; }
@@ -65,22 +65,27 @@ export class Hub {
 
   // ================================================================ parties
   code() { let c; do c = newCode(); while (this.parties.has(c)); return c; }
-  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, mode: P.mode || null, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, rank: m.rank, side: m.side, leader: !i, busy: !!m.match || m.out })) } }; }
+  show(P) { return { t: 'party', party: { code: P.code, leader: P.list[0].uid, mode: P.mode || null, members: P.list.map((m, i) => ({ uid: m.uid, name: m.name, look: m.acc.profile.look, rank: m.rank, side: m.side, leader: !i, busy: !!m.match || m.out, mic: m.mic, deaf: m.deaf, at: m.at })) } }; }
   tell(P) { const s = this.show(P); for (const m of P.list) m.send(s); }
   leaveParty(p) { const P = p.party; if (!P) return; this.unqueue(p); p.party = null; P.list.splice(P.list.indexOf(p), 1); p.send({ t: 'party', party: null }); if (P.list.length) this.tell(P); else this.parties.delete(P.code); }
   party(p, m) {
-    if (m.op === 'leave') { this.leaveParty(p); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p], mode: null }; p.side = 0; if (Object.hasOwn(MODES, m.mode)) P.mode = m.mode; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
+    if (m.op === 'leave') { this.leaveParty(p); return; } if (m.op === 'me') { this.state(p, m); return; } if (p.match) return; if (m.op === 'create') { if (p.party) return; const P = { code: this.code(), list: [p], mode: null }; p.side = 0; if (Object.hasOwn(MODES, m.mode)) P.mode = m.mode; this.parties.set(P.code, P); p.party = P; this.tell(P); return; }
     if (m.op === 'join') { const P = this.parties.get(String(m.code || '').toUpperCase().slice(0, 8)); if (!P) { p.note('No party has that code'); return; } if (P === p.party) return; if (P.list.length >= 4) { p.note('That party is full'); return; } if (P.list[0].queue) { p.note('That party is already looking for a match'); return; } this.leaveParty(p); this.unqueue(p); p.side = P.list.filter(q => q.side).length * 2 < P.list.length ? 1 : 0; P.list.push(p); p.party = P; this.tell(P); return; }
     const P = p.party; if (!P) return; if (m.op === 'side') { const q = P.list.find(x => x.uid === m.uid); if (!q || (q !== p && P.list[0] !== p) || (m.side !== 0 && m.side !== 1)) return; q.side = m.side; this.tell(P); }   // everybody picks their own side, the leader anybody's
     else if (m.op === 'mode' && P.list[0] === p && Object.hasOwn(MODES, m.mode) && P.mode !== m.mode) { P.mode = m.mode; this.tell(P); }
   }
 
+  /** what the others in the party see of somebody: is the microphone on, do they hear the party, and who are they in which match (their character moves its mouth, and only the team can be spoken to) */
+  state(p, m) {
+    const w = n => typeof n === 'string' && /^[\w-]{1,24}$/.test(n), a = m.at, at = a && typeof a === 'object' && w(a.id) && Number.isInteger(a.a) && a.a >= 0 && a.a < 1e6 && Number.isInteger(a.t) && a.t >= 0 && a.t < 200 ? { id: a.id, a: a.a, t: a.t } : null, mic = m.mic === 1 || m.mic === 2 ? m.mic : 0, deaf = m.deaf === true;
+    if (JSON.stringify([mic, deaf, at]) === JSON.stringify([p.mic, p.deaf, p.at]) || !this.often(p, 'mood', 12, 400)) return; p.mic = mic; p.deaf = deaf; p.at = at; if (p.party) this.tell(p.party);
+  }
   /** somebody may do something n times at once and then every ms */
   often(p, k, n, ms) { const B = p[k] ||= { n, at: Date.now() }, now = Date.now(); B.n = Math.min(n, B.n + (now - B.at) / ms); B.at = now; if (B.n < 1) return false; B.n--; return true; }
   /** written to the party, and to nobody else */
   say(p, m) { const P = p.party; if (!P || P.list.length < 2) return; const text = cleanText(m.text); if (!text) return; if (!this.often(p, 'words', 5, 1100)) { p.note('Not so fast: that was not sent'); return; } for (const q of P.list) if (q !== p) q.send({ t: 'said', uid: p.uid, text }); }
   /** a piece of a voice for the party. whoever has a slow connection misses it instead of getting it late */
-  voice(p, m) { const P = p.party; if (!P || P.list.length < 2 || typeof m.d !== 'string' || m.d.length > 4000 || !/^[\w+/=.]+$/.test(m.d) || !this.often(p, 'air', 40, 38)) return; const s = JSON.stringify({ t: 'voice', uid: p.uid, d: m.d }); for (const q of P.list) if (q !== p && q.sock?.open && !(q.sock.load > 2e5)) q.send(s); }
+  voice(p, m) { const P = p.party; if (!P || P.list.length < 2 || typeof m.d !== 'string' || m.d.length > 4000 || !/^[\w+/=.]+$/.test(m.d) || !this.often(p, 'air', 40, 38)) return; const s = JSON.stringify({ t: 'voice', uid: p.uid, d: m.d }), to = Array.isArray(m.to) ? m.to : null; for (const q of P.list) if (q !== p && !q.deaf && (!to || to.includes(q.uid)) && q.sock?.open && !(q.sock.load > 2e5)) q.send(s); }
 
   // ================================================================ matchmaking
   /** one queue per mode. the first group starts the clock; when it runs out the match starts and bots take the empty places */

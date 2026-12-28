@@ -43,7 +43,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | T | Trap | Hold B | Emote wheel |
 | Left mouse | Place | Left Alt or middle mouse | Marker for your team, twice quickly: danger |
 | R | Rotate a piece | Enter | Chat with your party |
-| Right mouse, or P | Next material | Hold Y | Talk to your party |
+| Right mouse, or P | Next material | Y | Your microphone on or off |
 | G | Edit a piece; right mouse resets the edit; G again finishes it | U | Drop item |
 | H | Repair a damaged piece; upgrade a whole one | | |
 
@@ -78,7 +78,9 @@ All keys can be changed in **Settings, Keyboard**. There are three layouts to st
 
 **Markers:** Left Alt or the middle mouse button marks what you look at: a place, an item with its name, or an opponent. Pressed twice quickly it means danger. Your team sees it in the world, on the compass and on the map, with your name and the distance. The same key on your own marker takes it away. On the big map (M) a click sets one and a right click removes it.
 
-**Chat and voice** are for the friends in your party and nobody else, in the menu and in a match. Enter opens the chat. Links, phone numbers and rude words are taken out. Hold Y to talk; the browser asks for the microphone the first time, and it is given back when you have not talked for a while. The voice goes through the party leader's browser (or your server) to the others, and nothing is recorded. **Party** has a **Mute** button for every friend, and Settings, Audio switches both off.
+**Chat and voice** are for the friends in your party and nobody else, in the menu and in a match. Enter opens the chat. Links, phone numbers and rude words are taken out. For the voice nothing has to be held: Y (or the big button in the Social panel) switches your microphone on, and it only sends while you speak. Press Y again to mute yourself. The browser asks for the microphone the first time, and it is off again on your next visit. The voice goes through the party leader's browser (or your server) to the others, and nothing is recorded. Whoever talks moves the mouth of their character and has a speaker sign beside their name.
+
+The **Social panel** (the two people at the top right, the **Party** button, or the pause menu in an online match) has everything for it: party chat or team chat, microphone, headphones (hear nobody), who is in the party and who is talking, mute and volume for every friend, the written chat, party codes, and the voice settings: open microphone or hold a key, how loud you have to speak, which microphone, and **Hear yourself** to test it.
 
 ## Ranked
 

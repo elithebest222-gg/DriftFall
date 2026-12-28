@@ -7,7 +7,7 @@ export const BINDS = {
   fwd: ['KeyW', 'Move forward', 'ArrowUp'], back: ['KeyS', 'Move back', 'ArrowDown'], left: ['KeyA', 'Move left', 'ArrowLeft'], right: ['KeyD', 'Move right', 'ArrowRight'], jump: ['Space', 'Jump / mantle / glider'], sprint: ['ShiftLeft', 'Sprint'], crouch: ['ControlLeft', 'Crouch / slide'], auto: ['Equal', 'Auto-run'], walk: ['Backquote', 'Walk quietly'],
   reload: ['KeyR', 'Reload / rotate piece'], use: ['KeyE', 'Interact'], pickaxe: ['KeyF', 'Pickaxe'], slot1: ['Digit1', 'Slot 1'], slot2: ['Digit2', 'Slot 2'], slot3: ['Digit3', 'Slot 3'], slot4: ['Digit4', 'Slot 4'], slot5: ['Digit5', 'Slot 5'], drop: ['KeyU', 'Drop item'],
   build: ['KeyQ', 'Build mode'], wall: ['KeyZ', 'Wall'], floor: ['KeyX', 'Floor'], ramp: ['KeyC', 'Ramp'], roof: ['KeyV', 'Roof'], trap: ['KeyT', 'Trap'], repair: ['KeyH', 'Repair / upgrade'], edit: ['KeyG', 'Edit piece'], mat: ['KeyP', 'Change material'],
-  inv: ['Tab', 'Inventory', 'KeyI'], map: ['KeyM', 'Map'], emote: ['KeyB', 'Emote'], ping: ['AltLeft', 'Marker'], talk: ['KeyY', 'Push to talk'], chat: ['Enter', 'Chat'],
+  inv: ['Tab', 'Inventory', 'KeyI'], map: ['KeyM', 'Map'], emote: ['KeyB', 'Emote'], ping: ['AltLeft', 'Marker'], talk: ['KeyY', 'Microphone / push to talk'], chat: ['Enter', 'Chat'],
   fire: ['Slash', 'Shoot / place, also with a key'], aim: ['ShiftRight', 'Aim, also with a key'], turn: ['KeyN', 'Turn around'], lookl: ['KeyJ', 'Look left'], lookr: ['KeyL', 'Look right'], looku: ['KeyO', 'Look up'], lookd: ['KeyK', 'Look down'], pause: ['Escape', 'Pause'],
 };
 /** whole layouts to choose from: what is different from the standard keys. in "old" the pickaxe and the wall share F1: in build mode it is the wall */

@@ -198,7 +198,7 @@ const prints = new Map(), printOf = r => { const tag = JSON.stringify(r.tag), ke
   try { const [b, n] = await some(0), L = [b, ...(await Promise.all([n >> 1, Math.max(0, n - 8192)].map(some))).map(x => x[0])]; let h = 2166136261; for (const x of L) for (const c of x) h = Math.imul(h ^ c, 16777619) >>> 0; const print = `${n}-${h.toString(36)}`; keep('print ' + r.file, { tag, print }).catch(() => {}); return print; } catch { return tag; }
 })()); return p; };
 /** goes up when skins are made out of files in another way than before */
-const CUT = 1, markOf = async r => `${CUT} ${r.o?.sex || ''} ${await printOf(r)}`, worth = r => !!r.tag?.[0] && r.tag[1] > 1.2;
+const CUT = 2, markOf = async r => `${CUT} ${r.o?.sex || ''} ${await printOf(r)}`, worth = r => !!r.tag?.[0] && r.tag[1] > 1.2;
 /** the model of a skin: the small copy this browser made of it the last time, if the file on the page is still the same, or the part of the file that is needed */
 async function bodyOf(r, fresh) {
   if (worth(r) && !fresh) { const k = await (await import('./keep.js')).kept('skin ' + r.file); if (k && k.mark === await markOf(r)) { r.kept = true; return k.bytes; } } r.kept = false; if (!/\.glb$/i.test(r.file)) return bytes(r.file); return (await import('./files3d.js')).fetchBody(address(r.file), { cache: 'no-cache' });
