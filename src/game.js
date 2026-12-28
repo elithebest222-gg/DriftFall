@@ -82,7 +82,7 @@ export class Game {
   /** decides where everybody starts. the sides of a duel swap ends after every point */
   seats() {
     const w = this.world, m = this.mode; if (m.versus) { const flip = m.rounds ? this.score[0] + this.score[1] & 1 : 0; for (const t of [0, 1]) this.side(t).forEach((a, k, L) => { const s = w.starts[(t + flip) % 2]; a.home = w.homes ? w.homes[t][k % w.homes[t].length] : [s[0] + (k - (L.length - 1) / 2) * 2.4, s[1], s[2], s[3]]; }); return; }
-    let k = 0, d = 0; for (const a of this.actors) if (a.dummy) a.home = w.dummies[d++]; else { const s = m.creative ? [60, 0, 118, Math.PI] : w.starts[0], x = s[0] + Math.ceil(k / 2) * (k & 1 ? 1.7 : -1.7); a.home = [x, m.creative ? w.physics.ground(x, s[2], 40, 0) + .05 : s[1], s[2], s[3]]; k++; }
+    let k = 0, d = 0; for (const a of this.actors) if (a.dummy) a.home = w.dummies[d++]; else { const own = w.homeSeats, s = own ? own[k % own.length] : m.creative ? [60, 0, 118, Math.PI] : w.starts[0]; if (own) { a.home = [s[0], s[1], s[2], w.home[3]]; k++; continue; } const x = s[0] + Math.ceil(k / 2) * (k & 1 ? 1.7 : -1.7); a.home = [x, m.creative ? w.physics.ground(x, s[2], 40, 0) + .05 : s[1], s[2], s[3]]; k++; }
   }
   /** back into the fight: at the own starting place, with a full kit */
   enter(a) { a.spawn(...a.home); if (a.dummy) return; this.kit(a); a.sh = 100; a.select(1); if (a.local) { this.view = a; const r = this.rig; if (r) { r.yaw = a.home[3]; r.pitch = 0; r.snap = true; } } else if (a.bot) { a.bot.ay = a.home[3]; a.bot.foe = null; a.bot.goal = null; } }

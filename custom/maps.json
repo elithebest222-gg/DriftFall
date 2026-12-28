@@ -1,0 +1,40 @@
+{
+  "help": [
+    "Your own maps. README.md in this folder explains everything. The easy way is the Maker (maker.html), tab Map: it saves one finished file, my-map.dfmap.",
+    "Put that file into the folder custom/maps and it is in the game. You do not have to write anything in here for it.",
+    "This list is for maps made of single files: a ground from custom/maps (.glb, .obj, or .txt with heights) and buildings from custom/buildings (.glb or .obj).",
+    "\"on\": true puts a map into the game, false takes it out. \"at\" says where a building stands: [metres to the east, metres to the south, degrees it is turned]. \"count\": 5 lets the game find five places itself.",
+    "\"everybody\" can be the id of a map. Then every battle royale is played there instead of on the big island. Leave it empty for the island."
+  ],
+  "everybody": "",
+  "maps": [
+    {
+      "on": true,
+      "id": "pine-cove",
+      "name": "Pine Cove",
+      "text": "A quiet bay with a village and hills around it",
+      "image": "pine-cove.webp",
+      "ground": "pine-cove.txt",
+      "modes": ["solo", "duos", "squads", "reload", "1v1", "red vs blue", "creative"],
+      "buildings": [
+        { "file": "house.glb", "at": [[-6, 0, 0], [18, 6, 90], [-26, 20, 180], [40, 34, 270]] },
+        { "file": "cabin.glb", "at": [[2, 30, 180], [-62, 26, 90], [-54, 54, 20], [80, -20, 270], [-40, -52, 0], [12, -62, 200], [64, 74, 150]] },
+        { "file": "barn.obj", "at": [[-88, 38, 0], [48, -56, 90]] },
+        { "file": "lookout.glb", "at": [[-60, -58, 0], [84, 34, 180], [-70, 84, 90]] },
+        { "file": "pier.glb", "at": [[10, 62, 180]] },
+        { "file": "well.glb", "at": [[6, 14, 0], [-70, 10, 0]] },
+        { "file": "cabin.glb", "count": 4 }
+      ],
+      "places": [["Cove Village", 4, 14], ["Harbour", 10, 56], ["Old Barn", -86, 36], ["Pine Hill", -62, -58], ["East Ridge", 84, 6], ["North Farm", 44, -56], ["South Lookout", -66, 80]]
+    },
+    {
+      "on": false,
+      "id": "my-second-map",
+      "name": "My second map",
+      "text": "A whole map in one 3D file. Put the file into custom/maps, write its name below and change on to true",
+      "file": "my-second-map.glb",
+      "size": 250,
+      "modes": ["solo", "squads", "creative"]
+    }
+  ]
+}

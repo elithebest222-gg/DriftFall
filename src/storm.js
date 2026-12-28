@@ -2,15 +2,16 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { U } from './materials.js';
 import { clamp, lerp } from './util.js';
+import { ringsFor } from './ownmap.js';
 
 export const PHASES = [{ wait: 80, shrink: 65, r: 265, dmg: 1 }, { wait: 45, shrink: 45, r: 155, dmg: 2 }, { wait: 38, shrink: 36, r: 84, dmg: 5 }, { wait: 28, shrink: 30, r: 40, dmg: 8 }, { wait: 22, shrink: 25, r: 15, dmg: 10 }, { wait: 14, shrink: 26, r: 0, dmg: 12 }];
 /** per map: where the storm starts (outside the island), how far the first circle may lie from the middle, how far any circle may, and the circles */
 const RINGS = { island: { far: 580, first: 190, reach: 380, phases: PHASES }, reload: { far: 260, first: 60, reach: 135, phases: [{ wait: 50, shrink: 35, r: 125, dmg: 1 }, { wait: 34, shrink: 28, r: 80, dmg: 2 }, { wait: 28, shrink: 25, r: 46, dmg: 5 }, { wait: 22, shrink: 22, r: 22, dmg: 8 }, { wait: 14, shrink: 24, r: 0, dmg: 10 }] },
   blitz: { far: 260, start: 84, first: 22, reach: 150, phases: [{ wait: 14, shrink: 9, r: 48, dmg: 5 }, { wait: 5, shrink: 9, r: 25, dmg: 9 }, { wait: 4, shrink: 8, r: 10, dmg: 14 }, { wait: 3, shrink: 8, r: 0, dmg: 30 }] } };   // adds up to sixty seconds
-export const ringsOf = m => m.quick ? RINGS.blitz : RINGS[m.map] || RINGS.island;
+const ringsOf = m => m.quick ? RINGS.blitz : RINGS[m.map] || RINGS.island;
 export class Storm {
   constructor(game, R) {
-    const B = this.rings = ringsOf(game.mode), Z = game.zone, FAR = B.start || B.far; this.far = B.far; this.phases = B.phases; this.g = game; this.R = R; this.x = Z?.x || 0; this.z = Z?.z || 0; this.r = FAR; this.phase = -1; this.t = 0; this.state = 'wait'; this.dmg = 1; this.tick = 0; this.next = { x: this.x, z: this.z, r: FAR }; this.from = { x: this.x, z: this.z, r: FAR };
+    const B = this.rings = game.world.own ? ringsFor(game.world.own) : ringsOf(game.mode), Z = game.zone, FAR = B.start || B.far; this.far = B.far; this.phases = B.phases; this.g = game; this.R = R; this.x = Z?.x || 0; this.z = Z?.z || 0; this.r = FAR; this.phase = -1; this.t = 0; this.state = 'wait'; this.dmg = 1; this.tick = 0; this.next = { x: this.x, z: this.z, r: FAR }; this.from = { x: this.x, z: this.z, r: FAR };
     const g = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true).translate(0, .5, 0); this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.time, R: { value: 400 } }, vertexShader: 'varying vec3 w;varying vec2 q;varying float h;void main(){h=position.y;q=position.xz;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float t,R;varying vec3 w;varying vec2 q;varying float h;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
@@ -22,7 +23,7 @@ export class Storm {
   }
   advance() {
     this.phase++; this.g.onCircle?.(this.phase); const p = this.phases[this.phase], B = this.rings; if (!p) { this.state = 'done'; return; } this.state = 'wait'; this.t = p.wait; this.from = { x: this.x, z: this.z, r: this.r }; const f = this.g.world.heightAt; let best = null;
-    for (let k = 0; k < 60; k++) { const a = this.R() * 6.283, d = Math.sqrt(this.R()) * Math.max(0, Math.min(this.r - p.r, this.phase ? 1e9 : B.first)), x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, h = f(x, z); if (h > 2.5 && h < 26 && Math.hypot(x, z) < B.reach) { best = { x, z }; break; } } this.next = { ...(best || { x: this.x, z: this.z }), r: p.r };
+    for (let k = 0; k < 60; k++) { const a = this.R() * 6.283, d = Math.sqrt(this.R()) * Math.max(0, Math.min(this.r - p.r, this.phase ? 1e9 : B.first)), x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d, h = f(x, z); if (h > (B.low ?? 2.5) && h < (B.high ?? 26) && Math.hypot(x, z) < B.reach) { best = { x, z }; break; } } this.next = { ...(best || { x: this.x, z: this.z }), r: p.r };
   }
   /** seconds until the last circle has closed */
   get left() { let n = this.state === 'done' ? 0 : Math.max(0, this.t); this.phases.forEach((p, i) => { if (i > this.phase) n += p.wait + p.shrink; else if (i === this.phase && this.state === 'wait') n += p.shrink; }); return n; }
