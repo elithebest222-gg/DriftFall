@@ -1,5 +1,6 @@
 // maker.html: skins, emotes, animations, maps and loading screens put together with the mouse. It writes the text for the files in the folder "custom", the person puts it on GitHub.
 import * as THREE from '../vendor/three/three.module.js';
+import { dropped } from './pick.js';
 import { EMOTES, EMOTE_CATS, LOADINGS, OUTFITS, RARITY } from './config.js';
 import { anims, assetURL, loadAssets } from './assets.js';
 import { Character } from './animation.js';
@@ -185,7 +186,7 @@ form.addEventListener('click', async e => {
   else if (d.move) showMove(d.move); else if (d.see) { const [tab, id] = d.see.split(':'); $('#poster').hidden = tab !== 'screen'; hush(); if (tab === 'skin') { still(); wear(id); say(OUTFITS[id].name); } else if (tab === 'emote') { if (!anims.m.clips[id]) return; wanted = null; man.s.speed = 0; man.s.emote = id; man.play(id, { loop: EMOTES[id].loop, hold: true, fade: .1 }); say(EMOTES[id].name); const u = EMOTES[id].snd && ((await import('./audio.js')).OWN[EMOTES[id].snd] || assetURL(`audio/${EMOTES[id].snd}.mp3`)); if (u) { song = new Audio(u); song.loop = EMOTES[id].loop; song.volume = .6; song.play().catch(() => {}); } } else { $('#poster').style.backgroundImage = `url(${JSON.stringify(LOADINGS[id].img)})`; say(''); } }
 });
 $('nav').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { now.tab = t; history.replaceState(null, '', '#' + t); draw(); } });
-for (const k of ['dragover', 'drop']) document.addEventListener(k, e => { if (!e.dataTransfer?.types.includes('Files') || e.target.type === 'file') return; e.preventDefault(); if (k === 'drop' && ready) take(e.dataTransfer.files); });
+for (const k of ['dragover', 'drop']) document.addEventListener(k, e => { if (!e.dataTransfer?.types.includes('Files') || e.target.type === 'file') return; e.preventDefault(); if (k === 'drop' && ready) dropped(e.dataTransfer).then(take); });
 $('#body').onclick = () => { if (now.tab === 'skin' && now.skin.way === 'file' && model?.suit) fitModel(model.suit.sex === 'm' ? 'f' : 'm'); else if (now.tab === 'skin' && now.skin.way === 'parts') { now.skin.body = now.skin.body === 'm' ? 'f' : 'm'; draw(); } else if (man) { const o = Object.keys(OUTFITS).filter(k => !OUTFITS[k].custom && OUTFITS[k].sex !== man.sex); wear(pickOf(o)); if (now.tab !== 'emote' && now.tab !== 'moves') say(OUTFITS[man.id].name); } };
 $('#walk').onclick = e => { run = !run; e.target.textContent = run ? 'Stand' : 'Run'; if (man && !man.s.emote) man.s.speed = run ? 6.4 : 0; };
 

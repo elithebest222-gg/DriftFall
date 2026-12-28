@@ -176,10 +176,13 @@ After a minute or two reload the game. To change it, upload a new one with the s
 #### The easy way: one finished file
 
 1. Open the Maker, tab **Map**. Choose a ground: a flat island, hills, or your own file.
+   **You have a folder with your map?** Press **Choose a folder** (or drop it on the page). The Maker looks into every file, also into ones without an ending, and finds out by itself what is the ground, a building or a picture. **Put one of each on the map** sets all the buildings down at once. What cannot be used stands in a list with the reason.
 2. Click a building, then click on the map where it goes. Drag a building to move it, **Q** and **E** turn it, **+** and **-** change its size, **Ctrl + D** copies it, **Delete** takes it away, **Ctrl + Z** takes the last step back. Drag the ground to move the view, turn it with the right mouse button, zoom with the wheel.
 3. Press **Try it in the game**. Only you see the map there.
-4. Press **Save the finished map**. You get `my-map.dfmap` with everything in it: ground, buildings, places, picture.
+4. Press **Download for GitHub**. You get one file, `my-map.dfmap`, with everything in it: ground, buildings, places, picture. If it is bigger than the 25 MB that GitHub takes, its pictures are made smaller.
 5. Upload it into the folder [`custom/maps`](maps), over the file with the same name, and press **Commit changes**. That is all, there is nothing to write into a list.
+
+In a folder the ground is a text file with rows of heights, or a model whose name or folder says ground, terrain, landscape, island, map, world or level. All other models are buildings. Models have to be `.glb`, `.gltf`, `.fbx` or `.obj` inside, whatever the file is called; files out of other games are not taken.
 
 A minute or two later the map is on the page with the game modes, at the bottom. To change it, open the tab **Map** again: your map has a button there. For a second map choose **I have a map already and want one more** in the Maker, then it also gives you the text for `maps.json`.
 
