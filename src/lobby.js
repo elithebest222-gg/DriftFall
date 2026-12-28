@@ -15,11 +15,11 @@ import { adminSheet } from './admin.js';
 import { boardDraw, cupInfo, cupSheet } from './cupview.js';
 import { cupMode } from './cups.js';
 import { audio } from './audio.js';
-import { loadingURL } from './loading.js';
+import { loadingBack } from './loading.js';
 import { h, ICON } from './dom.js';
 import { damp, clamp, wrap } from './util.js';
 
-const ORDER = [[1.45, -.5], [-1.45, -.5], [2.75, -1.35]], TOP = .104, V = new THREE.Vector3(), PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy', loading: 'drop' };
+const ORDER = [[1.45, -.5], [-1.45, -.5], [2.75, -1.35]], TOP = .104, V = new THREE.Vector3(), PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy', loading: 'plain' };
 // where the hero stands on each page: x = place across the screen, d = distance of the camera, y = height it looks at
 const VIEW = { play: { x: .5, d: 5.9, y: 1.04 }, pass: { x: .565, d: 7.6, y: .42 }, road: { x: .565, d: 7.6, y: .42 }, quests: { x: .72, d: 6, y: 1.02 }, locker: { x: .745, d: 6, y: .86 }, profile: { x: .72, d: 6, y: 1.02 }, shop: { x: .47, d: 5.6, y: 1.04 }, modes: { x: .5, d: 6.4, y: 1.04 }, compete: { x: .5, d: 6.4, y: 1.04 } }, ALONE = new Set(['modes', 'compete']);
 
@@ -43,7 +43,7 @@ export class Lobby {
   lookKey() { return JSON.stringify(save.look); }
   redress() { const p = this.look1 ? { slot: this.look1.s, id: this.look1.id } : this.pick; this.dress(p?.slot, p?.id); }
   /** a loading screen that is being looked at covers the whole stage */
-  poster(id) { this.el.style.backgroundImage = id ? `url(${JSON.stringify(loadingURL(id))})` : ''; this.el.classList.toggle('poster', !!id); }
+  poster(id) { this.el.style.backgroundImage = id ? loadingBack(id) : ''; this.el.classList.toggle('poster', !!id); }
   /** dress the hero, optionally with something that is only being looked at */
   dress(slot, id) {
     this.dk0 = this.lookKey(); this.poster(slot === 'loading' ? id : null); const look = { ...worn(save.look) }; if (slot && slot !== 'emote' && id) look[slot] = id; const k = JSON.stringify([look.outfit, look.back]); if (k !== this.dk) { this.dk = k; this.hero.dispose(); this.hero = this.make(look, 0, 0); this.pop = .35; } const c = this.hero; c.setGlider(null); c.s.glide = false; c.s.emote = null; c.s.grounded = true; c.stop(); c.equip(null); this.air = 0; this.emoting = false; if (slot === 'pickaxe') c.equip({ type: 'pickaxe', id }); if (slot === 'glider') { c.setGlider(id); c.s.glide = true; c.s.grounded = false; this.air = .5; } if (slot === 'emote' && id) { c.s.emote = EMOTES[id].clip; c.play(EMOTES[id].clip, { loop: true, fade: .2 }); this.tune = EMOTES[id].snd; } else this.tune = null; this.spinTo = slot === 'back' ? Math.PI * .86 : slot === 'glider' ? .5 : 0;

@@ -226,9 +226,9 @@ Keep it light: up to 300 thousand triangles run well on a Chromebook, 900 thousa
 | --- | --- |
 | `id`, `name`, `rarity` | as above |
 | `image` | the picture in `custom/images`: `.png`, `.jpg` or `.webp`, best 1920 x 1080 and under 1 MB |
-| `everybody` (at the top of the file) | the `id` of the screen that everybody sees who has not picked another one |
+| `everybody` (at the top of the file) | the `id` of the screen that everybody sees who has not picked another one. Empty: the first one that is on |
 
-Players pick theirs in the locker under **Loading**.
+Players pick theirs in the locker under **Loading**. The game has no loading screens of its own: only the ones in this list are in it. If none is on, there is a plain evening sky.
 
 ## Good to know
 

@@ -6,10 +6,10 @@ import { CUP_PAY, cupMode, cupWith, prizeOf } from './cups.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
 import { nightsUntil, onSale } from './shop.js';
 
-export const VERSION = 5;
+export const VERSION = 6;
 export const freshProfile = () => ({
-  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['drop', 'squad'] },
-  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'drop' }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
+  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default'], glider: ['canopy'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'] },
+  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain' }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
 // ---------------------------------------------------------------- levels
@@ -82,15 +82,18 @@ export function bookCup(p, c) {
 /** has the prize of this day been won in this cup? */
 export const cupWon = (p, cup, night) => (p.done['cup.' + cup] || 0) >= night;
 
-/** version 4 took the hairstyles and the first emotes out, version 5 the characters that came with the game. what was bought is paid back once, what was earned is replaced by something new or by coins */
+/** version 4 took the hairstyles and the first emotes out, version 5 the characters that came with the game, version 6 its loading screens. what was bought is paid back once, what was earned is replaced by something new or by coins */
 const GONE = { emote: { hype: 200, fistpump: 200, salute: 150, point: 150, bow: 250, stretch: 150, phone: 200, shuffle: 500, disco: 500, pump: 500, windmill: 500, chicken: 500, zombie: 400, twirl: 500, wavearms: 800, robot: 800, airguitar: 800, parade: 800, conga: 800 }, hair: { copper: 150, platinum: 150, bubblegum: 250, aqua: 250, violet: 350 },
-  outfit: { skater: 400, striker: 400, blaze: 800, sentry: 800, volt: 1200, onyx: 1200, brine: 1200, clutch: 400, ninety: 400, offside: 800, fullsend: 800, scrim: 800, prefire: 1200, nodelay: 1200, finals: 1500, apex: 1500, slipstream: 1200, tailspin: 800, flick: 800, ghosted: 1200, noscope: 400, afterimage: 1500, mossback: 1200, blackfeather: 1500, reefborn: 1200, popcorn: 800, rolled: 800, bathtime: 800, racer: 800, chef: 800, gumshoe: 800, bamboo: 800, lasso: 800, viking: 1200, honey: 1200, pitstop: 1200, encore: 1200, proxy: 1200, fathom: 1200, origami: 1500, hexley: 1500, maximo: 1500 } };
+  outfit: { skater: 400, striker: 400, blaze: 800, sentry: 800, volt: 1200, onyx: 1200, brine: 1200, clutch: 400, ninety: 400, offside: 800, fullsend: 800, scrim: 800, prefire: 1200, nodelay: 1200, finals: 1500, apex: 1500, slipstream: 1200, tailspin: 800, flick: 800, ghosted: 1200, noscope: 400, afterimage: 1500, mossback: 1200, blackfeather: 1500, reefborn: 1200, popcorn: 800, rolled: 800, bathtime: 800, racer: 800, chef: 800, gumshoe: 800, bamboo: 800, lasso: 800, viking: 1200, honey: 1200, pitstop: 1200, encore: 1200, proxy: 1200, fathom: 1200, origami: 1500, hexley: 1500, maximo: 1500 },
+  loading: { builds: 200, rush: 200, launch: 300, storm: 300, snow: 300, night: 400, dance: 400 } };
 const EARNED = { 300: 'hoops pixel robot astro cactus toast duck ironclad frost summit flurry jingle snapjack dasher glacia totality wobble petal bunny lagoon shark hollow jackson synth arcadia cinder golem zorp nebula nomad pharaoh', 500: 'standard podium topone extratime lastcircle sweep undefeated zerohour foxfire wyrmguard radiance barebones neonronin horizon lonewolf thunderclap overclock kingmaker hazardpay' };
-const SWAP = { 'emote:hype': 'emote:boxer', 'emote:pump': 'emote:boogie', 'emote:robot': 'emote:barnyard', 'emote:airguitar': 'emote:streetspin', 'emote:champion': 'emote:hero', 'emote:shiver': 'emote:penguin', 'emote:snowball': 'emote:bear', 'emote:jinglestep': 'emote:icedance', 'hair:copper': 'loading:builds', 'hair:aqua': 'loading:launch', 'hair:violet': 'loading:night' };
+const SWAP = { 'emote:hype': 'emote:boxer', 'emote:pump': 'emote:boogie', 'emote:robot': 'emote:barnyard', 'emote:airguitar': 'emote:streetspin', 'emote:champion': 'emote:hero', 'emote:shiver': 'emote:penguin', 'emote:snowball': 'emote:bear', 'emote:jinglestep': 'emote:icedance' };
+const EXTRA = { hair: 'copper aqua violet', loading: 'builds launch night sixty sweat crown' };
 function payBack(d) {
   const had = (slot, id) => Array.isArray(d.owned[slot]) && d.owned[slot].includes(id), bought = k => d.seen.includes('buy:' + k) || d.ledger.some(e => e.id === 'buy:' + k);
-  for (const slot in GONE) for (const id in GONE[slot]) if (had(slot, id) && bought(slot + ':' + id)) transact(d, `refund:${slot}:${id}`, 'refund', GONE[slot][id], slot === 'hair' ? 'Hairstyle paid back' : slot === 'outfit' ? 'Old skin paid back' : 'Old emote paid back');
+  for (const slot in GONE) for (const id in GONE[slot]) if (had(slot, id) && bought(slot + ':' + id)) transact(d, `refund:${slot}:${id}`, 'refund', GONE[slot][id], slot === 'hair' ? 'Hairstyle paid back' : slot === 'outfit' ? 'Old skin paid back' : slot === 'loading' ? 'Loading screen paid back' : 'Old emote paid back');
   for (const n in EARNED) for (const id of EARNED[n].split(' ')) if (had('outfit', id)) transact(d, `refund:outfit:${id}`, 'refund', +n, 'Coins for an old skin');
+  for (const slot in EXTRA) for (const id of EXTRA[slot].split(' ')) if (had(slot, id) && !bought(slot + ':' + id)) transact(d, `refund:${slot}:${id}`, 'refund', 200, slot === 'hair' ? 'Coins for an old hairstyle' : 'Coins for an old loading screen');
   for (const k in SWAP) { const [slot, id] = k.split(':'); if (had(slot, id) && !bought(k)) grant(d, ...SWAP[k].split(':')); }
 }
 /** things from the custom folder are only known once their files are read (custom.js), so their names stay as they are until then */

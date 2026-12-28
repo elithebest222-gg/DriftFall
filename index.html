@@ -22,7 +22,7 @@
     <div id="fatal" hidden></div>
   </div>
 </div>
-<script>/* the loading screen chosen in the locker, from the first moment on */ try { const u = localStorage.getItem('driftfall.picture'); if (u) document.getElementById('boot').style.backgroundImage = 'url(' + JSON.stringify(u) + '), var(--dusk)'; } catch { }</script>
+<script>/* the loading screen from the first moment on: the one from the last visit, or the first one in custom/loading-screens.json */ (async () => { const show = u => { document.getElementById('boot').style.backgroundImage = 'url(' + JSON.stringify(u) + '), var(--dusk)'; }; try { const u = localStorage.getItem('driftfall.picture'); if (u && !u.includes('/ui/load/')) { show(u); return; } } catch { } try { const J = await (await fetch('custom/loading-screens.json')).json(), L = J.screens.filter(s => s.on === true && /^[^/:?#]+\.(png|jpe?g|webp|gif|avif)$/i.test(s.image)), s = L.find(s => s.id === J.everybody) || L[0]; if (s) show('custom/images/' + encodeURIComponent(s.image)); } catch { } })();</script>
 <noscript>This game needs JavaScript and WebGL 2.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>
