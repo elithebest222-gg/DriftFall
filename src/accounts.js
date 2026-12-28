@@ -92,6 +92,8 @@ export class Accounts {
   }
   /** the own points for the leaderboard that is kept online */
   score(night, points, rows) { return this.line = this.line.then(async () => { const me = this.me, C = this.cloud; if (!C || !me?.online || !me.in || stale()) return; const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1) }; await C.score(s, night, points, rows); }).catch(e => console.warn('leaderboard', e.message)); }
+  /** something in Firebase that is not the progress, in the player's name (the friends list) */
+  async social(f) { const me = this.me, C = this.cloud; if (!C || !me?.online || !me.in || stale()) throw new CloudError('gone'); const s = this.s && 'c' + this.s.uid === me.id ? this.s : this.s = { uid: me.id.slice(1) }; return f(C, s, me); }
   /** takes over the online copy r. what this device has played since both last agreed is added to it, once */
   take(r) {
     const a = save.acct, { p, revs } = opened(r); if (r.time === a.time) return; const came = a.sent.findLast(x => revs.includes(x.rev)); if (came) a.base = came.text;

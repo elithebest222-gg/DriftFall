@@ -53,6 +53,12 @@ With a `measurementId` in `login.json` the game starts **Firebase Analytics** a 
 - Every player can switch it off for themselves: Settings, Account, **Count my visits**. Browsers that ask not to be tracked (Global Privacy Control) are not counted.
 - Google sets a cookie for this. In some countries, for example in Europe and for children in the United States, you have to tell visitors or ask them first. If you are not sure, leave it off.
 
+## Friends
+
+Players with an online account add each other by account name (**Party**, then **Friends**). Requests and the list are kept in Firestore, so they arrive while the other player is away and follow the account to other devices. Seeing who is online, **Join** and **Invite** go directly between the two browsers, so both have to have the game open.
+
+**If you set up accounts before this was added, publish the rules again** (step 4 of the setup). Until then the Friends tab says that the rules are not published. A player can be found once they have logged in with a version that has friends.
+
 ## Admins
 
 An admin account owns every skin and item, champions included, also those that a later version adds. It gets an **Admin** button in the menu (the gear at the top right) and in the pause menu of a match:

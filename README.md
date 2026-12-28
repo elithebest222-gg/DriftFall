@@ -12,7 +12,9 @@ A third-person battle royale with building, in a painted cartoon look: rolling h
 
 Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as it is.
 
-**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks **any** mode and presses **Play**. A party has room for four. In 1v1 Arena, Box Fight and Red vs Blue the party drawer shows a Blue and a Red button for everybody: friends on different sides play against each other, friends on the same side play together, and bots fill the empty places. Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
+**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks **any** mode and presses **Play**. A party has room for four. In 1v1 Arena, Box Fight and Red vs Blue the party drawer shows a Blue and a Red button for everybody: friends on different sides play against each other, friends on the same side play together, and bots fill the empty places. **Friends list:** log in, press **Party**, then the **Friends** tab. Type a player's account name and press **Add**; they press **Accept**. You then see who is online, and **Join** or **Invite** brings you into one party without a code. It needs the Firebase setup with the current rules: see [ACCOUNTS.md](ACCOUNTS.md#friends).
+
+Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
 
 ## Start it on your computer
 

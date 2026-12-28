@@ -11,7 +11,8 @@ import { canTalk, gateOf } from './net/voice.js';
 import { ICON, esc, h } from './dom.js';
 
 const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 4v-4H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path fill="currentColor" d="M20 8.500h1a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2v3.500L16.500 19H11l3-3h4a2 2 0 0 0 2-2z"/></svg>';
-const TABS = [['social', 'Social', ICON.pals], ['chat', 'Chat', BUBBLE], ['join', 'Join a friend', ICON.plus], ['voice', 'Voice settings', ICON.tune]], big = v => Math.min(1, v * 7);
+const BUDDY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4.500" fill="currentColor"/><path fill="currentColor" d="M1 22c0-6 3.500-9 8-9s8 3 8 9z"/><path d="M19 6v8M15 10h8" stroke="currentColor" stroke-width="2.600"/></svg>';
+const TABS = [['social', 'Social', ICON.pals], ['friends', 'Friends', BUDDY], ['chat', 'Chat', BUBBLE], ['join', 'Join a friend', ICON.plus], ['voice', 'Voice settings', ICON.tune]], big = v => Math.min(1, v * 7);
 export class Social {
   constructor(app) { this.app = app; this.at = null; this.el = null; this.more = null; this.mics = []; app.net.listen(() => this.renew()); }
   get comms() { return this.app.comms; }
@@ -19,7 +20,7 @@ export class Social {
     const A = this.app, g = A.game, el = h('div', 'drawer social'); if (g) A.ui.open(el, e => this.key(e)); else { if (!A.lobby) return; A.lobby.modal(el, 'side').redraw = () => this.renew(); } if (g) A.ui.sheet.classList.add('side'); this.el = el; this.tab(tab);
     el.addEventListener('click', e => this.click(e)); el.addEventListener('input', e => this.slide(e.target)); el.addEventListener('change', e => { if (e.target.dataset.set === 'micId') { save.settings.micId = e.target.value; persist(); this.comms.renew(); } });
     el.addEventListener('submit', e => { e.preventDefault(); const i = el.querySelector('#sayit'); this.comms.say(i.value); i.value = ''; });
-    el.addEventListener('keydown', e => { if (e.target.id === 'code' && e.key === 'Enter') A.lobby?.act('join'); if (g && e.target.tagName !== 'INPUT') return; e.stopPropagation(); this.key(e); }); el.addEventListener('keyup', e => { if (A.input.is(e.code, 'talk')) this.comms.press(false); }); el.tabIndex = -1; el.focus({ preventScroll: true });
+    el.addEventListener('keydown', e => { if (e.target.id === 'code' && e.key === 'Enter') A.lobby?.act('join'); if (e.target.id === 'fname' && e.key === 'Enter') this.addFriend(); if (g && e.target.tagName !== 'INPUT') return; e.stopPropagation(); this.key(e); }); el.addEventListener('keyup', e => { if (A.input.is(e.code, 'talk')) this.comms.press(false); }); el.tabIndex = -1; el.focus({ preventScroll: true });
   }
   close() { this.app.game ? this.app.ui.closeSheet() : this.app.lobby?.close(); }
   /** the panel has the keys while it is open: escape closes it, the talk key talks */
@@ -30,7 +31,7 @@ export class Social {
   // ---------------------------------------------------------------- what it looks like
   html() {
     const c = this.comms, t = this.at, N = this.app.net, many = N.party?.members.length > 1;
-    return `<nav class="stabs"><span class="me2">${img('outfit', save.look.outfit)}<i class="dot"></i></span>${TABS.map(([k, n, i]) => `<button data-s="${k}" class="${t === k ? 'on' : ''}" aria-label="${n}" title="${n}">${i}${k === 'chat' && c.fresh ? `<i>${Math.min(9, c.fresh)}</i>` : ''}</button>`).join('')}${many && !this.app.game ? `<button data-a="unparty" aria-label="Leave the party" title="Leave the party">${ICON.exit}</button>` : ''}<button data-s="shut" aria-label="Close" title="Close">${ICON.x}</button></nav><h2>${TABS.find(q => q[0] === t)[1]}</h2>${this[t + 'Tab']()}`;
+    return `<nav class="stabs"><span class="me2">${img('outfit', save.look.outfit)}<i class="dot"></i></span>${TABS.map(([k, n, i]) => `<button data-s="${k}" class="${t === k ? 'on' : ''}" aria-label="${n}" title="${n}">${i}${k === 'chat' && c.fresh ? `<i>${Math.min(9, c.fresh)}</i>` : ''}${k === 'friends' && this.app.friends.news ? `<i>${Math.min(9, this.app.friends.news)}</i>` : ''}</button>`).join('')}${many && !this.app.game ? `<button data-a="unparty" aria-label="Leave the party" title="Leave the party">${ICON.exit}</button>` : ''}<button data-s="shut" aria-label="Close" title="Close">${ICON.x}</button></nav><h2>${TABS.find(q => q[0] === t)[1]}</h2>${this[t + 'Tab']()}`;
   }
   /** the big buttons for the microphone and the ears */
   buttons() {
@@ -49,6 +50,23 @@ export class Social {
     const party = A.game ? '' : N.ready ? P?.code ? `<p class="code"><small>Your party code</small><b>${P.code}</b><button class="btn slim" data-a="copy">Copy</button></p>` : '<button class="btn grn" data-a="mkparty">Create a party</button><p class="dim">You get a code. Friends type it in on the same page, then you can talk.</p>' : `<h3 class="sub">AI teammates</h3><div class="ai">${FRIENDS.filter(f => !save.party.includes(f.id)).map(f => `<button data-friend="${f.id}" title="${f.note}" ${save.party.length >= 3 ? 'disabled' : ''}>${img('outfit', skinNo(FRIENDS.indexOf(f)))}<span>${f.name}</span></button>`).join('')}</div><p class="dim">They join you in Duos, Trios, Squads and Red vs Blue. Go online to play and talk with friends.</p>`;
     const come = A.game || !N.ready || many ? '' : `<h3 class="sub">Join a friend</h3>${this.field()}`;
     return `${this.buttons()}<div class="squad">${me}</div>${what}<details class="grp" open><summary>${ai ? 'Teammates' : 'In your party'} <i>${ai ? save.party.length : Math.max(0, c.party.length - 1)}</i></summary><div class="squad">${others || ai || '<p class="dim">Nobody yet.</p>'}</div></details>${party}${come}`;
+  }
+  friendsTab() {
+    const A = this.app, N = A.net, F = A.friends, why = F.blocked;
+    if (why) return `<p class="dim">${{ setup: 'Friends need online accounts, and this page has none set up (ACCOUNTS.md).', guest: 'Log in or make an account to add friends. They are saved with your account.', local: 'This account is only kept in this browser. Save it online to add friends.', gone: 'Log in again to see your friends.' }[why]}</p>${why === 'setup' ? '' : '<button class="btn grn" data-a="account">Account</button>'}`;
+    const btn = (op, uid, text, cls = 'dark') => `<button class="btn slim ${cls}" data-s="fr" data-v="${op}" data-uid2="${esc(uid)}">${text}</button>`, row = (f, sub, more) => `<div class="p"><span class="me2">${img('outfit', F.status(f.uid).outfit || 'default')}</span><b>${esc(f.name)}<small>${sub}</small></b>${more}</div>`;
+    const asks = F.asks.map(f => row(f, 'Wants to be your friend', btn('accept', f.uid, 'Accept', 'go') + btn('remove', f.uid, 'No'))).join('');
+    const list = [...F.list].sort((a, b) => !!F.status(b.uid).on - !!F.status(a.uid).on || a.name.localeCompare(b.name)).map(f => {
+      if (f.state === 'sent') return row(f, 'Request not answered yet', btn('remove', f.uid, 'Cancel'));
+      const s = F.status(f.uid), inv = F.invited(f.uid), mine = s.party && s.party === N.party?.code, here = !A.game && N.ready;
+      return row(f, inv ? 'Invites you' : mine ? 'In your party' : s.on ? s.busy ? 'In a match' : 'Online' : s.on === false ? 'Offline' : 'Friend', `${here && inv ? btn('join', f.uid, 'Accept', 'go') : here && s.on && !mine ? btn('invite', f.uid, 'Invite', 'go') + btn('join', f.uid, 'Join') : ''}${btn(this.gone === f.uid ? 'remove' : 'sure', f.uid, this.gone === f.uid ? 'Remove?' : '&times;')}`);
+    }).join('');
+    return `<div class="join"><input type="text" id="fname" maxlength="14" placeholder="Account name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Account name of the player to add"><button class="btn go" data-s="fr" data-v="add">Add</button></div><p class="dim">Your name is <b>${esc(A.accounts.me.name)}</b>.</p>${F.error ? `<p class="dim">${esc(F.error)}</p>` : ''}${asks ? `<h3 class="sub">Requests</h3><div class="squad">${asks}</div>` : ''}<h3 class="sub">Your friends</h3><div class="squad">${list || `<p class="dim">${F.all ? 'Nobody yet.' : 'Loading'}</p>`}</div>`;
+  }
+  async addFriend() { const i = this.el?.querySelector('#fname'); if (!i?.value.trim()) return; const v = i.value; i.value = ''; if (!await this.app.friends.add(v)) { const j = this.el?.querySelector('#fname'); if (j && !j.value) j.value = v; } }
+  friend(op, uid) {
+    const F = this.app.friends; audio.ui(op === 'remove' ? 'ui_off' : 'ui_click'); this.gone = op === 'sure' ? uid : '';
+    if (op === 'add') this.addFriend(); else if (op !== 'sure') F[op](uid);
   }
   chatTab() { const c = this.comms; c.fresh = 0; return `<div class="chatbox">${c.lines.length ? c.lines.map(l => `<p><b style="color:${l.color}">${esc(l.name)}</b> ${esc(l.text)}</p>`).join('') : `<p class="dim">${c.friends ? 'Nothing written yet.' : 'The chat is for friends in your party.'}</p>`}</div>${save.settings.chat ? c.friends ? '<form class="join"><input type="text" id="sayit" maxlength="120" placeholder="Write to your party" autocomplete="off" spellcheck="false" aria-label="Message to your party"><button class="btn go">Send</button></form>' : '' : '<p class="dim">The chat is switched off: Settings, Audio.</p>'}`; }
   /** where the code of a friend is typed in */
@@ -72,7 +90,7 @@ export class Social {
   }
   /** five times a second: who talks, and how loud the microphone is */
   tick() {
-    const el = this.el; if (!el) return; if (!el.isConnected) { this.renew(); return; } this.renew(); const c = this.comms, uid = this.app.net.uid || 'me'; for (const r of el.querySelectorAll('.p[data-uid]')) { const on = r.dataset.uid === uid ? c.talking : c.talks(r.dataset.uid); if (r.classList.contains('says') !== on) r.classList.toggle('says', on); }
+    const el = this.el; if (!el) return; if (!el.isConnected) { this.renew(); return; } if (this.at === 'friends') this.app.friends.watch(); this.renew(); const c = this.comms, uid = this.app.net.uid || 'me'; for (const r of el.querySelectorAll('.p[data-uid]')) { const on = r.dataset.uid === uid ? c.talking : c.talks(r.dataset.uid); if (r.classList.contains('says') !== on) r.classList.toggle('says', on); }
     const b = el.querySelector('.bigmic'), m = el.querySelector('.meter'), v = big(c.mic.level); b?.style.setProperty('--v', v.toFixed(2)); b?.classList.toggle('hot', c.talking); if (m) { m.style.setProperty('--v', v.toFixed(3)); m.style.setProperty('--g', big(gateOf(save.settings.micGate)).toFixed(3)); }
   }
   slide(i) { const d = i.dataset; this.sliding = performance.now() + 700; if (d.vol) this.comms.volume(d.vol, +i.value); else if (i.type === 'range' && d.set) { save.settings[d.set] = +i.value; persist(); this.comms.renew(); } }
@@ -80,7 +98,7 @@ export class Social {
     const b = e.target.closest('button'), d = b?.dataset, A = this.app, c = this.comms, S = save.settings; if (!b || b.disabled) return; if (d.s === undefined) { if (A.lobby && (d.a || d.friend)) { A.lobby.click(e); this.renew(); } return; }
     if (d.s === 'shut') { audio.ui('ui_back'); this.close(); return; } if (TABS.some(t => t[0] === d.s)) { audio.ui('ui_tab'); this.tab(d.s); return; }
     if (d.s === 'mic') { if (!S.voice) { S.voice = true; persist(); } if (!c.handsfree) { S.talkMode = 'open'; persist(); } c.toggle(true); } else if (d.s === 'deaf') c.deafen(); else if (d.s === 'test') { audio.ui('ui_click'); c.test(!c.testing); } else if (d.s === 'to') { audio.ui('ui_pick'); S.talkTo = d.v; persist(); }
-    else if (d.s === 'set') { audio.ui('ui_pick'); S[d.k] = d.flag === undefined ? d.v : d.v === 'true'; if (d.k === 'talkMode') { c.live = c.held = false; } persist(); c.renew(); } else if (d.s === 'more') { audio.ui('ui_click'); const u = b.closest('[data-uid]').dataset.uid; this.more = this.more === u ? null : u; } else if (d.s === 'mute') { audio.ui('ui_click'); c.mute(d.uid); }
+    else if (d.s === 'set') { audio.ui('ui_pick'); S[d.k] = d.flag === undefined ? d.v : d.v === 'true'; if (d.k === 'talkMode') { c.live = c.held = false; } persist(); c.renew(); } else if (d.s === 'more') { audio.ui('ui_click'); const u = b.closest('[data-uid]').dataset.uid; this.more = this.more === u ? null : u; } else if (d.s === 'mute') { audio.ui('ui_click'); c.mute(d.uid); } else if (d.s === 'fr') this.friend(d.v, d.uid2);
     if (this.el?.isConnected) this.renew(); c.draw();
   }
 }
