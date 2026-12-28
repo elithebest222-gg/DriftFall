@@ -1,5 +1,6 @@
 // Boot, renderer, quality, the frame loop and moving between lobby and matches.
 import * as THREE from '../vendor/three/three.module.js';
+import { paintLight } from './materials.js';
 import { EffectComposer } from '../vendor/three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/three/addons/postprocessing/UnrealBloomPass.js';
@@ -55,7 +56,7 @@ class App {
   // ---------------------------------------------------------------- picture
   guess() { const gl = this.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); if (WEAK || SMALL.test(n) || /swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/nvidia|geforce|rtx|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium'; }
   applyQuality() {
-    const k = save.settings.quality; this.level = k === 'auto' ? this.auto ??= this.guess() : k; const Q = Object.assign(this.quality, PRESET[this.level] || PRESET.medium), S = save.settings; Q.range *= S.view; if (!S.shadows) Q.shadow = 0; if (!S.grass) Q.grass = 0; const r = this.renderer; r.shadowMap.enabled = true; this.scale = 1; (this.game?.world || this.lobby?.world)?.setQuality?.(this.quality); this.lobby?.stage.setQuality(this.quality); if (this.game) this.game.fx.scale = this.quality.fx;
+    const k = save.settings.quality; this.level = k === 'auto' ? this.auto ??= this.guess() : k; const Q = Object.assign(this.quality, PRESET[this.level] || PRESET.medium), S = save.settings; Q.range *= S.view; if (!S.shadows) Q.shadow = 0; if (!S.grass) Q.grass = 0; paintLight(Q.lite); const r = this.renderer; r.shadowMap.enabled = true; this.scale = 1; (this.game?.world || this.lobby?.world)?.setQuality?.(this.quality); this.lobby?.stage.setQuality(this.quality); if (this.game) this.game.fx.scale = this.quality.fx;
     if (this.quality.bloom && !this.composer) { this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.composer = new EffectComposer(r, this.rt); this.composer.addPass(this.pass = new RenderPass(this.scene, this.cam)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .4, 1.9); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); } this.resize();
   }
   resize() { const w = innerWidth || 1, h = innerHeight || 1, p = Math.min(devicePixelRatio || 1, this.quality.px) * this.scale * save.settings.res; document.documentElement.style.setProperty('--ui', save.settings.ui); this.renderer.setPixelRatio(p); this.renderer.setSize(w, h, false); if (this.composer) { this.composer.setPixelRatio(p); this.composer.setSize(w, h); } this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.ui?.resize(); }

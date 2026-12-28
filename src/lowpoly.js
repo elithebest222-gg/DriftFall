@@ -13,11 +13,13 @@ const E = new THREE.Euler(), Q = new THREE.Quaternion(), S = new THREE.Vector3()
 const v = new THREE.Vector3();
 
 export class Lowpoly {
-  constructor(seed = 1) { this.pos = []; this.col = []; this.m = new THREE.Matrix4(); this.stack = []; this.R = rng(seed); this.jit = 0; }
+  constructor(seed = 1) { this.pos = []; this.col = []; this.m = new THREE.Matrix4(); this.stack = []; this.R = rng(seed); this.jit = 0; this.sg = []; this.soften = []; this.cur = 0; }
+  /** everything fn draws gets round shading: k 1 completely smooth, lower keeps some of the edges */
+  soft(k, fn) { const was = this.cur; this.soften.push(k); this.cur = this.soften.length; fn(this); this.cur = was; return this; }
   /** run fn with everything it draws moved, turned and scaled */
   at(x, y, z, o, fn) { if (typeof o === 'function') { fn = o; o = {}; } this.stack.push(this.m.clone()); const s = o.s ?? 1; I.compose(P.set(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), Array.isArray(s) ? S.set(...s) : S.set(s, s, s)); this.m.multiply(I); fn(this); this.m.copy(this.stack.pop()); return this; }
   vert(p) { v.set(p[0], p[1], p[2]).applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z); }
-  tri(a, b, c, k) { if (typeof k === 'function') k = k((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3); if (this.jit) k = shade(k, 1 + (this.R() - .5) * this.jit); this.vert(a); this.vert(b); this.vert(c); for (let i = 0; i < 3; i++) this.col.push(k[0], k[1], k[2], k[3]); return this; }
+  tri(a, b, c, k) { if (typeof k === 'function') k = k((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3); if (this.jit) k = shade(k, 1 + (this.R() - .5) * this.jit); this.vert(a); this.vert(b); this.vert(c); this.sg.push(this.cur); for (let i = 0; i < 3; i++) this.col.push(k[0], k[1], k[2], k[3]); return this; }
   quad(a, b, c, d, k) { if (typeof k === 'function') k = k((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4); if (this.jit) k = shade(k, 1 + (this.R() - .5) * this.jit); const j = this.jit; this.jit = 0; this.tri(a, b, c, k).tri(a, c, d, k); this.jit = j; return this; }
   /** hexahedron from two rectangles: bottom (w0 x d0) at y0 and top (w1 x d1) at y1, the top shifted by (sx, sz) */
   frus(y0, y1, w0, d0, w1, d1, k, { sx = 0, sz = 0, x = 0, z = 0, cap = 3 } = {}) {
@@ -47,6 +49,7 @@ export class Lowpoly {
   geometry() {
     const g = new THREE.BufferGeometry(), n = this.pos.length / 3, pos = new Float32Array(this.pos), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     for (let i = 0; i < n; i += 3) { a.fromArray(pos, i * 3); b.fromArray(pos, i * 3 + 3); c.fromArray(pos, i * 3 + 6); b.sub(a); c.sub(a); b.cross(c).normalize(); const X = Math.abs(b.x), Y = Math.abs(b.y), Z = Math.abs(b.z); for (let q = i; q < i + 3; q++) { nor[q * 3] = b.x; nor[q * 3 + 1] = b.y; nor[q * 3 + 2] = b.z; const x = pos[q * 3], y = pos[q * 3 + 1], z = pos[q * 3 + 2]; uv[q * 2] = X > Y && X > Z ? z : x; uv[q * 2 + 1] = Y >= X && Y >= Z ? z : y; } }
+    if (this.soften.length) { const sum = new Map(), key = (q, s) => `${s}|${Math.round(pos[q * 3] * 500)},${Math.round(pos[q * 3 + 1] * 500)},${Math.round(pos[q * 3 + 2] * 500)}`; for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i += 3) { const s = this.sg[i / 3]; if (!s) continue; for (let q = i; q < i + 3; q++) { const k = key(q, s); let e = sum.get(k); if (!pass) { if (!e) sum.set(k, e = [0, 0, 0]); for (let w = 0; w < 3; w++) e[w] += nor[q * 3 + w]; continue; } const L = Math.hypot(...e) || 1, m = this.soften[s - 1]; a.set(nor[q * 3] * (1 - m) + e[0] / L * m, nor[q * 3 + 1] * (1 - m) + e[1] / L * m, nor[q * 3 + 2] * (1 - m) + e[2] / L * m).normalize(); if (a.lengthSq() > .5) { nor[q * 3] = a.x; nor[q * 3 + 1] = a.y; nor[q * 3 + 2] = a.z; } } } }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 4)); const ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
   }
 }

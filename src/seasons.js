@@ -6,7 +6,7 @@ import { COSMETICS } from './config.js';
 // ground: grass dark/light, sand, dirt, rock, field. cover: what lies on top of everything [colour, amount]. leaf: two colours and how strongly they replace the green
 // water: shallow/deep. still: what lakes and rivers turn into. sky: top/horizon. night: 0 day to 1 stars and a moon. sun and hemi: colour(s) and strength
 const BASE = {
-  ground: ['#67af46', '#a2cb4d', '#f4e2b3', '#bc966c', '#a9a7b2', '#e9c467'], cover: null, leaf: null, water: ['#59d4d7', '#2186bf'], still: null, sky: ['#1f7fe8', '#a9dcff'], fog: '#b9defa', haze: 1, night: 0, sun: ['#fff0d2', 3.1], hemi: ['#bfe3ff', '#c9b8a0', 1.55], weather: null,
+  ground: ['#4f8420', '#7aa62c', '#ecd6a2', '#7f6a4c', '#a09a90', '#c2a054'], cover: null, leaf: null, water: ['#4fb9c4', '#1d62a2'], still: null, sky: ['#1f48bb', '#b4bdec'], fog: '#b0bde2', haze: 1.15, night: 0, sun: ['#ffe4b0', 3.5], hemi: ['#b3c4ff', '#9a8f58', 1.35], weather: null,
   stage: { top: '#0b1238', mid: '#4a2c78', hor: '#ff9a62', floor: '#6d5a94', near: '#4a4a86', aur: 0, key: '#ffe2bd', sky: '#c9b8ff', bounce: '#8a6a86', rim: '#ff9d6b' }, decor: null,
 };
 export const LOOKS = {

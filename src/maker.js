@@ -179,6 +179,8 @@ function changed(e) {
   clearTimeout(wait); const quiet = ['name', 'text', 'icon', 'kind', 'rarity', 'all'].includes(d.k); wait = setTimeout(() => { if (!quiet && ready) { if (now.tab === 'skin') dress(); else if (now.tab === 'emote') d.k === 'soundOf' || d.k === 'walk' ? play() : move(); } write(); }, 120);
 }
 form.addEventListener('input', changed); form.addEventListener('change', e => { if (e.target.type === 'file') changed(e); });
+/** the page may draw the form again while the window for choosing files is open. the files then arrive at the old input, which is not on the page any more */
+form.addEventListener('click', e => { const t = e.target; if (t.type === 'file') t.onchange = q => { if (!t.isConnected) changed(q); }; }, true);
 const map = mapTab({ canvas, renderer: () => R, say, redraw: () => { if (now.tab === 'map') { const m = $('#form'), y = scrollY; m.innerHTML = PAGE.map(); map.sums(); scrollTo(0, y); write(); } }, write, F, sel, txt, num, box, esc, slug, send, up, tool: $('#tool') });
 form.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
