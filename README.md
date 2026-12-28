@@ -241,6 +241,7 @@ Twelve items are on sale every night: three pickaxes, three back blings, four em
 | Duos | 50 teams of two | yes |
 | Trios | 33 teams of three | yes |
 | Squads | 25 teams of four | yes |
+| Homestead | 15 squads of four on an island of its own with farms and green hills | yes |
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
 | Blitz | 5 squads of four, one minute | yes |
 | Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
@@ -254,6 +255,8 @@ Twelve items are on sale every night: three pickaxes, three back blings, four em
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
 In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
+
+**Homestead** is a second whole island, about half as wide as the big one: 60 players in squads, green rolling hills, red barns, ploughed fields and a river with bridges. Eleven places: Corkscrew Hill with a road that winds up to an old house, Rusty Rake Farm, the market town Cobble Cross, the grey houses of Fencerow, the Stonestep Terraces with stairs on all four sides, the works yard on Dusty Flats, the radio mast on Baldtop Lookout, Nettle Bay, Fernwood, Halfway Diner and Gullcliff Light. It has its own bus line and its own storm with six circles, and it always looks the same, whatever season is on.
 
 **Reload** is the quick one. It has its own small map with nine places close together, always in the plain look, whatever season is on. The bus leaves after four seconds, the storm is over in less than five minutes, everybody starts with wood and there is better loot on the floor.
 
@@ -351,7 +354,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
 | `src/admin.js` | Who is an admin, everything unlocked, powers against bots |
 | `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
-| `src/world.js`, `terrain.js`, `island.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The island, the small map of Reload, the building tools for both, and rendering |
+| `src/world.js`, `terrain.js`, `island.js`, `homestead.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The big island, Homestead, the small map of Reload, the building tools for all of them, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js` | The nightly item shop |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations, maps and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |

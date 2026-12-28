@@ -3,7 +3,7 @@ import { TILE as T, STOREY as H, HALF } from './config.js';
 import { coast, N, STEP } from './terrain.js';
 import { rng, fbm, noise2 } from './util.js';
 import { placePads } from './pads.js';
-import { kit, CARS, HP, UX, UZ } from './kit.js';
+import { kit, CARS, HP, UX, UZ, straighten, bridges, parkVans } from './kit.js';
 
 export const PLACES = [
   { name: 'Meridian City', x: 74, z: -6, r: 80 }, { name: 'Clover Hollow', x: -186, z: 62, r: 56 }, { name: 'Rustworks', x: 230, z: -90, r: 54 }, { name: 'Saltwind Harbor', x: -18, z: 358, r: 52 }, { name: 'Amberfield Farm', x: -212, z: -56, r: 52 }, { name: 'Palmreach Resort', x: 242, z: 234, r: 48 },
@@ -32,12 +32,7 @@ const VANS = [[50, 62, .4], [118, 20, 1.6], [-150, 70, 1.5], [-196, 10, .2], [22
 const PADS_AT = [[74, 60], [20, -70], [-160, 100], [190, -52], [22, 330], [-170, -14], [206, 262], [-24, -128], [-146, 158], [-110, -96], [128, -160], [84, 128], [-262, 74], [224, -156], [-220, -222], [360, 40], [92, 296], [20, -304], [268, 90], [-262, 178], [-206, 330], [-104, -300], [276, -60], [-20, 180], [110, 212]];
 
 export function terrainSpec(near) {
-  // a bridge is one straight span: the bend where the road meets the river becomes two bends on dry land
-  for (const r of ROADS) if (r.br) {
-    const [bx, bz, half] = r.br, k = r.pts.findIndex(p => Math.abs(p[0] - bx) + Math.abs(p[1] - bz) < 1), toward = q => { const d = Math.hypot(q[0] - bx, q[1] - bz), t = Math.min(half, d * .8) / d; return [bx + (q[0] - bx) * t, bz + (q[1] - bz) * t]; };
-    const A = toward(r.pts[k - 1]), B = toward(r.pts[k + 1]); r.pts.splice(k, 1, A, B); r.br = null; r.span = [A, B];
-    let acc = 0; for (let i = 0; i < k; i++) acc += Math.hypot(r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]); r.bridge = [acc, acc + Math.hypot(B[0] - A[0], B[1] - A[1])];
-  }
+  straighten(ROADS);
   return { pads: PADS, paths: ROADS, rivers: RIVERS, lakes: LAKES, bunkers: BUNKERS, islets: ISLETS, rises: RISES };
 }
 
@@ -122,10 +117,7 @@ export function buildIsland(W) {
     const X = a => (i + a) * T + 2, Zz = b => (j + b) * T + 2; spots.push({ x: X(2) + 1.2, y: y + .02, z: Zz(2), kind: 'chest', yaw: -HP, rare: true }, { x: X(-1) - 1.2, y: y + .02, z: Zz(3), kind: 'chest', yaw: HP, rare: true }, { x: X(1), y: y + .02, z: Zz(3) + 1.2, kind: 'ammo', yaw: Math.PI }, { x: X(0), y: y + .02, z: Zz(3), kind: 'floor', yaw: 0 }); P.add('shelf', X(1) - .2, y, Zz(2) - 1.4, 0, {}); P.add('crate', X(-1) + 1, y, Zz(2) - 1.3, .3, {}); for (const [a, b, yw] of [[-.52, 0, HP], [.52, 0, HP]]) P.add('fence_chain', X(a), L * H, Zz(b), yw, { scale: .9, sy: .45 }); at('sign_arrow', X(0) + 3.2, Zz(-1), .5);
   }
   // ============================================================ bridges
-  for (const r of ROADS) if (r.bridge) {
-    const [a, b] = r.bridge, [[ax, az], [bx, bz]] = r.span, len = b - a, ux = (bx - ax) / len, uz = (bz - az) / len, yaw = Math.atan2(ux, uz), n = Math.ceil(len / 4) + 1;
-    for (let k = 0; k < n; k++) { const s = len / 2 + (k - (n - 1) / 2) * 4, x = ax + ux * s, z = az + uz * s, y = Math.max(r.height(a + s), 2.4) + .05, p = P.add('bridge', x, y, z, yaw, { scale: 1, range: 700 }); p.hp = p.max = 1e9; if (k === Math.floor(n * .3) || k === Math.ceil(n * .7) - 1) P.add('pylon', x, y - 1.05, z, yaw, {}); }
-  }
+  bridges(W, ROADS);
   // ============================================================ wild growth
   const spans = ROADS.filter(r => r.span).map(r => r.span), onSpan = (x, z, m) => spans.some(([[ax, az], [bx, bz]]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1.12, Math.max(-.12, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 6.5 + m; });
   const pads = PADS, clear = (x, z, m) => { if (onSpan(x, z, m)) return false; for (const p of pads) if (x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m) return false; return F.get(3, x, z) < .15 && F.get(0, x, z) < .75; };
@@ -143,7 +135,7 @@ export function buildIsland(W) {
   // rocks standing in the sea around the coast
   for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283 + R() * .2, r = coast(a) + R.range(24, 58), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 480 && Math.abs(z) < 480 && hts(x, z) < -1.5) P.add('rocky', x, -1.4, z, R() * 6, { scale: R.range(.6, 1.5) }); }
   // reboot vans: one near every large place and a few on the open road, always on flat ground beside a street
-  W.vans = []; for (const [x, z, yaw] of VANS) { let q = null; for (let k = 0; k < 40 && !q; k++) { const a = k * 2.4, r = k * .55, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, y = hts(u, v); if (y < 1.4 || !free(u, v) || F.slope(u, v) > .16) continue; let hit = false; W.physics.query(u - 2.6, v - 2.6, u + 2.6, v + 2.6, c => { if (c.y1 > y + .3 && c.y0 < y + 3) hit = true; }); if (!hit) q = [u, v, y]; } if (!q) continue; const p = P.add('rebootvan', q[0], q[2] - .02, q[1], yaw, {}); p.van = { isVan: true, id: W.vans.length, x: q[0], y: q[2], z: q[1], yaw, cool: 0, user: null }; W.vans.push(p.van); }
+  parkVans(W, VANS, free);
   // launch pads: one at every large place, a few between them
   placePads(W, PADS_AT, free);
   // supplies lying around away from buildings
