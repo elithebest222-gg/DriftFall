@@ -118,10 +118,10 @@ export class TerrainMesh {
     for (let cj = 0; cj < (N - 1) / C; cj++) for (let ci = 0; ci < (N - 1) / C; ci++) {
       const off = c => Math.max(0, Math.abs((c + .5) * C * STEP - HALF) - C); if (Math.hypot(off(ci), off(cj)) > F.limit) continue;   // deep sea all over: nobody ever sees the bottom
       const lod = []; for (const st of [1, 5]) lod.push(this.build(F, ci * C, cj * C, C, st));
-      if (!lod[0].index.count) { lod.forEach(g => g.dispose()); continue; } const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y, sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
+      if (!lod[0].index.count) { lod.forEach(g => g.dispose()); continue; } const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y - (F.sink || 0), sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
     }
     let v = 0, n = 0; for (const l of geos.flat()) { v += l.attributes.position.count; n += l.index.count; } const m = this.mesh = new THREE.BatchedMesh(this.chunks.length, v, n, mat); m.sortObjects = false; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1;
-    geos.forEach((l, i) => { const c = this.chunks[i], q = l.map(g => m.addGeometry(g)); l.forEach(g => g.dispose()); c.lod = q; const id = m.addInstance(q[0]); m.setMatrixAt(id, ONE); c.items = [{ ...c, id, g: q[0], vis: true }]; }); this.order = [...this.chunks]; this.cull = cullable(m, () => this.order); for (const c of this.chunks) this.cull.put(c.items[0], this.chunks.length); this.group.add(m); scene.add(this.group);
+    geos.forEach((l, i) => { const c = this.chunks[i], q = l.map(g => m.addGeometry(g)); l.forEach(g => g.dispose()); c.lod = q; const id = m.addInstance(q[0]); m.setMatrixAt(id, ONE); c.items = [{ ...c, id, g: q[0], vis: true }]; }); this.order = [...this.chunks]; this.cull = cullable(m, () => this.order); for (const c of this.chunks) this.cull.put(c.items[0], this.chunks.length); this.group.add(m); this.group.position.y = -(F.sink || 0); scene.add(this.group);
   }
   build(F, i0, j0, C, st) {
     const n = C / st + 1, pos = [], nor = [], idx = [], nm = (i, j) => { const x = F.at(i - 1, j) - F.at(i + 1, j), z = F.at(i, j - 1) - F.at(i, j + 1), L = Math.hypot(x, 2 * STEP, z); return [x / L, 2 * STEP / L, z / L]; };
@@ -145,11 +145,11 @@ export function makeWater(F) {
   const g = new THREE.PlaneGeometry(3200, 3200, 1, 1).rotateX(-Math.PI / 2), ht = heightTexture(F);
   const m = new THREE.ShaderMaterial({
     transparent: true, uniforms: { t: U.time, uGr: grain(), hT: { value: ht }, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, cA: { value: new THREE.Color(F.look.water[0]) }, cB: { value: new THREE.Color(F.look.water[1]) } },
-    vertexShader: 'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader: `uniform sampler2D hT,uGr;uniform float t,fogD;uniform vec3 sun,top,hor,fogC,cA,cB;varying vec3 p;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    vertexShader: 'varying vec3 p;flat varying float low;void main(){low=modelMatrix[3].y;p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+    fragmentShader: `uniform sampler2D hT,uGr;uniform float t,fogD;uniform vec3 sun,top,hor,fogC,cA,cB;varying vec3 p;flat varying float low;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};if(u.x<0.||u.y<0.||u.x>${(N - 1).toFixed(1)}||u.y>${(N - 1).toFixed(1)})return -14.;vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,min(k+ivec2(1,0),${N - 1}),0).r,c=texelFetch(hT,min(k+ivec2(0,1),${N - 1}),0).r,d=texelFetch(hT,min(k+ivec2(1,1),${N - 1}),0).r;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
       void main(){vec3 V=normalize(cameraPosition-p);float dist=length(cameraPosition-p);vec4 w1=texture2D(uGr,p.xz*.021+vec2(t*.006,t*.004)),w2=texture2D(uGr,p.zx*.055+vec2(-t*.011,t*.007));vec2 gr=vec2(w1.r-w2.r,w1.g*.4+w2.r-w1.r-.2)*mix(.34,.10,smoothstep(20.,260.,dist));vec3 N=normalize(vec3(gr.x,1.,gr.y));
-        float dep=p.y-hh(p.xz),d=1.-exp(-max(dep,0.)*.34);vec3 col=mix(cA,cB,smoothstep(0.,1.,d))*(.86+.28*w1.r);
+        float dep=p.y-low-hh(p.xz),d=1.-exp(-max(dep,0.)*.34);vec3 col=mix(cA,cB,smoothstep(0.,1.,d))*(.86+.28*w1.r);
         vec3 R=reflect(-V,N);R.y=abs(R.y);float fr=.04+.96*pow(1.-max(dot(N,V),0.),4.);col=mix(col,mix(hor,top,pow(R.y,.6)),fr*.62);col+=vec3(1.,.95,.8)*pow(max(dot(R,sun),0.),120.)*.8;col=mix(col,vec3(1.),smoothstep(.70,.90,w2.r*.55+w1.r*.5)*.10);
         float edge=dep*1.3-sin(t*.9+w1.r*9.)*.10-(w2.g-.5)*.5;float foam=1.-smoothstep(.12,.22,edge);col=mix(col,vec3(1.),foam*.85);float al=max(mix(.55,.97,d),foam);float fo=1.-exp(-fogD*fogD*dist*dist);col=mix(col,fogC,fo);gl_FragColor=vec4(col,clamp(al,0.,1.)*smoothstep(-.02,.03,dep));
         #include <tonemapping_fragment>
@@ -159,19 +159,11 @@ export function makeWater(F) {
   const o = new THREE.Mesh(g, m); o.renderOrder = 2; o.frustumCulled = false; o.userData.dispose = () => { g.dispose(); m.dispose(); ht.dispose(); }; o.userData.heightTex = ht; return o;
 }
 /** the sky with painted clouds that drift by */
-export function makeSky(kind = 'day') {
+export function makeSky() {
   const m = painted(new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: U.time, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, night: U.night, uGr: grain() },
     vertexShader: 'varying vec3 d;void main(){d=position;vec4 q=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=q.xyww;}',
-    fragmentShader: kind === 'space' ? `uniform float t;varying vec3 d;${NOISE}
-      float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
-      float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0.,1.);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z);}
-      float fb(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p.yzx*2.03+7.;a*=.5;}return s;}
-      void main(){vec3 v=normalize(d);vec3 b=abs(v);vec2 u=b.x>b.y&&b.x>b.z?v.yz/b.x:b.y>b.z?v.xz/b.y+9.:v.xy/b.z+23.;float n=fb(v*1.9+t*.005+3.),m=fb(v*2.6-t*.004+n*1.4+11.);vec3 c=mix(vec3(.030,.018,.085),vec3(.012,.012,.030),smoothstep(-.3,.7,v.y));float r1=1.-abs(2.*fb(v*1.3+n*.8+2.)-1.);c+=vec3(.30,.10,.46)*smoothstep(.40,.80,n)*(.6+.8*m);c+=vec3(.06,.20,.24)*smoothstep(.52,.86,m)*.7;c+=vec3(.95,.62,1.05)*pow(r1,14.)*smoothstep(.35,.7,n)*.55;c+=vec3(.42,.06,.12)*smoothstep(.62,.95,n*m*2.4)*.5;
-      for(int i=0;i<2;i++){vec2 q=u*(60.+float(i)*70.),k=floor(q);float r=h2(k);vec2 o=fract(q)-.5-(vec2(h2(k+3.),h2(k+7.))-.5)*.7;float tw=.6+.4*sin(t*2.+r*50.);c+=step(.93,r)*smoothstep(.10,.0,length(o))*tw*vec3(.9,.95,1.2)*1.6;}gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      }` : `uniform sampler2D uGr;uniform float t,night;uniform vec3 sun,top,hor;varying vec3 d;${NOISE}
+    fragmentShader: `uniform sampler2D uGr;uniform float t,night;uniform vec3 sun,top,hor;varying vec3 d;${NOISE}
       void main(){vec3 v=normalize(d);float y=max(v.y,0.),D=1.-night;vec3 c=mix(hor,top,pow(y,.46));c=mix(c,mix(hor*1.25,vec3(1.,.96,.86),D),pow(1.-y,9.)*.42);float s=max(dot(v,sun),0.);c+=D*(vec3(1.,.82,.5)*pow(s,8.)*.18+vec3(1.,.95,.78)*smoothstep(.9988,.9991,s)*2.2+vec3(1.,.9,.6)*smoothstep(.9965,.9968,s)*.14);
       {vec2 q=v.xz/(y*.9+.16);vec4 A=texture2D(uGr,q*.052+vec2(t*.0006,0.));
         #ifdef LITE
