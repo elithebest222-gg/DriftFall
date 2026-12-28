@@ -14,7 +14,7 @@ import { loadingStyle, screenOf, screens } from './loading.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 
-export const VERSION = '4.9.4', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
+export const VERSION = '4.10.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];

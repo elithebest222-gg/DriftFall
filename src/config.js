@@ -150,10 +150,10 @@ export const SIDES = [{ name: 'Blue', color: '#2f7dff', soft: '#7db4ff' }, { nam
  *  siphon: health and shield for an elimination, harvest: how much faster materials come in, wait: seconds before the bus leaves. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
  *  online: strangers meet in it. friends: online only together with a party, alone it runs in this browser */
 export const MODES = {
-  solo: { name: 'Solo', sub: '30 players, last one standing', map: 'island', team: 1, players: 30, br: true, online: true },
-  duos: { name: 'Duos', sub: '15 teams of two, revives and reboots', map: 'island', team: 2, players: 30, br: true, online: true },
-  trios: { name: 'Trios', sub: '10 teams of three, revives and reboots', map: 'island', team: 3, players: 30, br: true, online: true },
-  squads: { name: 'Squads', sub: '8 teams of four, revives and reboots', map: 'island', team: 4, players: 32, br: true, online: true },
+  solo: { name: 'Solo', sub: '100 players, last one standing', map: 'island', team: 1, players: 100, br: true, online: true },
+  duos: { name: 'Duos', sub: '50 teams of two', map: 'island', team: 2, players: 100, br: true, online: true },
+  trios: { name: 'Trios', sub: '33 teams of three', map: 'island', team: 3, players: 99, br: true, online: true },
+  squads: { name: 'Squads', sub: '25 teams of four', map: 'island', team: 4, players: 100, br: true, online: true },
   reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
   blitz: { name: 'Blitz', sub: 'One minute, everybody armed', map: 'reload', team: 4, players: 20, br: true, online: true, quick: true, drop: 34, siphon: 50, harvest: 2, pay: .4 },
   redblue: { name: 'Red vs Blue', sub: '4v4 between two forts, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
@@ -170,22 +170,31 @@ for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODE
  * nobuild: nobody can build, shield: what everybody starts with
  */
 const cup = (id, base, title, steps, rules = {}) => { MODES['c_' + id] = { ...MODES[base], name: title + ' Cup', title, base, event: id, cup: 3, point: 10, steps: [...steps, [1, 100]], ...rules }; };
-cup('solo', 'solo', 'Solo', [[10, 20], [5, 30]]);
+cup('solo', 'solo', 'Solo', [[50, 10], [25, 15], [10, 25]]);
 cup('blitz', 'blitz', 'Blitz', [[8, 20], [4, 30]], { sub: 'Three matches of one minute', team: 1 });
-cup('sniper', 'solo', 'Sniper', [[10, 20], [5, 30]], { sub: 'Only sniper rifles, crossbows and revolvers', guns: ['sniper', 'dmr', 'bow', 'revolver'], rare: ['rail'], shield: 50 });
-cup('shotgun', 'solo', 'Shotgun', [[10, 20], [5, 30]], { sub: 'Only shotguns. Get close', guns: ['pump', 'auto', 'double'], rare: ['ember'], shield: 50 });
-cup('gold', 'solo', 'Gold', [[10, 20], [5, 30]], { sub: 'Every weapon is legendary', gold: true, shield: 50 });
-cup('nobuild', 'solo', 'No Build', [[10, 20], [5, 30]], { sub: 'Nobody can build, everybody starts with a shield', nobuild: true, shield: 50 });
-cup('duos', 'duos', 'Duos', [[7, 20], [3, 30]]);
-cup('trios', 'trios', 'Trios', [[5, 20], [3, 30]]);
-cup('squads', 'squads', 'Squads', [[4, 20], [2, 30]]);
+cup('sniper', 'solo', 'Sniper', [[50, 10], [25, 15], [10, 25]], { sub: 'Only sniper rifles, crossbows and revolvers', guns: ['sniper', 'dmr', 'bow', 'revolver'], rare: ['rail'], shield: 50 });
+cup('shotgun', 'solo', 'Shotgun', [[50, 10], [25, 15], [10, 25]], { sub: 'Only shotguns. Get close', guns: ['pump', 'auto', 'double'], rare: ['ember'], shield: 50 });
+cup('gold', 'solo', 'Gold', [[50, 10], [25, 15], [10, 25]], { sub: 'Every weapon is legendary', gold: true, shield: 50 });
+cup('nobuild', 'solo', 'No Build', [[50, 10], [25, 15], [10, 25]], { sub: 'Nobody can build, everybody starts with a shield', nobuild: true, shield: 50 });
+cup('duos', 'duos', 'Duos', [[25, 10], [12, 15], [5, 25]]);
+cup('trios', 'trios', 'Trios', [[16, 10], [8, 15], [4, 25]]);
+cup('squads', 'squads', 'Squads', [[12, 10], [6, 15], [3, 25]]);
 cup('reload', 'reload', 'Reload', [[3, 30]]);
 /** knocked and rebooted: every number in one place */
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
 /** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */
 export const fallDamage = v => v <= 17.5 ? 0 : Math.round((v - 17.5) * 8.7);
 
-export const BOT_NAMES = ['Juniper', 'Tango', 'Mossy', 'Quill', 'Bramble', 'Ziggy', 'Pepper', 'Nimbus', 'Rook', 'Sable', 'Waffle', 'Comet', 'Domino', 'Fizz', 'Gadget', 'Hazel', 'Indigo', 'Jinx', 'Koda', 'Lark', 'Maple', 'Noodle', 'Onion', 'Pogo', 'Quartz', 'Rumble', 'Sprout', 'Toffee', 'Umber', 'Velcro', 'Widget', 'Yonder', 'Zephyr', 'Biscuit', 'Cinder', 'Dapple', 'Ember', 'Fennel'];
+export const BOT_NAMES = [
+  'Juniper', 'Tango', 'Mossy', 'Quill', 'Bramble', 'Ziggy', 'Pepper', 'Nimbus', 'Rook', 'Sable', 'Waffle', 'Comet', 'Domino', 'Fizz', 'Gadget', 'Hazel', 'Indigo', 'Jinx', 'Koda', 'Lark',
+  'Maple', 'Noodle', 'Onion', 'Pogo', 'Quartz', 'Rumble', 'Sprout', 'Toffee', 'Umber', 'Velcro', 'Widget', 'Yonder', 'Zephyr', 'Biscuit', 'Cinder', 'Dapple', 'Ember', 'Fennel', 'Acorn', 'Almond',
+  'Amber', 'Anchor', 'Aspen', 'Badger', 'Bandit', 'Banjo', 'Basil', 'Beacon', 'Birch', 'Blip', 'Bolt', 'Bongo', 'Breezy', 'Brick', 'Bubbles', 'Button', 'Cactus', 'Caramel', 'Cedar', 'Chestnut',
+  'Chilli', 'Clover', 'Cobalt', 'Cocoa', 'Copper', 'Coral', 'Cricket', 'Crumble', 'Dash', 'Denim', 'Dizzy', 'Dusty', 'Echo', 'Falcon', 'Feather', 'Ferret', 'Flint', 'Flick', 'Fox', 'Ginger',
+  'Glitch', 'Granite', 'Gravel', 'Hopper', 'Hush', 'Icicle', 'Ivy', 'Jasper', 'Jellybean', 'Jolt', 'Karma', 'Kettle', 'Kiwi', 'Lemon', 'Lucky', 'Lynx', 'Magnet', 'Mango', 'Marble', 'Marlin',
+  'Meadow', 'Mint', 'Mocha', 'Nacho', 'Nectar', 'Nova', 'Nutmeg', 'Oakley', 'Olive', 'Orbit', 'Otter', 'Paprika', 'Patch', 'Peach', 'Pebble', 'Pickle', 'Pixel', 'Plum', 'Pretzel', 'Pudding',
+  'Puffin', 'Radish', 'Ripple', 'Rocket', 'Rusty', 'Saffron', 'Scooter', 'Shadow', 'Skipper', 'Sorbet', 'Sparrow', 'Spud', 'Static', 'Storm', 'Sunny', 'Tater', 'Thistle', 'Thunder', 'Tofu', 'Topaz',
+  'Truffle', 'Tulip', 'Turbo', 'Twig', 'Vapor', 'Walnut', 'Whisker', 'Willow', 'Wobble', 'Yeti', 'Zigzag', 'Zuzu',
+];
 export const FRIENDS = [
   { id: 'maple', name: 'Maple', note: 'Loves shotguns, builds a lot' }, { id: 'rook', name: 'Rook', note: 'Holds the high ground' }, { id: 'ziggy', name: 'Ziggy', note: 'Rushes everything' },
   { id: 'koda', name: 'Koda', note: 'Careful, good with a sniper' }, { id: 'sable', name: 'Sable', note: 'Quiet flanker' },

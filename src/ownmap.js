@@ -21,18 +21,20 @@ export const isOwn = k => typeof k === 'string' && k.startsWith(PRE), mapOf = k 
 export const PLAY = { solo: 'Solo', duos: 'Duos', trios: 'Trios', squads: 'Squads', reload: 'Reload', arena: '1v1', redblue: 'Red vs Blue', creative: 'Creative' }, SAME = { '1v1': 'arena', 'red vs blue': 'redblue', 'redvsblue': 'redblue', '4v4': 'redblue', 'free play': 'creative' };
 export const usual = size => size < 130 ? ['arena', 'redblue', 'creative'] : ['solo', 'duos', 'squads', 'reload', 'creative'];
 const HOME = new Map();
+/** how many fit on a map that is so many metres wide, and how that is said */
+const room = (size, B) => Math.ceil(clamp(Math.round(size / 8), 8, B.players) / B.team) * B.team, said = (base, n) => ({ solo: `${n} players, last one standing`, duos: `${n / 2} teams of two`, trios: `${n / 3} teams of three`, squads: `${n / 4} teams of four` })[base];
 /** puts a map into the list of the game and makes a mode for everything that can be played on it */
 export function addMap(id, plan, get, image = null) {
   MAPS[id] = { id, plan, get, image }; const size = plan.size || 250;
   for (const base of plan.modes?.length ? plan.modes : usual(size)) {
-    const B = MODES[base]; if (!B || !PLAY[base]) continue; const n = B.br ? Math.ceil(clamp(Math.round(size / 8), 8, B.players) / B.team) * B.team : B.players;
-    const sub = { solo: `${n} players, last one standing`, duos: `${n / 2} teams of two`, trios: `${n / 3} teams of three`, squads: `${n / 4} teams of four`, reload: `${n / 4} squads, back in 15 seconds`, arena: 'First to 5, build fast', redblue: '4v4, first to 30', creative: 'No storm, endless materials' }[base];
+    const B = MODES[base]; if (!B || !PLAY[base]) continue; const n = B.br ? room(size, B) : B.players;
+    const sub = said(base, n) || { reload: `${n / 4} squads, back in 15 seconds`, arena: 'First to 5, build fast', redblue: '4v4, first to 30', creative: 'No storm, endless materials' }[base];
     MODES[`m_${id}_${base}`] = { ...B, name: `${plan.name} ${PLAY[base]}`, sub, map: PRE + id, players: n, own: id, kind: base };
   }
 }
-/** the big island is swapped for this map in every battle royale */
-export function everywhere(id) { for (const k in MODES) { const m = MODES[k]; if (m.br && !m.own && m.map === 'island') { HOME.set(k, m.map); m.map = PRE + id; } } }
-export function clearMaps() { for (const k in MAPS) delete MAPS[k]; for (const k in MODES) if (MODES[k].own) delete MODES[k]; for (const [k, v] of HOME) if (MODES[k]) MODES[k].map = v; HOME.clear(); }
+/** the big island is swapped for this map in every battle royale, with as many players as fit on it */
+export function everywhere(id) { for (const k in MODES) { const m = MODES[k]; if (m.br && !m.own && m.map === 'island') { const { map, players, sub, steps } = m, base = m.base || k, n = room(MAPS[id].plan.size || 250, m); HOME.set(k, { map, players, sub, ...(steps ? { steps } : {}) }); m.map = PRE + id; m.players = n; if (/^\d+ (players|teams)/.test(sub)) m.sub = said(base, n) || sub; if (steps) m.steps = steps.map(([q, p]) => [q > 1 ? Math.max(2, Math.round(q * n / players)) : 1, p]); } } }
+export function clearMaps() { for (const k in MAPS) delete MAPS[k]; for (const k in MODES) if (MODES[k].own) delete MODES[k]; for (const [k, v] of HOME) if (MODES[k]) Object.assign(MODES[k], v); HOME.clear(); }
 /** the modes of one's own maps in the order of the list, for the menu */
 export const ownModes = () => Object.keys(MODES).filter(k => MODES[k].own);
 

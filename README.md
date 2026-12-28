@@ -73,15 +73,15 @@ The tab **Compete** (the trophy) has ten cups that are open every day. Whoever i
 
 | Cup | Players | What is special | Placement |
 |---|---|---|---|
-| Solo | 30 | | top 10 +20, top 5 +30 |
+| Solo | 100 | | top 50 +10, top 25 +15, top 10 +25 |
 | Blitz | 20, one life | small map, fast storm, good loot on the floor | top 8 +20, top 4 +30 |
-| Sniper | 30 | only sniper rifles, crossbows and revolvers | top 10 +20, top 5 +30 |
-| Shotgun | 30 | only shotguns | top 10 +20, top 5 +30 |
-| Gold | 30 | every weapon is legendary | top 10 +20, top 5 +30 |
-| No Build | 30 | nobody can build | top 10 +20, top 5 +30 |
-| Duos | 15 teams | | top 7 +20, top 3 +30 |
-| Trios | 10 teams | | top 5 +20, top 3 +30 |
-| Squads | 8 teams | | top 4 +20, top 2 +30 |
+| Sniper | 100 | only sniper rifles, crossbows and revolvers | top 50 +10, top 25 +15, top 10 +25 |
+| Shotgun | 100 | only shotguns | top 50 +10, top 25 +15, top 10 +25 |
+| Gold | 100 | every weapon is legendary | top 50 +10, top 25 +15, top 10 +25 |
+| No Build | 100 | nobody can build | top 50 +10, top 25 +15, top 10 +25 |
+| Duos | 50 teams | | top 25 +10, top 12 +15, top 5 +25 |
+| Trios | 33 teams | | top 16 +10, top 8 +15, top 4 +25 |
+| Squads | 25 teams | | top 12 +10, top 6 +15, top 3 +25 |
 | Reload | 6 squads | small map, respawns after 15 seconds | top 3 +30 |
 
 In every cup an **elimination is worth 10 points** (for the whole team) and a **victory 100**. In the Sniper, Shotgun, Gold and No Build Cup everybody starts with 50 shield. A cup is **three matches with the same players and the same AI players**, and the points of all matches are added up.
@@ -223,16 +223,18 @@ Twelve items are on sale every night: three pickaxes, three back blings, four em
 
 | Mode | Players | Online |
 |---|---|---|
-| Solo | 30, everyone for themselves | yes |
-| Duos | 15 teams of two | yes |
-| Trios | 10 teams of three | yes |
-| Squads | 8 teams of four | yes |
+| Solo | 100, everyone for themselves | yes |
+| Duos | 50 teams of two | yes |
+| Trios | 33 teams of three | yes |
+| Squads | 25 teams of four | yes |
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
 | Blitz | 5 squads of four, one minute | yes |
 | Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
 | Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
 | 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
 | Practice Range, Creative | training and free building | with your party |
+
+**A hundred players** are in every Battle Royale match on the big island: you, your friends, whoever joins, and AI players for the rest. So that it stays smooth on a small Chromebook, AI players far away take fewer and longer steps, bodies in the distance move less often and are drawn in one go, and there is a plan how many are left at which moment (about 80 a minute after landing, 60 a minute later, a dozen when the fourth circle closes): among themselves AI players fight softer or harder until it fits. That never touches people: against you nothing changes. The numbers are in `pace` and `nap` in `src/game.js`.
 
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 

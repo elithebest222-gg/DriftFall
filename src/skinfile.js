@@ -150,12 +150,25 @@ function less(S, L, most, far, pos, attr) {
 /** one body up close, one for far away, with the same corners */
 function bodies(put, lists) { return lists.map(L => { const geo = new THREE.BufferGeometry(), n = put.position.count, all = new (n > 65535 ? Uint32Array : Uint16Array)(L.reduce((s, l) => s + l.length, 0)); for (const k in put) geo.setAttribute(k, put[k]); let a = 0; L.forEach((l, i) => { all.set(l, a); if (l.length) geo.addGroup(a, l.length, i); a += l.length; }); geo.setIndex(new THREE.BufferAttribute(all, 1)); geo.computeBoundingBox(); geo.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 1.9); return geo; }); }
 const dyed = (l, bright, tinted) => new THREE.MeshLambertMaterial({ name: l.name, map: l.map, vertexColors: tinted, side: l.double ? THREE.DoubleSide : THREE.FrontSide, alphaTest: l.cut ? .5 : 0, ...(l.glow ? { emissive: l.glow.clone(), emissiveMap: l.glowMap } : {}), color: new THREE.Color(bright, bright, bright) }), lit = o => clamp(o.bright || 1, .4, 3);
+/** from sixty metres on a body is a few dots tall. there its pictures are painted onto its corners, and it is drawn in one go instead of one time for each picture. adds: small, plainly */
+function afar(s) {
+  const G = s.far, I = G.index.array, uv = G.attributes.uv, was = G.attributes.color, n = G.attributes.position.count, C = new Float32Array(n * 3), W = new Float32Array(n), keep = [], c = new THREE.Color(), t = new THREE.Color();
+  const read = q => { const im = q?.image; if (!im) return null; if (im.data) return { d: im.data, w: im.width, h: im.height }; const v = document.createElement('canvas'), w = v.width = Math.min(256, im.width), h = v.height = Math.min(256, im.height), x = v.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); return { d: x.getImageData(0, 0, w, h).data, w, h }; };
+  for (const { start, count, materialIndex } of G.groups) {
+    const m = s.materials[materialIndex], P = read(m.map), g = m.emissive?.getHex() && !m.emissiveMap ? m.emissive : null; for (let i = start; i < start + count; i += 3) {
+      const T = [I[i], I[i + 1], I[i + 2]]; let see = 4; c.setRGB(1, 1, 1); if (P && uv) { c.setRGB(0, 0, 0); see = 0; for (let k = 0; k < 4; k++) { let u = 0, v = 0; T.forEach((q, j) => { const f = k === 3 ? 1 / 3 : j === k ? .7 : .15; u += uv.getX(q) * f; v += uv.getY(q) * f; }); const o = (Math.min(P.h - 1, Math.floor((v - Math.floor(v)) * P.h)) * P.w + Math.min(P.w - 1, Math.floor((u - Math.floor(u)) * P.w))) * 4; if (m.alphaTest && P.d[o + 3] < 128) continue; see++; c.add(t.setRGB(P.d[o] / 255, P.d[o + 1] / 255, P.d[o + 2] / 255, THREE.SRGBColorSpace)); } if (see) c.multiplyScalar(1 / see); }
+      if (see < 2) continue; if (was && m.vertexColors) c.multiply(t.setRGB(...[0, 1, 2].map(k => T.reduce((a, q) => a + was.getComponent(q, k), 0) / 3))); if (g) c.add(g); keep.push(...T); for (const q of T) { C[q * 3] += c.r; C[q * 3 + 1] += c.g; C[q * 3 + 2] += c.b; W[q]++; }
+    }
+  }
+  for (let i = 0; i < n; i++) if (W[i]) for (let k = 0; k < 3; k++) C[i * 3 + k] /= W[i]; const D = s.small = new THREE.BufferGeometry(); for (const k in G.attributes) if (k !== 'uv' && k !== 'color') D.setAttribute(k, G.attributes[k]); D.setAttribute('color', new THREE.BufferAttribute(C, 3)); D.setIndex(new THREE.BufferAttribute(new I.constructor(keep), 1)); D.boundingBox = G.boundingBox; D.boundingSphere = G.boundingSphere;
+  s.plainly = new THREE.MeshLambertMaterial({ name: 'far', vertexColors: true, side: s.materials.some(m => m.side === THREE.DoubleSide) ? THREE.DoubleSide : THREE.FrontSide, color: s.materials[0].color.clone() }); return s;
+}
 /** the small file of the Maker already fits: it is only unpacked. @returns null if somebody has changed it since */
 async function ready(F, o) {
   const M = []; F.root.traverse(m => { if (m.isSkinnedMesh) M.push(m); }); const names = makeRig(F.made).map(b => b.name), A = M[0]?.geometry.attributes; if (!A || M.some(m => m.geometry.attributes.position !== A.position || !m.geometry.index) || !A.normal || !A.skinIndex || names.some((n, i) => (M[0].skeleton.bones[i]?.userData.name || M[0].skeleton.bones[i]?.name) !== n)) return null;
   const S = await simplifier(), n = A.position.count, pos = new Float32Array(n * 3), attr = new Float32Array(n * 5); for (let i = 0; i < n; i++) { pos[i * 3] = A.position.getX(i); pos[i * 3 + 1] = A.position.getY(i); pos[i * 3 + 2] = A.position.getZ(i); attr[i * 5] = A.normal.getX(i); attr[i * 5 + 1] = A.normal.getY(i); attr[i * 5 + 2] = A.normal.getZ(i); if (A.uv) { attr[i * 5 + 3] = A.uv.getX(i); attr[i * 5 + 4] = A.uv.getY(i); } }
   const near = M.map(m => Uint32Array.from(m.geometry.index.array)), put = { position: A.position, normal: A.normal, ...(A.uv ? { uv: A.uv } : {}), ...(A.color ? { color: A.color } : {}), skinIndex: A.skinIndex, skinWeight: A.skinWeight }, [G, D] = bodies(put, [near, less(S, near, LIMIT.far, true, pos, attr)]), tex = t => { if (t) t.anisotropy = 4; return t || null; }; if (G.index.count / 3 > LIMIT.near * 1.7) return null;
-  const materials = M.map(({ material: m }) => dyed({ name: m.name, map: tex(m.map), double: m.side === THREE.DoubleSide, cut: m.alphaTest > 0, glow: m.emissive?.getHex() ? m.emissive : null, glowMap: tex(m.emissiveMap) }, lit(o), !!A.color)); return { sex: F.made, ...bound(F.made, M[0].skeleton.bones.map(b => ({ p: b.position, q: b.quaternion }))), near: G, far: D, materials, looks: null, info: { was: G.index.count / 3, tris: G.index.count / 3, far: D.index.count / 3, parts: M.length, tall: G.boundingBox.max.y, odd: [], paintable: [] } };
+  const materials = M.map(({ material: m }) => dyed({ name: m.name, map: tex(m.map), double: m.side === THREE.DoubleSide, cut: m.alphaTest > 0, glow: m.emissive?.getHex() ? m.emissive : null, glowMap: tex(m.emissiveMap) }, lit(o), !!A.color)); return afar({ sex: F.made, ...bound(F.made, M[0].skeleton.bones.map(b => ({ p: b.position, q: b.quaternion }))), near: G, far: D, materials, looks: null, info: { was: G.index.count / 3, tris: G.index.count / 3, far: D.index.count / 3, parts: M.length, tall: G.boundingBox.max.y, odd: [], paintable: [] } });
 }
 
 export async function fit(F, o = {}) {
@@ -240,7 +253,7 @@ export async function fit(F, o = {}) {
   const put = { position: new THREE.BufferAttribute(pick(U.p, 3, Float32Array), 3), normal: new THREE.BufferAttribute(pick(U.n, 3, Float32Array), 3), uv: new THREE.BufferAttribute(pick(U.uv, 2, Float32Array), 2), ...(tinted ? { color: new THREE.BufferAttribute(pick(U.c, 3, Float32Array), 3) } : {}), skinIndex: new THREE.BufferAttribute(pick(U.b, 4, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(pick(U.s, 4, Uint8Array), 4, true) };
   const [G, D] = bodies(put, [near, far].map(L => L.map(l => l.map(v => use[v])))), box = G.boundingBox; if (!(box.max.y > .8 && box.max.y < 4)) throw new Error('its bones and its body do not belong together');
   const made = new Map(), tex = p => { if (!p) return null; if (!made.has(p)) made.set(p, texture(p)); return made.get(p); }, materials = looks.map(l => dyed({ ...l, map: tex(l.pic), glowMap: tex(l.glowPic) }, lit(o), tinted));
-  return { sex, ...fits, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], guess, maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } };
+  return afar({ sex, ...fits, near: G, far: D, materials, looks, info: { was: had, tris: G.index.count / 3, far: D.index.count / 3, parts: materials.length, tall: box.max.y, odd: [...odd], guess, maps, dyes: [...wants], paintable: [...new Set(kinds.map(k => k.name).filter(Boolean))] } });
 }
 
 // ---------------------------------------------------------------- soft joints
@@ -262,7 +275,7 @@ export function supple(suit) {
     }
     const L = Object.entries(w).filter(e => e[1] > .002).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((a, e) => a + e[1], 0) || 1; let left = 255; L.forEach(([b, v], k) => { S[i * 4 + k] = of[b] ?? id[b]; const x = k === L.length - 1 ? left : Math.min(left, Math.round(v / sum * 255)); U[i * 4 + k] = x; left -= x; });
   }
-  suit.plain = { skinIndex: J, skinWeight: W }; const a = new THREE.BufferAttribute(S, 4), b = new THREE.BufferAttribute(U, 4, true); for (const g of [suit.near, suit.far]) { g.setAttribute('skinIndex', a); g.setAttribute('skinWeight', b); } return suit;
+  suit.plain = { skinIndex: J, skinWeight: W }; const a = new THREE.BufferAttribute(S, 4), b = new THREE.BufferAttribute(U, 4, true); for (const g of [suit.near, suit.far, suit.small]) { g.setAttribute('skinIndex', a); g.setAttribute('skinWeight', b); } return suit;
 }
 
 /** the fitted character as one small file */
@@ -270,4 +283,4 @@ export async function packSkin(suit, name) {
   const images = [], at = new Map(), add = async p => { if (!p) return -1; if (at.has(p)) return at.get(p); const c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0); const b = await new Promise(r => c.toBlob(r, p.pixels ? 'image/png' : 'image/webp', .88)); images.push({ type: b.type, pixels: p.pixels, bytes: new Uint8Array(await b.arrayBuffer()) }); at.set(p, images.length - 1); return images.length - 1; }, materials = [];
   for (const l of suit.looks) materials.push({ name: l.name, double: l.double, cut: l.cut, map: await add(l.pic), glow: l.glow ? l.glow.toArray().map(v => Math.min(1, v)) : null, glowMap: await add(l.glowPic) }); const g = suit.near.clone(); for (const k in suit.plain) g.setAttribute(k, suit.plain[k]); return write3d({ name, sex: suit.sex, bones: posed(suit.sex, suit.joints), geometry: g, materials, images });
 }
-export function dropSkin(s) { s.near.dispose(); s.far.dispose(); for (const m of s.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } }
+export function dropSkin(s) { s.near.dispose(); s.far.dispose(); s.small.dispose(); s.plainly.dispose(); for (const m of s.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } }
