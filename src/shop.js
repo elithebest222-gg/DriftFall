@@ -2,7 +2,7 @@
 import { COSMETICS, priceOf } from './config.js';
 
 export const SHOP_HOUR = 20;
-const DAY = 864e5, PER = {skin: 4 pickaxe: 3, back: 3, glider: 2, emote: 4 };   // characters are not for sale: everybody has the ones of the page
+const DAY = 864e5, PER = {skin: 4, pickaxe: 3, back: 3, glider: 2, emote: 4 };   // characters are not for sale: everybody has the ones of the page
 export const SHOP = Object.keys(COSMETICS).flatMap(s => Object.keys(COSMETICS[s]).filter(id => priceOf(s, id) > 0).map(id => ({ s, id, d: COSMETICS[s][id] })));
 /** every kind of item has its own shuffled deck. nights deal from the top, so everything has its turn before anything comes back */
 const DECK = {}; for (const s in PER) { let r = 7919 * (s.length + s.charCodeAt(0)) >>> 0; const L = DECK[s] = SHOP.filter(x => x.s === s); for (let i = L.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [L[i], L[j]] = [L[j], L[i]]; } }
