@@ -79,13 +79,13 @@ export class Character {
     // state driven by the owner
     this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
     this.phase = Math.random(); this.t = Math.random() * 2; this.hip = 0; this.one = { lo: null, up: null }; this.air = 0; this.hold = null; this.items = {}; this.rec = 0; this.recV = 0; this.aimW = 0; this.adsW = 0; this.runW = 0; this.holdW = 0; this.crouchW = 0; this.footY = [0, 0, 0]; this.look = look; this.fl = [0, 0]; this.hew = { w: 0 };
-    this.blink = 2; this.head = 0; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
+    this.blink = 2; this.head = this.talk = 0; this.lip = null; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
     P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty(); def.dress?.(this);
   }
   /** a skin from a 3D file (skinfile.js): the same bones, another body. its shoulders may be narrower than ours or its arms longer, so the joints go where it has them, and the bones remember the pose it was made in */
   suit(s) {
     if (this.over) return; if (this.shape) this.shape.users--; s.users = (s.users || 0) + 1;
-    const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
+    const m = this.full[0], sk = this.skeleton, n = s.inv.length; for (const h of this.help || []) h.b.removeFromParent(); this.help = null; if (this.lip) this.lip.visible = false; sk.bones.length = n; const now = sk.bones.map(b => b.quaternion.clone()), hip = this.bones.pelvis.position.clone(); sk.bones.forEach((b, i) => { b.quaternion.copy(b.rl); b.position.copy(s.joints[i].p); }); this.core(); sk.bones.forEach((b, i) => b.quaternion.copy(now[i])); this.bones.pelvis.position.copy(hip); sk.boneInverses = s.inv.map(i => i.clone());
     this.shape = s; if (s.soft) this.limber(); this.body(); this.posed = true;
   }
   /** the helpers between the bones for a body from a file (skinfile.js: supple), in its order: which bone they follow, how much of its swing and of its turning */
@@ -93,10 +93,12 @@ export class Character {
     const sk = this.skeleton, B = this.bones, inv = i => sk.boneInverses[i], L = this.help = []; for (const [n, swing, turn, bend] of [['upperarm', .5, 0], ['upperarm', 1, .3], ['lowerarm', .5, .5, 1], ['hand', 0, .4], ['hand', .5, .75], ['calf', .5, .5, 1]]) for (const s of ['_l', '_r']) {
       const o = B[n + s], i = sk.bones.indexOf(o), rest = new Q().setFromRotationMatrix(m1.copy(inv(sk.bones.indexOf(o.parent))).multiply(m2.copy(inv(i)).invert())), kid = B[{ upperarm: 'lowerarm', lowerarm: 'hand', calf: 'foot' }[n] + s], a = n === 'hand' ? o.position.clone().normalize() : kid.position.clone().normalize().applyQuaternion(rest), b = new THREE.Bone(); b.matrixAutoUpdate = false; o.parent.add(b); L.push({ b, o, rest, back: rest.clone().invert(), a, swing, turn, bend, was: 0 }); sk.bones.push(b); sk.boneInverses.push(inv(i).clone());
     }
+    { const o = B.Head, i = sk.bones.indexOf(o), b = new THREE.Bone(), M = this.shape.mouth; b.matrixAutoUpdate = false; o.add(b); L.push({ b, jaw: M && { p: M.p.clone().applyMatrix4(inv(i)), a: new V(1, 0, 0).transformDirection(inv(i)), turn: M.turn }, was: 0 }); sk.bones.push(b); sk.boneInverses.push(inv(i).clone()); }
     sk.boneTexture?.dispose(); sk.boneTexture = null; sk.boneMatrices = new Float32Array(sk.bones.length * 16); sk.computeBoneTexture(); this.flex();
   }
   flex() {
     for (const h of this.help) {
+      if (h.jaw !== undefined) { if (h.jaw && h.was !== this.talk) { const { p, a, turn } = h.jaw; h.was = this.talk; h.b.matrix.makeRotationFromQuaternion(q1.setFromAxisAngle(a, turn * h.was)); t1.copy(p).applyMatrix4(h.b.matrix); h.b.matrix.setPosition(p.x - t1.x, p.y - t1.y, p.z - t1.z); h.b.matrixWorldNeedsUpdate = true; } continue; }   // the lower jaw: people talk (comms.js)
       const d = q1.copy(h.o.quaternion).multiply(h.back); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); let t = 2 * Math.atan2(d.x * h.a.x + d.y * h.a.y + d.z * h.a.z, d.w), k = 1; q2.setFromAxisAngle(h.a, -t); const S = q3.copy(d).multiply(q2);   // first turned about itself, then swung
       if (t - h.was > Math.PI) t -= 2 * Math.PI; else if (h.was - t > Math.PI) t += 2 * Math.PI; if (Math.abs(t) > 4) t -= Math.sign(t) * 2 * Math.PI; h.was = t; if (S.w < 0) S.set(-S.x, -S.y, -S.z, -S.w);
       // a bent pipe is wider at the bend
@@ -174,6 +176,8 @@ export class Character {
   // ------------------------------------------------------------ per-frame
   /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
   setLOD(l, fine = !l) { if (l === this.lod && fine === this.fine) return; this.lod = l; this.fine = fine; this.body(); for (const k in this.items) this.items[k].far?.(l); this.glider?.far?.(l); for (const m of this.full) m.castShadow = l < 2; if (this.back) this.back.root.visible = l < 2; }
+  /** a character without a file has its smile painted on: an open mouth lies over it while its player talks */
+  lips() { const B = this.bones.Head, inv = B.rq.clone().invert(); if (!this.lip) { const m = this.lip = new THREE.Mesh(mats('lipG', () => new THREE.SphereGeometry(1, 10, 8)), mats('lip', () => new THREE.MeshBasicMaterial({ color: '#4a1620' }))); m.quaternion.copy(inv); m.position.set(0, .026, .022 + .114).applyQuaternion(inv); B.add(m); } this.lip.visible = this.talk > .02 && !this.shape; this.lip.scale.set(.026, .004 + .02 * this.talk, .008); }
   body() { const s = this.shape, m = this.full[0]; if (!s) return; const far = this.lod > 1 && s.small; m.geometry = far ? s.small : this.fine ? s.near : s.far; m.material = far ? s.plainly : s.materials; }
   blend(half, target, k) {
     const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
@@ -182,6 +186,7 @@ export class Character {
   }
   update(dt) {
     const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true; if (this.next && ((this.next.t -= dt) <= 0 || s.aim || !this.fresh)) this.now();
+    this.talk = s.talk || this.talk > .01 ? damp(this.talk, s.talk || 0, s.talk > this.talk ? 40 : 22, dt) : 0; if (!this.shape && (this.talk || this.lip)) this.lips();
     this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, this.fresh ? s.aim ? 0 : this.dash || 0 : s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
     // --- locomotion weights
     const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
