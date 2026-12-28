@@ -40,6 +40,23 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 
 All keys can be changed in Settings.
 
+**Trackpad:** a Chromebook asks once whether you play with a trackpad or a mouse. Any other laptop: Settings, Controls, Trackpad controls. With them the game is played like this:
+
+| Trackpad or key | Action |
+|---|---|
+| Tap or click, or Enter | Shoot, place, swing |
+| Tap with two fingers, or right Shift | Aim; the same again stops aiming |
+| Swipe with two fingers | Next weapon or piece: one swipe, one step |
+| Arrow keys | Look around without the trackpad |
+| N | Turn around at once |
+| Z X C V | Choose a piece; the same key again places it, holding it keeps building |
+| Hold F | Move over the tiles and let go: the edit is done |
+
+- **Trackpad speed** is how far the camera turns with your finger. A quick swipe turns further than a slow one.
+- **Aim help** (on) slows the crosshair down beside an opponent and follows them a little, as games do for a gamepad. It never finds anybody by itself and never works through a wall.
+- **Shoot by itself** (off) fires as soon as the crosshair is on an opponent the gun can reach.
+- Enter, right Shift, the arrow keys and N work with a mouse as well. Aim help and shooting by itself do not.
+
 **Climbing:** jump at something with an edge you can reach, up to about two metres, and hold forward: you pull yourself up. Low things are hopped over. A wall of full height stays out of reach.
 
 **Launch pads** stand all over both maps (the light blue dots on the map). Step on one, fly 19 metres up, and press Space on the way down for the parachute. **Shockwaves** are grenades that hurt nobody: everybody close by is thrown away, you too, and lands softly. One at your own feet is an escape.

@@ -10,6 +10,7 @@ import { tickThumbs } from './thumbs.js';
 import { WHEEL, baseOf, frame, gridOf, kindOf, partySheet, pic, ranksHTML, track, withOthers, withRank } from './pages.js';
 import { nightOf, untilNew } from './shop.js';
 import { settingsForm } from './settings.js';
+import { CHROMEBOOK, padSheet } from './trackpad.js';
 import { accountSheet } from './account.js';
 import { adminSheet } from './admin.js';
 import { boardDraw, cupInfo, cupSheet } from './cupview.js';
@@ -67,6 +68,8 @@ export class Lobby {
   text(title, html, cls = '') { const el = h('div', 'sheet read ' + cls, `<h2>${title}</h2>${html}<div class="row"><button class="btn go">Close</button></div>`); el.querySelector('.row button').onclick = () => { audio.ui('ui_back'); this.close(); }; this.modal(el); }
   /** the trailer. the lobby holds still while it plays */
   film() { const el = h('div', 'cinema', `<video src="assets/trailer.mp4" poster="assets/ui/trailer.webp" controls autoplay playsinline></video><button class="shut" aria-label="Close">${ICON.x}</button>`), v = el.querySelector('video'), s = this.modal(el, 'dark'); el.querySelector('.shut').onclick = () => { audio.ui('ui_back'); this.close(); }; v.volume = Math.min(1, save.settings.master); v.onended = () => { if (this.sheet === s) this.close(); }; v.onerror = () => { if (this.sheet === s) this.text('Trailer', '<p>The trailer could not be loaded.</p>'); }; this.still = true; s.gone = () => { v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); this.still = false; }; }
+  /** the first time on a Chromebook: trackpad or mouse? */
+  askPad() { if (!CHROMEBOOK || save.settings.pad !== 'auto' || this.sheet) return; this.modal(padSheet(v => { save.settings.pad = v; persist(); }, () => this.close())); }
   settings(tab) { this.modal(settingsForm(this.app, () => { this.close(); this.draw(); }, tab), 'page'); }
   reward(title, name, art) { const el = h('div', 'sheet reward', `<div class="burst">${'<i></i>'.repeat(12)}</div><h2>${title}</h2>${art}<b class="cond">${name}</b><button class="btn go">Nice</button>`); el.querySelector('button').onclick = () => { audio.ui('ui_click'); this.close(); }; this.modal(el); audio.play('sting_level', { fixed: true, vol: .8 }); }
   prize(title, r) { if (r.coins) this.reward(title, `${r.coins} coins`, '<i class="coin big"></i>'); else { const [s, id] = r.item, d = COSMETICS[s][id]; this.reward(title, d.name, pic(s, id, d.rarity)); } }

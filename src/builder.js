@@ -6,6 +6,7 @@ import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { wrap } from './util.js';
+import { onPad } from './trackpad.js';
 
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'];
@@ -26,11 +27,13 @@ export class Builder {
     if (this.ed) { // pressing any build or weapon key cancels the edit, edit confirms it
       if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PIECES.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input, dt); return;
     }
+    // without a mouse the key of a piece does the click as well: once more places it, holding it keeps building
+    let click = input.medge[0], down = input.mouse[0]; if (onPad()) { const k = PIECES.find(q => input.hit(q)); if (k) { if (a.building && this.kind === k) click = down = true; this.keyAt = g.time; } else if (a.building && input.down(this.kind) && g.time - this.keyAt > .24) down = true; }
     for (const k of PIECES) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
     if (input.hit('reload')) { this.turn = (this.turn + 1) % 4; audio.ui('ui_hover'); } if (input.hit('mat') || input.medge[2]) this.nextMat();
     const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); // a click that comes a moment too early is kept: in the middle of a jump or a turn the spot is often free a few frames later
-    if (input.medge[0]) this.want = this.kind === 'ramp' && s?.taken ? null : /* two quick clicks are one ramp, not the start of a stair */ { t: .14, kind: this.kind, yaw: a.yaw, pitch: a.pitch }; else if (this.want && ((this.want.t -= dt) <= 0 || this.want.kind !== this.kind || Math.abs(wrap(a.yaw - this.want.yaw)) > .5 || Math.abs(a.pitch - this.want.pitch) > .2 || (this.kind !== 'wall' && a.pitch > .4 !== this.want.pitch > .4))) this.want = null; /* a click counts for where it was aimed */ const w = this.want, held = input.mouse[0] && this.cool <= 0; if (!s) return;
-    if (s.ok && ((held && !s.extra) || (w && (!s.extra || input.medge[0])))) { if (this.place(s)) { this.cool = this.pace[0]; this.want = null; } } else if (input.medge[0] && !s.taken) { audio.ui('ui_error'); g.ui.toast(s.reason); }
+    if (click) this.want = this.kind === 'ramp' && s?.taken ? null : /* two quick clicks are one ramp, not the start of a stair */ { t: .14, kind: this.kind, yaw: a.yaw, pitch: a.pitch }; else if (this.want && ((this.want.t -= dt) <= 0 || this.want.kind !== this.kind || Math.abs(wrap(a.yaw - this.want.yaw)) > .5 || Math.abs(a.pitch - this.want.pitch) > .2 || (this.kind !== 'wall' && a.pitch > .4 !== this.want.pitch > .4))) this.want = null; /* a click counts for where it was aimed */ const w = this.want, held = down && this.cool <= 0; if (!s) return;
+    if (s.ok && ((held && !s.extra) || (w && (!s.extra || click)))) { if (this.place(s)) { this.cool = this.pace[0]; this.want = null; } } else if (click && !s.taken) { audio.ui('ui_error'); g.ui.toast(s.reason); }
   }
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
@@ -47,7 +50,7 @@ export class Builder {
   mayEdit(p) { return !!p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || (this.g.mode.creative && p.kind !== 'ramp')) && (!p.owner || p.owner.team === this.a.team); }
   beginEdit() {
     const g = this.g, a = this.a, p = this.target(); if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }
-    this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); const mask = p.world && !p.edited ? FULL[p.kind] : p.mask; this.ed = { p, mask, from: mask, paint: null, hover: -1, path: p.kind === 'ramp' ? pathOf(mask) : null, whole: -1, dir: p.dir }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
+    this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); const mask = p.world && !p.edited ? FULL[p.kind] : p.mask; this.ed = { p, mask, from: mask, paint: null, hover: -1, path: p.kind === 'ramp' ? pathOf(mask) : null, whole: -1, dir: p.dir, at: g.time }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
   }
   /** what the painted tiles stand for: { dir, mask } or null when they are no shape of the table */
   get edited() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
@@ -58,19 +61,21 @@ export class Builder {
     const q = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2, s = Math.round(Math.sin(q)), c = Math.round(Math.cos(q)); return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => on(T.findIndex(([u, v]) => u === x * c + z * s && v === z * c - x * s)));
   }
   /** the button was let go: with Auto Confirm Edits that finishes the edit. tiles that make no shape yet stay as they are, another stroke can complete them */
-  released() { const e = this.ed; e.paint = null; e.last = null; if (!e.used || !save.settings.autoEdit) return false; if (this.edited && this.pace[1]) { e.wait = this.pace[1]; return false; } if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
+  released() { const e = this.ed, swept = e.swept, more = swept ? 0 : onPad() ? .5 : this.pace[1]; /* with taps the tiles come one after another */ e.paint = null; e.last = null; e.swept = false; if (!e.used || !save.settings.autoEdit) return false; if (this.edited && more) { e.wait = more; return false; } if (this.edited) { this.finishEdit(true); return true; } this.wrong(); return false; }
   wrong() { audio.ui('ui_error'); this.g.ui.toast(this.ed.p.kind === 'ramp' ? 'Drag over the tiles in the direction you want to walk up' : 'These tiles make no shape: right click starts again'); }
   /** the places the crosshair passed since the last frame, so that a quick stroke leaves no tile out */
   trail(n) { const e = this.ed, b = e.last, k = b && P.on ? Math.min(40, Math.ceil(Math.hypot(P.x - b[0], P.z - b[1]) / .2)) : 1, out = []; for (let i = 1; i < k; i++) { const x = b[0] + (P.x - b[0]) * i / k, z = b[1] + (P.z - b[1]) * i / k; out.push([x, z, tileOf(e.p.kind, x, z)]); } out.push([P.x, P.z, n]); e.last = P.on ? [P.x, P.z] : null; return out; }
   editTick(input, dt = 0) {
     const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
     if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
-    if (!input.mouse[0] && e.paint !== null && this.released()) return; if (e.wait > 0) { if (input.mouse[0]) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(input, n); return; }
-    if (input.mouse[0]) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } e.lit = e.mask; this.pv.edit(p, S, e.mask, n);
+    // without a mouse: keep the edit key down and move over the tiles, that is the same as dragging with the button
+    let down = input.mouse[0]; if (onPad() && !e.over) { if (!input.down('edit')) { if (!e.swept) e.over = true; } else if (e.swept) down = true; else if (P.on) { e.start ||= [P.x, P.z]; if (this.g.time - e.at > .16 && Math.hypot(P.x - e.start[0], P.z - e.start[1]) > .3) { down = e.swept = true; e.last = e.start; } } }
+    if (!down && e.paint !== null && this.released()) return; if (e.wait > 0) { if (down) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(down, n); return; }
+    if (down) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } e.lit = e.mask; this.pv.edit(p, S, e.mask, n);
   }
   /** ramps are drawn: the stroke over the tiles is the way up. a stroke that starts between two tiles takes both of them and gives a whole ramp */
-  rampTick(input, n) {
-    const e = this.ed, p = e.p, GAP = .36; if (input.mouse[0]) for (const [x, z, n] of this.trail(e.hover)) {
+  rampTick(down, n) {
+    const e = this.ed, p = e.p, GAP = .36; if (down) for (const [x, z, n] of this.trail(e.hover)) {
       if (n < 0) continue; const ax = Math.abs(x), az = Math.abs(z); if (e.paint === null) {
         e.paint = 0; e.used = true; e.reset = false; e.whole = -1; e.pair = ax < GAP && az > GAP ? z < 0 ? [0, 1, 0] : [3, 2, 2] : az < GAP && ax > GAP ? x < 0 ? [1, 3, 1] : [0, 2, 3] : null; e.path = e.pair ? null : [n]; e.begun = [x, z]; audio.play('edit_tick', { vol: .7 });
       } else if (e.pair) { const [u, v] = e.begun, up = [z - v, x - u, v - z, u - x][e.pair[2]]; if (e.whole < 0 && up > .7) { e.whole = e.pair[2]; audio.play('edit_tick', { vol: .8, rate: 1.2 }); } }

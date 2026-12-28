@@ -5,6 +5,7 @@
 /* Night blue panels with two cut corners over a bright low-poly scene. Blue does things, yellow is the one thing to press, green is good news. */
 :root{color-scheme:dark;--ink:#0b1638;--navy:#0c1a47;--navy2:#13265d;--navy3:#1b3377;--line:#2b59c8;--txt:#fff;--dim:#a9b9e6;--blue:#1f97f4;--blue2:#46b1ff;--bluex:#0f63b3;--sun:#ffc53a;--sun1:#ffd667;--sun2:#d08e0b;--grn:#27cf69;--grn1:#4be088;--grn2:#138a42;--red:#f0454f;--red1:#ff6a72;--red2:#a82029;--cyan:#38c6ff;--good:#35d04a;--bad:#f0454f;--c:#9aa4b2;--d:#59626f;--cut:.9rem;--glass:#0a1330bf}
 *{box-sizing:border-box;margin:0}html{font-size:calc(clamp(8px,min(1vw,1.78vh),24px)*var(--ui,1))}
+html,body{overscroll-behavior:none}.padkeys{border-spacing:0 .5rem}.padkeys td{padding:.1rem .9rem .1rem 0;text-align:left;vertical-align:middle}.padkeys td:first-child{white-space:nowrap;color:#fff}.padkeys kbd{height:1.5rem;font-size:.8rem;margin:0 .1rem}.padq .row{display:flex;gap:.7rem}
 body{background:#0b1030;color:var(--txt);font:600 1rem/1.35 Mont,system-ui,sans-serif;overflow:hidden;height:100vh;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ui{position:fixed;inset:0;pointer-events:none}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;pointer-events:auto}button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:.2rem solid #fff;outline-offset:.1rem}
