@@ -1,16 +1,17 @@
 // Keyboard and mouse of the local player turned into the same `ctl` record and actions that bots and remote players use.
 import { audio } from './audio.js';
 import { save } from './save.js';
+import { Trackpad, onPad } from './trackpad.js';
 
 const KINDS = ['wall', 'floor', 'ramp', 'roof'];
 export class Control {
-  constructor(g) { this.g = g; this.crouch = false; this.held = false; this.at = 0; }
+  constructor(g) { this.g = g; this.crouch = false; this.held = false; this.at = 0; this.pad = new Trackpad(g); }
   update(dt) {
-    const g = this.g, p = g.player, i = g.input, c = p.ctl, r = g.rig, over = g.over || g.phase === 'over'; if (!over && !g.ui.modal) r.look(i.dx, i.dy, p.ads); if (!p.alive || g.ui.modal || over) { c.mx = c.mz = 0; c.fire = c.aim = c.sprint = c.fired = c.jump = c.use = c.used = false; if (!p.alive || over) { c.crouch = this.crouch = false; } return; }
+    const g = this.g, p = g.player, i = g.input, c = p.ctl, r = g.rig, over = g.over || g.phase === 'over', pad = onPad(); if (!over && !g.ui.modal) this.pad.look(i, dt, pad); if (!p.alive || g.ui.modal || over) { c.mx = c.mz = 0; c.fire = c.aim = c.sprint = c.fired = c.jump = c.use = c.used = false; if (!p.alive || over) { c.crouch = this.crouch = this.pad.aiming = false; } return; }
     const f = (i.down('fwd') ? 1 : 0) - (i.down('back') ? 1 : 0), q = (i.down('right') ? 1 : 0) - (i.down('left') ? 1 : 0), L = Math.hypot(f, q) || 1, s = Math.sin(r.yaw), k = Math.cos(r.yaw), frozen = g.phase === 'ready'; c.mx = frozen ? 0 : (f * s - q * k) / L; c.mz = frozen ? 0 : (f * k + q * s) / L; c.sprint = i.down('sprint'); c.walk = i.down('walk'); c.use = i.down('use') && !frozen; c.used = c.used || (i.hit('use') && !frozen);
     // crouch: tap to toggle, hold to crouch while held
     if (i.hit('crouch')) { this.at = g.time; this.crouch = !this.crouch; } if (!i.down('crouch') && this.crouch && (save.settings.holdCrouch || this.held)) this.crouch = false; this.held = i.down('crouch') && g.time - this.at > .28; if (i.hit('jump')) { c.jump = true; this.crouch = false; } if (c.sprint && f > 0 && !p.sliding && p.crouched && i.hit('sprint')) this.crouch = false; c.crouch = this.crouch;
-    const b = g.builder, free = !p.building && !b.ed && !frozen; c.fire = free && i.mouse[0]; c.fired = c.fired || (free && i.medge[0]); c.aim = free && i.mouse[2]; if (!p.building && i.hit('reload')) c.reload = true;
+    const b = g.builder, free = !p.building && !b.ed && !frozen; c.fire = free && i.mouse[0]; c.fired = c.fired || (free && i.medge[0]); c.aim = pad ? this.pad.aim(i, p, free) : free && i.mouse[2]; if (pad) { const [down, press] = this.pad.shoot(dt, free); c.fire ||= down; c.fired ||= press; } if (!p.building && i.hit('reload')) c.reload = true;
     if ((p.mode === 'ground' || p.mode === 'swim') && !p.downed) {
       for (let n = 0; n < 5; n++) if (i.hit('slot' + (n + 1))) { b.stop(); g.act(p, 'select', n); } if (i.hit('pickaxe')) { b.stop(); g.act(p, 'select', -1); }
       if (i.wheel && !p.building) this.cycle(p, i.wheel > 0 ? 1 : -1); else if (i.wheel && !b.ed) b.start(KINDS[(KINDS.indexOf(b.kind) + (i.wheel > 0 ? 1 : 3)) % 4]); if (i.hit('drop') && p.inv.sel >= 0) g.act(p, 'drop', p.inv.sel); if (p.use && ((c.fired && p.use.t > .3) || (p.sprinting && c.jump))) g.act(p, 'stopuse');

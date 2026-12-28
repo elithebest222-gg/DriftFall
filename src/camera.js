@@ -10,6 +10,8 @@ export class CameraRig {
   constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = 0; this.dist = BACK; this.side = SIDE; this.fov = this.base; this.py = 0; this.shake = 0; this.rx = 0; this.ry = 0; this.vx = 0; this.vy = 0; this.snap = true; this.d = BACK; this.ads = 0; this.t = 0; this.crouch = 0; }
   get base() { return tall(save.settings.viewWide); }
   look(dx, dy, zoomed) { const s = .0019 * save.settings.sens * (zoomed ? save.settings.adsSens * clamp(this.cam.fov / (this.base * .81), .3, 1) : 1); this.yaw = wrap(this.yaw - dx * s); this.pitch = clamp(this.pitch - dy * s * (save.settings.invert ? -1 : 1), -1.45, 1.42); }
+  /** by an angle, whatever the mouse speed is */
+  turn(yaw, up) { this.yaw = wrap(this.yaw + yaw); this.pitch = clamp(this.pitch + up, -1.45, 1.42); }
   recoil(up, side) { this.vy += up; this.vx += side; }
   bump(k) { if (save.settings.shake) this.shake = Math.min(1.6, this.shake + k); }
   dir(out) { const c = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
