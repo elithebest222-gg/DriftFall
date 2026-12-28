@@ -139,16 +139,18 @@ const texture = m => { const t = new THREE.DataTexture(m.data, m.w, m.h, THREE.R
 /** reads the file and fits it. o: { sex: 'm' or 'f' (what fits best if left out), bright, dir, files, paint: { name of a material: another picture for it } }. @returns { sex, near, far, materials, info, looks } */
 export async function readSkinFile(buf, name, o = {}) { const F = await open3d(buf, name, o); return supple(!o.whole && F.made && F.made === (o.sex || F.made) && await ready(F, o) || await fit(F, o)); }
 
-const simplifier = async () => { const { MeshoptSimplifier: S } = await import('../vendor/meshopt/meshopt_simplifier.js'); await S.ready; return S; };
+export const simplifier = async () => { const { MeshoptSimplifier: S } = await import('../vendor/meshopt/meshopt_simplifier.js'); await S.ready; return S; };
 /** lets the game draw a picture now and then while a big file is worked on */
 function breather() { let t = performance.now(), n = 0; return () => (++n & 255) || performance.now() - t < 9 ? null : new Promise(r => setTimeout(r)).then(() => { t = performance.now(); }); }
 /** fewer triangles, group by group */
-function less(S, L, most, far, pos, attr) {
+export function less(S, L, most, far, pos, attr) {
   const sum = L.reduce((s, l) => s + l.length / 3, 0); if (sum <= most) return L.map(l => Uint32Array.from(l));
-  return L.map(l => { l = Uint32Array.from(l); if (l.length < 60) return l; const want = Math.floor(l.length * most / sum / 3) * 3, r = S.simplifyWithAttributes(l, pos, 3, attr, 5, [.35, .35, .35, .5, .5], null, want, far ? .2 : .06, far ? ['Prune'] : ['LockBorder'])[0]; if (r.length <= want * 1.5) return r; const q = S.simplifyWithAttributes(l, pos, 3, attr, 5, [.1, .1, .1, .1, .1], null, want, .3, ['Permissive', 'Prune'])[0]; return q.length <= want * 1.6 || !far ? q : S.simplifySloppy(l, pos, 3, null, want, 1)[0]; });
+  return L.map(l => { l = Uint32Array.from(l); if (l.length < 60) return l; const want = Math.floor(l.length * most / sum / 3) * 3, r = S.simplifyWithAttributes(l, pos, 3, attr, 5, [.35, .35, .35, .5, .5], null, want, far ? .2 : .06, far ? ['Prune'] : ['LockBorder'])[0], some = q => q.length > want * .25; /* a head out of loose pieces must not be simplified to nothing */ if (r.length <= want * 1.5 && some(r)) return r; const q = S.simplifyWithAttributes(l, pos, 3, attr, 5, [.1, .1, .1, .1, .1], null, want, .3, ['Permissive', 'Prune'])[0]; if (some(q) && (q.length <= want * 1.6 || !far)) return q; const z = S.simplifySloppy(l, pos, 3, null, want, 1)[0]; return some(z) ? z : [r, q, S.simplify(l, pos, 3, want, .5, [])[0], l].find(some); });
 }
 /** one body up close, one for far away, with the same corners */
 function bodies(put, lists) { return lists.map(L => { const geo = new THREE.BufferGeometry(), n = put.position.count, all = new (n > 65535 ? Uint32Array : Uint16Array)(L.reduce((s, l) => s + l.length, 0)); for (const k in put) geo.setAttribute(k, put[k]); let a = 0; L.forEach((l, i) => { all.set(l, a); if (l.length) geo.addGroup(a, l.length, i); a += l.length; }); geo.setIndex(new THREE.BufferAttribute(all, 1)); geo.computeBoundingBox(); geo.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 1.9); return geo; }); }
+/** is a picture black nearly everywhere? */
+function night(im) { try { const c = document.createElement('canvas'), n = c.width = c.height = 48, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 24) k++; return k > n * n * .93; } catch { return false; } }
 const dyed = (l, bright, tinted) => new THREE.MeshLambertMaterial({ name: l.name, map: l.map, vertexColors: tinted, side: l.double ? THREE.DoubleSide : THREE.FrontSide, alphaTest: l.cut ? .5 : 0, ...(l.glow ? { emissive: l.glow.clone(), emissiveMap: l.glowMap } : {}), color: new THREE.Color(bright, bright, bright) }), lit = o => clamp(o.bright || 1, .4, 3);
 /** from sixty metres on a body is a few dots tall. there its pictures are painted onto its corners, and it is drawn in one go instead of one time for each picture. adds: small, plainly */
 function afar(s) {
@@ -207,6 +209,8 @@ export async function fit(F, o = {}) {
         k.tris++; for (const i of three) { let a = 0, b = 0; if (uvs) { uv.fromBufferAttribute(uvs, i); if (k.map) uv.applyMatrix3(k.map.matrix); a = uv.x; b = k.map?.flipY || k.glowMap?.flipY ? 1 - uv.y : uv.y; } corners.push({ v: vert(i), k, u: a, t: b, c: C ? [C.getX(i) * tint.r, C.getY(i) * tint.g, C.getZ(i) * tint.b] : [tint.r, tint.g, tint.b] }); } }
     }
   }
+  // some programs write what glows as a second body over the first one, black all over with a few bright dots: without it, or the skin is black
+  { const dark = kinds.filter(k => k.map && !k.glow && k.tris > 60 && night(k.map.image)), key = i => [0, 1, 2].map(c => raw[corners[i + c].v].s).sort((a, b) => a - b).join(), under = new Set(); if (dark.length && dark.length < kinds.length) { for (let i = 0; i < corners.length; i += 3) if (!dark.includes(corners[i].k)) under.add(key(i)); for (const k of dark) { let same = 0; for (let i = 0; i < corners.length; i += 3) if (corners[i].k === k && under.has(key(i))) same++; if (same < k.tris * .6) continue; const L = corners.filter(c => c.k !== k); corners.length = 0; for (const c of L) corners.push(c); kinds.splice(kinds.indexOf(k), 1); } } }
   if (corners.length < 90) throw new Error('there is hardly anything to see in it');
 
   // the biggest pictures stay pictures, what is left over is painted onto the corners

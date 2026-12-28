@@ -14,7 +14,7 @@ import { loadingStyle, screenOf, screens } from './loading.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 
-export const VERSION = '4.16.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
+export const VERSION = '4.17.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
@@ -61,7 +61,7 @@ export function frame(L) {
 const acctChip = L => { const A = L.app.accounts, me = A.me, [t, k] = A.status; return `<button class="acct ${online() ? 'ok' : k}" data-a="account">${ICON[!me ? 'lock' : k === 'ok' ? 'check' : k === 'wait' ? 'spin' : 'info']}<span>${me ? `<b>${esc(me.name)}${L.app.admin ? ' <em>Admin</em>' : ''}</b>${esc(t)}` : online() ? `<b>Account</b>${esc(t)}` : '<b>Save your progress</b>Create an account or log in'}</span></button>`; };
 
 /** what can be made on maker.html and put into the custom folder. the button is there for admins only: it is made for the people who run the game */
-const MAKE = { outfit: 'skin', emote: 'emote', loading: 'screen' };
+const MAKE = { outfit: 'skin', emote: 'emote', loading: 'screen', pickaxe: 'gear', glider: 'gear' };
 const PAGES = {
   // -------------------------------------------------------------- home
   play(L) {
