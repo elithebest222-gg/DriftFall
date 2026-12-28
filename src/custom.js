@@ -4,6 +4,7 @@ import { EMOTES, EMOTE_CATS, LOADINGS, OUTFITS, RARITY } from './config.js';
 import { LOOKS } from './models/people.js';
 import { COLOR, COLORS, PARTS, PLAIN, SKINS, madeLook } from './models/made.js';
 import { setStandard } from './loading.js';
+import { LAND } from './squares.js';
 import { BUILDING, GROUND, LARGE, MAPS, PLAY, SAME, SMALL, addMap, cleanPlan, clearMaps, everywhere, fileIn, headOf } from './ownmap.js';
 import { LOOKS as SKIES } from './seasons.js';
 
@@ -108,7 +109,7 @@ export function readCustom(T) {
 async function ownFile([id, r]) {
   if (!r.pack) return; try {
     let b, H; if (NODE) { b = await bytes(r.pack); H = headOf(b); } else { const part = async n => { const q = await fetch(address(r.pack), { headers: { Range: `bytes=0-${n - 1}` }, cache: 'no-cache' }); if (q.status === 404) throw new Error('gone'); if (!q.ok) throw new Error('HTTP ' + q.status); return new Uint8Array(await q.arrayBuffer()); }; b = await part(131072); H = headOf(b); if (H.need > b.length) { b = await part(H.need); H = headOf(b); } }
-    if (H.empty) return; if (!H.plan) throw new Error('it is damaged. Save it again in the Maker'); r.plan = H.plan; if (r.name) r.plan.name = r.name; if (r.modes.length) r.plan.modes = r.modes; if (H.pic && !NODE && globalThis.document) r.shown = URL.createObjectURL(new Blob([b.subarray(H.start + H.pic[0], H.start + H.pic[0] + H.pic[1])], { type: 'image/webp' })); let all = null, t = 0; r.get = async f => { clearTimeout(t); all ??= bytes(r.pack); try { const w = await all; return fileIn(w, headOf(w), f); } finally { t = setTimeout(() => { all = null; }, 9000); t.unref?.(); } };
+    if (H.empty) return; if (!H.plan) throw new Error('it is damaged. Save it again in the Maker'); if (LAND.test(H.plan.ground.file || '')) throw new Error('its ground is made of squares for testing, those only work in the Maker'); r.plan = H.plan; if (r.name) r.plan.name = r.name; if (r.modes.length) r.plan.modes = r.modes; if (H.pic && !NODE && globalThis.document) r.shown = URL.createObjectURL(new Blob([b.subarray(H.start + H.pic[0], H.start + H.pic[0] + H.pic[1])], { type: 'image/webp' })); let all = null, t = 0; r.get = async f => { clearTimeout(t); all ??= bytes(r.pack); try { const w = await all; return fileIn(w, headOf(w), f); } finally { t = setTimeout(() => { all = null; }, 9000); t.unref?.(); } };
   } catch (e) { if (e.message !== 'gone' || !r.auto) problems.push(e.message === 'gone' ? missing(r.pack) : `custom/${r.pack} cannot be used: ${e.message}`); } void id;
 }
 function putMap(id, r) { for (const f of [r.pack, ...(r.need || [])]) if (f) mapFiles.add(f); if (!r.plan || r.gone) return; addMap(id, r.plan, r.get || bytes, r.shown || (r.image ? address(r.image).href : null)); if (r.plan.everywhere) everywhere(id); }
