@@ -6,11 +6,11 @@ import { need } from './assets.js';
 import { ghostMaterial, paneMaterial, U } from './materials.js';
 import { TILE, STOREY, MATERIALS, BUILD_COST, HALF } from './config.js';
 import { FULL, LAST, shapeOf, rampExit, tileAt, stepOf } from './shapes.js';
-import { clamp } from './util.js';
+import { clamp, wrap } from './util.js';
 export { FULL, LAST };
 
 export const KINDS = ['wall', 'floor', 'ramp', 'roof'];
-const T = TILE, H = STOREY, HP = Math.PI / 2, M4 = THREE.Matrix4, GAP = 2.3;      // skirts and posts reach this far down to the ground
+const T = TILE, H = STOREY, HP = Math.PI / 2, M4 = THREE.Matrix4, REACH = 2.6, GAP = 2.3;      // skirts and posts reach this far down to the ground
 const EXTRA = { slope: 'floor', gable: 'wall', fill: 'wall', para: 'wall' };       // decorative island parts that hang on the same grid
 const ux = [0, 1, 0, -1], uz = [1, 0, -1, 0];
 export const edgeX = (i, L, j) => `x${i},${L},${j}`, edgeZ = (i, L, j) => `z${i},${L},${j}`, post = (i, L, j) => `y${i},${L},${j}`;
@@ -73,7 +73,7 @@ export class Structures {
         if (top - u.y > (a.kind === 'floor' ? 1 : 3.3) || ph.ceiling(u.x, u.z, Math.max(u.y + .9, top - .2)) < top + u.h) return 'Someone is in the way'; moves.push([u, u.x, top + .02, u.z]);
       }
     }
-    if (test) return null; for (const [u, x, y, z] of moves) { if (y > u.y) { u.vy = Math.max(0, u.vy); u.grounded = true; } u.x = x; u.y = y; u.z = z; } return moves;
+    if (test) return null; for (const [u, x, y, z] of moves) { if (y > u.y) { u.lift = Math.max(-3.3, (u.lift || 0) + u.y - y); /* only for the eye: the body is up there at once, but it is drawn on its way */ u.vy = Math.max(0, u.vy); u.grounded = true; } u.x = x; u.y = y; u.z = z; } return moves;
   }
   insert(a) {
     const ex = EXTRA[a.kind]; a.key = ex ? `${a.kind}:${a.ax ?? 0}:${a.i},${a.L},${a.j}` : Structures.key(a.kind, a.i, a.L, a.j, a.ax); if (this.pieces.has(a.key)) return null;
@@ -163,31 +163,38 @@ export class Structures {
   /** a wall on side s of a tile that nobody can walk through */
   walled(i, j, L, s) { const a = s === 0 ? this.get('wall', i, L, j + 1, 0) : s === 1 ? this.get('wall', i + 1, L, j, 1) : this.get('wall', i, L, j, s === 2 ? 0 : 1); return !!a && !a.dead && (a.world && !a.edited ? a.open !== 'door' && a.open !== 'garage' : a.shape?.def?.way === undefined); }
   /**
-   * Where a builder's aim puts the selected piece. u = { x, y, z, onTerrain, on: piece underfoot, by, run: moving the way they look }.
-   * All four kinds belong to the same tile: the wall stands on the edge you face, and what you build behind a wall stays on your side of it, so wall + ramp lifts you up behind the wall.
-   * Without a wall in between, floors, ramps and pyramids go to the tile in front. Look up or down for another storey. A spot that is already built stays as it is: `taken`.
+   * Where a builder's aim puts the selected piece. u = { x, y, z, onTerrain, on: piece underfoot, by, run: moving the way they look, air: jumping }.
+   * The piece goes where the crosshair points, and never further than one tile away. A wall stands on the edge of the own tile that the crosshair meets first, one storey higher when it points over
+   * the top of that wall. Floors, ramps and pyramids go to the tile the crosshair is on, REACH metres in front at most. What you build behind a wall stays on your side of it, so wall + ramp lifts
+   * you up behind the wall. A spot that is already built stays as it is: `taken`.
    */
   aim(kind, u, yaw, pitch, turn = 0) {
-    const face = (Math.round(yaw / HP) % 4 + 4) % 4, side = (face + turn) % 4, y = u.y, up = pitch > .4, down = pitch < -.6, cand = [], push = (o, over) => { cand.push({ kind, ax: 0, dir: 0, ...o, extra: !!over }); };
-    const on = u.on?.kind === 'ramp' && !u.on.dead && y < (u.on.L + 1) * H + 1.6 ? u.on : null, way = on ? rampExit(on.mask, on.dir) : -1, ci = Math.floor(u.x / T), cj = Math.floor(u.z / T), ahead = [ci + ux[face], cj + uz[face]], own = [ci, cj];
-    const base = Math.floor((y + (u.onTerrain ? 1.3 : .9)) / H), foot = u.onTerrain ? Math.floor((y + .6) / H) : Math.round((y - .1) / H), climb = !!on && way === face, shut = climb ? this.walled(ci, cj, on.L + 1, face) : this.walled(ci, cj, base, face) || this.walled(ci, cj, Math.floor((y + .6) / H), face);   // over the top of a ramp nothing below is in the way
-    const depth = [u.z - cj * T, u.x - ci * T, (cj + 1) * T - u.z, (ci + 1) * T - u.x][face], near = shut || down || depth < T - 2.6, at = near ? own : ahead, add = (c, L, dir = 0, over) => push({ i: c[0], j: c[1], L, dir }, over);
+    let face = (Math.round(yaw / HP) % 4 + 4) % 4; const y = u.y, sx = Math.sin(yaw), sz = Math.cos(yaw), rise = Math.tan(clamp(pitch, -1.4, 1.4)), EYE = 1.57, down = pitch < -.6, cand = [], push = (o, over) => { cand.push({ kind, ax: 0, dir: 0, ...o, extra: !!over }); };
+    const on = u.on?.kind === 'ramp' && !u.on.dead && y < (u.on.L + 1) * H + 1.6 ? u.on : null, way = on ? rampExit(on.mask, on.dir) : -1, ci = Math.floor(u.x / T), cj = Math.floor(u.z / T), own = [ci, cj];
+    // the crosshair looks over the right shoulder. far(side): how far away it meets that side of the own tile
+    const hx = clamp(u.x - sz * .6 - ci * T, .05, T - .05), hz = clamp(u.z + sx * .6 - cj * T, .05, T - .05), far = s => { const v = sx * ux[s] + sz * uz[s]; return v < .02 ? 99 : [T - hz, T - hx, hz, hx][s] / v; };
+    if (kind === 'wall' && !turn) { const off = wrap(yaw - face * HP), next = (face + (off > 0 ? 1 : 3)) % 4; if (Math.abs(off) > .5 && far(next) < far(face) * .88) face = next; }   // into a corner: the wall that is under the crosshair
+    const side = (face + turn) % 4, ahead = [ci + ux[face], cj + uz[face]], base = Math.floor((y + (u.onTerrain ? 1.3 : .9)) / H), foot = u.onTerrain ? Math.floor((y + .6) / H) : Math.round((y - .1) / H), climb = !!on && way === face, shut = climb ? this.walled(ci, cj, on.L + 1, face) : this.walled(ci, cj, base, face) || this.walled(ci, cj, Math.floor((y + .6) / H), face);   // over the top of a ramp nothing below is in the way
+    const top = EYE + (on && way === side && (u.air || !u.run) ? y - base * H : 0) + rise * Math.min(far(side), 4), up = kind === 'wall' ? top > H || pitch > .66 : pitch > .4;   // over the top of the wall, or just steeply up
+    // the tile under the crosshair
+    let at = own; if (!shut) { const r = up ? Math.min(2.1, 1.25 / rise) : Math.min(REACH, rise < 0 ? -EYE / rise : 99), i = Math.floor((u.x + sx * r) / T), j = Math.floor((u.z + sz * r) / T), sI = i > ci ? 1 : 3, sJ = j > cj ? 0 : 2; at = [i !== ci && !this.walled(ci, cj, base, sI) ? i : ci, j !== cj && !this.walled(ci, cj, base, sJ) ? j : cj]; }
+    const near = at[0] === ci && at[1] === cj, add = (c, L, dir = 0, over) => push({ i: c[0], j: c[1], L, dir }, over);
     if (kind === 'wall') {
       const edge = ([i, j]) => side === 0 ? { i, j: j + 1, ax: 0 } : side === 1 ? { i: i + 1, j, ax: 1 } : side === 2 ? { i, j, ax: 0 } : { i, j, ax: 1 };
       // running up ramps: the wall protects the next ramp instead of standing in front of it
       if (u.run && !turn && !shut && !up) for (const L of on && way === side ? [on.L + 1] : [foot, base]) { const r = this.get('ramp', ahead[0], L, ahead[1]); if (r?.kind === 'ramp' && !r.dead && r.mask === FULL.ramp && r.dir === side) { push({ ...edge(ahead), L }); break; } }
-      if (!cand.length) { if (up) push({ ...edge(own), L: base + 1 }); push({ ...edge(own), L: base }); if (!up && pitch > .15) push({ ...edge(own), L: base + 1 }, true); if (!shut && !up && side === face) push({ ...edge(ahead), L: base, far: true }, true); }
+      if (!cand.length) { if (up) push({ ...edge(own), L: base + 1 }); push({ ...edge(own), L: base }); if (!up && top > H * .7) push({ ...edge(own), L: base + 1 }, true); if (!shut && !up && side === face) push({ ...edge(ahead), L: base, far: true }, true); }
     } else if (kind === 'floor') {
       const L = u.onTerrain ? base : on ? (way === face ? on.L + 1 : on.dir === (face + 2) % 4 ? on.L : Math.round(y / H)) : Math.round((y - .25) / H);
-      if (up) { add(own, L + (on && way === face ? 0 : 1)); add(ahead, L + 1); } else { add(at, L); if (u.onTerrain) add(at, L + 1); if (!near) add(own, on ? Math.round((y - .25) / H) : L); }
+      if (up) { add(at, L + (near && on && way === face ? 0 : 1)); add(near ? ahead : own, L + 1); } else { if (down && !near && !u.onTerrain && !on && !this.get('floor', ci, L, cj)) add(own, L); /* nothing under the feet comes first */ add(at, L); if (u.onTerrain) add(at, L + 1); if (!near) { add(ahead, L); add(own, on ? Math.round((y - .25) / H) : L); } }
     } else if (kind === 'ramp') {
-      if (on && side === way && !shut) add([on.i + ux[side], on.j + uz[side]], on.L + 1, side); else if (on && side === (on.dir + 2) % 4 && !shut) add([on.i + ux[side], on.j + uz[side]], on.L - 1, on.dir);
-      if (down && !u.onTerrain && !on) add([ci + ux[side], cj + uz[side]], foot - 1, (side + 2) % 4); if (up) add(own, foot + 1, side); const L = shut && u.onTerrain ? base : foot; add(at, L, side); if (u.onTerrain) add(at, L + 1, side); if (!near) add(own, L, side);
-    } else { const L = u.onTerrain ? base : on && way === face && !near ? on.L + 1 : foot; if (up) { add(own, L + 1); add(ahead, L + 1); } else { add(at, L); if (u.onTerrain) add(at, L + 1); if (!near) add(own, L); } }
+      if (on && side === way && !shut && y > on.L * H + .64) add([on.i + ux[side], on.j + uz[side]], on.L + 1, side); /* the next one of a stair comes when it is within reach, not while the last one is still being stepped on */ else if (on && side === (on.dir + 2) % 4 && !shut) add([on.i + ux[side], on.j + uz[side]], on.L - 1, on.dir);
+      if (down && !u.onTerrain && !on) add([ci + ux[side], cj + uz[side]], foot - 1, (side + 2) % 4); if (up) { add(at, foot + 1, side); if (!near) add(own, foot + 1, side); } const L = shut && u.onTerrain ? base : foot; add(at, L, side); if (u.onTerrain) add(at, L + 1, side); if (!near) { add(ahead, L, side); add(own, L, side); }
+    } else { const L = u.onTerrain ? base : on && way === face && !near ? on.L + 1 : foot; if (up) { add(at, L + 1); add(near ? ahead : own, L + 1); } else { add(at, L); if (u.onTerrain) add(at, L + 1); if (!near) { add(ahead, L); add(own, L); } } }
     if (kind !== 'wall' && near && !shut && !up && !down && side === face) add(ahead, cand.at(-1).L, cand.at(-1).dir, true), cand.at(-1).far = true;
     let first = null; for (const c of cand) {   // far: one tile on, when something of the island (never an own piece) is in the way here
       if (c.far && first?.taken) continue;
-      const r = this.refuse(c, u.by); if (!r) return { ...c, ok: true }; if (r === 'Space is taken') { const old = this.get(kind, c.i, c.L, c.j, c.ax), next = cand[cand.indexOf(c) + 1]; first = { ...c, ok: false, reason: r, taken: old?.kind === kind }; if (next?.extra || (up && c === cand[0])) continue; return first; }
+      const r = this.refuse(c, u.by); if (!r) return { ...c, ok: true }; if (r === 'Space is taken') { const old = this.get(kind, c.i, c.L, c.j, c.ax), next = cand[cand.indexOf(c) + 1]; first = { ...c, ok: false, reason: r, taken: old?.kind === kind }; if (next?.extra) continue; return first; }
       if (!first || c === cand[0]) first = { ...c, ok: false, reason: r };
     } return first;
   }

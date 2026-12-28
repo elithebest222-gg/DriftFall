@@ -5,6 +5,7 @@ import { FULL, pathOf, rampFrom, shapeOf, stepOf } from './shapes.js';
 import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
+import { wrap } from './util.js';
 
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'];
@@ -13,12 +14,12 @@ export const PACE = { slow: [.3, .5], normal: [.15, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.slot = null; this.cool = 0; this.ed = null; }
-  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) this.turn = 0; this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
+  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) { this.turn = 0; this.cool = 0; } this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
   stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.slot = null; }
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */
   usable() { const m = this.a.inv.mats; if (this.a.inv.infinite || m[this.mat] >= BUILD_COST) return this.mat; return MATS.find(k => m[k] >= BUILD_COST) || null; }
-  aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a, run: a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw) > 2 }; }
+  aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a, air: !a.grounded, run: a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw) > 2 }; }
   get pace() { return PACE[save.settings.buildSpeed] || PACE.normal; }
   update(dt, input) {
     const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; if (!a.alive || a.downed || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
@@ -27,8 +28,9 @@ export class Builder {
     }
     for (const k of PIECES) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
     if (input.hit('reload')) { this.turn = (this.turn + 1) % 4; audio.ui('ui_hover'); } if (input.hit('mat') || input.medge[2]) this.nextMat();
-    const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); if (!input.mouse[0] || (this.cool > 0 && !input.medge[0]) || !s) return;
-    if (s.ok && (!s.extra || input.medge[0])) { if (this.place(s)) this.cool = this.pace[0]; } else if (input.medge[0] && !s.taken) { audio.ui('ui_error'); g.ui.toast(s.reason); }
+    const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); // a click that comes a moment too early is kept: in the middle of a jump or a turn the spot is often free a few frames later
+    if (input.medge[0]) this.want = this.kind === 'ramp' && s?.taken ? null : /* two quick clicks are one ramp, not the start of a stair */ { t: .14, kind: this.kind, yaw: a.yaw, pitch: a.pitch }; else if (this.want && ((this.want.t -= dt) <= 0 || this.want.kind !== this.kind || Math.abs(wrap(a.yaw - this.want.yaw)) > .5 || Math.abs(a.pitch - this.want.pitch) > .2 || (this.kind !== 'wall' && a.pitch > .4 !== this.want.pitch > .4))) this.want = null; /* a click counts for where it was aimed */ const w = this.want, held = input.mouse[0] && this.cool <= 0; if (!s) return;
+    if (s.ok && ((held && !s.extra) || (w && (!s.extra || input.medge[0])))) { if (this.place(s)) { this.cool = this.pace[0]; this.want = null; } } else if (input.medge[0] && !s.taken) { audio.ui('ui_error'); g.ui.toast(s.reason); }
   }
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
