@@ -5,13 +5,13 @@ import { Batch, matrixAt } from './batch.js';
 import { Physics } from './physics.js';
 import { Structures } from './building.js';
 import { Props } from './props.js';
-import { HeightField, TerrainMesh, shapeIsland, terrace, makeWater, makeSky, makeClouds, GRASS_GLSL, groundColors, N, STEP } from './terrain.js';
+import { HeightField, TerrainMesh, shapeIsland, terrace, makeWater, makeSky, GRASS_GLSL, groundColors, N, STEP } from './terrain.js';
 import { terrainSpec, buildIsland, paintGround, PLACES } from './island.js';
 import * as Small from './reload.js';
 import { buildArena, buildField, buildRange, paintField } from './arena.js';
 import { decorate, freeze, iceAt } from './decor.js';
 import { LOOKS, islandKey } from './seasons.js';
-import { detailMaterial, U } from './materials.js';
+import { detailMaterial, grain, U } from './materials.js';
 import { HALF, TILE, STOREY } from './config.js';
 import { furnish, isOwn, ownMap } from './ownmap.js';
 import { smooth, fbm, clamp, lerp, rng } from './util.js';
@@ -35,7 +35,7 @@ export class World {
     if (own) furnish(this, own); else if (kind === 'island') { this.places = PLACES; buildIsland(this); if (K.decor) decorate(this, terrainSpec().lakes); } else if (kind === 'reload') { this.places = Small.PLACES; Small.buildReload(this); } else if (kind === 'range') buildRange(this); else if (kind === 'field') buildField(this); else buildArena(this, kind);
     if (this.headless) { this.map = null; return; }
     if (own?.view) this.root.add(own.view.group);
-    if (land) { const key = 'terrain:' + this.key; this.terrain = cache[key] ??= new TerrainMesh(this.field, this.root); if (own) this.terrain.own = own; this.root.add(this.terrain.group); this.water = makeWater(this.field); this.root.add(this.water); this.clouds = makeClouds(K.night); this.root.add(this.clouds); this.grass = new Grass(this.field, this.water.userData.heightTex, quality.grass); this.root.add(this.grass.mesh); this.field.maskTex.needsUpdate = this.field.mask2Tex.needsUpdate = true; }
+    if (land) { const key = 'terrain:' + this.key; this.terrain = cache[key] ??= new TerrainMesh(this.field, this.root); if (own) this.terrain.own = own; this.root.add(this.terrain.group); this.water = makeWater(this.field); this.root.add(this.water); this.grass = new Grass(this.field, this.water.userData.heightTex, quality.grass); this.root.add(this.grass.mesh); this.field.maskTex.needsUpdate = this.field.mask2Tex.needsUpdate = true; }
     this.setFog(land); this.map = this.drawMap();
   }
   land(kind) {
@@ -61,7 +61,7 @@ export class World {
   /** on water that a season turned into ice or cooled lava */
   onStill(x, y, z) { return !!this.look.still && y < .5 && iceAt(this.field, x, z); }
   update(dt, cam, focus) {
-    this.time += dt; U.time.value = this.time; this.structures.update(dt); this.props.update(dt); const k = this.quality.range; this.batch.update(focus.x, focus.z, k); this.sky.position.copy(cam.position); if (this.clouds) this.clouds.userData.move(this.time, cam.position.x, cam.position.z); if (this.terrain) this.terrain.update(focus.x, focus.z, 170 * k); if (this.water) this.water.position.set(cam.position.x, 0, cam.position.z); this.grass?.update(cam.position);
+    this.time += dt; U.time.value = this.time; this.structures.update(dt); this.props.update(dt); const k = this.quality.range; this.batch.update(focus.x, focus.z, k); this.sky.position.copy(cam.position); if (this.terrain) this.terrain.update(focus.x, focus.z, 170 * k); if (this.water) this.water.position.set(cam.position.x, 0, cam.position.z); this.grass?.update(cam.position);
     // shadow camera follows in whole texels so edges do not crawl
     const R = this.shadowR, tx = 2 * R / (this.quality.shadow || 1024), f = _f.set(-Math.sin(cam.yaw || 0), 0, -Math.cos(cam.yaw || 0)).multiplyScalar(-R * .55).add(focus), L = this.sunDir; _r.set(L.z, 0, -L.x).normalize(); _u.crossVectors(L, _r); const a = Math.round(f.dot(_r) / tx) * tx, b = Math.round(f.dot(_u) / tx) * tx, c = f.dot(L); this.sun.target.position.set(0, 0, 0).addScaledVector(_r, a).addScaledVector(_u, b).addScaledVector(L, c); this.sun.position.copy(this.sun.target.position).addScaledVector(L, 130);
     this.aims(dt);
@@ -87,17 +87,17 @@ const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3
 /** chunky grass blades that wrap around the camera; height and density are read from the island's own textures on the GPU */
 class Grass {
   constructor(F, ht, count) {
-    this.count = count; this.R = 34; const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], R = rng(3); for (let b = 0; b < 4; b++) { const a = b / 4 * 6.283 + R() * .5, r = .06 + R() * .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .07 + R() * .04, h = .2 + R() * .2, t = a + 1.57, lean = .1 + R() * .14, o = pos.length / 3; pos.push(x - Math.cos(t) * w, 0, z - Math.sin(t) * w, x + Math.cos(t) * w, 0, z + Math.sin(t) * w, x + Math.cos(a) * lean, h, z + Math.sin(a) * lean); idx.push(o, o + 1, o + 2); }
+    this.count = count; this.R = 34; const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], R = rng(3); for (let b = 0; b < 4; b++) { const a = b / 4 * 6.283 + R() * .5, r = .06 + R() * .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .035 + R() * .03, h = .26 + R() * .3, t = a + 1.57, lean = .1 + R() * .2, o = pos.length / 3; pos.push(x - Math.cos(t) * w, 0, z - Math.sin(t) * w, x + Math.cos(t) * w, 0, z + Math.sin(t) * w, x + Math.cos(a) * lean, h, z + Math.sin(a) * lean); idx.push(o, o + 1, o + 2); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * this.R * 2; off[i * 4 + 1] = R() * this.R * 2; off[i * 4 + 2] = R(); off[i * 4 + 3] = R(); } g.setAttribute('aO', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = count;
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.cam = { value: new THREE.Vector3() };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uC: this.cam, uT: U.time, uP: U.player, hT: { value: ht }, uM: { value: F.maskTex }, uM2: { value: F.mask2Tex } }, groundColors(F.look));
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec3 uC,uP,uCover;uniform float uT,uSnow;uniform sampler2D hT,uM,uM2;varying vec3 vG;${GRASS_GLSL}float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,k+ivec2(1,0),0).r,c=texelFetch(hT,k+ivec2(0,1),0).r,d=texelFetch(hT,k+ivec2(1,1),0).r;return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`)
+      Object.assign(s.uniforms, { uC: this.cam, uT: U.time, uP: U.player, hT: { value: ht }, uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uGr: grain() }, groundColors(F.look));
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec3 uC,uP,uCover;uniform float uT,uSnow;uniform sampler2D hT,uM,uM2,uGr;varying vec3 vG;${GRASS_GLSL}float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,k+ivec2(1,0),0).r,c=texelFetch(hT,k+ivec2(0,1),0).r,d=texelFetch(hT,k+ivec2(1,1),0).r;return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`)
         .replace('#include <begin_vertex>', `float RR=${this.R.toFixed(1)};vec2 w=mod(aO.xy-uC.xz,2.*RR)-RR+uC.xz;float d=length(w-uC.xz);vec2 mu=(w+${(HALF + STEP / 2).toFixed(1)})/${(N * STEP).toFixed(1)};vec4 a=texture2D(uM,mu),b=texture2D(uM2,mu);float y=hh(w);
           float k=step(max(max(a.r*1.15,a.g*1.6),max(a.b*1.5,max(a.a*2.,max(b.r*1.6,b.b*2.)))),.42+aO.z*.06)*step(1.9,y)*(1.-smoothstep(RR*.72,RR,d))*(.7+aO.w*.75);float field=step(.5,b.g);k*=mix(1.,1.9,field)*mix(1.,.7,uSnow);
           float an=aO.w*6.283;vec3 transformed=position*k;transformed.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*transformed.xz;float t=position.y*position.y*3.;float gust=sin(uT*1.6+w.x*.18+w.y*.12)*.5+sin(uT*3.7+w.x*.9)*.18;transformed.x+=gust*t*.3*k;transformed.z+=gust*t*.16*k;
           vec2 pd=w-uP.xz;float pl=length(pd);if(abs(y-uP.y)<1.2)transformed.xz+=pd/max(pl,.01)*smoothstep(1.,.2,pl)*t*1.1;transformed+=vec3(w.x,y-.03,w.y);
-          vG=grassCol(b.a,aO.z)*(.92+position.y*.95);vG=mix(vG,uG[5]*(.8+position.y*.9),field);vG=mix(vG,uCover*vec3(.93,.95,.99)*(.86+position.y*.35),uSnow*.85);`);
+          vec4 n1=textureLod(uGr,w*.0093,0.);vG=grassCol(b.a+(n1.r-.5)*.5,n1.g)*(.80+.26*textureLod(uGr,w*.083,1.).r+position.y*(.62+.5*aO.z));vG=mix(vG,uG[5]*(.8+position.y*.9),field);vG=mix(vG,uCover*vec3(.93,.95,.99)*(.86+position.y*.35),uSnow*.85);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;');
     };
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.visible = count > 0;

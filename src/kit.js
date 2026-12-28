@@ -12,7 +12,7 @@ const SETS = {
   barn: [[['hay', -1.1], ['hay', .7]], [['crate', -1], ['barrel', .2], ['hay', 1.2]], [['pallet', 0]]], lodge: [[['fireplace', 0]], [['sofa', 0], ['floorlamp', 1.5]], [['bookshelf', -1.1], ['armchair', .4]], [['table', 0, .9], ['chair', -1.25], ['chair', 1.25]]],
 };
 const ROOMS = { house: [['living', 'kitchen'], ['bedroom', 'bath', 'bedroom'], ['bedroom', 'office']], shop: [['shop'], ['store', 'office'], ['office']], diner: [['diner'], ['store', 'bedroom']], office: [['office'], ['office'], ['office', 'store']], store: [['store'], ['store', 'office']], barn: [['barn'], ['barn']], lodge: [['lodge', 'kitchen'], ['bedroom', 'bath']] };
-export const PAINT = ['#f6ead0', '#c4e6da', '#f7cdb2', '#d3e4f6', '#f8e09a', '#eec6d2', '#dfecbe', '#ffffff'], ROOF = ['#c8694c', '#5f93a8', '#9a6a94', '#6f9a5c', '#d69a4e', '#6d7a8a'], BRICK = ['#cf8267', '#dc9a76', '#c4a184', '#b87a6e'], CONC = ['#e9e4da', '#cfd8e2', '#e8c9a8', '#b9cfd0', '#dcd0e6'], CARS = ['#e0453a', '#3a8fe0', '#f2c230', '#f1f1f1', '#35b57a', '#ff8a3a', '#6a5acd'];
+export const PAINT = ['#e9dcc0', '#a9bda6', '#d9b48c', '#a8bccb', '#dcc27e', '#c9a08c', '#b3ba8c', '#efe9dc'], ROOF = ['#95604a', '#74828a', '#8f867c', '#7d8268', '#9c8864', '#86858a'], BRICK = ['#b8705a', '#c4886a', '#a98a72', '#a06a5c'], CONC = ['#d9d2c4', '#b9c2ca', '#d2b898', '#a6b8b6', '#c2b8c6'], CARS = ['#e0453a', '#3a8fe0', '#f2c230', '#f1f1f1', '#35b57a', '#ff8a3a', '#6a5acd'];
 
 /** R: the row of random numbers that decides about paint, furniture and chests. the same row always builds the same island */
 export function kit(W, R) {
@@ -20,7 +20,7 @@ export function kit(W, R) {
   let ox = 0, oz = 0; const area = (x, z) => { ox = x; oz = z; };   // some places are drawn around another origin
   function building(i0, j0, w, d, L0, floors, o = {}) {
     i0 += ox / T; j0 += oz / T;
-    const style = o.style || 'house', type = o.type || 'house', front = o.front ?? 0, tint = o.tint ?? (style === 'house' ? R.pick(PAINT) : style === 'brick' ? R.pick(BRICK) : style === 'conc' ? R.pick(CONC) : style === 'metal' ? R.pick(['#c9d2da', '#9fb8c4', '#d8b27a']) : '#cc4a3c');
+    const style = o.style || 'house', type = o.type || 'house', front = o.front ?? 0, tint = o.tint ?? (style === 'house' ? R.pick(PAINT) : style === 'brick' ? R.pick(BRICK) : style === 'conc' ? R.pick(CONC) : style === 'metal' ? R.pick(['#c9d2da', '#9fb8c4', '#d8b27a']) : '#a8432f');
     const hp = { house: 210, brick: 330, conc: 330, metal: 390, barn: 210 }[style], mat = { house: 'wood', brick: 'stone', conc: 'stone', metal: 'metal', barn: 'wood' }[style], floorG = { house: 'floor_wood', brick: 'floor_wood', conc: 'floor_tile', metal: 'floor_conc', barn: 'floor_wood' }[style], i1 = i0 + w, j1 = j0 + d, zA = d >= w;                     // stairs run along the long side
     const stairs = [], taken = new Set(), K = (f, i, j) => `${f}|${i}|${j}`;
     // two neighbouring stair columns, alternating direction, against the wall opposite the entrance

@@ -1,6 +1,6 @@
 # DRIFTFALL
 
-A low-poly, third-person battle royale with building. It runs in the browser on Three.js and WebGL 2, with no build step. Play online with other people straight from GitHub Pages, run the match server in this repository for a stricter setup, or play offline against bots.
+A third-person battle royale with building, in a painted cartoon look: rolling hills, trees with crowns like clouds, weathered wood and a big sky. It runs in the browser on Three.js and WebGL 2, with no build step. Play online with other people straight from GitHub Pages, run the match server in this repository for a stricter setup, or play offline against bots.
 
 [![Watch the trailer](assets/ui/trailer.webp)](assets/trailer.mp4)
 
