@@ -3,18 +3,18 @@ import { COLLECTIONS, COSMETICS, COSMETIC_LABEL, DIFFICULTY, EMOTES, EMOTE_CATS,
 import { save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
 import { howText, levelInfo } from './progress.js';
 import { nightOf, nightsUntil, offers, untilNew } from './shop.js';
-import { img, rarityVars } from './thumbs.js';
+import { img, pic, rarityVars } from './thumbs.js';
 import { ICON, coin, esc, MAKER, PARTNER } from './dom.js';
 import { badge } from './badges.js';
 import { LAST, PAY, ROMAN, STEP, TIERS, TOP, rankAt } from './ranks.js';
 import { clamp } from './util.js';
 import { cupPage } from './cupview.js';
 import { STYLE } from './animation.js';
-import { loadingStyle, screenOf, screens } from './loading.js';
+import { screenOf, screens } from './loading.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 
-export const VERSION = '4.19.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Character', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
+export const VERSION = '4.20.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
 const TABS = [['play', 'Home', 'home'], ['compete', 'Compete', 'cup'], ['pass', 'Battle pass', 'star'], ['quests', 'Quests', 'bolt'], ['road', 'Reward road', 'road'], ['locker', 'Locker', 'bag'], ['shop', 'Shop', 'cart']], GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[0];
@@ -27,7 +27,7 @@ const prizeName = cup => { const [s, id] = prizeOf(cup); return COSMETICS[s][id]
 const n0 = n => Math.floor(n || 0).toLocaleString('en'), fav = (s, id) => save.fav.includes(s + ':' + id), star = ICON.star;
 /** the name on this screen: online guests who never chose one get a number */
 export const nick = L => save.name === 'You' ? L.app.net.rooms?.alias || 'You' : save.name;
-export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${EMOTES[id].icon}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar), bar = (k, t = '') => `<div class="prog"><i style="width:${(clamp(k) * 100).toFixed(1)}%"></i>${t && `<b>${t}</b>`}</div>`, money = n => `${coin}${n0(n)}`;
+const bar = (k, t = '') => `<div class="prog"><i style="width:${(clamp(k) * 100).toFixed(1)}%"></i>${t && `<b>${t}</b>`}</div>`, money = n => `${coin}${n0(n)}`;
 /** the picture of a mode. a map of one's own shows its own picture, if it has one */
 const shot = m => { const M = MODES[m], own = M?.own && MAPS[M.own]?.image; return `style="background-image:url(${own || new URL(`../assets/ui/${M?.own ? M.kind : baseOf(m)}.webp`, import.meta.url).href})"`; }, hex = (n, t = 'Level') => `<span class="hex"><i><small>${t}</small><b>${n}</b></i></span>`, title = (a, b = '') => `<h2 class="ttl">${a}${b && ` <em>${b}</em>`}</h2>`, box = (cls, html) => `<section class="box ${cls}">${html}</section>`;
 
@@ -86,7 +86,7 @@ const PAGES = {
 
   // -------------------------------------------------------------- battle pass and reward road share one layout
   pass(L) {
-    const q = levelInfo(save.xp), n = save.passClaimed, r = passReady(), T = PASS.map((p, i) => ({ ...p, at: i + 1, state: i < n ? 'claimed' : i < q.level ? 'next' : 'locked' })), O = PASS.filter(p => ['pickaxe', 'glider', 'back'].includes(p.item?.[0])).map(p => [p, COSMETICS[p.item[0]][p.item[1]]]).sort((a, b) => b[1].rarity - a[1].rarity);
+    const q = levelInfo(save.xp), n = save.passClaimed, r = passReady(), T = PASS.map((p, i) => ({ ...p, at: i + 1, state: i < n ? 'claimed' : i < q.level ? 'next' : 'locked' })), O = PASS.filter(p => p.item && p.item[0] !== 'emote').map(p => [p, COSMETICS[p.item[0]][p.item[1]]]).sort((a, b) => (b[0].item[0] === 'outfit') - (a[0].item[0] === 'outfit') || b[1].rarity - a[1].rarity);
     return box('pane road', `${title('Season 1:', 'First drift')}${hex(q.level)}<div class="xpi"><b>${n0(q.into)} of ${n0(q.need)} XP</b><small>${n0(q.need - q.into)} XP to level ${q.level + 1}</small>${bar(q.into / q.need, Math.round(q.into / q.need * 100) + '%')}</div><div class="two"><button class="btn go" data-a="claim" ${r ? '' : 'disabled'}>${ICON.gift}${r ? `Claim ${r}` : 'All claimed'}</button><button class="btn" data-tab="quests">${ICON.bolt}Earn XP</button></div><div class="mini3"><span>${PASS.length} rewards, all free</span>${O.map(([p, d]) => `<button data-pick="${p.item.join(':')}" style="${rarityVars(d.rarity)}" aria-label="${d.name}">${pic(...p.item, d.rarity)}</button>`).slice(0, 4).join('')}</div>`) + L.track(T, x => `Level ${x.at}`, x => x.at);
   },
   road(L) {
@@ -114,8 +114,8 @@ const PAGES = {
   shop(L) {
     if (L.look1) { const { s, id } = L.look1, d = COSMETICS[s][id], cost = priceOf(s, id), own = owns(s, id), short = cost - save.coins, wait = nightsUntil(s, id); return `<button class="btn slim back" data-a="unlook">${ICON.left}Shop</button><div class="info"><span class="rar" style="--c:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span><h2>${d.name}</h2><b>${ONE[s]}${d.set ? ` · ${COLLECTIONS[d.set]}` : ''}</b>${d.desc ? `<p>${d.desc}</p>` : ''}${own ? `<span class="st claimed">${ICON.check}In your locker</span><button class="btn" data-a="tolocker">${ICON.bag}Locker</button>` : wait ? `<p class="how">${ICON.lock}${howText(s, id)}</p>` : `<button class="btn go" data-a="buy" ${short > 0 ? 'disabled' : ''}>${money(cost)}<span>Buy</span></button>${short > 0 ? `<p>${n0(short)} coins to go. Eliminations, wins and quests pay coins.</p><button class="btn" data-tab="quests">${ICON.bolt}Earn coins</button>` : ''}`}</div>`; }
     const night = nightOf(), O = offers(night), N = offers(night + 1), soon = [...N.top, ...N.day].slice(0, 8);
-    return `<section class="pane shop"><div class="hd">${title('Item shop')}<small class="tm">${ICON.spin}New items every night at 8 pm: <span id="clock">${untilNew()}</span></small><small class="tm">Coins are only ever earned by playing</small></div>
-      <div class="sc"><div class="stand"><div><h3 class="sub">Featured</h3><div class="big4">${O.top.map((x, i) => card(x, i < 2 ? 'xl' : '')).join('')}</div></div><div><h3 class="sub">Tonight</h3><div class="day8">${O.day.map(x => card(x)).join('')}</div></div></div><h3 class="sub">Next at 8 pm</h3><div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
+    return `<section class="pane shop"><div class="hd">${title('Item shop')}<small class="tm">${ICON.spin}New items every night at 8 pm: <span id="clock">${untilNew()}</span></small><small class="tm">Coins are only ever earned by playing</small>${L.app.admin ? `<a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</div>
+      <div class="sc"><div class="stand"><div><h3 class="sub">Featured</h3><div class="big4">${O.top.map((x, i) => card(x, i < 2 ? 'xl' : '')).join('')}</div></div><div><h3 class="sub">Tonight</h3><div class="day8">${O.day.slice(0, 8).map(x => card(x)).join('')}</div></div></div>${O.day.length > 8 ? `<h3 class="sub">More tonight</h3><div class="more">${O.day.slice(8).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}<h3 class="sub">Next at 8 pm</h3><div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
   },
   profile(L) {
     const s = save.stats, q = levelInfo(save.xp), m = Math.max(1, s.matches || 0), S = [['Matches', s.matches], ['Wins', s.wins], ['Eliminations', s.elims], ['Per match', ((s.elims || 0) / m).toFixed(1)], ['Headshots', s.headshots], ['Revives', s.revives], ['Reboots', s.reboots], ['Chests', s.chests], ['Pieces built', s.builds], ['Tournaments', s.cups], ['Cups won', s.cupwins], ['On foot', `${((s.distance || 0) / 1000).toFixed(1)} km`]], things = GEAR.flatMap(s => listOf(s).map(k => owns(s, k))), own = things.filter(Boolean).length;

@@ -1,7 +1,7 @@
 // Tournaments. A cup is three matches with the same players: every elimination and every good place is worth points, the points of all matches are added up,
 // and whoever leads the table at the end wins the prize of the day. All cups are open every day; like the item shop their prizes change at 8 pm.
 // Plain numbers and one small class that a match (game.js) carries along, so the browser, a hosting browser and the server use the same file.
-import { COSMETICS, MODES } from './config.js';
+import { COSMETICS, MODES, priceOf } from './config.js';
 import { SHOP, nightOf } from './shop.js';
 
 /** what the cups are called in a profile, in the order of the page: first the ones for one player, then the teams */
@@ -12,11 +12,20 @@ export const CUP_PAY = { again: 150, twice: 500, medal: 100, good: 50 };
 export const CUP_LEVEL = 'medium';
 
 // ---------------------------------------------------------------- the prize of the day
-/** the better pickaxes, back blings and gliders of the item shop. every cup hands out another one for free, and tomorrow they all move on */
-const DECK = SHOP.filter(x => ['pickaxe', 'back', 'glider'].includes(x.s) && x.d.rarity > 1).map(x => [x.s, x.id]); { let r = 40503; for (let i = DECK.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [DECK[i], DECK[j]] = [DECK[j], DECK[i]]; } }
-export const prizeOf = (cup, night = nightOf()) => { const n = DECK.length, k = (night * CUPS.length + CUPS.indexOf(cup)) % n; return DECK[(k + n) % n]; };
+/** what is handed out: the things of the page itself (skins, pickaxes, gliders), and while there are only a few of them also the better pickaxes, back blings and gliders of the item shop. every cup gives away another one for free, and tomorrow they all move on. things that belong to one cup take turns there */
+let POOL = [], MINE = {}, from = null; const DAYS = new Map(), turn = (k, n) => (k % n + n) % n; function decks() {
+  if (from === SHOP) return; from = SHOP; DAYS.clear(); const all = Object.keys(COSMETICS).flatMap(s => Object.keys(COSMETICS[s]).map(id => [s, id, COSMETICS[s][id]])), own = all.filter(x => x[2].cup === true), game = all.filter(([s, id, d]) => d.cup === undefined && !d.custom && ['pickaxe', 'back', 'glider'].includes(s) && d.rarity > 1 && priceOf(s, id) > 0);
+  POOL = own.length >= 2 * CUPS.length ? own : [...game, ...own]; if (POOL.length < CUPS.length) POOL = [...POOL, ...all.filter(x => ['pickaxe', 'back', 'glider'].includes(x[0]) && x[2].rarity > 1 && !x[2].custom && !POOL.includes(x))]; POOL = POOL.map(x => [x[0], x[1]]); { let r = 40503; for (let i = POOL.length - 1; i > 0; i--) { r = Math.imul(r ^ (r >>> 15), 2246822519) + 1013 >>> 0; const j = r % (i + 1); [POOL[i], POOL[j]] = [POOL[j], POOL[i]]; } } MINE = {}; for (const [s, id, d] of all) if (Array.isArray(d.cup)) for (const k of d.cup) (MINE[k] ??= []).push([s, id]);
+}
+/** all prizes of one day. no thing is in two cups on the same day: if it belongs to several, they have it by turns */
+function dayOf(night) {
+  decks(); let T = DAYS.get(night); if (T) return T; T = {}; const used = new Set(), W = CUPS.filter(c => MINE[c]); for (let i = 0; i < W.length; i++) { const c = W[turn(i + night, W.length)], L = MINE[c], x = L.map((_, j) => L[turn(night + j, L.length)]).find(x => !used.has(x.join(':'))); if (x) { T[c] = x; used.add(x.join(':')); } } CUPS.forEach((c, i) => { T[c] ??= POOL[turn(night * CUPS.length + i, POOL.length)]; }); if (DAYS.size > 400) DAYS.clear(); DAYS.set(night, T); return T;
+}
+export const prizeOf = (cup, night = nightOf()) => dayOf(night)[cup];
 /** the cup that gives this away tonight, or null */
 export const cupWith = (slot, id, night = nightOf()) => CUPS.find(c => { const x = prizeOf(c, night); return x[0] === slot && x[1] === id; }) || null;
+/** when it is a prize the next time: [cup, nights from now], or null */
+export function cupNext(slot, id, night = nightOf()) { decks(); const n = Math.max(1, Math.ceil(POOL.length / CUPS.length) + 1, ...Object.values(MINE).map(L => L.length * CUPS.length)); if (!COSMETICS[slot]?.[id] || !POOL.some(x => x[1] === id && x[0] === slot) && !Object.values(MINE).some(L => L.some(x => x[1] === id && x[0] === slot))) return null; for (let i = 0; i <= n; i++) { const c = cupWith(slot, id, night + i); if (c) return [c, i]; } return null; }
 
 // ---------------------------------------------------------------- the table
 /** what a place is worth on its own: a victory has passed every step on the way */
