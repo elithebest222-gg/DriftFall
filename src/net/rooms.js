@@ -60,7 +60,7 @@ export class Rooms {
     const L = this.L, main = l === this.home; if (!main && l !== this.field && !late) return; switch (m.t) {
       case 'welcome': l.uid = m.uid; if (main) { L.uid = m.uid; L.state = 'on'; L.players = 1; L.changed(); } break;
       case 'pong': if (l === (this.play || this.field || this.home)) { const p = Math.round(performance.now() - l.pt); if (p !== L.ping) { L.ping = p; if (!this.app.game) L.changed(); } } break;
-      case 'party': if (main) L.got(m); break;
+      case 'party': case 'said': case 'voice': if (main) L.got(m); break;
       case 'queue': if (l === this.field && !m.queue && !this.play) this.endField(); L.got(m); break;
       case 'match': { const M = Object.hasOwn(MODES, m.mode) && MODES[m.mode]; if (!M?.online || !Array.isArray(m.actors) || m.actors.length > 110 || !Number.isFinite(m.seed) || typeof m.id !== 'string') break; this.play = l; if (l.code) this.keep(l); L.state = 'on'; L.got(m); break; }
       case 'move': if (main) this.toField(m); break;

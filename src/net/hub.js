@@ -5,8 +5,9 @@ import { SKILL } from '../ai.js';
 import { rankSkill } from '../ranks.js';
 import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
+import { cleanText } from './wire.js';
 
-export const PROTOCOL = 11, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 12, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
@@ -53,6 +54,8 @@ export class Hub {
       case 'board': if (this.board) { const now = Date.now(), all = now > p.watch; p.watch = now + 40000; p.send({ t: 'rows', n: this.online.size, rows: all ? this.board.rows : [] }); } break;
       case 'act': { const r = this.store.act(p.acc, m.name, m.args); p.send({ t: 'did', id: Number(m.id) || 0, r, profile: p.acc.profile }); break; }
       case 'party': this.party(p, m); break;
+      case 'say': this.say(p, m); break;
+      case 'voice': this.voice(p, m); break;
       case 'queue': this.enqueue(p, m); break;
       case 'unqueue': this.unqueue(p); break;
       case 'ready': case 'next': p.match?.thread.post({ t: 'in', uid: p.uid, s }); break;
@@ -71,6 +74,13 @@ export class Hub {
     const P = p.party; if (!P) return; if (m.op === 'side') { const q = P.list.find(x => x.uid === m.uid); if (!q || (q !== p && P.list[0] !== p) || (m.side !== 0 && m.side !== 1)) return; q.side = m.side; this.tell(P); }   // everybody picks their own side, the leader anybody's
     else if (m.op === 'mode' && P.list[0] === p && Object.hasOwn(MODES, m.mode) && P.mode !== m.mode) { P.mode = m.mode; this.tell(P); }
   }
+
+  /** somebody may do something n times at once and then every ms */
+  often(p, k, n, ms) { const B = p[k] ||= { n, at: Date.now() }, now = Date.now(); B.n = Math.min(n, B.n + (now - B.at) / ms); B.at = now; if (B.n < 1) return false; B.n--; return true; }
+  /** written to the party, and to nobody else */
+  say(p, m) { const P = p.party; if (!P || P.list.length < 2) return; const text = cleanText(m.text); if (!text) return; if (!this.often(p, 'words', 5, 1100)) { p.note('Not so fast: that was not sent'); return; } for (const q of P.list) if (q !== p) q.send({ t: 'said', uid: p.uid, text }); }
+  /** a piece of a voice for the party. whoever has a slow connection misses it instead of getting it late */
+  voice(p, m) { const P = p.party; if (!P || P.list.length < 2 || typeof m.d !== 'string' || m.d.length > 4000 || !/^[\w+/=.]+$/.test(m.d) || !this.often(p, 'air', 40, 38)) return; const s = JSON.stringify({ t: 'voice', uid: p.uid, d: m.d }); for (const q of P.list) if (q !== p && q.sock?.open && !(q.sock.load > 2e5)) q.send(s); }
 
   // ================================================================ matchmaking
   /** one queue per mode. the first group starts the clock; when it runs out the match starts and bots take the empty places */

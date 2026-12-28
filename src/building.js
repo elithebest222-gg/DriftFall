@@ -124,11 +124,13 @@ export class Structures {
   }
   /** apply an edit mask (bit set = tile kept, ramps see shapes.js). Only patterns that make a shape are accepted. Island walls turn into plain walls of their own material when edited. */
   edit(a, mask, dir = a.dir) {
-    if (!(a.kind in FULL) || !shapeOf(a.kind, mask) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } const old = this.turn(a, dir, mask); this.rebuild(a); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a);
+    if (!(a.kind in FULL) || !shapeOf(a.kind, mask) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } const old = this.turn(a, dir, mask); this.rebuild(a); a.fresh = 0; this.w.onPieceEdit?.(a); if (!this.anim.includes(a)) this.anim.push(a);
     if (old && !this.passive) { const safe = new Set(); for (const n of old) if (n !== a && !n.dead && !n.doomed) this.check(n, safe); if (!a.dead && !a.doomed) this.check(a, safe); } return true;
   }
   /** a ramp or pyramid of another shape hangs on other edges. returns the pieces that were connected to it, or null when nothing moved */
   turn(a, dir, mask) { const ids = this.edgeIds({ ...a, dir, mask }); a.dir = dir; a.mask = mask; if (ids.join() === a.eids.join()) return null; const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (!S) continue; S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } a.eids = ids; for (const e of a.eids) { let S = this.edges.get(e); if (!S) this.edges.set(e, S = new Set()); S.add(a); } return near; }
+  /** a piece gets strength back (mat empty) or is rebuilt in a better material on top of what it has left */
+  mend(a, hp, mat) { if (mat && mat !== a.mat) { a.mat = mat; a.max = MATERIALS[mat].hp; a.t = 0; this.rebuild(a); } a.hp = Math.min(a.max, hp); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a); }
   damage(a, n, by, at) {
     if (a.dead) return false; a.hp -= n; a.hitT = .3; if (!this.anim.includes(a)) this.anim.push(a); if (a.hp > 0) { this.w.onPieceHit?.(a, n, by, at); return false; }
     this.destroy(a, by); return true;

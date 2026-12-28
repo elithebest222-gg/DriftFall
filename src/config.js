@@ -65,6 +65,11 @@ export const CONSUMABLES = {
   shock: { name: 'Shockwave', kind: 'Throws everybody close by, no damage', model: 'i_shock', time: 0, stack: 6, rarity: 3, throwable: true, push: 25, lift: 16, splash: 5.6, drop: 2 },
 };
 
+/** a trap lies on a wall, a floor or under a ceiling. arm, wait, reload: seconds until it is ready, from the click to the spikes, and until it can do it again */
+export const TRAPS = {
+  spikes: { name: 'Spike Trap', kind: 'Goes on walls, floors and ceilings', model: 'm_trap', rarity: 2, drop: 1, max: 10, dmg: 150, arm: 1, wait: .42, reload: 5 },
+};
+
 export const MATERIALS = {
   wood: { name: 'Wood', model: 'm_wood', hp: 150, start: 70, grow: 3.5, color: '#d9944a', icon: '🪵', hit: ['hit_wood1', 'hit_wood2'], pick: ['pick_wood1', 'pick_wood2', 'pick_wood3'] },
   stone: { name: 'Stone', model: 'm_stone', hp: 300, start: 85, grow: 9, color: '#c2b6a5', icon: '🧱', hit: ['hit_stone1', 'hit_stone2'], pick: ['pick_stone1', 'pick_stone2', 'pick_stone3'] },

@@ -1,7 +1,7 @@
 // Ground items, chests and ammo boxes: rolling, rendering, picking up.
 import * as THREE from '../vendor/three/three.module.js';
-import { AMMO, CONSUMABLES, MATERIALS, RARITY, WEAPONS } from './config.js';
-import { itemColor, itemDef, itemRarity } from './inventory.js';
+import { AMMO, CONSUMABLES, MATERIALS, RARITY, TRAPS, WEAPONS } from './config.js';
+import { itemColor, itemDef, itemRarity, loose } from './inventory.js';
 import { makeItem } from './animation.js';
 import { points } from './assets.js';
 import { audio } from './audio.js';
@@ -12,7 +12,7 @@ const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], [
 const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10], [1, 28], [2, 33], [3, 21], [4, 8]], rare: [[2, 34], [3, 40], [4, 26]], quick: [[0, 18], [1, 34], [2, 29], [3, 14], [4, 5]] };   // quick: what lies on the floor in Reload
 /** weapons that only exist as legendary, and how often a legendary find is one of them */
 const LT = Object.keys(WEAPONS).filter(k => WEAPONS[k].only), RARE = .6;
-export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity: rarityOf(id, rarity), mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n });
+export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, rarity = 0) => ({ type: 'weapon', id, rarity: rarityOf(id, rarity), mag: WEAPONS[id].mag }), ammoItem = (id, n) => ({ type: 'ammo', id, n: n ?? AMMO[id].drop }), useItem = (id, n) => ({ type: 'item', id, n: n ?? CONSUMABLES[id].drop ?? 1 }), matItem = (id, n = 30) => ({ type: 'mat', id, n }), trapItem = (n = TRAPS.spikes.drop) => ({ type: 'trap', id: 'spikes', n });
 /** m: the mode, some tournaments only have certain weapons */
 export function rollWeapon(R, tier, m = {}) { const id = R.weighted(m.guns ? WT.filter(w => m.guns.includes(w[0])) : WT), r = m.gold ? 4 : R.weighted(RT[tier]); return r === 4 && R.chance(RARE) ? weaponItem(R.pick(m.rare || LT)) : weaponItem(id, r); }
 const ammoFor = (id, k = 1) => { const a = WEAPONS[id].ammo; return a in AMMO ? [ammoItem(a, AMMO[a].drop * k | 0)] : []; };
@@ -33,8 +33,8 @@ export class Loot {
     }
   }
   roll(s, tier, pop) {
-    const R = this.R, M = this.g.mode, k = R(), out = [], mat = n => M.nobuild ? useItem(R.weighted(CT)) : matItem(R.pick(['wood', 'stone', 'metal']), n); if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, M.lives || M.quick ? 'quick' : 'floor', M); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else out.push(mat(20)); }
-    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier, M); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), mat(30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare', M)); }
+    const R = this.R, M = this.g.mode, k = R(), out = [], mat = n => M.nobuild ? useItem(R.weighted(CT)) : matItem(R.pick(['wood', 'stone', 'metal']), n); if (tier === 'floor') { if (k < .5) { const w = rollWeapon(R, M.lives || M.quick ? 'quick' : 'floor', M); out.push(w, ...ammoFor(w.id)); } else if (k < .76) out.push(useItem(R.weighted(CT))); else if (k < .88) out.push(ammoItem(R.pick(['light', 'medium', 'shells', 'medium', 'heavy']))); else if (k > .982 && !M.nobuild) out.push(trapItem()); else out.push(mat(20)); }
+    else if (tier === 'ammo') { const a = ['light', 'medium', 'shells', 'heavy', 'rockets'], n = R.int(2, 3); for (let i = 0; i < n; i++) { const id = a.splice(Math.floor(R() * R() * a.length), 1)[0]; out.push(ammoItem(id)); } } else { const w = rollWeapon(R, tier, M); out.push(w, ...ammoFor(w.id, 1.5), useItem(R.weighted(CT)), mat(30)); if (tier === 'rare') out.push(rollWeapon(R, 'rare', M)); if (!M.nobuild && R.chance(tier === 'rare' ? .5 : .16)) out.push(trapItem(tier === 'rare' ? 2 : 1)); }
     out.forEach((it, i) => { if (pop) { const a = (s.yaw || 0) + (i - (out.length - 1) / 2) * .62; this.drop(it, s.x + Math.sin(a) * .35, s.y + .55, s.z + Math.cos(a) * .35, Math.sin(a) * 1.5, 4.2, Math.cos(a) * 1.5); } else this.drop(it, s.x + (i ? .75 : 0), s.y, s.z + (i ? .35 : 0)); }); return out;
   }
   box(s) {
@@ -46,16 +46,16 @@ export class Loot {
   spill(list, a) { list.forEach((it, i) => { const q = i / list.length * 6.283 + Math.random(), v = 1.6 + Math.random() * 1.4; this.drop(it, a.x, a.y + .9, a.z, Math.cos(q) * v, 4 + Math.random() * 1.5, Math.sin(q) * v); }); }
   /** throw one item forward from an actor */
   toss(a, it) { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), e = this.drop(it, a.x + s * .5, a.y + 1.1, a.z + c * .5, s * 4 + a.vx * .4, 3, c * 4 + a.vz * .4); e.by = a; e.lock = 1.2; return e; }
-  view(e) { if (!glowTex) glowSetup(); const m = itemDef(e.it), col = itemColor(e.it), g = new THREE.Group(), p = makeItem(m.model, itemRarity(e.it)), w = e.it.type === 'weapon'; p.root.scale.setScalar(w ? 1.15 : e.it.type === 'item' ? 1.7 : 1.25); if (w) p.root.rotation.z = .25; const gl = new THREE.Mesh(glowGeo, gm(col)); gl.position.y = .04; g.add(p.root, gl); if (w || e.it.type === 'item') g.add(new THREE.Mesh(beamGeo, bm(col))); g.userData.item = p.root; this.g.scene.add(g); return g; }
+  view(e) { if (!glowTex) glowSetup(); const m = itemDef(e.it), col = itemColor(e.it), g = new THREE.Group(), p = makeItem(m.model, itemRarity(e.it)), w = e.it.type === 'weapon'; p.root.scale.setScalar(w ? 1.15 : e.it.type === 'item' ? 1.7 : e.it.type === 'trap' ? 1.5 : 1.25); if (w) p.root.rotation.z = .25; const gl = new THREE.Mesh(glowGeo, gm(col)); gl.position.y = .04; g.add(p.root, gl); if (w || !loose(e.it) || e.it.type === 'trap') g.add(new THREE.Mesh(beamGeo, bm(col))); g.userData.item = p.root; this.g.scene.add(g); return g; }
   remove(e) { if (e.gone) return; this.items.delete(e); this.byId.delete(e.id); if (this.g.server) this.g.app.itemGone(e); e.view?.removeFromParent(); e.view = null; e.gone = true; }
   /** whoever is close enough takes the item. returns true when something was taken */
   take(a, e, swap = true) {
-    if (e.gone || !a.alive) return false; const was = a.inv.sel, r = a.inv.add(e.it, swap); if (!r.taken) return false; const left = e.it.type === 'weapon' ? 0 : (e.it.n || 1) - r.taken; this.g.onPickup?.(a, e.it, r.taken); if (r.swapped) { this.toss(a, r.swapped); a.switched(); } if (left > 0) { e.it = { ...e.it, n: left }; if (this.g.server) this.g.app.itemNew(e); } else this.remove(e); a.sound(e.it.type === 'ammo' || e.it.type === 'mat' ? 'ammo' : 'pickup', .6, { gap: .04 }); this.g.fx.sparkle(e.x, e.y + .5, e.z, new THREE.Color(itemColor(e.it)).multiplyScalar(2).toArray(), 6);
+    if (e.gone || !a.alive) return false; const was = a.inv.sel, r = a.inv.add(e.it, swap); if (!r.taken) return false; const left = e.it.type === 'weapon' ? 0 : (e.it.n || 1) - r.taken; this.g.onPickup?.(a, e.it, r.taken); if (r.swapped) { this.toss(a, r.swapped); a.switched(); } if (left > 0) { e.it = { ...e.it, n: left }; if (this.g.server) this.g.app.itemNew(e); } else this.remove(e); a.sound(loose(e.it) ? 'ammo' : 'pickup', .6, { gap: .04 }); this.g.fx.sparkle(e.x, e.y + .5, e.z, new THREE.Color(itemColor(e.it)).multiplyScalar(2).toArray(), 6);
     if (a.human && was < 0 && r.slot !== undefined && e.it.type === 'weapon' && a.inv.slots.filter(q => q?.type === 'weapon').length === 1 && !a.building) a.select(r.slot); return true;
   }
   /** best thing the player can interact with */
   focus(a, dx, dz) {
-    let best = null, bs = 1e9; const score = (o, reach) => { const x = o.x - a.x, z = o.z - a.z, y = o.y - a.y, d = Math.hypot(x, z); if (d > reach || y > 2 || y < -1.4) return; const dot = d > .5 ? (x * dx + z * dz) / d : 1; if (dot < (d < 1.7 ? -.55 : .1)) return; const s = d - dot * 1.4; if (s < bs) { bs = s; best = o; } }; for (const e of this.items) if (!(e.lock > 0) && e.it.type !== 'ammo' && e.it.type !== 'mat') score(e, 2.4); for (const b of this.boxes) if (!b.opened) score(b, 2.3); return best;
+    let best = null, bs = 1e9; const score = (o, reach) => { const x = o.x - a.x, z = o.z - a.z, y = o.y - a.y, d = Math.hypot(x, z); if (d > reach || y > 2 || y < -1.4) return; const dot = d > .5 ? (x * dx + z * dz) / d : 1; if (dot < (d < 1.7 ? -.55 : .1)) return; const s = d - dot * 1.4; if (s < bs) { bs = s; best = o; } }; for (const e of this.items) if (!(e.lock > 0) && !loose(e.it)) score(e, 2.4); for (const b of this.boxes) if (!b.opened) score(b, 2.3); return best;
   }
   update(dt, vx, vz) {
     this.t += dt; const g = this.g, ph = g.world.physics, far = g.quality?.lite ? 40 : 58;
@@ -64,7 +64,7 @@ export class Loot {
       else if ((e.chk = (e.chk ?? Math.random()) - dt) < 0) { e.chk = .8; const gr = Math.max(-.1, ph.ground(e.x, e.z, e.y + .3, .2, .1)); if (gr < e.y - .15) { e.rest = false; e.vy = 0; } }
       const d = Math.hypot(e.x - vx, e.z - vz); if (d < far) { if (!e.view) e.view = this.view(e); const v = e.view, up = e.rest ? .42 + Math.sin(this.t * 2.2 + e.ph) * .06 : .15, k = Math.min(1, .3 + e.age * 4); v.position.set(e.x, e.y, e.z); v.userData.item.position.y = up; v.userData.item.rotation.y = this.t * 1.1 + e.ph; v.scale.setScalar(k); } else if (d > far + 8 && e.view) { e.view.removeFromParent(); e.view = null; }
     }
-    if (g.auth) for (const a of g.actors) if (a.alive && !a.downed && a.mode === 'ground' && !a.dummy && (a.human || (g.frame + a.id) % 4 === 0)) for (const e of this.near(a)) if ((e.it.type === 'ammo' || e.it.type === 'mat') && !(e.lock > 0 && e.by === a) && e.age > .5) this.take(a, e, false);
+    if (g.auth) for (const a of g.actors) if (a.alive && !a.downed && a.mode === 'ground' && !a.dummy && (a.human || (g.frame + a.id) % 4 === 0)) for (const e of this.near(a)) if (loose(e.it) && !(e.lock > 0 && e.by === a) && e.age > .5) this.take(a, e, false);
     for (let i = this.opening.length - 1; i >= 0; i--) { const b = this.opening[i]; b.open = Math.min(1, b.open + dt * 2.1); const u = b.open, e = smooth(0, .7, u) * 1.08 - smooth(.7, 1, u) * .08; g.world.batch.set(b.lid, this.lid(b, e * 1.9)); if (u >= 1) this.opening.splice(i, 1); }
     if (g.server) return; this.hum = (this.hum || 0) - dt; if (this.hum < 0) { this.hum = .5; let best = null, bd = 14; for (const b of this.boxes) if (!b.opened && b.kind === 'chest') { const d = Math.hypot(b.x - vx, b.z - vz) + Math.abs(b.y - (g.viewY || 0)) * 1.5; if (d < bd) { bd = d; best = b; } } if (best) { audio.play('chest_hum', { at: best, vol: .5, range: 16, gap: 2.4, fixed: true }); g.fx.add({ x: best.x + (Math.random() - .5), y: best.y + .5 + Math.random() * .3, z: best.z + (Math.random() - .5) * .6, vy: .7, tile: 13, size: .12, life: .9, col: [2, 1.6, .5], add: 1 }); } }
   }

@@ -32,6 +32,15 @@ def effects():
     m.done('revive_loop', .5, '80k'); m = Mix(4, 120)
     for k in range(16): m.add(k*.25, saw(note(48+k % 4*7), .11, 1300+k*60, .004, .003, .04), .4); m.add(k*.25, shaker(), .3)
     m.add(0, saw(note(36), 2.0, 420, .008, .1, .1), .5); m.done('reboot_loop', .5, '80k')
+def actions():
+    """traps, repairing and markers"""
+    enc(norm(fit(ring(.12, (1900, 3150, 4700), 42, 71)*.7, thump(.12, 420, 210, 46)*.6, at(ring(.1, (2500, 3900), 55, 72)*.8, .07))), 'trap_click', '64k')
+    e = T(.5); enc(norm(fit(ring(.5, (640, 1410, 2230, 3620, 5200), 13, 73)*.9, thump(.5, 240, 62, 17)*1.3, noise(.5, 1800, 11000, 74)*np.exp(-e*34)*1.1, at(ring(.3, (980, 1720, 2950), 20, 75)*.45, .055))), 'trap_fire')
+    enc(norm(fit(thump(.3, 190, 85, 24), ring(.3, (520, 1180, 1960), 22, 76)*.6, at(ring(.14, (1500, 2600), 40, 77)*.7, .09), at(noise(.1, 1500, 7000, 78)*np.exp(-T(.1)*55)*.5, .09))), 'trap_set', '64k')
+    enc(norm(fit(*[at(fit(thump(.16, 330-k*30, 170, 34)*.9, ring(.16, (880+k*70, 2050, 3300), 34, 80+k)*.45, noise(.16, 900, 5200, 84+k)*np.exp(-T(.16)*60)*.5), k*.11) for k in range(2)])), 'repair', '64k')
+    enc(norm(fit(bell(note(81), .28), at(bell(note(88), .45), .07)), .7), 'mark', '64k')
+    enc(norm(fit(*[at(saw(note(k), .16, 2100, .003, .01, .08), i*.11) for i, k in enumerate((76, 70, 76))], at(bell(note(82), .3)*.35, .22)), .7), 'mark_foe', '64k')
+    enc(norm(fit(bell(note(84), .16)*.7, at(bell(note(76), .28), .06)), .5), 'mark_off', '64k')
 def voices():
     """a greeting, a cheering crowd and a fanfare for the emotes that happen once. the songs of the dances are in build_music.py"""
     def voice(f, d, form, seed=1, vib=5): t = T(d); ff = f(t)*(1+.012*np.sin(2*np.pi*vib*t)); s = sum(np.sin(k*2*np.pi*np.cumsum(ff)/SR)/k*sum(np.exp(-((k*ff-c)/w)**2)*a for c, w, a in form) for k in range(1, 26)); return s*np.minimum(1, t/.02)*np.minimum(1, (d-t)/.06)
@@ -51,4 +60,4 @@ def winter():
     for rep in (0, 1): [m.add(rep*32+t, bell(note(k+(0 if rep == 0 else 12*(t >= 16))), 1.6), .3) for t, k, d in mel]
     m.verb(.55, m.x.copy()); m.done('music_winter', .75)
 if __name__ == '__main__':
-    with cf.ProcessPoolExecutor(3) as ex: [f.result() for f in [ex.submit(f) for f in (effects, voices, winter)]]
+    with cf.ProcessPoolExecutor(3) as ex: [f.result() for f in [ex.submit(f) for f in (effects, actions, voices, winter)]]

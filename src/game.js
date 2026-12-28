@@ -14,6 +14,7 @@ import { Bus } from './bus.js';
 import { Bot } from './ai.js';
 import { Nav } from './nav.js';
 import { Teamplay } from './teamplay.js';
+import { Traps } from './traps.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
 import { bookCup, bookMatch, matchCoins } from './progress.js';
@@ -38,8 +39,8 @@ export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
     this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
-    const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c);
-    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); this.populate(o); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
+    const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c); w.onPieceEdit = p => { if (!this.auth || !this.traps.list.has(p)) return; if (this.server) this.app.trapGone(this.traps.list.get(p)); this.traps.drop(p); };
+    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.traps = new Traps(this); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); this.populate(o); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
   }
   /** which screen shows something to this actor: the local interface, a remote player, or nobody */
   to(a) { return a?.local ? this.ui : a?.human && this.server ? this.app.screen(a) : NOBODY; }
@@ -115,7 +116,7 @@ export class Game {
   // ================================================================ frame
   update(dt) {
     if (this.paused) { this.show?.render(0); return; } dt = Math.min(dt, .05); this.time += dt; this.frame++; this.navBudget = this.server ? 2400 : this.quality?.lite ? 150 : 300;   /* tiles the bots may look at in this frame */ this.boost(); this.flow(dt); this.control?.update(dt); this.step(dt);
-    this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); if (this.auth) this.respawns(dt); this.world.clock = this.time; if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
+    this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.auth) this.respawns(dt); this.world.clock = this.time; if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   /** the powers of an admin (admin.js) only exist in a match against bots on their own computer */
   get mayBoost() { return this.role === 'local' && !!this.app.admin && !this.mode.ranked && !this.mode.cup; }
@@ -214,13 +215,15 @@ export class Game {
   // ================================================================ building and harvesting
   buildFx(p, mat) { if (this.near(p.o.x, p.o.z) < 90 || this.server) { this.fx.buildPuff(p.o, mat); const at = { x: p.o.x, y: p.o.y + 1, z: p.o.z }; audio.play(mat === 'wood' ? 'plank' + (Math.random() < .5 ? '' : '2') : mat === 'stone' ? 'place_stone' : 'place_metal', { at, vol: .8, range: 50 }); } }
   editFx(p) { audio.play('edit_done', { at: { x: p.o.x, y: p.o.y + 1, z: p.o.z }, vol: .8, range: 40 }); this.fx.buildPuff(p.o, p.mat); }
+  /** a repaired or upgraded piece */
+  mendFx(p, mat) { if (mat) this.buildFx(p, mat); else { this.fx.buildPuff(p.o, p.mat); audio.play('repair', { at: { x: p.o.x, y: p.o.y + 1, z: p.o.z }, vol: .8, range: 40 }); } }
   isWeak(a, h) { const w = a.weak; return a.human && w && w.t > 0 && w.ref === h.col.ref && Math.hypot(h.x - w.x, h.y - w.y, h.z - w.z) < .5; }
   harvest(a, mat, n, h) {
     if (!this.auth || this.mode.nobuild) return; n = Math.round(n * (this.mode.harvest || 1)); a.inv.add({ type: 'mat', id: mat, n }); if (!a.human) return; this.tally(a, 'harvest', n); this.stat(a, 'harvest', n); const r = h.col.ref, t = Math.random() * 6.28, q = .32; a.weak = { ref: r, t: 5, fx: 0, x: h.x + (-h.nz) * Math.cos(t) * q + h.nx * .06, y: Math.max(a.y + .5, Math.min(a.y + 1.7, h.y + Math.sin(t) * q)), z: h.z + h.nx * Math.cos(t) * q + h.nz * .06 }; this.to(a).gain(mat, n, a.weak);
   }
   pieceHit(p, n, by) { if (by?.human) this.to(by).piece(p); if (this.server) this.app.pieceHp(p); }
   pieceBroke(p, by, collapse) {
-    if (this.server) this.app.pieceGone(p, collapse); const o = p.isPiece ? p.o : { x: p.x, y: p.y, z: p.z }, mat = p.mat || 'wood', d = this.near(o.x, o.z); if (!this.server) this.fx.clearHoles(p); if (by?.human) this.to(by).piece(p); if (this.quiet || (d > 130 && !this.server)) return; const small = p.isProp && !p.big; if (!this.server) { if (!collapse || Math.random() < .5) this.fx.breakPiece(o, mat, small ? .5 : collapse ? .6 : 1); audio.play(mat === 'wood' ? 'break_wood' + (Math.random() < .5 ? '' : '2') : mat === 'stone' ? 'break_stone' : 'break_metal', { at: o, vol: .9, range: 80, gap: .05 }); }
+    this.traps.drop(p); if (this.server) this.app.pieceGone(p, collapse); const o = p.isPiece ? p.o : { x: p.x, y: p.y, z: p.z }, mat = p.mat || 'wood', d = this.near(o.x, o.z); if (!this.server) this.fx.clearHoles(p); if (by?.human) this.to(by).piece(p); if (this.quiet || (d > 130 && !this.server)) return; const small = p.isProp && !p.big; if (!this.server) { if (!collapse || Math.random() < .5) this.fx.breakPiece(o, mat, small ? .5 : collapse ? .6 : 1); audio.play(mat === 'wood' ? 'break_wood' + (Math.random() < .5 ? '' : '2') : mat === 'stone' ? 'break_stone' : 'break_metal', { at: o, vol: .9, range: 80, gap: .05 }); }
     if (this.auth && p.isProp && (p.n === 'gaspump' || p.n.startsWith('car_'))) this.combat.queue(.08, () => this.combat.explode({ x: o.x, y: o.y + .8, z: o.z }, p.n === 'gaspump' ? 5.5 : 4.2, 60, 160, by, 'Explosion')); if (p.isProp && p.n === this.season?.look.decor?.find) this.found(by);
   }
   /** one of the things a season hides on the island */

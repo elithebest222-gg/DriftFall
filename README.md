@@ -26,42 +26,59 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 
 ## Controls
 
-| Key | Action | Key | Action |
+| Move | | Fight | |
 |---|---|---|---|
-| W A S D | Move | Z X C V | Wall, floor, ramp, roof |
-| Mouse | Look | Q | Build mode on or off |
-| Left / right mouse | Shoot or place / aim | F | Edit a piece; again to finish |
-| Space | Jump, leave the bus, open or cut the parachute | R | Reload; rotate a piece; right mouse resets an edit |
-| Shift | Sprint | G | Change building material |
-| Ctrl | Crouch; slide while running | E (hold) | Open, revive, collect a card, use a van |
-| T, 1-5 | Pickaxe, item slots | E | Pick up |
-| Hold B | Emote wheel | Tab / M | Inventory / map |
-| Alt | Walk quietly | H | Drop item |
+| W A S D or arrow keys | Move | Left mouse | Shoot, place, swing |
+| Mouse | Look | Right mouse | Aim |
+| Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload |
+| Shift | Sprint | E | Pick up; hold it to open, revive, collect a card or use a van |
+| Ctrl | Crouch; slide while running | F | Pickaxe |
+| = | Auto-run, on and off | 1-5 | Item slots |
+| ` | Walk quietly | Mouse wheel | Next item |
 
-All keys can be changed in Settings.
+| Build | | Menus and friends | |
+|---|---|---|---|
+| Q | Build mode on or off | Tab or I | Inventory |
+| Z X C V | Wall, floor, ramp, roof | M | Map; a click on it sets a marker |
+| T | Trap | Hold B | Emote wheel |
+| Left mouse | Place | Left Alt or middle mouse | Marker for your team, twice quickly: danger |
+| R | Rotate a piece | Enter | Chat with your party |
+| Right mouse, or P | Next material | Hold Y | Talk to your party |
+| G | Edit a piece; right mouse resets the edit; G again finishes it | U | Drop item |
+| H | Repair a damaged piece; upgrade a whole one | | |
+
+All keys can be changed in **Settings, Keyboard**. There are three layouts to start from: **Standard**, **Pickaxe on 1** (items on 2 to 6) and **Old School** (F1 to F5 are wall, floor, ramp, roof and trap, and F1 outside of build mode is the pickaxe; on a Chromebook hold the search key for F1 to F5). The arrow keys walk; the same page lets them look around instead.
 
 **Trackpad:** a Chromebook asks once whether you play with a trackpad or a mouse. Any other laptop: Settings, Controls, Trackpad controls. With them the game is played like this:
 
 | Trackpad or key | Action |
 |---|---|
-| Tap or click, or Enter | Shoot, place, swing |
+| Tap or click, or / | Shoot, place, swing |
 | Tap with two fingers, or right Shift | Aim; the same again stops aiming |
 | Swipe with two fingers | Next weapon or piece: one swipe, one step |
-| Arrow keys | Look around without the trackpad |
+| J L O K | Look around without the trackpad |
 | N | Turn around at once |
 | Z X C V | Choose a piece; the same key again places it, holding it keeps building |
-| Hold F | Move over the tiles and let go: the edit is done |
+| Hold G | Move over the tiles and let go: the edit is done |
 
 - **Trackpad speed** is how far the camera turns with your finger. A quick swipe turns further than a slow one.
 - **Aim help** (on) slows the crosshair down beside an opponent and follows them a little, as games do for a gamepad. It never finds anybody by itself and never works through a wall.
 - **Shoot by itself** (off) fires as soon as the crosshair is on an opponent the gun can reach.
-- Enter, right Shift, the arrow keys and N work with a mouse as well. Aim help and shooting by itself do not.
+- /, right Shift, J L O K and N work with a mouse as well. If you would rather look around with the arrow keys: Settings, Keyboard, Arrow keys. Aim help and shooting by itself do not.
 
 **Climbing:** jump at something with an edge you can reach, up to about two metres, and hold forward: you pull yourself up. Low things are hopped over. A wall of full height stays out of reach.
 
 **Launch pads** stand all over both maps (the light blue dots on the map). Step on one, fly 19 metres up, and press Space on the way down for the parachute. **Shockwaves** are grenades that hurt nobody: everybody close by is thrown away, you too, and lands softly. One at your own feet is an escape.
 
-**Building:** a blue blueprint shows where the piece goes, red means blocked. The crosshair decides: a wall goes to the side of your tile it points at, also in a corner, and one storey higher when you look over the top of it; floors, ramps and pyramids go to the tile it meets, at most one ahead, and to your own when a wall is in front of you. A wall followed by a ramp gives a ramp on your side of the wall, and you are lifted onto it. A spot that is taken shows no blueprint, and clicking on does not start a second wall behind it. Keep the button down and change the piece: the next one stands at once, so wall, floor and ramp of a turn follow within a few tenths of a second. A click that comes a moment too early is kept for a tenth of a second. **Building speed** (Settings, Controls, Building) is how fast pieces follow each other while you hold the button: Slow, Normal or Fast. A new click always builds at once, and Slow also leaves an edit open for half a second so that you can click its tiles one by one. A new piece stands at once as a frame of logs with milky, see-through boards in it; the real boards, blocks or panels go in one after the other while it gains strength; a hit flashes red. **Editing:** look at a piece you built and press F: the piece turns into clear blue tiles that lie right on it, and a tile that is taken out turns see-through with a cross. Drag over the tiles, they open at once, and let go; you see the new shape before it is finished. There are 15 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, F confirms. The piece you look at shows its strength and the edit key. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and sliders for the camera distance and the field of view (80 degrees wide at first).
+**Building:** a blue blueprint shows where the piece goes, red means blocked. The crosshair decides: a wall goes to the side of your tile it points at, also in a corner, and one storey higher when you look over the top of it; floors, ramps and pyramids go to the tile it meets, at most one ahead, and to your own when a wall is in front of you. A wall followed by a ramp gives a ramp on your side of the wall, and you are lifted onto it. A spot that is taken shows no blueprint, and clicking on does not start a second wall behind it. Keep the button down and change the piece: the next one stands at once, so wall, floor and ramp of a turn follow within a few tenths of a second. A click that comes a moment too early is kept for a tenth of a second. **Building speed** (Settings, Controls, Building) is how fast pieces follow each other while you hold the button: Slow, Normal or Fast. A new click always builds at once, and Slow also leaves an edit open for half a second so that you can click its tiles one by one. A new piece stands at once as a frame of logs with milky, see-through boards in it; the real boards, blocks or panels go in one after the other while it gains strength; a hit flashes red. **Editing:** look at a piece you built and press G: the piece turns into clear blue tiles that lie right on it, and a tile that is taken out turns see-through with a cross. Drag over the tiles, they open at once, and let go; you see the new shape before it is finished. There are 15 wall shapes, 4 ramps, 5 floors and 5 pyramids, plus their turned and mirrored versions; tiles that make none of them stay selected and the piece does not change. Dragging over a whole ramp turns it in the direction of the stroke. **Auto Confirm Edits** (Settings, Controls, Building) is on at first: letting go finishes the edit. With it off, G confirms. The piece you look at shows its strength, the edit key and what H does. **Aiming** a rifle looks through its red dot sight. Settings has a switch for the sight and sliders for the camera distance and the field of view (80 degrees wide at first).
+
+**Repair and upgrade:** look at a piece of your team and press H. A damaged one gets a quarter of its strength back for 3 of its material. A whole one becomes the next better material for 10 of it: wood to stone, stone to metal. While you hold H it only repairs.
+
+**Traps** lie in chests, mostly one at a time. T shows where one goes: a wall, a floor or a ceiling of your own team or of the island, without an opening. After a second it is ready. An opponent who comes close hears a click and has less than half a second to get away, then the spikes take 150. Five seconds later it is ready again. It goes when the piece breaks or somebody edits it. Your own team is safe.
+
+**Markers:** Left Alt or the middle mouse button marks what you look at: a place, an item with its name, or an opponent. Pressed twice quickly it means danger. Your team sees it in the world, on the compass and on the map, with your name and the distance. The same key on your own marker takes it away. On the big map (M) a click sets one and a right click removes it.
+
+**Chat and voice** are for the friends in your party and nobody else, in the menu and in a match. Enter opens the chat. Links, phone numbers and rude words are taken out. Hold Y to talk; the browser asks for the microphone the first time, and it is given back when you have not talked for a while. The voice goes through the party leader's browser (or your server) to the others, and nothing is recorded. **Party** has a **Mute** button for every friend, and Settings, Audio switches both off.
 
 ## Ranked
 
@@ -366,7 +383,9 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/game.js` | One match: actors, damage, rules, results. Runs as `local`, `server` or `client` |
 | `src/player.js`, `animation.js`, `camera.js`, `control.js` | Movement, animation layers, camera, input |
 | `src/weapons.js`, `inventory.js`, `loot.js`, `acts.js` | Guns, items, chests, checked player actions |
-| `src/building.js`, `builder.js` | Pieces, support, preview, editing |
+| `src/building.js`, `builder.js`, `traps.js` | Pieces, support, preview, editing; traps |
+| `src/input.js`, `trackpad.js` | Keys, layouts, mouse and trackpad |
+| `src/pings.js`, `comms.js` | Markers; chat and voice on the screen |
 | `src/teamplay.js`, `storm.js`, `bus.js` | Knock, revive, reboot; storm; bus |
 | `src/ai.js`, `nav.js` | Bots and path finding |
 | `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
@@ -391,6 +410,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
+| `src/net/voice.js`, `mic.js` | The microphone and the voices of friends |
 | `src/net/scores.js`, `board.js` | The leaderboard of the tournaments: the list, and how browsers keep it together |
 | `server/` | Web server, accounts, match threads |
 | `tools/` | Blender and Python scripts that made the files in `assets/`. `synth.py`, `build_sounds.py` and `build_music.py` make every gun, building sound, dance loop and song, `build_pickaxe.py` the pickaxe, `build_anims.py` all movements (the recorded dances come in through `mocap.py`), `pictures.cjs` the cards of the modes, `trailer.cjs` the trailer. Neither reads the folder `custom/`, so no skin of yours is in them: `shots.cjs` says what happens in every shot, `film.js` is the camera inside the game, `cut.cjs` adds titles, music and sounds |
