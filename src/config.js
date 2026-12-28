@@ -168,9 +168,9 @@ export const MODES = {
   squads: { name: 'Squads', sub: '25 teams of four', map: 'island', team: 4, players: 100, br: true, online: true },
   reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
   blitz: { name: 'Blitz', sub: 'One minute, everybody armed', map: 'reload', team: 4, players: 20, br: true, online: true, quick: true, drop: 34, siphon: 50, harvest: 2, pay: .4 },
-  redblue: { name: 'Red vs Blue', sub: '4v4 between two forts, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
-  arena: { name: '1v1 Arena', sub: 'Neon cage, first to 5, build fast', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
-  boxfight: { name: 'Box Fight', sub: 'Tight box, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
+  redblue: { name: 'Red vs Blue', sub: '4v4, two bases over the sea, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
+  arena: { name: '1v1 Arena', sub: 'Steel deck over the sea, first to 5', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
+  boxfight: { name: 'Box Fight', sub: 'A yard full of boxes, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 4, players: 4, infinite: true, respawn: 2, practice: true, online: true, friends: true },
   creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, online: true, friends: true },
 };

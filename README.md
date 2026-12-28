@@ -150,7 +150,7 @@ Some of the others work in their own way, too:
 | Frontier | A lever rifle, loaded one by one, so you can shoot in between |
 | Timberline, Echo | A hunting rifle without a scope, and a sniper rifle with five quick shots |
 
-They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. 1v1 Arena, Box Fight and Red vs Blue keep their fixed sets. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
+They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. In 1v1 Arena, Box Fight and Red vs Blue everybody starts with the same set; in 1v1 and in the two halls of Red vs Blue ten spare weapons lie on the ground, and a taken one is back after two seconds. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
 
 ## Seasons: switch them on and off
 
@@ -244,8 +244,9 @@ Twelve items are on sale every night: three pickaxes, three back blings, four em
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
 | Blitz | 5 squads of four, one minute | yes |
 | Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
-| Red vs Blue | four against four between two forts, first side to 30 eliminations, everybody comes back after three seconds | yes |
-| 1v1 Arena, Box Fight | one against one, with a party of three or four two against two, first to five points | yes |
+| Red vs Blue | four against four between two bases over the sea, with halls, decks, covered ways along both sides, launch pads and wooden ledges. First side to 30 eliminations, everybody comes back after three seconds | yes |
+| 1v1 Arena | one against one, with a party of three or four two against two, first to five points. A steel deck over the sea with two white ramps that meet in the middle; a fence holds both sides until the round begins | yes |
+| Box Fight | the same rules in a golden room full of wooden boxes. They are ordinary builds: everybody can edit and break them, and they are all back in the next round | yes |
 | Practice Range, Creative | training and free building | with your party |
 
 **A hundred players** are in every Battle Royale match on the big island: you, your friends, whoever joins, and AI players for the rest. So that it stays smooth on a small Chromebook, AI players far away take fewer and longer steps, bodies in the distance move less often and are drawn in one go, and there is a plan how many are left at which moment (about 80 a minute after landing, 60 a minute later, a dozen when the fourth circle closes): among themselves AI players fight softer or harder until it fits. That never touches people: against you nothing changes. The numbers are in `pace` and `nap` in `src/game.js`.

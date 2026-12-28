@@ -97,14 +97,16 @@ export class Game {
     { const d = Math.hypot(x - S.x, z - S.z), most = Math.max(0, S.r - 14); if (d > most) { x = S.x + (x - S.x) / d * most; z = S.z + (z - S.z) / d * most; } } for (let k = 0; k < 40 && this.world.heightAt(x, z) < 1; k++) { const d = Math.hypot(x - S.next.x, z - S.next.z) || 1; x -= (x - S.next.x) / d * 6; z -= (z - S.next.z) / d * 6; }   /* never into the sea */ const y = Math.max(m.mode === 'ground' ? m.y : 0, this.world.heightAt(x, z)) + 36, yaw = Math.atan2(m.x - x, m.z - z), v = a.inv; v.clear();
     const gun = pick(['ar', 'smg', 'burst']); v.slots[0] = weaponItem(gun, rarityOf(gun, 1)); v.slots[1] = useItem('mini', 2); v.ammo[WEAPONS[gun].ammo] = WEAPONS[gun].mag * 3; v.mats.wood = 100; v.sel = 0; v.touch(); a.spawn(x, y, z, yaw, 'glide'); a.char.setGlider(a.look.glider || 'canopy'); a.sh = 50; a.safeT = this.time + 3; a.backAt = 0; a.lives = (a.lives || 0) + 1; if (a.bot) { a.bot.foe = null; a.bot.goal = null; a.bot.ay = yaw; a.bot.drop = { x, z }; } this.to(a).back(m.name, Math.hypot(m.x - x, m.z - z) < 40 ? 1 : 2); for (const b of mates) this.to(b).mate(a, 'rebooted'); return true;
   }
-  /** Red vs Blue: the place in the own fort that is furthest from everybody else */
+  /** Red vs Blue: the place in the own base that is furthest from everybody else */
   spot(a) { let best = null, bd = -1; for (const s of this.world.homes[a.team]) { let d = 99; for (const b of this.actors) if (b !== a && b.alive) d = Math.min(d, Math.hypot(b.x - s[0], b.z - s[2])); if (d > bd) { bd = d; best = s; } } return best; }
   /** two rows in the practice range: one of each, the legendary ones in the back */
-  rack() { for (const id in WEAPONS) this.restock(id); }
+  rack() { if (this.world.rack) for (const id in WEAPONS) this.restock(id); (this.world.racks || []).forEach((r, n) => r.ids.forEach((id, i) => this.spare(r, n, i))); }
+  /** a weapon on the ground of an arena, in a row or in two */
+  spare(r, n, i) { const row = r.side ? i >> 1 : i, x = r.x + r.dx * row + (r.side && i & 1 ? r.side : 0), z = r.z + r.dz * row, e = this.loot.drop(weaponItem(r.ids[i], rarityOf(r.ids[i], 3)), x, r.y, z); e.rack = n + ':' + i; }
   restock(id) { const r = this.world.rack, i = keys(WEAPONS).indexOf(id), e = this.loot.drop(weaponItem(id, Math.min(4, 1 + i % 4)), r.x - 7.2 + i % 10 * 1.6, r.y, r.z - (i / 10 | 0) * 2.4); e.rackAt = [e.x, r.y, e.z]; e.rack = id; }
   board() { this.world.showScore?.([this.sideName(0), this.sideName(1)], this.score, this.mode.goal); }
   round(first) {
-    const w = this.world; for (const p of [...w.structures.pieces.values()]) if (!p.world) w.structures.destroy(p, null, true); w.structures.falling = []; for (const e of [...this.loot.items]) this.loot.remove(e); this.seats(); for (const a of this.actors) if (!a.gone) this.enter(a); this.builder?.stop(); this.phase = 'ready'; this.count = first ? 3.4 : 2.2;
+    const w = this.world; for (const p of [...w.structures.pieces.values()]) if (!p.world) w.structures.destroy(p, null, true); w.structures.falling = []; for (const e of [...this.loot.items]) this.loot.remove(e); for (const p of w.fill?.(w.structures) || []) if (this.server) this.app.pieceNew(p);   /* online the others are told */ this.rack(); this.seats(); for (const a of this.actors) if (!a.gone) this.enter(a); this.builder?.stop(); this.phase = 'ready'; this.count = first ? 3.4 : 2.2;
   }
 
   // ================================================================ frame
@@ -203,6 +205,7 @@ export class Game {
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; this.quiet = true; const ui = this.ui; this.ui = NOBODY; this.result(p, false, this.lastPlace); this.ui = ui; }
   respawns(dt) {
     const m = this.mode; if (this.phase === 'point') { this.count -= dt; if (this.count <= 0) this.round(false); return; } if (this.phase !== 'over') for (const a of this.actors) if (!a.alive && !a.gone && a.back !== undefined) { a.back -= dt; if (a.back <= 0) { a.back = undefined; if (m.lives) { if (!this.comeback(a)) a.back = .5; continue; } if (m.versus) a.home = this.spot(a); this.enter(a); if (m.versus) a.safeT = this.time + 1.5; } } if (m.practice && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; for (const id in WEAPONS) if (![...this.loot.items].some(e => e.rack === id)) this.restock(id); }
+    if (this.world.racks && (this.rkT = (this.rkT || 0) - dt) < 0) { this.rkT = 2; const have = new Set(); for (const e of [...this.loot.items]) if (e.rack) have.add(e.rack); else if (e.age > 20) this.loot.remove(e); /* what was swapped does not pile up */ this.world.racks.forEach((r, n) => r.ids.forEach((id, i) => { if (!have.has(n + ':' + i)) this.spare(r, n, i); })); }
   }
 
   // ================================================================ building and harvesting
