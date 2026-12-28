@@ -58,13 +58,30 @@ export function ghostMaterial(color) {
       }`,
   });
 }
-/** blue glass between the boards of a piece that is still being put together. the red part of the instance colour is how much of it is left */
+/**
+ * Milky boards, blocks or panels between the logs of a piece that is still being put together, with light falling over them.
+ * instanceTint: how much of it is left, the flash of a new piece, the material (0 wood, 1 stone, 2 metal)
+ */
 export function paneMaterial() {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'attribute vec3 instanceTint;varying vec3 p;varying vec2 k;void main(){k=instanceTint.xy;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `varying vec3 p;varying vec2 k;
-      void main(){float g=smoothstep(.93,1.,sin((p.x+p.z)*1.1+p.y*1.7));vec3 c=mix(vec3(.16,.42,.95),vec3(.25,.9,1.),k.y);gl_FragColor=vec4(c+g*.35,(.34+g*.22+k.y*.5)*k.x);
+    transparent: true, depthWrite: false, vertexColors: true, uniforms: { night: U.night },
+    vertexShader: 'attribute vec3 instanceTint;varying vec2 q;varying vec3 k;varying float w;void main(){k=instanceTint;q=uv;w=color.r;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float night;varying vec2 q;varying vec3 k;varying float w;
+      float h1(float n){return fract(sin(n*91.7)*4375.5);}
+      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);float n=i.x+i.y*57.;return mix(mix(h1(n),h1(n+1.),f.x),mix(h1(n+57.),h1(n+58.),f.x),f.y);}
+      float joint(float a,float px){a=min(fract(a),1.-fract(a));return 1.-smoothstep(px,px*2.6,a);}
+      void main(){bool wall=w>.9,round_=w<.1;vec2 a=abs(q);vec2 p=wall?q:round_?(a.x>a.y?vec2(a.x,q.y):vec2(a.y,q.x)):q.yx;
+      float e=wall?min(2.-a.x,min(q.y,3.2-q.y)):2.-max(a.x,a.y),id,seam;
+      if(k.z<.5){float b=p.x/.4444+.5*step(.1,1.-w);id=floor(b);seam=joint(b,.03);}
+      else if(k.z<1.5){float r=p.y/.533,b=p.x/1.333+.5*mod(floor(r),2.);id=floor(b)+floor(r)*7.;seam=max(joint(r,.03),joint(b,.012));}
+      else{float r=p.y/1.067,b=p.x/1.333+.5;id=floor(b)+floor(r)*5.;seam=max(joint(r,.02),joint(b,.016));}
+      float grain=vn(k.z<.5?vec2(p.x*17.+id*9.,p.y*1.3+id*5.):p*vec2(5.,4.)+id*3.),d=p.x*.42+p.y*.9+id*.0,s=floor(d*1.15),t=fract(d*1.15),cut=p.x*.9-p.y*.42+h1(s)*3.;
+      float light=smoothstep(.40,.44,t)*(1.-smoothstep(.62,.66,t))*step(.42,h1(s+floor(cut*.55)*3.7));
+      vec3 c=mix(vec3(.30,.27,.45),vec3(.80,.78,.93),clamp(.18+h1(id)*.34+grain*.55,0.,1.));if(k.z>1.5)c*=vec3(.82,.95,1.08);else if(k.z>.5)c*=vec3(1.02,.99,.95);
+      c=mix(c,c*.45,seam*.8);c=mix(c,vec3(.97,.96,1.),light*.62);float rim=smoothstep(.34,.12,e);c=mix(c,vec3(1.),rim*.5);
+      float line=1.-smoothstep(0.,fwidth(e)*1.4+.008,abs(e-.2));c=mix(c,vec3(1.),line*(.55+.45*k.y));
+      c=mix(c,vec3(1.),k.y*.55)*mix(1.,.62,night);
+      gl_FragColor=vec4(c,clamp(.68+grain*.12+light*.16+rim*.10+line*.3-seam*.06+k.y*.3,0.,.97)*k.x);
       #include <colorspace_fragment>
       }`,
   });
