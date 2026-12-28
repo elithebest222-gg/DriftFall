@@ -126,7 +126,7 @@ Accounts of admins own everything and have powers against bots. [ACCOUNTS.md](AC
 
 ## Weapons
 
-There are 19. Fourteen come in every colour from grey to gold; five exist only as legendary ones:
+There are 31. Twenty-three come in every colour from grey to gold; eight exist only as legendary ones:
 
 | Legendary weapon | What it does |
 |---|---|
@@ -135,6 +135,20 @@ There are 19. Fourteen come in every colour from grey to gold; five exist only a
 | Glacier | A rifle that slows whoever it hits |
 | Solaris | A rifle that gives 4 shield for every hit |
 | Gale Cannon | Blows people away and does little damage; a shot at your own feet is a big jump. Needs no ammo |
+| Undertow | Its shot opens a spot that pulls everybody near it together and hurts a little. Needs no ammo |
+| Prism | The shot comes off walls and the ground up to three times and gets a quarter stronger each time |
+| Firefly | Four small rockets that follow whoever is in front of you |
+
+Some of the others work in their own way, too:
+
+| Weapon | What is special |
+|---|---|
+| Twin Vipers | A pistol in each hand; they fire in turn |
+| Cyclone | A minigun. It has to get going first; aiming keeps it turning |
+| Hammerfall | A shotgun you charge: hold the button, let go when the bar says so |
+| Skipper | Launches grenades that bounce, and go off at once when they touch somebody |
+| Frontier | A lever rifle, loaded one by one, so you can shoot in between |
+| Timberline, Echo | A hunting rifle without a scope, and a sniper rifle with five quick shots |
 
 They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. 1v1 Arena, Box Fight and Red vs Blue keep their fixed sets. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
 

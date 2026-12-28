@@ -36,7 +36,7 @@ const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z))
 /** builds a model made of gear meshes: { root, mag, bolt, pump, ... } */
 export function makeItem(model, rarity = 0, shadow = true) {
   const root = new THREE.Group(), parts = { root, points: points[model] || {} }; root.name = model;
-  for (const p of ['Body', 'Accent', 'Mag', 'Bolt', 'Pump', 'Lid', 'PropL', 'PropR']) {
+  for (const p of ['Body', 'Accent', 'Mag', 'Bolt', 'Pump', 'Lid', 'PropL', 'PropR', 'Barrel', 'Lever']) {
     const g = geo[`${model}_${p}`]; if (!g) continue; const m = new THREE.Mesh(g, p === 'Accent' ? accentMat(rarity) : gearMat()); m.castShadow = shadow; m.receiveShadow = shadow; m.position.copy(pivots[`${model}_${p}`]); root.add(m); parts[p.toLowerCase()] = m; m.userData.home = m.position.clone();
   }
   if (!root.children.length) throw new Error('Missing gear model ' + model); return parts;
@@ -48,6 +48,8 @@ const HOLD = {
   shotgun: { aim: [-.135, -.085, .225], ads: [-.09, -.045, .225], ready: [-.10, -.22, .21, -.38, .36, .10], run: [-.03, -.27, .24, -.42, 1.02, .25] },
   launcher: { aim: [-.2, .015, .12], ads: [-.17, .03, .12], ready: [-.17, -.12, .16, -.2, .3, .05], run: [-.05, -.24, .22, -.3, .9, .2] },
   pistol: { aim: [-.055, -.075, .47], ads: [-.045, -.03, .47], ready: [-.10, -.24, .33, -.5, .25, 0], run: [-.12, -.28, .27, -.7, .5, .1] },
+  dual: { aim: [-.15, -.08, .43], ads: [-.115, -.05, .45], ready: [-.17, -.25, .31, -.45, .1, 0], run: [-.19, -.29, .25, -.6, .2, .1] },   // the right one. the left one is its mirror image
+  low: { aim: [-.15, -.3, .13], ads: [-.13, -.26, .15], ready: [-.13, -.33, .15, -.24, .3, .05], run: [-.08, -.32, .18, -.3, .8, .15] },
 };
 // ---- the pickaxe is always in both hands. the same frame: where the right hand is, which way the handle points, which way the spike points. RH, LH: how far up the handle the hands are
 const RH = .07, LH = -.13, PALM = .08, grip = (hand, up, spike, o) => { const y = new V(...up).normalize(), z = new V(...spike); z.addScaledVector(y, -z.dot(y)).normalize(); return { p: new V(...hand), q: basis(new V().crossVectors(y, z), y, z, new Q()), ...o }; };
@@ -150,19 +152,21 @@ export class Character {
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
-    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; }
+    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; } if (this.gun2) { this.gun2.root.removeFromParent(); this.gun2 = null; } this.whirl = 0;
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
-    else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.model, what.rarity); this.group.add(this.gun.root); this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
+    else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.each || w.model, what.rarity); this.group.add(this.gun.root); if (w.each) { this.gun2 = makeItem(w.each, what.rarity); this.group.add(this.gun2.root); this.left = false; } this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
     else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }
   setGlider(id) { this.posed = true; if (this.glider) { this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); } }
-  muzzle(out) { this.now(); if (!this.gun) return null; this.gun.root.updateWorldMatrix(true, false); return out.copy(this.gun.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(this.gun.root.matrixWorld); }
-  eject(out) { if (!this.gun) return null; return out.copy(this.gun.points.eject || t1.set(-.03, .06, .08)).applyMatrix4(this.gun.root.matrixWorld); }
-  kick(k = 1) { this.now(); this.recV += 9 * k; this.boltT = 0; }
-  startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; if (this.fresh && this.pack.clips[N + 'reload']?.gun && this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && !def.perShell) { this.play('reload', { half: 'up', speed: this.meta('reload').dur / dur, fade: .14, out: .18 }); this.reload.file = true; } }
+  /** the gun that fires: of two they take turns */
+  get firing() { return this.gun2 && this.left ? this.gun2 : this.gun; }
+  muzzle(out) { this.now(); if (!this.gun) return null; const g = this.firing; g.root.updateWorldMatrix(true, false); return out.copy(g.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(g.root.matrixWorld); }
+  eject(out) { if (!this.gun) return null; const g = this.firing; return out.copy(g.points.eject || t1.set(-.03, .06, .08)).applyMatrix4(g.root.matrixWorld); }
+  kick(k = 1) { this.now(); this.recV += 9 * k; if (this.gun2) { this.left = !this.left; this.recs ??= [0, 0]; this.recs[this.left ? 1 : 0] = 1; } if (this.hold?.def?.wind) this.whirl = 1; this.boltT = 0; }
+  startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; if (this.fresh && this.pack.clips[N + 'reload']?.gun && this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && this.hold.cls !== 'dual' && !def.perShell) { this.play('reload', { half: 'up', speed: this.meta('reload').dur / dur, fade: .14, out: .18 }); this.reload.file = true; } }
 
   // ------------------------------------------------------------ per-frame
   /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
@@ -213,14 +217,14 @@ export class Character {
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground
       if (Math.abs(this.legs) > .005) for (const b of [B.thigh_l, B.thigh_r]) { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); this.spin(b, q1.setFromAxisAngle(Y, this.legs)); }
       // upper body always faces the aim direction; the pitch is shared along the spine
-      const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' ? this.aimW * .42 : 0, pw = lerp(.35, .72, this.aimW) * (this.hold ? 1 : .6);
+      const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && this.hold.cls !== 'dual' ? this.aimW * .42 : 0, pw = lerp(.35, .72, this.aimW) * (this.hold ? 1 : .6);
       if (T) { this.fk(this.chain); this.square(); }
       spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip * (T ? 1 - Math.max(this.aimW, this.planW) : 1) - stance) / 3); q2.setFromAxisAngle(X, T ? -this.head * pw / 3 + this.push.x : -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); q1.premultiply(q2); if (T) q1.multiply(_sq).premultiply(q2.setFromAxisAngle(Z, this.push.z)); if (this.hew.w) q1.premultiply(q2.setFromAxisAngle(Y, this.hew.turn / 3)).premultiply(q2.setFromAxisAngle(X, this.hew.bend / 3)); this.spin(b, q1); });
       this.fk([B.neck_01, B.Head]); q1.setFromAxisAngle(Y, stance * .92 + clamp(s.turn, -.5, .5)); q2.setFromAxisAngle(X, -this.head * (1 - pw) * .8 + this.adsW * .06); q3.setFromAxisAngle(Z, this.adsW * -.12); this.spin(B.Head, q1.premultiply(q2).premultiply(q3));
     }
     if (s.skydive && !T) { q1.setFromAxisAngle(X, 1.15); this.spin(pelvis, q1); }
     this.fk(this.chain); if (T && full && s.grounded && !s.slide && !s.swim && !s.climb && !(this.lod > 1)) this.soles(dt, far, d);
-    if (s.climb) this.holdW = 0; if (this.holdW > .01) this.arms(dt); else if (this.gun) this.gun.root.visible = false;
+    if (s.climb) this.holdW = 0; if (this.holdW > .01) this.arms(dt); else if (this.gun) { this.gun.root.visible = false; if (this.gun2) this.gun2.root.visible = false; }
     if (s.climb) this.grab(s.climb); if (s.glide) this.hang(dt);
     if (T) { /* soles() did it */ } else if (s.grounded && s.ground && full && !s.slide && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
     this.pose();
@@ -253,7 +257,7 @@ export class Character {
       this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(lerp(-.16, dr ? -.05 : .02, u), lerp(-.24, dr ? .06 : -.16, u) + bob, lerp(.33, dr ? .2 : .27, u)).add(C), _p.set(-.8, -.8, -.1), this.len.armr, w); this.hand(B.hand_r, 'r', _q.setFromEuler(_e.set(lerp(-.1, dr ? -1.5 : -.3, u), lerp(.35, .9, u), 0)), 'grip', w);
       if (s.use === 'wrap') { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.16, -.2 - bob, .27).add(C), _p.set(.8, -1, 0), this.len.arml, u * w); } return;
     }
-    if (this.hold?.type === 'pickaxe') return this.haft(dt, C, w); if (!this.gun) return; const g = this.gun, H = HOLD[this.hold.cls], aim = this.aimW, ads = this.adsW * aim, run = this.runW, def = this.hold.def; g.root.visible = true;
+    if (this.hold?.type === 'pickaxe') return this.haft(dt, C, w); if (!this.gun) return; const g = this.gun, H = HOLD[this.hold.cls], aim = this.aimW, ads = this.adsW * aim, run = this.runW, def = this.hold.def; g.root.visible = true; if (g.barrel) { this.whirl = Math.max(0, this.whirl - dt / 1.4); this.turned = ((this.turned || 0) + this.whirl * dt * 26) % 6.2832; g.barrel.rotation.z = this.turned; } if (this.gun2) return this.both(dt, C, w, H, aim, ads, run);
     // blend carry poses: offset + euler (pitch, yaw, roll)
     const rd = H.ready, rn = H.run, mix = (i) => lerp(lerp(rd[i], rn[i], run), i < 3 ? lerp(H.aim[i], H.ads[i], ads) : 0, aim), px = mix(0), py = mix(1), pz = mix(2); let pitch = mix(3), yaw = mix(4), roll = mix(5); const aimP = this.head * lerp(.55, 1, aim);
     const br = Math.sin(this.t * 1.9) * .004; let rx = 0, ry = 0, rz = 0; this.boltT = (this.boltT ?? 9) + dt;
@@ -265,7 +269,7 @@ export class Character {
         const away = sm(.26, .44) * (1 - sm(.5, .68)) * (1 - own); hl = _h.set(mg.x + .02, mg.y - .05, mg.z).lerp(_v3.set(.16, -.36, -.02), away); if (g.mag && !def.perShell) { g.mag.position.copy(g.mag.userData.home); g.mag.position.y -= away * .3; g.mag.position.x += away * .1; g.mag.visible = !(u > .4 && u < .52); g.mag.rotation.z = away * .6; }
         if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - .06 * smooth(.76, .82, u) * (1 - smooth(.84, .88, u));
       }
-    } else { if (g.mag) { g.mag.position.copy(g.mag.userData.home); g.mag.rotation.z = 0; g.mag.visible = true; } const b = this.boltT; if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - (def.bolt ? .09 * smooth(.35, .5, b) * (1 - smooth(.62, .78, b)) : .045 * Math.max(0, 1 - b / .07)); if (g.pump) { const p = smooth(.32, .44, b) * (1 - smooth(.5, .66, b)); g.pump.position.z = g.pump.userData.home.z - .1 * p; k = p; if (p > 0) hl = _h.copy(gl).setZ(gl.z - .1 * p); } }
+    } else { if (g.mag) { g.mag.position.copy(g.mag.userData.home); g.mag.rotation.z = 0; g.mag.visible = true; } const b = this.boltT; if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - (def.bolt ? .09 * smooth(.35, .5, b) * (1 - smooth(.62, .78, b)) : .045 * Math.max(0, 1 - b / .07)); if (g.lever) g.lever.rotation.x = .95 * smooth(.1, .2, b) * (1 - smooth(.27, .38, b)); if (g.pump) { const p = smooth(.32, .44, b) * (1 - smooth(.5, .66, b)); g.pump.position.z = g.pump.userData.home.z - .1 * p; k = p; if (p > 0) hl = _h.copy(gl).setZ(gl.z - .1 * p); } }
     _q.setFromEuler(_e.set(-(aimP + pitch + this.rec * .10 + rx), yaw + ry, roll + rz, 'YXZ')); _qa.setFromAxisAngle(X, -aimP);
     _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); if (own) { led = this.led(clip, this.one.up.t, C, _qa); _g.lerp(_gp, own); _q.slerp(_gq, own); } const free = this.fresh ? run * (1 - aim) * (1 - k) * (1 - own) : 0; if (this.fresh && !free) this.sway(1 - aim);
     // sprinting in the test version: the hand of the clip carries the gun, instead of the gun leading the hand
@@ -274,6 +278,18 @@ export class Character {
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     const wr = led ? w * (1 - own * (1 - led[0])) : w; if (wr > .01) { this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, wr); this.hand(B.hand_r, 'r', _q, 'grip', wr); }
     const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k * (1 - own)); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); const wl = (pist ? w * (1 - free) : w) * (led ? 1 - own * (1 - led[1]) : 1); if (wl > .01) { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, wl); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', wl); } if (led && clip.mag && g.mag) this.magazine(g, clip, this.one.up.t);
+  }
+  /** a pistol in each hand. what the right one does the left one does in the mirror. reloading: both go down to the belt and come up with new magazines */
+  both(dt, C, w, H, aim, ads, run) {
+    const B = this.bones, mix = i => lerp(lerp(H.ready[i], H.run[i], run), i < 3 ? lerp(H.aim[i], H.ads[i], ads) : 0, aim), px = mix(0), py = mix(1) + Math.sin(this.t * 1.9) * .004, pz = mix(2), pitch = mix(3), yaw = mix(4), roll = mix(5), aimP = this.head * lerp(.55, 1, aim), R2 = this.recs ??= [0, 0]; let dip = 0, u = 0; this.boltT = (this.boltT ?? 9) + dt;
+    if (this.reload) { const r = this.reload; r.t += dt; u = r.t / r.dur; if (u >= 1) { this.reload = null; u = 0; } else dip = smooth(.05, .3, u) * (1 - smooth(.72, .97, u)); } const free = this.fresh ? run * (1 - aim) * (1 - dip) : 0; if (this.fresh && !free) this.sway(1 - aim); _qa.setFromAxisAngle(X, -aimP);
+    for (const m of [0, 1]) {
+      const g = m ? this.gun2 : this.gun, s = m ? -1 : 1, side = m ? 'l' : 'r', h = B['hand_' + side]; g.root.visible = true; const k = R2[m] = Math.max(0, R2[m] - dt * 9);
+      _q.setFromEuler(_e.set(-(aimP + pitch + k * .2 - dip * 1.05), s * (yaw + dip * .25), s * (roll + dip * .3), 'YXZ')); _g.set(s * (px - dip * .05), py - dip * .16, pz - k * .05 - dip * .1).applyQuaternion(_qa).add(C);
+      if (free > .01) { _qh.copy(GRIPS[side + 'grip'] ??= gripQuat(side, 'grip')).multiply(h.rq).invert().premultiply(h.mq); _v5.set(-.012 * s, -.028, -.082).applyQuaternion(_qh).negate().add(h.mp); _q.slerp(_qh, free); _g.lerp(_v5, free); }
+      g.root.position.copy(_g); g.root.quaternion.copy(_q); if (g.mag) { const o = smooth(.3, .42, u) * (1 - smooth(.52, .64, u)); g.mag.position.copy(g.mag.userData.home); g.mag.position.y -= o * .2; g.mag.visible = !(u > .4 && u < .54); } if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - .04 * k;
+      this.ik(B['upperarm_' + side], B['lowerarm_' + side], h, _a.set(-.012 * s, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75 * s, -.9, -.15), m ? this.len.arml : this.len.armr, w * (1 - free)); this.hand(h, side, _q, 'grip', w * (1 - free));
+    }
   }
   /** a reload out of a file: the weapon goes where it does there. into _gp and _gq. @returns [is the right hand on it, the left one] */
   led(c, t, C, tip) { const G = c.gun, x = clamp(t / c.dur) * (c.frames - 1), i = Math.min(c.frames - 2, Math.floor(x)), f = x - i, a = i * 9, b = a + 9; _gp.set(lerp(G[a], G[b], f), lerp(G[a + 1], G[b + 1], f), lerp(G[a + 2], G[b + 2], f)).applyQuaternion(tip); _gq.fromArray(G, a + 3).slerp(q4.fromArray(G, b + 3), f).premultiply(tip); _gp.add(C).sub(_v5.set(-.012, -.028, -.082).applyQuaternion(_gq)); return [lerp(G[a + 7], G[b + 7], f), lerp(G[a + 8], G[b + 8], f)]; }
@@ -353,7 +369,7 @@ export class Character {
   /** diving or gliding to a side, if there is a file for that. @returns how much of the lean is in the movement itself */
   tilt(lo, id, k) { const L = this.s.lean, side = id + (L > 0 ? '_left' : '_right'), w = N + side in this.pack.clips ? smooth(.04, 1, Math.abs(L)) : 0; this.add(lo, id, k * (1 - w)); this.add(lo, side, k * w); return w; }
   /** arms of a sprint: they carry what is in the hands */
-  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (h?.type === 'build' && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'plan', 1); return; } if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
+  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (h?.type === 'build' && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'plan', 1); return; } if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', dual: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
   /** aiming: the chest looks where the gun looks, whatever the clip does with it. into _sq, a third for each part of the spine */
   square() { _sq.identity(); if (this.planW > .01) { const p = this.bones.pelvis; q3.copy(p.rq).invert().premultiply(p.mq).invert().premultiply(this.pack.clips[N + 'plan'].pel).premultiply(q4.setFromAxisAngle(X, clamp(this.s.speed / 9) * .16 + this.crouchW * .15)); _sq.slerp(q3, this.planW / 3); return; } if (this.aimW < .01) return; const b = this.bones.spine_03; q3.copy(b.rq).invert().premultiply(b.mq).invert().premultiply(q4.setFromAxisAngle(X, .1 + this.crouchW * .12)); _sq.slerp(q3, this.aimW / 3); }
   /** a gun that is not aimed moves with the steps */
@@ -373,7 +389,7 @@ const GRIPS = {};
 /** rotation taking the rest-pose hand (fingers f, palm p, thumb t) to a grip described by where fingers and palm should point */
 function gripQuat(side, style) {
   const r = side === 'r', f0 = new V(r ? -1 : 1, 0, 0), p0 = new V(0, -1, 0);
-  const [f, p] = { rgrip: [[.12, -.42, .9], [1, 0, -.12]], lfore: [[-.72, .28, .64], [-.25, .95, -.1]], lwrap: [[-.55, -.15, .82], [-.8, .1, -.55]], lplan: [[.1, .1, 1], [0, 1, 0]], rhaft: [[0, 0, 1], [1, 0, 0]], lhaft: [[0, 0, 1], [-1, 0, 0]], rbar: [[0, 1, .15], [0, 0, 1]], lbar: [[0, 1, .15], [0, 0, 1]] }[side + style];
+  const [f, p] = { rgrip: [[.12, -.42, .9], [1, 0, -.12]], lgrip: [[-.12, -.42, .9], [-1, 0, -.12]], lfore: [[-.72, .28, .64], [-.25, .95, -.1]], lwrap: [[-.55, -.15, .82], [-.8, .1, -.55]], lplan: [[.1, .1, 1], [0, 1, 0]], rhaft: [[0, 0, 1], [1, 0, 0]], lhaft: [[0, 0, 1], [-1, 0, 0]], rbar: [[0, 1, .15], [0, 0, 1]], lbar: [[0, 1, .15], [0, 0, 1]] }[side + style];
   const F = new V(...f).normalize(), P = new V(...p); P.addScaledVector(F, -P.dot(F)).normalize(); const T0 = new V().crossVectors(f0, p0), T = new V().crossVectors(F, P);
   const a = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f0, p0, T0)), b = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(F, P, T)); return b.multiply(a.invert());
 }

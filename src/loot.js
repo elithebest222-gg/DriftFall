@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 import { matrixAt } from './batch.js';
 import { clamp, smooth } from './util.js';
 
-const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], ['sniper', 7], ['pistol', 10], ['launcher', 3], ['revolver', 9], ['dmr', 9], ['lmg', 7], ['double', 8], ['quiet', 9], ['bow', 6]], CT = [['bandage', 24], ['mini', 26], ['shield', 20], ['medkit', 12], ['grenade', 16], ['shock', 11]];
+const WT = [['ar', 21], ['burst', 10], ['smg', 16], ['pump', 16], ['auto', 9], ['sniper', 7], ['pistol', 10], ['launcher', 3], ['revolver', 9], ['dmr', 9], ['lmg', 7], ['double', 8], ['quiet', 9], ['bow', 6], ['anvil', 10], ['twin', 9], ['wasp', 10], ['spin', 5], ['hunt', 7], ['semi', 4], ['lever', 8], ['nade', 4], ['charge', 9]], CT = [['bandage', 24], ['mini', 26], ['shield', 20], ['medkit', 12], ['grenade', 16], ['shock', 11]];
 const RT = { floor: [[0, 38], [1, 30], [2, 20], [3, 9], [4, 3]], chest: [[0, 10], [1, 28], [2, 33], [3, 21], [4, 8]], rare: [[2, 34], [3, 40], [4, 26]], quick: [[0, 18], [1, 34], [2, 29], [3, 14], [4, 5]] };   // quick: what lies on the floor in Reload
 /** weapons that only exist as legendary, and how often a legendary find is one of them */
 const LT = Object.keys(WEAPONS).filter(k => WEAPONS[k].only), RARE = .6;

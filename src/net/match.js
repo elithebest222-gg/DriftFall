@@ -25,7 +25,7 @@ export class Match {
       headless: true, scene: new THREE.Scene(), renderer: null, cam: null, input: null, quality: {}, ui: relay.all, net: null, makeFx: () => relay.fx, makeChar: (look, a) => new Ghost(look, a, relay), screen: a => a.screen ??= relay.screen(a),
       bump: (a, k, n) => { const s = this.stats[a.uid] ??= {}; s[k] = (s[k] || 0) + n; }, book: (a, rec, coins) => { a.booking = { rec, coins }; return null; },
       shot: (a, it, ends) => { let far = 0; for (let i = 0; i < ends.length; i++) if (i % 4 < 3) ends[i] = q2(ends[i]); void far; relay.add(['s', a.id, it.id, it.rarity || 0, ends], a, 330); },
-      projectile: s => { s.id = this.nextShot++; relay.add(['j', s.kind, s.a.id, s.w ? s.a.inv.current()?.id || 'launcher' : s.what, q2(s.p.x), q2(s.p.y), q2(s.p.z), q2(s.v.x), q2(s.v.y), q2(s.v.z), s.life], s.p, 330); },
+      projectile: s => { this.nextShot++; relay.add(['j', s.kind, s.a.id, s.id || (s.w ? s.a.inv.current()?.id || 'launcher' : s.what), q2(s.p.x), q2(s.p.y), q2(s.p.z), q2(s.v.x), q2(s.v.y), q2(s.v.z), s.life, s.to?.id || 0], s.p, 330); },
       targetDown: i => relay.state(['tg', i]), boxOpened: b => relay.state(['bo', b.id]), itemNew: e => relay.state(['in', ...M.item(e)]), itemRest: e => relay.state(['ir', e.id, q2(e.x), q2(e.y), q2(e.z)]), itemGone: e => relay.state(['ig', e.id]),
       pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask, p.dir]), pieceHp: p => relay.hp.set(p, true),
       pieceGone: (p, c) => { relay.hp.delete(p); const r = p.isPiece ? p.key : p.id; if (!p.isPiece || p.world) this.gone.push(r); relay.state(['g', r, c ? 1 : 0]); },

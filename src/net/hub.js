@@ -6,7 +6,7 @@ import { rankSkill } from '../ranks.js';
 import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
 
-export const PROTOCOL = 10, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PROTOCOL = 11, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => [...bytes(n)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const newCode = (n = 5) => [...bytes(n)].map(b => ABC[b % ABC.length]).join('');
 
