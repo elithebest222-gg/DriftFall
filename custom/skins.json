@@ -197,6 +197,9 @@
     { "on": true, "id": "survival-specialist", "name": "Survival Specialist", "text": "First one off the bus", "rarity": "legendary", "file": "survival_specialist.glb", "body": "f", "bright": 1.15 },
     { "on": true, "id": "tung-tung-tung-sahur", "name": "Tung Tung Tung Sahur", "text": "Tung tung tung", "rarity": "legendary", "file": "tung_tung_tung_sahur.glb", "body": "m", "bright": 1 },
     { "on": true, "id": "tyler-the-creator", "name": "Tyler, The Creator", "text": "White shirt, green cap", "rarity": "legendary", "file": "tyler_the_creator.glb", "body": "m", "bright": 1 },
-    { "on": true, "id": "wonder-onesie", "name": "Wonder Onesie", "text": "Too comfy to lose", "rarity": "legendary", "file": "wonder_onesie.glb", "body": "f", "bright": 1 }
+    { "on": true, "id": "wonder-onesie", "name": "Wonder Onesie", "text": "Too comfy to lose", "rarity": "legendary", "file": "wonder_onesie.glb", "body": "f", "bright": 1 },
+    { "on": true, "id": "aura", "name": "Aura", "text": "Ready for the drop", "rarity": "legendary", "file": "aura-skin.glb", "body": "f", "bright": 1 },
+    { "on": true, "id": "kim", "name": "Kim", "text": "Looking sharp", "rarity": "legendary", "file": "kim-skin.glb", "body": "f", "bright": 1 },
+    { "on": true, "id": "kim-pj", "name": "Kim PJ", "text": "Pyjamas on the island", "rarity": "legendary", "file": "kim-pj-skin.glb", "body": "f", "bright": 1 }
   ]
 }
