@@ -6,7 +6,7 @@ import { FULL } from './shapes.js';
 
 const HP = Math.PI / 2, OPENINGS = { door: 493, window: 495, half: 63, arch: 488 }, FIXED = { hp: 1e9, mat: 'metal', anchor: true };
 /** what an arena is: half its width and depth in tiles, how many storeys may be built, and the ground under it */
-const SIZE = { arena: [7, 7, 8], box: [5, 5, 5], field: [9, 14, 8] }, PLATE = { arena: 'arena_deck', box: 'arena_plate', field: 'arena_plate' };
+const SIZE = { arena: [7, 7, 8], box: [5, 5, 5], field: [9, 14, 8], studio: [16, 16, 20] }, PLATE = { arena: 'arena_deck', box: 'arena_plate', field: 'arena_plate', studio: 'arena_plate' };
 export const isArena = kind => Object.hasOwn(SIZE, kind);
 /** the same tile, wall or way up seen from the other end: every arena is fair because one half is the other one turned around */
 const turned = ([kind, i, L, j, o = {}]) => [kind, kind === 'wall' || kind === 'para' ? o.ax ? -i : -1 - i : -1 - i, L, kind === 'wall' || kind === 'para' ? o.ax ? -1 - j : -j : -1 - j, o.dir === undefined ? o : { ...o, dir: (o.dir + 2) % 4 }];
@@ -15,10 +15,12 @@ export function buildArena(W, kind) {
   const ph = W.physics, [n, m, top] = SIZE[kind], X = n * T, Z = m * T; W.bounds = Math.max(X, Z); W.room = [X, Z]; W.maxLevel = top; W.places = []; W.targets = null;
   W.buildable = a => { const x0 = a.i * T, z0 = a.j * T; return a.L >= 0 && (a.kind === 'wall' ? (a.ax === 0 ? x0 >= -X && x0 < X && Math.abs(z0) < Z : z0 >= -Z && z0 < Z && Math.abs(x0) < X) : x0 >= -X && x0 < X && z0 >= -Z && z0 < Z); };
   ph.box(0, -1, 0, X + 4, 1, Z + 4, 0, null, 'metal'); for (const [x, z, a, b] of [[0, Z + .5, X + 1, .5], [0, -Z - .5, X + 1, .5], [X + .5, 0, .5, Z + 1], [-X - .5, 0, .5, Z + 1]]) ph.box(x, 40, z, a, 40, b, 0, null, 'metal');   // nobody falls into the sea
-  const tone = { arena: (i, j) => (i * 7 + j * 3) & 3 ? '#a3a6ad' : '#9b9ea6', box: (i, j) => (i + j) & 1 ? '#5d5b45' : '#66644c', field: (i, j) => j < 0 ? (i + j) & 1 ? '#1e3dae' : '#2343b8' : (i + j) & 1 ? '#9c1c28' : '#a6212d' }[kind];
+  const tone = { arena: (i, j) => (i * 7 + j * 3) & 3 ? '#a3a6ad' : '#9b9ea6', box: (i, j) => (i + j) & 1 ? '#5d5b45' : '#66644c', field: (i, j) => j < 0 ? (i + j) & 1 ? '#1e3dae' : '#2343b8' : (i + j) & 1 ? '#9c1c28' : '#a6212d', studio: (i, j) => (i + j) & 1 ? '#5f9a5a' : '#69a663' }[kind];
   for (let i = -n; i < n; i++) for (let j = -m; j < m; j++) W.batch.add(PLATE[kind], W.M(i * T + 2, 0, j * T + 2), { tint: tone(i, j), range: 900 });
-  ({ arena: duel, box: boxes, field: bases })[kind](W, X, Z, n, m);
+  ({ arena: duel, box: boxes, field: bases, studio: deck })[kind](W, X, Z, n, m);
 }
+/** Island Studio: an empty deck over the sea */
+function deck(W) { W.starts = [[0, 0, 0, 0], [3, 0, 0, 0]]; W.racks = null; }
 /** the panels around an arena: only to look at, the solid wall behind them reaches up into the sky */
 function around(W, n, m, rows, tint, geom = 'arena_wall') {
   const X = n * T, Z = m * T; for (let L = 0; L < rows; L++) { for (let k = -n; k < n; k++) for (const s of [-1, 1]) W.batch.add(geom, W.M(k * T + 2, L * H, s * (Z - .06), s > 0 ? Math.PI : 0), { tint: tint(k, s, L, 0), range: 900 }); for (let k = -m; k < m; k++) for (const s of [-1, 1]) W.batch.add(geom, W.M(s * (X - .06), L * H, k * T + 2, s > 0 ? -HP : HP), { tint: tint(k, s, L, 1), range: 900 }); }

@@ -16,7 +16,7 @@ import { clamp, lerp, rng, wrap } from '../util.js';
 
 const AM = Object.keys(AMMO), MT = Object.keys(MATERIALS), now = () => performance.now() / 1000, sameItem = (a, b) => a && b && a.type === b.type && a.id === b.id && (a.rarity || 0) === (b.rarity || 0);
 export class NetGame extends Game {
-  constructor(app, init, world) { super(app, init.mode, { role: 'client', id: init.id, seed: init.seed, season: readSeason(init.season), difficulty: init.difficulty, world, init }); }
+  constructor(app, init, world) { super(app, init.mode, { role: 'client', id: init.id, seed: init.seed, season: readSeason(init.season), difficulty: init.difficulty, island: init.island, world, init }); }
 
   // ---------------------------------------------------------------- setting the scene
   populate(o) {

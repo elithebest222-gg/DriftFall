@@ -184,6 +184,7 @@ export const MODES = {
   arena: { name: '1v1 Arena', sub: 'Steel deck over the sea, first to 5', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   boxfight: { name: 'Box Fight', sub: 'A yard full of boxes, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 4, players: 4, infinite: true, respawn: 2, practice: true, online: true, friends: true },
+  studio: { name: 'Island Studio', sub: 'An island a player made', map: 'studio', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, studio: true, online: true, friends: true },
   creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, online: true, friends: true },
 };
 /** ranked battle royale: the same matches, but each one moves the rank (ranks.js), and they have a queue and best results of their own */

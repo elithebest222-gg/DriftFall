@@ -41,6 +41,28 @@ service cloud.firestore {
               || (request.resource.data.state == 'friends' && resource != null && resource.data.state == 'sent' && resource.data.key == request.resource.data.key)))
         );
     }
+    // islands: maps made in Island Studio. Only the owner writes one, and every write puts it back to "pending". Only an admin can approve it.
+    // To make somebody an admin, add a document admins/<their account ID> in the console (any field). Nobody can do that from the game.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    match /islands/{id} {
+      function isAdmin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+      function own() {
+        return request.auth != null && id.matches(request.auth.uid + '_[0-4]')
+          && request.resource.data.keys().hasOnly(['owner', 'author', 'name', 'state', 'data'])
+          && request.resource.data.owner == request.auth.uid && request.resource.data.state == 'pending'
+          && request.resource.data.name is string && request.resource.data.name.size() <= 30
+          && request.resource.data.data is string && request.resource.data.data.size() <= 40000
+          && request.resource.data.author is string
+          && get(/databases/$(database)/documents/names/$(request.resource.data.author.lower())).data.uid == request.auth.uid;
+      }
+      allow read: if resource.data.state == 'approved' || (request.auth != null && (resource.data.owner == request.auth.uid || isAdmin()));
+      allow create: if own();
+      allow update: if own() || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+        && request.resource.data.state in ['approved', 'rejected']);
+      allow delete: if request.auth != null && (resource.data.owner == request.auth.uid || isAdmin());
+    }
     match /board/{uid} {
       allow read: if true;
       allow delete: if request.auth != null && request.auth.uid == uid;

@@ -41,7 +41,7 @@ export class Link {
   /** the party sees which mode its leader has in mind */
   mode(mode = save.mode) { if (this.party?.leader === this.uid) this.send({ t: 'party', op: 'mode', mode }); }
   /** fill off: only this party and bots */
-  go(mode) { this.sync(); this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill }); }
+  go(mode) { this.sync(); this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill, ...(mode === 'studio' && { island: this.app.island?.data }) }); }
   cancel() { this.send({ t: 'unqueue' }); }
   // ---------------------------------------------------------------- messages
   got(m) {

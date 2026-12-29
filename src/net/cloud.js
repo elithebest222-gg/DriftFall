@@ -41,7 +41,7 @@ export class Cloud {
   async token(s, fresh = false) { if (!fresh && s.token && s.until - Date.now() > 60000) return s.token; return this.ask(async (F, auth) => { await auth.authStateReady(); const u = auth.currentUser; if (u?.uid !== s.uid) throw new CloudError('gone'); return (await this.session(u, s, fresh)).token; }); }
   /** both ask for the password again, so an open browser is not enough to take an account away */
   async password(name, old, neu) { const s = await this.login(name, old); return this.ask(async (F, auth) => { await F.updatePassword(auth.currentUser, neu); return this.session(auth.currentUser, s); }); }
-  async remove(name, password) { const s = await this.login(name, password); try { await this.call(STORE + this.doc(s), { method: 'DELETE', token: s.token }); } catch (e) { if (e.code !== 'missing') throw e; } try { await this.call(STORE + this.doc(s, 'board'), { method: 'DELETE', token: s.token }); } catch { /* never on the leaderboard */ } try { for (const f of await this.friends(s)) await this.unfriend(s, f.uid); await this.write(s, [{ delete: this.path('names/' + name.toLowerCase()) }]); } catch (e) { console.warn('friends', e.message); /* the rules for friends are not published */ } await this.ask((F, auth) => F.deleteUser(auth.currentUser)); return s; }
+  async remove(name, password) { const s = await this.login(name, password); try { await this.call(STORE + this.doc(s), { method: 'DELETE', token: s.token }); } catch (e) { if (e.code !== 'missing') throw e; } try { await this.call(STORE + this.doc(s, 'board'), { method: 'DELETE', token: s.token }); } catch { /* never on the leaderboard */ } try { for (const f of await this.friends(s)) await this.unfriend(s, f.uid); for (const r of await this.islands('owner', s.uid, s)) await this.dropIsland(s, r.id); await this.write(s, [{ delete: this.path('names/' + name.toLowerCase()) }]); } catch (e) { console.warn('friends', e.message); /* the rules for friends are not published */ } await this.ask((F, auth) => F.deleteUser(auth.currentUser)); return s; }
   // ---------------------------------------------------------------- friends. names: who has which account name. social/{uid}/friends/{other}: one side of a friendship
   path(p) { return `projects/${this.id}/databases/(default)/documents/${p}`; }
   write(s, writes) { return this.signed(s, `${STORE}projects/${this.id}/databases/(default)/documents:commit`, { body: { writes } }); }
@@ -53,6 +53,18 @@ export class Cloud {
   befriend(s, mine, who, key) { return this.write(s, [this.side(s.uid, who.uid, who.name, 'sent', key), this.side(who.uid, s.uid, mine, 'asked', key)]); }
   accept(s, mine, f) { return this.write(s, [this.side(s.uid, f.uid, f.name, 'friends', f.key), this.side(f.uid, s.uid, mine, 'friends', f.key)]); }
   unfriend(s, other) { return this.write(s, [{ delete: this.path(`social/${s.uid}/friends/${other}`) }, { delete: this.path(`social/${other}/friends/${s.uid}`) }]); }
+  // ---------------------------------------------------------------- shared islands (Island Studio). state: pending until an admin says approved or rejected
+  /** where: 'state' or 'owner'. without a session only what everybody may read */
+  async islands(field, value, s) {
+    const body = { structuredQuery: { from: [{ collectionId: 'islands' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } }, limit: 60 } }, url = `${STORE}projects/${this.id}/databases/(default)/documents:runQuery`;
+    const j = s ? await this.signed(s, url, { body }) : await this.call(`${url}?key=${this.key}`, { body }), v = (d, k) => d.fields?.[k]?.stringValue || '';
+    return (Array.isArray(j) ? j : []).filter(r => r.document).map(({ document: d }) => ({ id: d.name.split('/').pop(), name: v(d, 'name').slice(0, 30), author: v(d, 'author').slice(0, 14), state: v(d, 'state'), data: v(d, 'data'), time: d.updateTime })).filter(r => /^[\w-]{6,140}$/.test(r.id));
+  }
+  shareIsland(s, id, author, name, data) { const f = v => ({ stringValue: v }); return this.write(s, [{ update: { name: this.path('islands/' + id), fields: { owner: f(s.uid), author: f(author), name: f(name), state: f('pending'), data: f(data) } } }]); }
+  dropIsland(s, id) { return this.write(s, [{ delete: this.path('islands/' + id) }]); }
+  /** only the version that the admin has seen */
+  reviewIsland(s, r, state) { return this.write(s, [{ update: { name: this.path('islands/' + r.id), fields: { state: { stringValue: state } } }, updateMask: { fieldPaths: ['state'] }, currentDocument: { updateTime: r.time } }]); }
+  async isAdmin(s) { try { await this.signed(s, STORE + this.path('admins/' + s.uid), { method: 'GET' }); return true; } catch (e) { if (e.code === 'missing') return false; throw e; } }
   // ---------------------------------------------------------------- progress
   async call(url, { method = 'POST', body, token, last } = {}) {
     let r, j; try { r = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body && JSON.stringify(body), keepalive: !!last, signal: last ? undefined : AbortSignal.timeout(15000) }); } catch { throw new CloudError('net'); }

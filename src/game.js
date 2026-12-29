@@ -15,6 +15,8 @@ import { Bot } from './ai.js';
 import { Nav } from './nav.js';
 import { Teamplay } from './teamplay.js';
 import { Traps } from './traps.js';
+import { Studio } from './studio.js';
+import { blank, clean, modeOf } from './islands.js';
 import { ACTS } from './acts.js';
 import { audio } from './audio.js';
 import { bookCup, bookMatch, carried, matchCoins } from './progress.js';
@@ -38,9 +40,9 @@ export const NOBODY = new Proxy({}, { get: () => () => {} });
 export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
-    this.mode = { id: modeId, ...MODES[modeId] }; this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
+    this.mode = { id: modeId, ...MODES[modeId] }; const isle = this.mode.studio ? clean(o.island) || blank() : null; if (isle) this.mode = modeOf(isle); this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : save.settings.difficulty); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
     const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (!this.server) w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c); w.onPieceEdit = p => { if (!this.auth || !this.traps.list.has(p)) return; if (this.server) this.app.trapGone(this.traps.list.get(p)); this.traps.drop(p); };
-    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.traps = new Traps(this); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); this.populate(o); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
+    this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.traps = new Traps(this); if (isle) this.studio = new Studio(this, isle, o.edit); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); this.populate(o); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
   }
   /** which screen shows something to this actor: the local interface, a remote player, or nobody */
   to(a) { return a?.local ? this.ui : a?.human && this.server ? this.app.screen(a) : NOBODY; }
@@ -86,7 +88,7 @@ export class Game {
   /** decides where everybody starts. the sides of a duel swap ends after every point */
   seats() {
     const w = this.world, m = this.mode; if (m.versus) { const flip = m.rounds ? this.score[0] + this.score[1] & 1 : 0; for (const t of [0, 1]) this.side(t).forEach((a, k, L) => { const s = w.starts[(t + flip) % 2]; a.home = w.homes ? w.homes[t][k % w.homes[t].length] : [s[0] + (k - (L.length - 1) / 2) * 2.4, s[1], s[2], s[3]]; }); return; }
-    let k = 0, d = 0; for (const a of this.actors) if (a.dummy) a.home = w.dummies[d++]; else { const own = w.homeSeats, s = own ? own[k % own.length] : m.creative ? [60, 0, 118, Math.PI] : w.starts[0]; if (own) { a.home = [s[0], s[1], s[2], w.home[3]]; k++; continue; } const x = s[0] + Math.ceil(k / 2) * (k & 1 ? 1.7 : -1.7); a.home = [x, m.creative ? w.physics.ground(x, s[2], 40, 0) + .05 : s[1], s[2], s[3]]; k++; }
+    let k = 0, d = 0; for (const a of this.actors) if (a.dummy) a.home = w.dummies[d++]; else { const own = w.homeSeats, pads = this.studio?.starts, s = own ? own[k % own.length] : pads?.length ? pads[k % pads.length] : this.studio ? w.starts[0] : m.creative ? [60, 0, 118, Math.PI] : w.starts[0]; if (own) { a.home = [s[0], s[1], s[2], w.home[3]]; k++; continue; } if (this.studio) { const x = s[0] + (pads.length > 1 ? 0 : k * 1.2); a.home = [x, Math.max(s[1], w.physics.ground(x, s[2], s[1] + 2, 0)) + .05, s[2], s[3]]; k++; continue; } const x = s[0] + Math.ceil(k / 2) * (k & 1 ? 1.7 : -1.7); a.home = [x, m.creative ? w.physics.ground(x, s[2], 40, 0) + .05 : s[1], s[2], s[3]]; k++; }
   }
   /** back into the fight: at the own starting place, with a full kit */
   enter(a) { a.spawn(...a.home); if (a.dummy) return; this.kit(a); a.sh = 100; a.select(1); if (a.local) { this.view = a; const r = this.rig; if (r) { r.yaw = a.home[3]; r.pitch = 0; r.snap = true; } } else if (a.bot) { a.bot.ay = a.home[3]; a.bot.foe = null; a.bot.goal = null; } }
@@ -116,7 +118,7 @@ export class Game {
   // ================================================================ frame
   update(dt) {
     if (this.paused) { this.show?.render(0); return; } dt = Math.min(dt, .05); this.time += dt; this.frame++; this.navBudget = this.server ? 2400 : this.quality?.lite ? 150 : 300;   /* tiles the bots may look at in this frame */ this.boost(); this.flow(dt); this.control?.update(dt); this.step(dt);
-    this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.auth) this.respawns(dt); this.world.clock = this.time; if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
+    this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); this.studio?.update(dt); if (this.auth) this.respawns(dt); this.world.clock = this.time; if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   /** the powers of an admin (admin.js) only exist in a match against bots on their own computer */
   get mayBoost() { return this.role === 'local' && !!this.app.admin && !this.mode.ranked && !this.mode.cup; }
@@ -239,5 +241,5 @@ export class Game {
   onCircle(k) { if (this.mode.lives && k === this.mode.lives - 1) { this.all.music('music_battle', .5); this.ten = true; } if (k > 0) for (const a of this.actors) if (a.human && a.alive) this.award(a, 'circle'); }
   onEmote(a) { const L = this.world.landmark; if (a.human && L && Math.hypot(a.x - L.x, a.z - L.z) < 14) this.seasonal(a, 'dance'); }
   aliveCount() { let n = 0; for (const a of this.actors) if (a.alive && !a.dummy) n++; return n; }
-  dispose() { this.quiet = true; this.quit(); audio.silence(); this.combat.dispose(); this.loot.dispose(); this.team.dispose(); this.builder?.dispose(); this.fx.dispose(); this.storm?.dispose(); this.bus?.dispose(); this.show?.dispose(); for (const a of this.actors) a.dispose(); this.world.dispose(); this.actors.length = 0; this.bots.length = 0; }
+  dispose() { this.quiet = true; this.studio?.dispose(); this.studio = null; this.quit(); audio.silence(); this.combat.dispose(); this.loot.dispose(); this.team.dispose(); this.builder?.dispose(); this.fx.dispose(); this.storm?.dispose(); this.bus?.dispose(); this.show?.dispose(); for (const a of this.actors) a.dispose(); this.world.dispose(); this.actors.length = 0; this.bots.length = 0; }
 }

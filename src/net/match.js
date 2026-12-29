@@ -33,7 +33,7 @@ export class Match {
       cardNew: c => relay.state(['cn', ...M.card(c)]), cardGone: (c, s) => relay.state(['cg', c.id, s]), vanUsed: v => relay.state(['vu', v.id, q2(v.cool)]),
     };
     this.stats = {}; this.nextShot = 1; relay.onResult = (a, r) => { const { book, ...rest } = r; void book; this.flush(); this.out.post({ t: 'result', uid: a.uid, r: rest, ...a.booking }); };
-    const g = this.g = relay.g = new Game(app, o.mode, { role: 'server', id: o.id, seed: o.seed, season: readSeason(o.season), difficulty: o.difficulty, cup: o.cup, people: o.people.map(p => ({ ...p, remote: true })) });
+    const g = this.g = relay.g = new Game(app, o.mode, { role: 'server', id: o.id, seed: o.seed, season: readSeason(o.season), difficulty: o.difficulty, cup: o.cup, island: o.island, people: o.people.map(p => ({ ...p, remote: true })) });
     this.humans = g.actors.filter(a => a.human); this.byUid = new Map(this.humans.map(a => [a.uid, a])); for (const a of this.humans) { const p = o.people.find(p => p.uid === a.uid); a.night = p.night; a.hide = p.hide === true; } for (const a of this.humans) a.link = { queue: [], budget: .25, on: false, ready: false, ack: 0, view: 0, quiet: 0, off: 0, rev: -1, seen: new Map(), full: false };
     // the closest person decides how much detail bots and effects deserve
     g.near = (x, z) => { let d = 1e6; for (const a of this.humans) if (a.link.on) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; };
@@ -48,7 +48,7 @@ export class Match {
   slowOf(a) { const it = a.inv.current(), t = a.task; return [a.alive ? 1 : 0, a.downed ? 1 : 0, a.dummy || a.downed || a.emote || a.mode === 'glide' || a.mode === 'dive' || !a.alive ? '-' : a.building ? 'b' : it ? `${it.type[0]}:${it.id}:${it.rarity || 0}` : 'p', a.emote || 0, a.kills, t ? [TASKS.indexOf(t.kind), packRef(t.ref), t.dur] : 0, a.reviver?.id || 0, a.gone ? 1 : 0, a.away ? 1 : 0, !a.alive && a.backAt ? q2(a.backAt) : 0]; }
   flags(a) { const f = FLAG, u = a.use?.pose; return (a.alive ? f.alive : 0) | (a.downed ? f.downed : 0) | (a.grounded ? f.grounded : 0) | (a.crouched ? f.crouched : 0) | (a.sliding ? f.sliding : 0) | (a.sprinting ? f.sprinting : 0) | (a.ads ? f.ads : 0) | (a.clock - a.lastShot < .7 || a.ctl.fire ? f.aim : 0) | (a.building ? f.building : 0) | (u === 'drink' ? f.drink : u === 'wrap' ? f.wrap : 0) | (a.burnT > 0 ? f.burn : 0) | (a.chillT > 0 ? f.chill : 0) | (a.climb ? f.climb : 0) | MODE.indexOf(a.mode) << MODE_AT; }
   /** what a client needs to build the scene, before it reports ready */
-  init(a, resume) { const g = this.g; return { t: 'match', id: g.id, mode: g.mode.id, map: g.world.own?.print, seed: g.seed, season: g.season?.raw || null, difficulty: g.difficulty, you: a.id, resume: !!resume, emotes: a.emotes, cup: g.cup ? [g.cup.round, g.cup.of, ...g.cup.now(a.team)] : 0, actors: g.actors.map(b => [b.id, b.name, b.team, b.human ? 1 : b.dummy ? 2 : 0, b.look]) }; }
+  init(a, resume) { const g = this.g; return { t: 'match', island: g.studio?.data, id: g.id, mode: g.mode.id, map: g.world.own?.print, seed: g.seed, season: g.season?.raw || null, difficulty: g.difficulty, you: a.id, resume: !!resume, emotes: a.emotes, cup: g.cup ? [g.cup.round, g.cup.of, ...g.cup.now(a.team)] : 0, actors: g.actors.map(b => [b.id, b.name, b.team, b.human ? 1 : b.dummy ? 2 : 0, b.look]) }; }
   /** the complete current state */
   full(a) {
     const g = this.g, b = g.bus, S = []; for (const p of g.world.structures.pieces.values()) if (!p.world || p.edited) S.push(this.piece(p)); const { x0, z0, dx, dz, yaw, s, open } = b || {};
