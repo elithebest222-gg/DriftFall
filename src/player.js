@@ -5,6 +5,8 @@ import { BODY, EMOTES, TEAMPLAY, fallDamage } from './config.js';
 import { clamp, damp, dampAngle, smooth, wrap } from './util.js';
 import { PAD } from './pads.js';
 
+/** tactical sprint: how much faster, how many seconds a full bar lasts, how many it takes to fill */
+export const TACTICAL = { speed: 1.25, lasts: 5, back: 8 };
 export const SPEED = { walk: 2.1, run: 5.7, sprint: 8.1, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
 let nextId = 1;
 
@@ -16,7 +18,7 @@ export class Actor {
     this.clock = 0; this.shotAt = -99; this.aimAt = null; this.pick = undefined; this.x = this.z = 0; this.y = 0; this.vx = this.vy = this.vz = 0; this.r = .32; this.h = STAND; this.yaw = 0; this.pitch = 0; this.hp = 100; this.sh = 0; this.alive = true; this.mode = 'ground'; this.grounded = true; this.kills = 0; this.dmgDone = 0; this.stats = { shots: 0, hits: 0 }; this.footYaw = 0; this.reset(); this.floor = {};
     this.ctl = { mx: 0, mz: 0, sprint: false, crouch: false, walk: false, jump: false, fire: false, fired: false, aim: false, reload: false, use: false, used: false };
   }
-  reset() { this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; this.burnT = this.chillT = 0; this.burnBy = null; this.soft = this.flung = false; this.climb = null; this.padT = this.climbT = -9; }
+  reset() { this.stam = 1; this.winded = this.tac = false; this.cool = 0; this.bloom = 0; this.reloadT = 0; this.use = null; this.slideT = 0; this.sliding = false; this.crouched = false; this.building = false; this.editing = null; this.emote = null; this.ads = false; this.lastHurt = -99; this.lastShot = -99; this.airT = 0; this.stepPh = 0; this.burst = 0; this.equipT = 0; this.swingHit = null; this.wetT = 0; this.jumpBuf = 0; this.coyote = 0; this.downed = false; this.reviver = null; this.knockedBy = null; this.cut = false; this.task = null; this.fallV = 0; this.burnT = this.chillT = 0; this.burnBy = null; this.soft = this.flung = false; this.climb = null; this.padT = this.climbT = -9; }
   spawn(x, y, z, yaw = 0, mode = 'ground') {
     Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, yaw, footYaw: yaw, pitch: 0, hp: 100, sh: 0, alive: true, mode, grounded: mode === 'ground', h: STAND, deadT: 0 }); this.reset(); this.lift = this.slipX = this.slipZ = 0; this.floor.ref = null; const s = this.char.s; Object.assign(s, { dead: false, emote: null, glide: false, skydive: false, slide: false, swim: false, down: false, twist: 0, stepping: false }); this.char.one = { lo: null, up: null }; this.char.group.visible = mode !== 'bus'; this.char.setGlider(null); this.refit(); this.sync(0);
   }
@@ -61,7 +63,7 @@ export class Actor {
   walk(dt, c) {
     if (this.climb) { if (this.downed) this.climb = null; else { this.climbing(dt, c); return; } }
     const ph = this.g.world.physics, m = Math.min(1, Math.hypot(c.mx, c.mz)); const em = this.emote && EMOTES[this.emote]; if (em) { this.emoteT -= dt; if (this.emoteT <= 0 || c.jump || c.fire || c.aim || (m > .1 && !em.move)) this.stopEmote(); }
-    const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = false;
+    const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = this.tac = false;
     if (c.crouch && !this.wasCrouch && !this.downed && !(this.chillT > 0) && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 10.6 : 9.2) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
     if (this.sliding) {
       // slopes feed the slide, friction ends it
@@ -69,9 +71,10 @@ export class Actor {
       if (v < 3.2 || !c.crouch || !this.grounded && this.airT > .25) { this.sliding = false; this.slidAt = this.clock; if (this.grounded) this.char.play('slideexit', { half: 'lo', speed: 1.8, fade: .1 }); }
     } else {
       this.crouched = this.grounded && (c.crouch || (this.crouched && !ph.canStand(this, STAND))); const it = this.holding, aiming = this.ads && it?.type === 'weapon';
-      if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { vmax = SPEED.sprint; this.sprinting = true; }
+      if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { this.sprinting = true; this.tac = !!c.tac && !this.winded && !(this.chillT > 0); vmax = SPEED.sprint * (this.tac ? TACTICAL.speed : 1); }
       if (fwd < -.3) vmax *= .84; if (this.chillT > 0) { vmax *= .6; this.sprinting = false; } const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : this.flung ? .6 : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
     }
+    this.stam = clamp(this.stam + (this.tac ? -dt / TACTICAL.lasts : dt / TACTICAL.back), 0, 1); if (this.stam <= 0) this.winded = true; else if (this.stam > .25) this.winded = false;
     if (this.sliding && c.jump) this.slidAt = this.clock; this.sprintT = this.sprinting ? (this.sprintT || 0) + dt : Math.max(0, Math.min(.3, this.sprintT || 0) - dt * 2);
     if (c.jump && !this.downed) this.jumpBuf = .13; this.jumpBuf -= dt; this.coyote = this.grounded ? .1 : this.coyote - dt;
     if (this.jumpBuf > 0 && this.coyote > 0 && (!this.crouched || ph.canStand(this, STAND))) { this.vy = JUMP; this.grounded = false; this.coyote = this.jumpBuf = 0; this.sliding = false; this.crouched = false; this.char.play('jump', { half: 'lo', speed: 1.6, fade: .07, to: .8 }); this.sound('cloth', .4); this.foot(.7); this.g.fx.step(this.x, this.y, this.z, this.surf(), 1.4); }

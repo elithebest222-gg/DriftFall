@@ -41,7 +41,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | W A S D or arrow keys | Move | Left mouse | Shoot, place, swing |
 | Mouse | Look | Right mouse | Aim |
 | Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload |
-| Shift | Sprint | E | Pick up; hold it to open, revive, collect a card or use a van |
+| Shift | Tactical sprint (you sprint by default; Settings can turn that off) | E | Pick up; hold it to open, revive, collect a card or use a van |
 | Ctrl | Crouch; slide while running | F | Pickaxe |
 | = | Auto-run, on and off | 1-5 | Item slots |
 | ` | Walk quietly | Mouse wheel | Next item |
