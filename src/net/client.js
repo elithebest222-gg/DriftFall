@@ -39,7 +39,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- frame
   update(dt) {
     dt = Math.min(dt, .1); this.frame++; if (this.off !== null) { const t = now() + this.off, e = t - this.time; this.time += dt; if (Math.abs(e) > .4) this.time = t; else this.time += e * Math.min(1, dt * 3); } else this.time += dt;
-    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
+    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.studio?.update(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   flow(dt) {
     if (this.phase === 'count') { if (this.go) this.count = Math.max(0, this.count - dt); this.bus?.update(this.go ? dt * .4 : 0); } else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } } if (this.phase !== 'count' && this.phase !== 'ready' && this.storm) this.storm.update(dt);

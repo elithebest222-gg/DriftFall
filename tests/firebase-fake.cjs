@@ -2,10 +2,10 @@
 // tests/accounts.cjs runs against this, or against Google's own emulator with FIREBASE=1. Both have to give the same results.
 const { randomBytes } = require('crypto'), id = n => randomBytes(n).toString('hex');
 module.exports = function fake() {
-  const users = new Map(), tokens = new Map(), docs = new Map(), board = new Map(), names = new Map(), social = new Map(); let tick = Date.now(); const no = (status, message, name = '') => [status, { error: { code: status, message, status: name } }], b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), session = u => { const now = Math.floor(Date.now() / 1000), idToken = `${b64({ alg: 'none' })}.${b64({ sub: u.id, user_id: u.id, email: u.email, iat: now, auth_time: now, exp: now + 3600, firebase: { sign_in_provider: 'password' } })}.${id(12)}`, refreshToken = id(12); tokens.set(idToken, u); tokens.set(refreshToken, u); u.tokens.push(refreshToken); return { idToken, refreshToken, localId: u.id, expiresIn: '3600' }; };
+  const users = new Map(), tokens = new Map(), docs = new Map(), board = new Map(), names = new Map(), social = new Map(), islands = new Map(), admins = new Set(); let tick = Date.now(); const no = (status, message, name = '') => [status, { error: { code: status, message, status: name } }], b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), session = u => { const now = Math.floor(Date.now() / 1000), idToken = `${b64({ alg: 'none' })}.${b64({ sub: u.id, user_id: u.id, email: u.email, iat: now, auth_time: now, exp: now + 3600, firebase: { sign_in_provider: 'password' } })}.${id(12)}`, refreshToken = id(12); tokens.set(idToken, u); tokens.set(refreshToken, u); u.tokens.push(refreshToken); return { idToken, refreshToken, localId: u.id, expiresIn: '3600' }; };
   const stamp = () => new Date(tick += 7).toISOString().replace('Z', '123Z'), revoke = u => { for (const t of u.tokens) tokens.delete(t); u.tokens = []; };
   const api = {
-    docs, users, board, names, social,
+    docs, users, board, names, social, islands, admins,
     /** @returns {[number, object]} status and answer */
     answer(method, url, headers, body) {
       const u = new URL(url), p = u.pathname; if (u.hostname.startsWith('securetoken')) { const t = new URLSearchParams(body).get('refresh_token'), w = tokens.get(t); if (!w) return no(400, 'TOKEN_EXPIRED'); const s = session(w); return [200, { id_token: s.idToken, access_token: s.idToken, refresh_token: t, expires_in: '3600' }]; }
@@ -14,8 +14,19 @@ module.exports = function fake() {
         if (what === 'signInWithPassword') { const w = users.get(b.email); return w && w.password === b.password ? [200, session(w)] : no(400, 'INVALID_LOGIN_CREDENTIALS'); } const w = tokens.get(b.idToken); if (!w) return no(400, 'INVALID_ID_TOKEN'); if (what === 'lookup') return [200, { users: [{ localId: w.id, email: w.email, providerUserInfo: [{ providerId: 'password', rawId: w.email, email: w.email }], lastLoginAt: '1', createdAt: '1' }] }]; if (what === 'update') { w.password = b.password; revoke(w); return [200, session(w)]; } if (what === 'delete') { users.delete(w.email); revoke(w); return [200, {}]; } return no(404, 'not here');
       }
       if (method === 'GET' && p.endsWith('/documents/board')) { const n = +u.searchParams.get('pageSize'), L = [...board.values()].sort((a, b) => b.fields.key.integerValue - a.fields.key.integerValue).slice(0, n); return [200, L.length ? { documents: L } : {}]; }
+      if (p.endsWith('/documents:runQuery')) { const who = tokens.get((headers.authorization || '').replace('Bearer ', '')), f = JSON.parse(body).structuredQuery.where.fieldFilter, key = f.field.fieldPath, val = f.value.stringValue;
+        if (!(key === 'state' && val === 'approved') && !(who && (admins.has(who.id) || (key === 'owner' && val === who.id)))) return no(403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
+        const L = [...islands.values()].filter(d => d.fields[key].stringValue === val); return [200, L.length ? L.map(document => ({ document })) : [{ readTime: stamp() }]]; }
       const w = tokens.get((headers.authorization || '').replace('Bearer ', '')); if (!w) return no(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED'); const key = m => m.split('/players/')[1], mine = k => k === w.id || null, deny = () => no(403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
       const at = m => m.split('/documents/')[1], writes = p.endsWith('/documents:commit') ? JSON.parse(body).writes : null;
+      if (p.includes('/documents/admins/')) return p.split('/admins/')[1] !== w.id ? deny() : admins.has(w.id) ? [200, { fields: {} }] : no(404, 'not found', 'NOT_FOUND');
+      if (writes && /^islands\//.test(at(writes[0].delete || writes[0].update.name))) {
+        const x = writes[0], k = at(x.delete || x.update.name), old = islands.get(k), id = k.split('/')[1], admin = admins.has(w.id), f = x.update?.fields;
+        if (x.delete) { if (!old || (old.fields.owner.stringValue !== w.id && !admin)) return deny(); islands.delete(k); return [200, { writeResults: [{ updateTime: stamp() }] }]; }
+        if (x.updateMask) { if (!admin || !old || Object.keys(f).join() !== 'state' || !['approved', 'rejected'].includes(f.state.stringValue)) return deny(); if (x.currentDocument.updateTime !== old.updateTime) return no(400, 'the stored version does not match the required base version', 'FAILED_PRECONDITION'); old.fields.state = f.state; }
+        else { if (!id.startsWith(w.id + '_') || !/_[0-4]$/.test(id) || Object.keys(f).sort().join() !== 'author,data,name,owner,state' || f.owner.stringValue !== w.id || f.state.stringValue !== 'pending' || f.data.stringValue.length > 40000 || f.name.stringValue.length > 30 || names.get('names/' + f.author.stringValue.toLowerCase())?.fields.uid.stringValue !== w.id) return deny(); }
+        const updateTime = stamp(); islands.set(k, { name: x.update.name, fields: x.updateMask ? old.fields : f, updateTime }); return [200, { writeResults: [{ updateTime }] }];
+      }
       if (writes && /^(names|social)\//.test(at(writes[0].delete || writes[0].update.name))) {
         const todo = [], str = (f, k) => f?.[k]?.stringValue;
         for (const x of writes) {

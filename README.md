@@ -16,6 +16,14 @@ Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as 
 
 Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
 
+## Island Studio
+
+Menu → **Island Studio**. Build an island on an empty deck or on the big island: devices (start pad, checkpoint, finish, tokens, jump pad, portals, weapon stands and more), scenery objects and your own walls, floors and ramps. In the editor open the inventory and press *Island tools*; `.` places the last thing again, `,` takes away what is in front. A party can play your island together.
+
+To share one you need an online account. **Submit** sends it to the admins; others see it only after an admin approved it, and every change needs a new approval.
+
+For whoever runs the page: publish `firestore.rules` in the Firebase console, then make an admin by creating the document `admins/<account ID>` in Firestore (any field). The account ID is shown under Island Studio → My islands.
+
 ## Start it on your computer
 
 You need [Node.js](https://nodejs.org) 20.6 or newer (developed and tested on 22). There is no `npm install`.
