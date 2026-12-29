@@ -67,7 +67,7 @@ export function islandsSheet(lobby) {
 
 /** the tools of the editor, opened from the inventory */
 export function toolsSheet(ui) {
-  const g = ui.g, S = g.studio, el = h('div', 'sheet tools'); let tab = 'dev';
+  const g = ui.g, S = g.studio, el = h('div', 'sheet isletools'); let tab = 'dev';
   const opts = { channel: 1, weapon: 'ar', item: Object.keys(CONSUMABLES)[0], text: 'Welcome' }, pick = (k, list) => `<select data-o="${k}">${list.map(([v, n]) => `<option value="${v}" ${opts[k] == v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const draw = () => {
     const d = S.data; el.innerHTML = `<h2>Island tools</h2><div class="row">${[['dev', 'Devices'], ['obj', 'Objects'], ['set', 'Island']].map(([k, n]) => `<button class="btn slim ${tab === k ? 'go' : ''}" data-t="${k}">${n}</button>`).join('')}<button class="btn slim dark" data-t="undo">Take away what is in front</button><button class="btn slim" data-t="close">Back</button></div>
