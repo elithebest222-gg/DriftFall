@@ -49,6 +49,71 @@
       "loop": true,
       "seconds": 10.3,
       "sound": "FEEL THE FLOW.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-a-bar-song",
+      "name": "A Bar Song",
+      "icon": "🤠",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "a-bar-song-emote.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 15.2,
+      "sound": "a-bar-song-emote.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-all-red",
+      "name": "All Red",
+      "icon": "🔴",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "all-red-emote.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 8.9,
+      "sound": "all-red-emote.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-back-on-74",
+      "name": "Back On 74",
+      "icon": "🕺",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "back-on-74-emote.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 8.2,
+      "sound": "back-on-74-emote.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-birdbrain",
+      "name": "Birdbrain",
+      "icon": "🐦",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "birdbrain-emote.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 30.5,
+      "sound": "birdbrain-emote.mp3"
+    },
+    {
+      "on": true,
+      "id": "my-cicada",
+      "name": "Cicada",
+      "icon": "🦗",
+      "kind": "dance",
+      "rarity": "legendary",
+      "file": "cicada-emote.glb",
+      "speed": 1,
+      "loop": true,
+      "seconds": 7.4,
+      "sound": "cicada-emote.mp3"
     }
   ]
 }
