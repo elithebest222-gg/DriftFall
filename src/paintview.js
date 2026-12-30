@@ -2,7 +2,8 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { buildPieces } from './models/build.js';
 import { detailMaterial } from './materials.js';
-import { loadPieces } from './custompieces.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { loadPieces, takePieces, ownModel, ofMaterial, MATS } from './custompieces.js';
 import { geo } from './assets.js';
 import { OWN, SURFACES, paint, paintPieces } from './paintjob.js';
 
@@ -13,8 +14,8 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 560 / 420
 scene.background = new THREE.Color(0x8cc8f0);
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(4, 9, 7); scene.add(new THREE.HemisphereLight(0xdcefff, 0x6a7a5a, 1.6), sun, group);
 
-buildPieces(geo); const own = await loadPieces();
-const plain = {}; for (const n in geo) plain[n] = geo[n].attributes.color.array.slice();
+buildPieces(geo); const stock = { ...geo }, own = await loadPieces();
+const plain = {}, note = n => plain[n] = geo[n].attributes.color.array.slice(); for (const n in geo) note(n);
 const skin = detailMaterial(), canvasTex = () => { const t = new THREE.CanvasTexture(src); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 let tex = null, flat = null, shown = '';
 const blank = () => !src.getContext('2d').getImageData(0, 0, src.width, src.height).data.some((v, i) => i % 4 === 3 && v);
@@ -22,6 +23,7 @@ const add = (g, x, z, m = skin) => { const o = new THREE.Mesh(g, m); o.position.
 
 function show() {
   const k = what.value, icon = k.startsWith('icon:'); view.hidden = icon; if (icon) return;
+  $('mrow').hidden = !SURFACES.includes(k); if (SURFACES.includes(k)) $('starter').href = `custom/${word(k)}-template.glb`;
   const mat = SURFACES.includes(k) ? k : 'wood', empty = blank(), key = `${k}|${empty}|${src.width}x${src.height}`;
   if (key !== shown) {
     shown = key; group.clear(); tex?.dispose(); tex = canvasTex();
@@ -37,6 +39,23 @@ function show() {
   }
   tex.needsUpdate = true;
 }
+
+// an own model: shown here at once and kept for the game in this browser
+const word = m => Object.keys(MATS).find(w => MATS[w] === m), say = t => $('say').textContent = t;
+$('glb').onchange = async e => {
+  const f = e.target.files[0], m = what.value; e.target.value = ''; if (!f || !SURFACES.includes(m)) return;
+  try {
+    if (f.size > 30e6) throw new Error('The file is over 30 MB.');
+    const data = await f.arrayBuffer(), got = takePieces((await new GLTFLoader().parseAsync(data.slice(0), '')).scene, ofMaterial(m));
+    if (!got.length) throw new Error(`No object in it is named like a ${word(m)} piece, for example full_${m}_wall. Start from the starter file.`);
+    for (const n of got) { note(n); if (!own.includes(n)) own.push(n); } shown = '';
+    try { await ownModel(word(m), data); say(`${got.length} pieces loaded and saved for this browser. Reload the game to see them.`); } catch { say(`${got.length} pieces shown, but this browser would not keep the file.`); }
+  } catch (err) { say(err.message); }
+};
+$('nomodel').onclick = async () => {
+  const m = what.value; try { await ownModel(word(m), null); } catch { return say('Could not remove it.'); }
+  for (const n in stock) if (ofMaterial(m).test(n)) { geo[n] = stock[n]; note(n); const i = own.indexOf(n); if (i >= 0) own.splice(i, 1); } shown = ''; say('Your model is removed. Reload the game.');
+};
 
 // drag to turn it
 let turn = .5, from = null;
