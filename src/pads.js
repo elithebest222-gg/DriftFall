@@ -1,4 +1,5 @@
 // Launch pads: whoever steps on one is thrown high into the air and can open the parachute on the way down. They are part of the map, so both ends of an online match have the same ones.
+import { sticker } from './paintjob.js';
 import * as THREE from '../vendor/three/three.module.js';
 
 /** how fast a pad throws somebody up, how far from its middle it still works, and the pause before the same person can use one again (seconds) */
@@ -21,7 +22,7 @@ export function addPad(W, x, y, z) { (W.pads ??= []).push({ x, y: y + .14, z, id
 export class PadLights {
   constructor(g) {
     this.g = g; this.t = 0; this.list = []; if (!g.world.pads?.length) return; const ring = new THREE.RingGeometry(1.02, 1.2, 28).rotateX(-Math.PI / 2), mat = o => new THREE.MeshBasicMaterial({ color: '#46d8ff', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
-    this.mats = [0, 1, 2].map(() => mat(.6)); this.free = [ring, ...this.mats]; for (const p of g.world.pads) { const m = new THREE.Group(); for (const q of this.mats) m.add(new THREE.Mesh(ring, q)); m.position.set(p.x, p.y, p.z); m.visible = false; g.scene.add(m); this.list.push({ p, m }); }
+    this.mats = [0, 1, 2].map(() => mat(.6)); this.free = [ring, ...this.mats]; for (const p of g.world.pads) { const top = sticker('pad', 2.4); if (top) { top.position.set(p.x, p.y + .08, p.z); g.scene.add(top); } const m = new THREE.Group(); for (const q of this.mats) m.add(new THREE.Mesh(ring, q)); m.position.set(p.x, p.y, p.z); m.visible = false; g.scene.add(m); this.list.push({ p, m }); }
   }
   update(dt) { this.t += dt; if (!this.list.length) return; const g = this.g; this.mats.forEach((q, i) => { const u = (this.t * .55 + i / 3) % 1; q.opacity = .75 * Math.sin(u * Math.PI); }); for (const { p, m } of this.list) { m.visible = Math.hypot(p.x - g.lv.x, p.z - g.lv.z) < 130; if (m.visible) m.children.forEach((c, i) => { const u = (this.t * .55 + i / 3) % 1; c.position.y = .06 + u * 2.4; c.scale.setScalar(1 - u * .45); }); } }
   dispose() { for (const { m } of this.list) m.removeFromParent(); this.free?.forEach(o => o.dispose()); }

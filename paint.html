@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DriftFall Paint Maker</title>
+<style>
+body{margin:0;padding:16px;background:#101a3a;color:#eef4ff;font:15px system-ui,sans-serif}h1{margin:0 0 12px;font-size:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}button,select,.f{font:inherit;padding:7px 12px;border:0;border-radius:6px;background:#2b4a9e;color:#fff;cursor:pointer}button.go{background:#e8a400;color:#111}
+canvas{max-width:100%;border:2px solid #4c6bd0;border-radius:6px;background:repeating-conic-gradient(#33406a 0 25%,#283354 0 50%) 0/24px 24px;touch-action:none}#say{min-height:1.4em;color:#ffd96a}input[type=file]{display:none}
+</style></head><body>
+<h1>Paint Maker</h1>
+<div class="row"><label>Paint <select id="what"></select></label></div>
+<div class="row"><label>Colour <input type="color" id="col" value="#b9813f"></label><label>Lines <input type="color" id="ink" value="#4a2c12"></label><label>Brush <input type="range" id="size" min="2" max="60" value="14"></label><label><input type="checkbox" id="rub"> Eraser</label></div>
+<div class="row"><button id="fill">Fill</button><button data-p="planks">Planks</button><button data-p="bricks">Bricks</button><button data-p="panels">Panels</button><button data-p="speckle">Grain</button><label class="f">My picture<input type="file" id="pic" accept="image/*"></label><button id="undo">Undo</button><button id="clear">Clear</button></div>
+<canvas id="c"></canvas>
+<div class="row"><button class="go" id="use">Use in my game</button><button id="down">Download</button><button id="drop">Back to normal</button><a href="index.html" style="color:#9cc4ff">Open the game</a></div>
+<div id="say"></div>
+<p>Only paint or load art that you made or are allowed to share.</p>
+<script type="module">
+import { WEAPONS, CONSUMABLES, PICKAXES, TRAPS } from './src/config.js';
+const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d', { willReadFrequently: true }), KEY = 'driftfall.paint', undo = [];
+const list = [['wood', 'Wood walls, floors, ramps, cones', 512, 410], ['stone', 'Brick walls, floors, ramps, cones', 512, 410], ['metal', 'Metal walls, floors, ramps, cones', 512, 410], ['trap', 'Trap', 384, 384], ['pad', 'Jump pad', 384, 384]];
+for (const [kind, label, L] of [['weapon', 'Weapon icon', WEAPONS], ['item', 'Item icon', CONSUMABLES], ['pickaxe', 'Pickaxe icon', PICKAXES], ['trap', 'Trap icon', TRAPS]]) for (const id in L) list.push([`icon:${kind}:${id}`, `${label}: ${L[id].name}`, 224, 224]);
+for (const [k, n] of list) $('what').add(new Option(n, k));
+const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+const say = t => $('say').textContent = t, keep = () => { undo.push(g.getImageData(0, 0, c.width, c.height)); if (undo.length > 20) undo.shift(); };
+function open() { const [k, , w, h] = list.find(x => x[0] === $('what').value); c.width = w; c.height = h; undo.length = 0; say(''); const u = saved()[k]; if (u) { const i = new Image(); i.onload = () => g.drawImage(i, 0, 0, w, h); i.src = u; } }
+$('what').onchange = open; open();
+const icon = () => $('what').value.startsWith('icon:');
+let last = null;
+const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+const stroke = (a, b) => { g.globalCompositeOperation = $('rub').checked ? 'destination-out' : 'source-over'; g.strokeStyle = $('col').value; g.lineWidth = +$('size').value; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.globalCompositeOperation = 'source-over'; };
+c.onpointerdown = e => { keep(); c.setPointerCapture(e.pointerId); last = at(e); stroke(last, last); }; c.onpointermove = e => { if (last) { const p = at(e); stroke(last, p); last = p; } }; c.onpointerup = c.onpointercancel = () => last = null;
+const fill = () => { g.fillStyle = $('col').value; g.fillRect(0, 0, c.width, c.height); };
+const line = (x, y, w, h) => { g.fillStyle = $('ink').value; g.fillRect(x, y, w, h); };
+const make = {
+  planks() { fill(); const n = 8, w = c.width / n; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},.09)`; g.fillRect(i * w, 0, w, c.height); line(i * w, 0, 3, c.height); line(i * w + w / 2 - 2, 14, 4, 4); line(i * w + w / 2 - 2, c.height - 18, 4, 4); } },
+  bricks() { fill(); const h = c.height / 8, w = c.width / 4; for (let r = 0; r < 8; r++) { line(0, r * h, c.width, 4); for (let i = 0; i <= 4; i++) line(i * w + (r % 2) * w / 2, r * h, 4, h); } },
+  panels() { fill(); const w = c.width / 3, h = c.height / 3; g.strokeStyle = $('ink').value; g.lineWidth = 5; for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) { g.strokeRect(x * w + 3, y * h + 3, w - 6, h - 6); for (const [a, b] of [[14, 14], [w - 18, 14], [14, h - 18], [w - 18, h - 18]]) line(x * w + a, y * h + b, 5, 5); } },
+  speckle() { for (let i = 0; i < c.width * c.height / 90; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)'; g.fillRect(Math.random() * c.width, Math.random() * c.height, 3, 3); } },
+};
+for (const b of document.querySelectorAll('[data-p]')) b.onclick = () => { keep(); make[b.dataset.p](); };
+$('fill').onclick = () => { keep(); fill(); }; $('clear').onclick = () => { keep(); g.clearRect(0, 0, c.width, c.height); }; $('undo').onclick = () => { const d = undo.pop(); if (d) g.putImageData(d, 0, 0); };
+$('pic').onchange = e => { const f = e.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { keep(); g.clearRect(0, 0, c.width, c.height); const k = icon() ? Math.min(c.width / i.width, c.height / i.height) : Math.max(c.width / i.width, c.height / i.height); g.drawImage(i, (c.width - i.width * k) / 2, (c.height - i.height * k) / 2, i.width * k, i.height * k); URL.revokeObjectURL(i.src); }; i.onerror = () => say('That file is not a picture.'); i.src = URL.createObjectURL(f); e.target.value = ''; };
+const put = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); return true; } catch { say('This browser has no room left. Use Download instead.'); return false; } };
+const empty = () => !g.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v);
+$('use').onclick = () => { if (empty()) return say('Paint something first.'); const o = saved(); o[$('what').value] = c.toDataURL(); if (put(o)) say('Saved for this browser. Reload the game to see it.'); };
+$('drop').onclick = () => { const o = saved(); delete o[$('what').value]; if (put(o)) say('Removed. Reload the game.'); };
+$('down').onclick = () => { const a = document.createElement('a'); a.download = $('what').value.replace(/:/g, '-') + '.png'; a.href = c.toDataURL(); a.click(); };
+</script></body></html>

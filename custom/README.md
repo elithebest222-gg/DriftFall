@@ -332,3 +332,9 @@ One `.glb` file can change how every built piece looks.
 | `skirt_...`, `leg_...` | what reaches down to uneven ground |
 
 You only need the pieces you want to change; the rest stay as they are. A piece is 4 m wide and a wall 3.2 m high, so keep the size and the origin of the template. Textures are turned into paint on the model, so big simple patterns look better than fine detail. Only the look changes: walking and shooting through work as before. Use art you made yourself or are allowed to share.
+
+## Paint Maker: materials, traps, jump pads and icons
+
+Open `paint.html` (add it to the end of the game's address). Pick what to paint, draw it or load a picture of your own, and press **Use in my game** to try it (only in your browser; reload the game).
+
+To give it to everybody: press **Download**, upload the PNG into this folder and write its name into `paint.json`, for example `"wood": "wood.png"`, or for an icon `"icons": { "weapon:ar": "icon-weapon-ar.png" }`. Only use art you made or are allowed to share.

@@ -1,5 +1,6 @@
 // Traps: a plate with spikes on a wall, a floor or under a ceiling. An opponent who comes close hears a click and has a moment to get away.
 // They hang on their piece: when it breaks or somebody edits it, the trap is gone. Only the authority lets them fire, a client shows what it is told.
+import { sticker } from './paintjob.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { need } from './assets.js';
 import { ghostMaterial } from './materials.js';
@@ -25,11 +26,11 @@ export class Traps {
   constructor(g) { this.g = g; this.list = new Map(); this.id = 1; }
   /** cool: seconds until it is ready */
   add(p, side, by, id = this.id++, cool = T.arm) {
-    this.drop(p); const s = seat(p, side), t = { id, p, side, by, team: by?.team, ...s, cool, fuse: 0, shot: 9, u: -1, o: null }; this.list.set(p, t); if (this.g.server) this.g.app.trapNew(t); else { const B = this.g.world.batch; t.o = [B.add('trap_plate', this.at(t, 1), { range: 160 }), B.add('trap_spikes', this.at(t, .01), { range: 160 })]; } return t;
+    this.drop(p); const s = seat(p, side), t = { id, p, side, by, team: by?.team, ...s, cool, fuse: 0, shot: 9, u: -1, o: null }; this.list.set(p, t); if (this.g.server) this.g.app.trapNew(t); else { const B = this.g.world.batch; t.o = [B.add('trap_plate', this.at(t, 1), { range: 160 }), B.add('trap_spikes', this.at(t, .01), { range: 160 })]; const top = sticker('trap', 2.6); if (top) { top.position.set(t.x, t.y, t.z).addScaledVector(N.set(...t.n), .13); top.quaternion.setFromUnitVectors(UP, N); this.g.scene.add(top); t.top = top; } } return t;
   }
   at(t, k) { return M.compose(P.set(t.x, t.y, t.z), Q.setFromUnitVectors(UP, N.set(...t.n)), S.set(1, k, 1)); }
   byId(id) { for (const t of this.list.values()) if (t.id === id) return t; return null; }
-  drop(p) { const t = this.list.get(p); if (!t) return; this.list.delete(p); if (t.o) for (const id of t.o) this.g.world.batch.remove(id); }
+  drop(p) { const t = this.list.get(p); if (!t) return; this.list.delete(p); if (t.o) for (const id of t.o) this.g.world.batch.remove(id); t.top?.removeFromParent(); }
   clear() { for (const p of [...this.list.keys()]) this.drop(p); }
   /** is that body where the spikes reach? half: somebody has to be a bit closer to set it off than to be hit */
   touches(t, a, half = 0) {

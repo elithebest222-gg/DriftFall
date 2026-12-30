@@ -1,0 +1,9 @@
+{
+  "help": "Pictures made with paint.html. Put them into this folder and write their names here. Empty = the game's own look. See README.md.",
+  "wood": "",
+  "stone": "",
+  "metal": "",
+  "trap": "",
+  "pad": "",
+  "icons": {}
+}

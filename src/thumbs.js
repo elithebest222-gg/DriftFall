@@ -1,4 +1,5 @@
 // Item icons are photographs of the real 3D models, taken once and cached.
+import { paint } from './paintjob.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { AMMO, BACKBLING, CONSUMABLES, EMOTES, GLIDERS, MATERIALS, PICKAXES, RARITY, TRAPS, WEAPONS, skinFor } from './config.js';
 import { Character, makeItem } from './animation.js';
@@ -13,7 +14,7 @@ export function initThumbs(renderer) {
 }
 const isBody = kind => kind === 'outfit' || kind === 'body';
 /** returns a data URL, or null while the picture is still waiting to be taken */
-export function thumb(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const k = `${kind}:${id}:${rarity}`; const v = cache.get(k); if (v) return v; if (!cache.has(k)) { cache.set(k, null); queue.push([k, kind, id, rarity]); recall(k, kind, id); } return null; }
+export function thumb(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const mine = paint.icons[`${kind}:${id}`]; if (mine) return mine; const k = `${kind}:${id}:${rarity}`; const v = cache.get(k); if (v) return v; if (!cache.has(k)) { cache.set(k, null); queue.push([k, kind, id, rarity]); recall(k, kind, id); } return null; }
 /** a picture that was taken on an earlier visit */
 const asking = new Set(); async function recall(k, kind, id) { const L = isBody(kind) && LOOKS[id]; if (!L?.seen) return; asking.add(k); const u = await L.seen(kind).catch(() => null); asking.delete(k); const i = queue.findIndex(q => q[0] === k); if (u && i >= 0) { queue.splice(i, 1); hang(k, u); } }
 function hang(k, u) { cache.set(k, u); for (const e of document.querySelectorAll(`img[data-th="${k}"]`)) { e.src = u; e.style.visibility = ''; } }
