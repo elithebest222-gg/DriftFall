@@ -1,14 +1,15 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DriftFall Paint Maker</title>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <style>
 body{margin:0;padding:16px;background:#101a3a;color:#eef4ff;font:15px system-ui,sans-serif}h1{margin:0 0 12px;font-size:22px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}button,select,.f{font:inherit;padding:7px 12px;border:0;border-radius:6px;background:#2b4a9e;color:#fff;cursor:pointer}button.go{background:#e8a400;color:#111}
-canvas{max-width:100%;border:2px solid #4c6bd0;border-radius:6px;background:repeating-conic-gradient(#33406a 0 25%,#283354 0 50%) 0/24px 24px;touch-action:none}#say{min-height:1.4em;color:#ffd96a}input[type=file]{display:none}
+canvas{max-width:100%;border:2px solid #4c6bd0;border-radius:6px;background:repeating-conic-gradient(#33406a 0 25%,#283354 0 50%) 0/24px 24px;touch-action:none}#stage{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}#view{width:560px;height:420px;background:#8cc8f0;cursor:grab}#say{min-height:1.4em;color:#ffd96a}input[type=file]{display:none}
 </style></head><body>
 <h1>Paint Maker</h1>
 <div class="row"><label>Paint <select id="what"></select></label></div>
 <div class="row"><label>Colour <input type="color" id="col" value="#b9813f"></label><label>Lines <input type="color" id="ink" value="#4a2c12"></label><label>Brush <input type="range" id="size" min="2" max="60" value="14"></label><label><input type="checkbox" id="rub"> Eraser</label></div>
 <div class="row"><button id="fill">Fill</button><button data-p="planks">Planks</button><button data-p="bricks">Bricks</button><button data-p="panels">Panels</button><button data-p="speckle">Grain</button><label class="f">My picture<input type="file" id="pic" accept="image/*"></label><button id="undo">Undo</button><button id="clear">Clear</button></div>
-<canvas id="c"></canvas>
+<div id="stage"><canvas id="c"></canvas><canvas id="view" aria-label="3D view of the building pieces"></canvas></div>
 <div class="row"><button class="go" id="use">Use in my game</button><button id="down">Download</button><button id="drop">Back to normal</button><a href="index.html" style="color:#9cc4ff">Open the game</a></div>
 <div id="say"></div>
 <p>Only paint or load art that you made or are allowed to share.</p>
@@ -43,4 +44,5 @@ const empty = () => !g.getImageData(0, 0, c.width, c.height).data.some((v, i) =>
 $('use').onclick = () => { if (empty()) return say('Paint something first.'); const o = saved(); o[$('what').value] = c.toDataURL(); if (put(o)) say('Saved for this browser. Reload the game to see it.'); };
 $('drop').onclick = () => { const o = saved(); delete o[$('what').value]; if (put(o)) say('Removed. Reload the game.'); };
 $('down').onclick = () => { const a = document.createElement('a'); a.download = $('what').value.replace(/:/g, '-') + '.png'; a.href = c.toDataURL(); a.click(); };
-</script></body></html>
+</script><script type="module" src="./src/paintview.js"></script>
+</body></html>
