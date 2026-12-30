@@ -324,6 +324,8 @@ One `.glb` file can change how every built piece looks.
 2. Change the shapes, colours or textures. **Keep the object names**: the name says which piece it is.
 3. Export as `.glb`, upload it here, and write its file name into `pieces.json`.
 
+**One file per material:** `wood-template.glb`, `brick-template.glb` and `metal-template.glb` each hold every wall, floor, ramp, cone and edit of that material. Change one, upload it under a new name, and write it into `pieces.json`, for example `"metal": "my-metal.glb"`. (Inside the files brick is called `stone`.)
+
 | Name | Piece |
 |---|---|
 | `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof` | whole wooden pieces |

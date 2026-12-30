@@ -1,4 +1,7 @@
 {
-  "help": "Put your GLB into this folder and write its name between the quotes, for example \"my-pieces.glb\". Empty = the game's own pieces. See README.md.",
-  "file": ""
+  "help": "Put your GLB into this folder and write its name between the quotes. wood, brick, metal = one file with every piece of that material. file = one file with anything. Empty = the game's own pieces. See README.md.",
+  "file": "",
+  "wood": "",
+  "brick": "",
+  "metal": ""
 }

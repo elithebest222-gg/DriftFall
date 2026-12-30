@@ -37,15 +37,25 @@ export function bake(object) {
 }
 
 /** puts every object of a loaded file that carries the name of a piece in its place. returns the names */
-export function takePieces(scene) {
-  const done = []; scene.traverse(o => { if (!PIECE.test(o.name) || !geo[o.name] || done.includes(o.name)) return; const g = bake(o); if (g) { geo[o.name] = g; done.push(o.name); } }); return done;
+export function takePieces(scene, only) {
+  const done = []; scene.traverse(o => { if (!PIECE.test(o.name) || (only && !only.test(o.name)) || !geo[o.name] || done.includes(o.name)) return; const g = bake(o); if (g) { geo[o.name] = g; done.push(o.name); } }); return done;
 }
 
-/** called once after the models of the game are loaded. a mistake here never stops the game */
+const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' };   // the word in pieces.json -> the word in the names of pieces
+const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|leg_${m}$)`);
+
+/** called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file
+ *  per material, of which only the pieces of that material are taken. a mistake here never stops the game */
 export async function loadPieces() {
-  try {
-    const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); if (!r.ok) return []; const file = String((await r.json()).file || '').trim(); if (!file) return [];
-    if (!/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"file" must be the name of a .glb in the custom folder');
-    const done = takePieces((await new GLTFLoader().loadAsync(new URL(encodeURIComponent(file), HOME).href)).scene); if (!done.length) throw new Error('no object in it has the name of a piece, for example full_wood_wall'); return done;
-  } catch (e) { console.warn('Custom building pieces: ' + e.message); return []; }
+  let set; const done = [];
+  try { const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); if (!r.ok) return done; set = await r.json(); } catch (e) { console.warn('Custom building pieces: ' + e.message); return done; }
+  for (const key of ['file', ...Object.keys(MATS)]) {
+    const file = String(set[key] || '').trim(); if (!file) continue;
+    try {
+      if (!/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
+      const got = takePieces((await new GLTFLoader().loadAsync(new URL(encodeURIComponent(file), HOME).href)).scene, MATS[key] && ofMaterial(MATS[key]));
+      if (!got.length) throw new Error('no object in ' + file + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); done.push(...got);
+    } catch (e) { console.warn('Custom building pieces: ' + e.message); }
+  }
+  return done;
 }
