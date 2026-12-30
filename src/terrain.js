@@ -146,14 +146,14 @@ const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 export function makeWater(F) {
   const g = new THREE.PlaneGeometry(3200, 3200, 1, 1).rotateX(-Math.PI / 2), ht = heightTexture(F);
   const m = new THREE.ShaderMaterial({
-    transparent: true, uniforms: { t: U.time, uGr: grain(), hT: { value: ht }, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, cA: { value: new THREE.Color(F.look.water[0]) }, cB: { value: new THREE.Color(F.look.water[1]) } },
+    transparent: true, uniforms: { t: U.time, uGr: grain(), hT: { value: ht }, sun: U.sunDir, top: U.skyTop, hor: U.skyHor, night: U.night, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, cA: { value: new THREE.Color(F.look.water[0]) }, cB: { value: new THREE.Color(F.look.water[1]) } },
     vertexShader: 'varying vec3 p;flat varying float low;void main(){low=modelMatrix[3].y;p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader: `uniform sampler2D hT,uGr;uniform float t,fogD;uniform vec3 sun,top,hor,fogC,cA,cB;varying vec3 p;flat varying float low;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    fragmentShader: `uniform sampler2D hT,uGr;uniform float t,fogD,night;uniform vec3 sun,top,hor,fogC,cA,cB;varying vec3 p;flat varying float low;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};if(u.x<0.||u.y<0.||u.x>${(N - 1).toFixed(1)}||u.y>${(N - 1).toFixed(1)})return -14.;vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,min(k+ivec2(1,0),${N - 1}),0).r,c=texelFetch(hT,min(k+ivec2(0,1),${N - 1}),0).r,d=texelFetch(hT,min(k+ivec2(1,1),${N - 1}),0).r;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
       void main(){vec3 V=normalize(cameraPosition-p);float dist=length(cameraPosition-p);vec4 w1=texture2D(uGr,p.xz*.021+vec2(t*.006,t*.004)),w2=texture2D(uGr,p.zx*.055+vec2(-t*.011,t*.007));vec2 gr=vec2(w1.r-w2.r,w1.g*.4+w2.r-w1.r-.2)*mix(.34,.10,smoothstep(20.,260.,dist));vec3 N=normalize(vec3(gr.x,1.,gr.y));
         float dep=p.y-low-hh(p.xz),d=1.-exp(-max(dep,0.)*.34);vec3 col=mix(cA,cB,smoothstep(0.,1.,d))*(.86+.28*w1.r);
         vec3 R=reflect(-V,N);R.y=abs(R.y);float fr=.04+.96*pow(1.-max(dot(N,V),0.),4.);col=mix(col,mix(hor,top,pow(R.y,.6)),fr*.62);col+=vec3(1.,.95,.8)*pow(max(dot(R,sun),0.),120.)*.8;col=mix(col,vec3(1.),smoothstep(.70,.90,w2.r*.55+w1.r*.5)*.10);
-        float edge=dep*1.3-sin(t*.9+w1.r*9.)*.10-(w2.g-.5)*.5;float foam=1.-smoothstep(.12,.22,edge);col=mix(col,vec3(1.),foam*.85);float al=max(mix(.55,.97,d),foam);float fo=1.-exp(-fogD*fogD*dist*dist);col=mix(col,fogC,fo);gl_FragColor=vec4(col,clamp(al,0.,1.)*smoothstep(-.02,.03,dep));
+        float edge=dep*1.3-sin(t*.9+w1.r*9.)*.10-(w2.g-.5)*.5;float foam=1.-smoothstep(.12,.22,edge);col=mix(col,vec3(1.),foam*.85);float al=max(mix(.55,.97,d),foam);float fo=1.-exp(-fogD*fogD*dist*dist);col=mix(col,fogC,fo);col=mix(col,mix(hor,mix(hor*1.25,vec3(1.,.96,.86),1.-night),.42),smoothstep(500.,1900.,dist));gl_FragColor=vec4(col,clamp(al,0.,1.)*smoothstep(-.02,.03,dep));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -173,7 +173,7 @@ export function makeSky() {
         #else
           vec4 B=texture2D(uGr,q*.148+vec2(t*.0011,t*.0003));
         #endif
-        float k=A.r*.72+B.r*.38,m=smoothstep(.54,.84,k)*smoothstep(.015,.16,y),lit=1.-smoothstep(.62,.98,k)*.85;vec3 cl=mix(mix(hor,top,.42)*vec3(1.02,.94,1.06),mix(hor*1.05,vec3(1.,.95,.92),.55),lit);c=mix(c,cl*mix(1.,.55,night),m*mix(.82,.45,night));}
+        float k=A.r*.72+B.r*.38,m=smoothstep(.58,.76,k)*smoothstep(.015,.16,y),lit=1.-smoothstep(.66,.98,k)*.75;vec3 cl=mix(mix(hor,top,.22),mix(hor*1.08,vec3(1.08,1.05,1.),mix(.8,.45,night)),lit);c=mix(c,cl*mix(1.,.55,night),m*mix(.94,.45,night));}
       if(night>0.){vec3 X=normalize(cross(sun,vec3(0.,1.,0.))),Y=cross(X,sun);vec2 q=vec2(dot(v,X),dot(v,Y))*62.;float m=smoothstep(.9979,.99805,s),cr=.82+.18*step(.45,ns(q*2.1+3.));c=mix(c,vec3(.93,.93,1.)*cr,m*night);c+=vec3(.45,.5,.9)*pow(s,60.)*.35*night;vec3 b=abs(v);vec2 u=b.x>b.y&&b.x>b.z?v.yz/b.x:b.y>b.z?v.xz/b.y+9.:v.xy/b.z+23.;for(int i=0;i<2;i++){vec2 p=u*(46.+float(i)*50.),k=floor(p);float r=h2(k);vec2 o=fract(p)-.5-(vec2(h2(k+3.),h2(k+7.))-.5)*.7;c+=step(.90,r)*smoothstep(.11,.0,length(o))*(.6+.4*sin(t*2.+r*50.))*vec3(.9,.95,1.2)*night*smoothstep(.03,.3,v.y)*(1.-m);}}
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
