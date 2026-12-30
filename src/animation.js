@@ -1,5 +1,6 @@
 // Character rig: AnimationMixer clips split into lower/upper body layers, stride-matched locomotion,
 // and a procedural pass (hip turn, spine twist, aim, weapon IK, foot IK, finger poses).
+import { makeTool } from './tools.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { anims, geo, points, pivots } from './assets.js';
 import { detailMaterial } from './materials.js';
@@ -37,6 +38,7 @@ const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z))
 /** builds a model made of gear meshes: { root, mag, bolt, pump, ... } */
 export function makeItem(model, rarity = 0, shadow = true) {
   if (GEAR[model]) return GEAR[model].make(m => makeItem(m, rarity, shadow), shadow);
+  const tool = makeTool(model, shadow); if (tool) return tool;
   const root = new THREE.Group(), parts = { root, points: points[model] || {} }; root.name = model;
   for (const p of ['Body', 'Accent', 'Mag', 'Bolt', 'Pump', 'Lid', 'PropL', 'PropR', 'Barrel', 'Lever']) {
     const g = geo[`${model}_${p}`]; if (!g) continue; const m = new THREE.Mesh(g, p === 'Accent' ? accentMat(rarity) : gearMat()); m.castShadow = shadow; m.receiveShadow = shadow; m.position.copy(pivots[`${model}_${p}`]); root.add(m); parts[p.toLowerCase()] = m; m.userData.home = m.position.clone();
@@ -371,7 +373,7 @@ export class Character {
     if (s.skydive) { const f = smooth(-38, -50, s.vy); this.tilt(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.tiltW = this.tilt(lo, 'glide', 1); return 1; } this.tiltW = 0; if (s.swim) { this.add(lo, v > .6 ? 'swim' : 'swimidle', 1); return 1; }
     if (s.down) { const mv = clamp(v / .5), f = (d / (Math.PI / 2) % 4 + 4) % 4, i = Math.floor(f); let len = 0; for (const [q, w] of [[i % 4, 1 - f + i], [(i + 1) % 4, f - i]]) { const id = 'crawl_' + 'nwse'[q], c = M[N + id]; this.add(lo, id, w * mv); len += w * c.speed * c.dur; } this.add(lo, 'downed', 1 - mv); this.beat = v / len; return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
     if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); const aim = t < .4 || this.hold?.type !== 'gun' || !(N + 'fall_aim' in M) ? 0 : this.aimW; this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1 - aim); this.add(lo, 'fall_aim', aim); return 1; }
-    const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(6.7, 8, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
+    const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(5.85, 6.05, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
     for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); const j = w * (1 - c) * jog * (1 - run), k = q === 'n' ? w * dash : 0; this.add(L, 'jog_' + q, j - k); this.add(L, 'sprint', k); } const sprint = (1 - c) * jog * run; this.add(L, 'sprint', sprint); this.dash = (L[N + 'sprint'] || 0) * mv; this.turnW = sprint;
     let sp = 0, dur = 0, sum = 0; for (const n in L) { sp += L[n] * M[n].speed; dur += L[n] * M[n].dur; sum += L[n]; lo[n] = L[n] * mv; } const k = v / (sp / sum), far = clamp(k ** .45, .75, Math.abs(d) > 1.75 ? 1.5 : 1.3); this.beat = Math.min(1.8, k / far) / (dur / sum); return this.far = damp(this.far || 1, far, 12, dt);
   }

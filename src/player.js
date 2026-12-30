@@ -6,8 +6,8 @@ import { clamp, damp, dampAngle, smooth, wrap } from './util.js';
 import { PAD } from './pads.js';
 
 /** tactical sprint: how much faster, how many seconds a full bar lasts, how many it takes to fill */
-export const TACTICAL = { speed: 1.25, lasts: 5, back: 8 };
-export const SPEED = { walk: 2.1, run: 5.7, sprint: 8.1, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
+export const TACTICAL = { speed: 6.5 / 5.5, lasts: 5, back: 8 };
+export const SPEED = { walk: 2.1, run: 5.2, sprint: 5.5, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
 let nextId = 1;
 
 export class Actor {
@@ -64,7 +64,7 @@ export class Actor {
     if (this.climb) { if (this.downed) this.climb = null; else { this.climbing(dt, c); return; } }
     const ph = this.g.world.physics, m = Math.min(1, Math.hypot(c.mx, c.mz)); const em = this.emote && EMOTES[this.emote]; if (em) { this.emoteT -= dt; if (this.emoteT <= 0 || c.jump || c.fire || c.aim || (m > .1 && !em.move)) this.stopEmote(); }
     const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = this.tac = false;
-    if (c.crouch && !this.wasCrouch && !this.downed && !(this.chillT > 0) && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 10.6 : 9.2) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
+    if (c.crouch && !this.wasCrouch && !this.downed && !(this.chillT > 0) && this.grounded && sp > 4.8 && fwd > .3 && !this.sliding && this.clock - (this.slidAt ?? -9) > .55) { this.sliding = true; this.slideT = 0; const q = Math.max(sp, this.sprintT > .1 ? 8.4 : 7.6) / sp; this.vx *= q; this.vz *= q; this.sound('cloth', .7); this.char.play('slidestart', { half: 'lo', speed: 1.7, fade: .08 }); this.slideFx = 0; } this.wasCrouch = c.crouch;
     if (this.sliding) {
       // slopes feed the slide, friction ends it
       const e = .6, g1 = ph.ground(this.x + this.vx / sp * e, this.z + this.vz / sp * e, this.y, .8, .1), dh = this.grounded ? clamp((this.y - g1) / e, -1, 1) : 0; this.slideT += dt; const drag = (4.4 + this.slideT * 3.2 - dh * 16) * dt, v = clamp(sp - drag, 0, 14); this.vx *= v / (sp || 1); this.vz *= v / (sp || 1); if (m > .1) { this.vx += c.mx * 5 * dt; this.vz += c.mz * 5 * dt; } this.slideFx -= dt; if (this.slideFx <= 0 && this.grounded) { this.slideFx = .06; this.g.fx.step(this.x, this.y, this.z, this.surf(), 1.3); }
