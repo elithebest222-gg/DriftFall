@@ -1,0 +1,4 @@
+{
+  "help": "Put your GLB into this folder and write its name between the quotes, for example \"my-pieces.glb\". Empty = the game's own pieces. See README.md.",
+  "file": ""
+}

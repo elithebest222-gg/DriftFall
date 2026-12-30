@@ -315,3 +315,20 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 - Friends can play on your map with you when they have the same version of the page. If you changed the map a moment ago, the game asks them to reload.
 - Friends in an online match see your skins and emotes when they use the same page with the same version. If somebody still has the old version open, they see a normal skin until they reload.
 - With your own server (`server/`), the folder is read when the server starts.
+
+## Your own building pieces
+
+One `.glb` file can change how every built piece looks.
+
+1. Download `pieces-template.glb` from this folder and open it in Blender. It holds the game's own pieces.
+2. Change the shapes, colours or textures. **Keep the object names**: the name says which piece it is.
+3. Export as `.glb`, upload it here, and write its file name into `pieces.json`.
+
+| Name | Piece |
+|---|---|
+| `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof` | whole wooden pieces |
+| `full_stone_...` and `full_metal_...` | the same in brick and metal |
+| `ed_..._wood`, `ed_..._stone`, `ed_..._metal` | every edit shape (all are in the template) |
+| `skirt_...`, `leg_...` | what reaches down to uneven ground |
+
+You only need the pieces you want to change; the rest stay as they are. A piece is 4 m wide and a wall 3.2 m high, so keep the size and the origin of the template. Textures are turned into paint on the model, so big simple patterns look better than fine detail. Only the look changes: walking and shooting through work as before. Use art you made yourself or are allowed to share.
