@@ -24,7 +24,7 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
 }
 /** a strip with sloping edges as upright boxes */
 function strips([x0, x1, a0, a1, b0, b1], box) { const n = a0 === a1 && b0 === b1 ? 1 : Math.max(1, Math.ceil((x1 - x0) / .25)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, lo = a0 + (a1 - a0) * t, hi = b0 + (b1 - b0) * t; if (hi - lo > .02) box(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, lo, hi); } }
-const STAGE = 4, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
+const STAGE = 1.2, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
 /** the milky boards of every unfinished piece in four draw calls */
 class Panes {
   constructor(root) { this.k = {}; const mat = paneMaterial(); for (const k of KINDS) { const g = need('pane_' + k).clone(), t = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3); g.setAttribute('instanceTint', t); const im = new THREE.InstancedMesh(g, mat, 96); im.count = 0; im.frustumCulled = false; im.renderOrder = 4; root.add(im); this.k[k] = { im, t }; } }

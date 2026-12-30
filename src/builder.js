@@ -13,7 +13,7 @@ import { BETTER, MEND_COST, dented } from './acts.js';
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'], PLANS = [...PIECES, 'trap'];
 /** Building speed: seconds between two pieces while the button is held (every new click builds at once), and how long an edit waits for another tile before it closes by itself */
-export const PACE = { slow: [.3, .5], normal: [.15, 0], fast: [.05, 0] };
+export const PACE = { slow: [.3, .5], normal: [.07, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.gv = new TrapGhost(game.scene); this.mendT = 0; this.slot = null; this.cool = 0; this.ed = null; }

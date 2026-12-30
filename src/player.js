@@ -27,7 +27,7 @@ export class Actor {
   /** put the right thing in the hands */
   refit() { const it = this.inv.current(), c = this.char; if (this.dummy || this.downed) { c.equip(null); return; } if (this.building) c.equip({ type: 'build', id: '' }); else if (!it) c.equip({ type: 'pickaxe', id: this.look.pickaxe || 'default' }); else c.equip({ type: it.type, id: it.id, rarity: it.rarity }); }
   select(i) { if (!this.inv.select(i)) return false; this.switched(); return true; }
-  switched() { this.cancel(); this.building = false; this.equipT = .22; this.cool = Math.min(.5, Math.max(this.cool, .22)); this.refit(); this.sound('equip', .5); const it = this.inv.current(); if (it?.type === 'weapon' && !it.mag) this.wantReload = true; }
+  switched() { const quick = this.building || this.clock - this.leftBuild < .05 ? .1 : .22; /* from a piece back to a gun goes fast: wall, then shoot */ this.cancel(); this.building = false; this.equipT = quick; this.cool = Math.min(.5, Math.max(this.cool, quick)); this.refit(); this.sound('equip', .5); const it = this.inv.current(); if (it?.type === 'weapon' && !it.mag) this.wantReload = true; }
   /** stop anything in progress */
   cancel() { this.use = null; this.char.s.use = null; this.reloadT = 0; this.char.reload = null; this.burst = 0; this.ads = false; this.emote = null; this.char.s.emote = null; this.swingHit = null; if (this.char.one.up?.name === 'chop' || this.char.one.up?.loop) this.char.stop(); }
   sound(n, vol = 1, o = {}) { audio.play(n, this.local ? { vol, ...o } : { at: this, vol, ...o }); }
