@@ -107,7 +107,7 @@ export function paneMaterial() {
       c=mix(c,c*.45,seam*.8);c=mix(c,vec3(.97,.96,1.),light*.62);float rim=smoothstep(.34,.12,e);c=mix(c,vec3(1.),rim*.5);
       float line=1.-smoothstep(0.,fwidth(e)*1.4+.008,abs(e-.2));c=mix(c,vec3(1.),line*(.55+.45*k.y));
       c=mix(c,vec3(1.),k.y*.55)*mix(1.,.62,night);
-      gl_FragColor=vec4(c,clamp(.44+grain*.14+light*.20+rim*.14+line*.4-seam*.04+k.y*.35,0.,.95)*k.x);
+      gl_FragColor=vec4(c,clamp(.60+grain*.16+light*.22+rim*.14+line*.4-seam*.10+k.y*.35,0.,.97)*k.x);
       #include <colorspace_fragment>
       }`,
   });

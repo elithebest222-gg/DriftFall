@@ -24,7 +24,7 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
 }
 /** a strip with sloping edges as upright boxes */
 function strips([x0, x1, a0, a1, b0, b1], box) { const n = a0 === a1 && b0 === b1 ? 1 : Math.max(1, Math.ceil((x1 - x0) / .25)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, lo = a0 + (a1 - a0) * t, hi = b0 + (b1 - b0) * t; if (hi - lo > .02) box(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, lo, hi); } }
-const STAGE = 1.2, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
+const STAGE = 4, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
 /** the milky boards of every unfinished piece in four draw calls */
 class Panes {
   constructor(root) { this.k = {}; const mat = paneMaterial(); for (const k of KINDS) { const g = need('pane_' + k).clone(), t = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3); g.setAttribute('instanceTint', t); const im = new THREE.InstancedMesh(g, mat, 96); im.count = 0; im.frustumCulled = false; im.renderOrder = 4; root.add(im); this.k[k] = { im, t }; } }
@@ -243,7 +243,7 @@ const tileMaterial = on => new THREE.ShaderMaterial({
     float shine=smoothstep(.02,.0,abs(fract((q.x*.8+q.y)*.42+.2)-.5)-.10)*.10;
     vec4 A=vec4(mix(vec3(.035,.33,.80),vec3(.075,.47,.93),up)+shine+hot*vec3(.10,.16,.07),.80+.10*hot);A.rgb=mix(A.rgb,vec3(.30,.70,1.),grid*.22);A=mix(A,vec4(.80,.95,1.,.95),max(rim,two*.75));
     float x=max(line((q.x/h.x-q.y/h.y)*min(h.x,h.y)*.7071,.014),line((q.x/h.x+q.y/h.y)*min(h.x,h.y)*.7071,.014))*step(.16,e);
-    vec4 B=vec4(.86,.93,1.,.10+.14*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.55+.35*hot)));
+    vec4 B=vec4(.55,.53,.50,.78+.10*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.55+.35*hot)));
     gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.07*sin(t*7.);
     #include <colorspace_fragment>
     }`,

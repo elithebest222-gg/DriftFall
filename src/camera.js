@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { clamp, damp, lerp, wrap } from './util.js';
 import { save } from './save.js';
 
-const v = new THREE.Vector3(), WIDE = 74, BACK = 4.1, SIDE = .6;
+const v = new THREE.Vector3(), WIDE = 74, BACK = 3.1, SIDE = .6;
 /** the setting is the width of the view on a 16:9 screen, the camera wants the height of it */
 export const tall = wide => 2 * Math.atan(Math.tan(wide * Math.PI / 360) * 9 / 16) * 180 / Math.PI;
 export class CameraRig {
