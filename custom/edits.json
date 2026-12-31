@@ -1,5 +1,38 @@
 {
-  "help": "For everybody. off: edits that are switched off, for example \"wall:arch\". mirror: building models shown mirrored, for example \"ed_half_wood\". The easy way: maker.html, tab Building edits.",
-  "off": [],
-  "mirror": []
+  "help": "For everybody. off: edits switched off. mirror: models shown mirrored.",
+  "off": [
+    "wall:lowsmall",
+    "wall:low",
+    "ramp:rampu"
+  ],
+  "mirror": [
+    "ed_sidesmall_metal",
+    "ed_sidesmall2_metal",
+    "ed_halfdoorside_metal",
+    "ed_halfdoorside2_metal",
+    "ed_half_metal",
+    "ed_half2_metal",
+    "ed_side_metal",
+    "ed_side2_metal",
+    "ed_triangle_metal",
+    "ed_triangle2_metal",
+    "ed_halfarch_metal",
+    "ed_halfarch2_metal",
+    "ed_doorwindow_metal",
+    "ed_doorwindow2_metal",
+    "ed_trianglehang_metal",
+    "ed_trianglehang2_metal",
+    "ed_doorside_metal",
+    "ed_doorside2_metal",
+    "ed_windowside_metal",
+    "ed_windowside2_metal",
+    "ed_ramphalf_metal",
+    "ed_ramphalf2_metal",
+    "ed_rampl_metal",
+    "ed_rampl2_metal",
+    "ed_valley_metal",
+    "ed_valley2_metal",
+    "ed_corner34_metal",
+    "ed_corner342_metal"
+  ]
 }
