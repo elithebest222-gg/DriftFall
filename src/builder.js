@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { BuildPreview, pickTile, tileOf } from './building.js';
 import { FULL, pathOf, rampFrom, shapeOf, stepOf } from './shapes.js';
+import { editOn } from './editset.js';
 import { BUILD_COST } from './config.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
@@ -67,8 +68,9 @@ export class Builder {
     this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); const mask = p.world && !p.edited ? FULL[p.kind] : p.mask; this.ed = { p, mask, from: mask, paint: null, hover: -1, path: p.kind === 'ramp' ? pathOf(mask) : null, whole: -1, dir: p.dir, at: g.time }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
   }
   /** what the painted tiles stand for: { dir, mask } or null when they are no shape of the table */
-  get edited() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
-  get editName() { if (!this.ed) return ''; const r = this.edited; return r ? shapeOf(this.ed.p.kind, r.mask).name : this.ed.p.kind === 'ramp' ? 'Drag the way up' : 'No shape yet'; }
+  get edited() { const r = this.shaped; return r && editOn(this.ed.p.kind, r.mask) ? r : null; }
+  get shaped() { const e = this.ed, r = e.p.kind === 'ramp'; return r ? e.used ? e.reset ? { dir: e.dir, mask: 3 } : rampFrom(e.p.dir, e.path || [], e.whole) : { dir: e.dir, mask: e.from } : shapeOf(e.p.kind, e.mask) ? { dir: e.p.dir, mask: e.mask } : null; }
+  get editName() { if (!this.ed) return ''; const r = this.edited; return r ? shapeOf(this.ed.p.kind, r.mask).name : this.shaped ? 'Turned off' : this.ed.p.kind === 'ramp' ? 'Drag the way up' : 'No shape yet'; }
   /** the tiles as they lie on this screen, row by row from the top: [stays, under the crosshair] */
   get plan() {
     const e = this.ed, o = e.p.o, k = e.p.kind, T = k === 'ramp' ? [[1, -1], [-1, -1], [1, 1], [-1, 1]] : [[1, 1], [-1, 1], [-1, -1], [1, -1]], on = n => [e.lit >> n & 1, n === e.hover]; const yaw = this.a.yaw - o.yaw; if (k === 'wall') { const back = Math.cos(yaw) < 0; return [8, 7, 6, 5, 4, 3, 2, 1, 0].map(n => on(back ? n - n % 3 + 2 - n % 3 : n)); }

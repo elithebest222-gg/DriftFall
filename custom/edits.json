@@ -1,0 +1,5 @@
+{
+  "help": "For everybody. off: edits that are switched off, for example \"wall:arch\". mirror: building models shown mirrored, for example \"ed_half_wood\". The easy way: maker.html, tab Building edits.",
+  "off": [],
+  "mirror": []
+}

@@ -1,8 +1,11 @@
 // maker.html: skins, emotes, animations, maps and loading screens put together with the mouse. It writes the text for the files in the folder "custom", the person puts it on GitHub.
+import { loadPieces } from './custompieces.js';
+import { detailMaterial } from './materials.js';
+import { KEPT, allEdits, loadEdits, offList, setOff, mirrorList, setMirror, piecesOf, mirrored } from './editset.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { dropped } from './pick.js';
 import { EMOTES, EMOTE_CATS, LOADINGS, OUTFITS, RARITY } from './config.js';
-import { anims, assetURL, loadAssets } from './assets.js';
+import { anims, assetURL, geo, loadAssets } from './assets.js';
 import { Character } from './animation.js';
 import { LOOKS } from './models/people.js';
 import { COLORS, PARTS, SKINS } from './models/made.js';
@@ -24,8 +27,29 @@ const REPO = HUB?.slice(19);
 const TITLES = { hair: 'Hair', hat: 'Hat', face: 'Face', top: 'Top', pattern: 'Pattern', sleeves: 'Sleeves', pants: 'Pants', shoes: 'Shoes', logo: 'Logo on the chest', skin: 'Skin', hairColor: 'Hair', hatColor: 'Hat', hatColor2: 'Hat, second', eyes: 'Eyes', topColor: 'Top', topColor2: 'Top, second', sleeveColor: 'Sleeves', pantsColor: 'Pants', pantsColor2: 'Pants, stripe', shoesColor: 'Shoes', soleColor: 'Soles', gloves: 'Gloves', logoColor: 'Logo', extrasColor: 'Extras', extrasColor2: 'Extras, second' };
 const RARE = RARITY.map(r => r.id), pickOf = L => L[Math.floor(Math.random() * L.length)], NONE = new Set(['sleeveColor', 'pantsColor2', 'gloves']);
 /** what is being made right now */
-const now = { tab: 'skin', skin: { id: '', name: 'My Hero', text: '', rarity: 'legendary', body: 'm', way: 'file', file: '', shape: '', bright: 1, ...Object.fromEntries(Object.entries(PARTS).map(([k, L]) => [k, k === 'extras' ? [] : L[0]])), ...COLORS, hair: 'spiky', top: 'hoodie', logo: 'bolt', topColor: '#e5304a' },
+const now = { tab: 'skin', mat: 'wood', skin: { id: '', name: 'My Hero', text: '', rarity: 'legendary', body: 'm', way: 'file', file: '', shape: '', bright: 1, ...Object.fromEntries(Object.entries(PARTS).map(([k, L]) => [k, k === 'extras' ? [] : L[0]])), ...COLORS, hair: 'spiky', top: 'hoodie', logo: 'bolt', topColor: '#e5304a' },
   emote: { name: 'My Dance', icon: '🔥', kind: 'dance', rarity: 'legendary', way: 'file', file: '', from: 0, to: 0, speed: 1, turn: 0, loop: true, walk: false, moves: ['twist', 'stomp', ''], sound: 'none', song: '', soundOf: 'twist' }, screen: { name: 'My Loading Screen', rarity: 'legendary', image: '', all: false } };
+
+// ---------------------------------------------------------------- one building piece in the picture, for the edits tab
+let piece = null, skin = null;
+function look(name) {
+  if (piece) { scene.remove(piece); piece = null; } if (man) man.group.visible = !name; if (!name || !ready || !geo[name]) return;
+  const g = mirrorList().includes(name) ? mirrored(geo[name]) : geo[name]; piece = new THREE.Mesh(g, skin ??= detailMaterial()); g.computeBoundingBox(); const b = g.boundingBox, k = 2.2 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+  piece.scale.setScalar(k); piece.position.set(0, -b.min.y * k + .05, 0); scene.add(piece); say(name.replace(/_/g, ' '));
+}
+
+/** puts a save file back: the ticks, the mirrors and the pictures, kept in this browser */
+async function openSave(f) {
+  let text = 'That is not a DRIFTFALL save file.';
+  try {
+    const o = JSON.parse(await f.text()); if (o.save !== 'driftfall' || !Array.isArray(o.off) || !Array.isArray(o.mirror)) throw 0;
+    setOff(o.off); setMirror(o.mirror); text = 'This browser would not keep it.';
+    localStorage.setItem(KEPT, JSON.stringify({ off: o.off, mirror: o.mirror }));
+    localStorage.setItem('driftfall.paint', JSON.stringify(Object.fromEntries(Object.entries(o.paint || {}).filter(([, v]) => String(v).startsWith('data:image/')))));
+    text = 'Loaded. Reload the game to see it.';
+  } catch { /* the text says what went wrong */ }
+  draw(); const q = $('#edSay'); if (q) q.textContent = text;
+}
 
 // ---------------------------------------------------------------- the picture on the left
 const canvas = $('#show canvas'), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 60); let R, man, spin = .35, turn = .35, run = false, n = 0, held = null, song = null, wanted = null, file = null, model = null, ready = false, pack = null, base = null, shown = '';
@@ -33,7 +57,7 @@ function setUp() {
   R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; scene.add(new THREE.HemisphereLight('#ffffff', '#8c9ad6', 2.1)); const k = new THREE.DirectionalLight('#fff4dc', 2.8), r = new THREE.DirectionalLight('#9fd0ff', 1.6); k.position.set(3, 5, 5); r.position.set(-4, 3, -4); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -2, near: 1, far: 14 }); k.shadow.normalBias = .03;
   const f = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .12, 10).translate(0, -.06, 0), new THREE.MeshStandardMaterial({ color: '#6f9bff', roughness: .8, flatShading: true })); f.receiveShadow = true; scene.add(k, r, f);
   canvas.addEventListener('pointerdown', e => { held = e.clientX; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', e => { if (held === null) return; turn += (e.clientX - held) * .011; held = e.clientX; }); canvas.addEventListener('pointerup', () => { held = null; }); canvas.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') turn -= .3; if (e.key === 'ArrowRight') turn += .3; });
-  let last = performance.now(); const frame = t => { requestAnimationFrame(frame); const dt = Math.min(.1, (t - last) / 1000); last = t; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || $('#poster').hidden === false) return; const p = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(w * p) || canvas.height !== Math.round(h * p)) { R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h; } if (now.tab === 'map' && ready) { map.frame(dt, w, h); return; } R.setClearColor(0, 0); const G = ready ? gear.view() : null, d = Math.max(4.9, 2.5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(.8, cam.aspect) * .8) * (G?.far || 1); cam.position.set(0, (G?.y || .92) + .33, d); cam.lookAt(0, G?.y || .92, 0); cam.updateProjectionMatrix(); spin += (turn - spin) * Math.min(1, dt * 10); if (man) { man.group.rotation.y = spin; man.update(dt); } R.render(scene, cam); };
+  let last = performance.now(); const frame = t => { requestAnimationFrame(frame); const dt = Math.min(.1, (t - last) / 1000); last = t; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || $('#poster').hidden === false) return; const p = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(w * p) || canvas.height !== Math.round(h * p)) { R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h; } if (piece) piece.rotation.y = turn; if (now.tab === 'map' && ready) { map.frame(dt, w, h); return; } R.setClearColor(0, 0); const G = ready ? gear.view() : null, d = Math.max(4.9, 2.5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(.8, cam.aspect) * .8) * (G?.far || 1); cam.position.set(0, (G?.y || .92) + .33, d); cam.lookAt(0, G?.y || .92, 0); cam.updateProjectionMatrix(); spin += (turn - spin) * Math.min(1, dt * 10); if (man) { man.group.rotation.y = spin; man.update(dt); } R.render(scene, cam); };
   requestAnimationFrame(frame);
 }
 /** puts a character on the plate. look: a plan from readSkin, or the id of a character */
@@ -87,6 +111,11 @@ const small = (f, what) => `<p>Save the small file. It only has what the game ne
 /** the pictures on a model can be swapped one by one: some files come with the wrong ones */
 const paints = () => { const i = model?.suit?.info; if (!i?.paintable.length) return ''; const odd = i.odd.filter(k => !model.paint[k]); return `<details${odd.length || Object.keys(model.paint).length ? ' open' : ''}><summary>Wrong colours? Change its pictures</summary>${odd.length ? `<p class="bad">In this file ${odd.map(k => `<b>${esc(k)}</b>`).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} a mask where the colours should be. The right picture is not in the file. If you have it (its name often ends in _D, _Color or _BaseColor), pick it here.</p>` : ''}<div class="duo">${i.paintable.slice(0, 8).map(k => F(esc(k) + (model.paint[k] ? ` <i class="ok">${esc(model.paint[k].name)}</i>` : ''), `<input type="file" data-paint="${esc(k)}" accept=".png,.jpg,.jpeg,.webp" aria-label="Picture for ${esc(k)}">`)).join('')}</div></details>`; };
 const PAGE = {
+  edits() {
+    const off = new Set(offList()), flip = new Set(mirrorList()), mat = now.mat, group = { wall: 'Walls', floor: 'Floors', ramp: 'Ramps', roof: 'Cones' };
+    const row = (id, n, full) => { const names = piecesOf(id, mat); return `<label>${full ? '' : `<input type="checkbox" data-ed="${id}" aria-label="${esc(n)} on"${off.has(id) ? '' : ' checked'}>`}${esc(n)}</label><label><input type="checkbox" data-flip="${names.join(' ')}"${flip.has(names[0]) ? ' checked' : ''}>Mirror</label><button class="b q" data-look="${names[0]}">See</button>`; };
+    return `<p>Untick an edit to switch it off (for every material). <b>Mirror</b> swaps left and right of that model, in the material picked here. Only the look is mirrored: what you stand on and shoot through stays.</p><div class="chips">${[['wood', 'Wood'], ['stone', 'Brick'], ['metal', 'Metal']].map(([k, t]) => `<label><input type="radio" name="mat" data-mat="${k}"${mat === k ? ' checked' : ''}>${t}</label>`).join('')}</div>${Object.entries(allEdits()).map(([k, L]) => `<h2>${group[k]}</h2>${[[`${k}:full`, 'Whole piece', true], ...L].map(([id, n, full]) => `<div class="row">${row(id, n, full)}</div>`).join('')}`).join('')}<div class="row"><button class="b" id="edUse">Use in my game</button><button class="b q" id="edDown">Download edits.json</button><button class="b q" id="edBack">Back to the game's list</button></div><h2>Save file</h2><p>Keeps the ticks, the mirrors and your Paint Maker pictures in one file, to load again later or on another computer. 3D model files are not in it.</p><div class="row"><button class="b q" id="edSave">Save to a file</button><label class="b q">Load a save file<input type="file" id="edLoad" accept=".json" hidden></label></div><p id="edSay" class="ok"></p><p>"Use in my game" changes only your browser. For everybody, upload the downloaded <b>edits.json</b> into the folder <b>custom</b>.</p>`;
+  },
   map() { return ready ? map.page() : '<p>One moment</p>'; },
   gear() { return ready ? gear.page() : '<p>One moment</p>'; },
   shop() { return ready ? shop.page() : '<p>One moment</p>'; },
@@ -141,6 +170,7 @@ async function addMoves(L) {
   pack = P; fit(); const first = tally(P.files).have[0]; if (first) shown = P.files.m.jog_n ? 'jog_n' : first.id; if (now.tab === 'moves') draw();
 }
 function draw() {
+  if (now.tab !== 'edits' && piece) look(null);
   for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.t === now.tab); map.show(now.tab === 'map' && ready); const g = gear.show(now.tab === 'gear' && ready); g.catch?.(e => { console.warn(e); say(e.message, true); }); shop.show(now.tab === 'shop' && ready); $('#form').innerHTML = PAGE[now.tab](); $('#poster').hidden = now.tab !== 'screen'; $('.turn').hidden = now.tab === 'screen' || now.tab === 'map'; $('#walk').hidden = now.tab === 'moves'; hush(); if (!ready) return; if (now.tab !== 'emote' && now.tab !== 'moves') still(); if (now.tab === 'gear') return; if (now.tab === 'shop') { shop.box(); return; } if (now.tab === 'mine') folder(); if (now.tab === 'skin') dress(); else if (now.tab === 'emote') move(); else if (now.tab === 'moves') { if (!anims.m.moves) { fit(); $('#form').innerHTML = PAGE.moves(); } showMove(shown || 'jog_n'); } else if (now.tab === 'map') map.sums(); else say(now.tab === 'screen' ? (now.screen.image ? '' : 'Pick a picture') : ''); write();
 }
 /** shows the skin as it is set up now */
@@ -174,7 +204,7 @@ const roll = () => { const s = now.skin, hue = () => { const c = new THREE.Color
 
 const form = $('#form'); let wait = 0;
 function changed(e) {
-  const t = e.target, d = t.dataset, o = now[now.tab]; if (now.tab === 'mine') return; if (now.tab === 'map') { map.changed(e); return; } if (now.tab === 'gear') { gear.changed(e); return; } if (now.tab === 'shop') { shop.changed(e); return; } if (now.tab === 'moves') { if (t.id === 'moves' && e.type === 'change') take(t.files); if (t.id === 'bare' && e.type === 'input') { pack.bare = t.checked; $('#form').innerHTML = PAGE.moves(); } return; }
+  const t = e.target, d = t.dataset, o = now[now.tab]; if (now.tab === 'edits') { if (t.id === 'edLoad') { if (e.type === 'change' && t.files[0]) openSave(t.files[0]); return; } if (d.ed) setOff(t.checked ? offList().filter(x => x !== d.ed) : [...new Set([...offList(), d.ed])]); else if (d.flip) { const N = d.flip.split(' '); setMirror(t.checked ? [...new Set([...mirrorList(), ...N])] : mirrorList().filter(x => !N.includes(x))); look(N[0]); } else if (d.mat && t.checked && now.mat !== d.mat) { now.mat = d.mat; const y = scrollY; draw(); scrollTo(0, y); } return; } if (now.tab === 'mine') return; if (now.tab === 'map') { map.changed(e); return; } if (now.tab === 'gear') { gear.changed(e); return; } if (now.tab === 'shop') { shop.changed(e); return; } if (now.tab === 'moves') { if (t.id === 'moves' && e.type === 'change') take(t.files); if (t.id === 'bare' && e.type === 'input') { pack.bare = t.checked; $('#form').innerHTML = PAGE.moves(); } return; }
   if (d.paint) { if (e.type === 'change' && t.files[0] && model) { model.paint[d.paint] = t.files[0]; fitModel(now.skin.shape); } return; }
   if (t.id === 'anim' || t.id === 'model') { if (e.type === 'change') take(t.files); return; }
   if (t.id === 'tune' || t.id === 'pic') { const f = t.files[0]; if (!f || e.type !== 'change') return; if (t.id === 'pic') { o.image = f.name; const u = URL.createObjectURL(f); $('#poster').style.backgroundImage = `url(${JSON.stringify(u)})`; draw(); } else { o.song = f.name; o.url = URL.createObjectURL(f); draw(); } return; }
@@ -189,7 +219,14 @@ const map = mapTab({ canvas, renderer: () => R, say, redraw: () => { if (now.tab
 const gear = gearTab({ renderer: () => R, man: () => man, say, redraw: () => { if (now.tab === 'gear') { const y = scrollY; $('#form').innerHTML = PAGE.gear(); scrollTo(0, y); gear.pictures(); } }, F, sel, txt, esc, up, RARE, REPO });
 const shop = shopTab({ renderer: () => R, say, esc, redraw: () => { if (now.tab === 'shop') { const y = scrollY; $('#form').innerHTML = PAGE.shop(); shop.box(); scrollTo(0, y); } }, send: () => send([], 'the shop has changed for every player'), current: () => current('shop') });
 form.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (now.tab === 'edits') {
+    const tell = t => $('#edSay').textContent = t; if (d.look) return look(d.look);
+    if (b.id === 'edUse') { try { localStorage.setItem(KEPT, JSON.stringify({ off: offList(), mirror: mirrorList() })); tell('Saved for this browser. Reload the game.'); } catch { tell('This browser would not save it.'); } }
+    else if (b.id === 'edDown') { const a = document.createElement('a'); a.download = 'edits.json'; a.href = URL.createObjectURL(new Blob([JSON.stringify({ help: 'For everybody. off: edits switched off. mirror: models shown mirrored.', off: offList(), mirror: mirrorList() }, null, 2)], { type: 'application/json' })); a.click(); URL.revokeObjectURL(a.href); }
+    else if (b.id === 'edSave') { let paint = {}; try { paint = JSON.parse(localStorage.getItem('driftfall.paint')) || {}; } catch { /* no storage */ } const a = document.createElement('a'); a.download = 'driftfall-save.json'; a.href = URL.createObjectURL(new Blob([JSON.stringify({ save: 'driftfall', off: offList(), mirror: mirrorList(), paint })], { type: 'application/json' })); a.click(); URL.revokeObjectURL(a.href); }
+    else if (b.id === 'edBack') { try { localStorage.removeItem(KEPT); } catch { /* no storage */ } setOff([]); setMirror([]); await loadEdits(); draw(); tell('Back to the list everybody gets.'); }
+    return;
+  } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
   else if (d.move) showMove(d.move); else if (d.see) { const [tab, id] = d.see.split(':'); $('#poster').hidden = tab !== 'screen'; hush(); if (tab === 'gear') { still(); const t = pageTools.find(t => t.id === id); gear.hold(t.kind, id, true).then(() => say(t.name)); } else if (tab === 'skin') { still(); wear(id); say(OUTFITS[id].name); } else if (tab === 'emote') { if (!anims.m.clips[id]) return; wanted = null; man.s.speed = 0; man.s.emote = id; man.play(id, { loop: EMOTES[id].loop, hold: true, fade: .1 }); say(EMOTES[id].name); const u = EMOTES[id].snd && ((await import('./audio.js')).OWN[EMOTES[id].snd] || assetURL(`audio/${EMOTES[id].snd}.mp3`)); if (u) { song = new Audio(u); song.loop = EMOTES[id].loop; song.volume = .6; song.play().catch(() => {}); } } else { $('#poster').style.backgroundImage = `url(${JSON.stringify(LOADINGS[id].img)})`; say(''); } }
 });
@@ -199,4 +236,5 @@ $('#body').onclick = () => { if (now.tab === 'skin' && now.skin.way === 'file' &
 $('#walk').onclick = e => { run = !run; e.target.textContent = run ? 'Stand' : 'Run'; if (man && !man.s.emote) man.s.speed = run ? 6.4 : 0; };
 
 const first = location.hash.slice(1); if (PAGE[first]) now.tab = first;
-draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); steps = await loadSteps((i, n) => say(`Reading your animations, ${i} of ${n}`)); base = standard({}); standard(base); ready = true; wear('plain_f'); draw(); globalThis.MAKER = { now, gear, shop, man: () => man, model: () => model, entry, merged, draw, take, save, pack: () => pack, map }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();
+loadEdits().then(() => { if (now.tab === 'edits') draw(); });
+draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); steps = await loadSteps((i, n) => say(`Reading your animations, ${i} of ${n}`)); base = standard({}); standard(base); await loadPieces(); ready = true; wear('plain_f'); draw(); globalThis.MAKER = { now, gear, shop, man: () => man, model: () => model, entry, merged, draw, take, save, pack: () => pack, map }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();

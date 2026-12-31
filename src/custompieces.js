@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { geo } from './assets.js';
+import { mirrored } from './editset.js';
 
 const HOME = new URL('../custom/', import.meta.url), PIECE = /^(full|ed|skirt|leg)_/, FINE = .16, MOST = 6000;
 const white = new THREE.Color(1, 1, 1);
@@ -63,7 +64,8 @@ export async function loadPieces() {
       if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
       const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
       const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]));
-      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); done.push(...got);
+      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); for (const n of [...got]) { const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_'); if (other !== n && geo[other] && !got.includes(other)) { geo[other] = mirrored(geo[n]); got.push(other); } }   // a ramp edit that is only there for one side
+      done.push(...got);
     } catch (e) { console.warn('Custom building pieces: ' + e.message); }
   }
   return done;
