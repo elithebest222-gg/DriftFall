@@ -239,11 +239,12 @@ const tileMaterial = on => new THREE.ShaderMaterial({
   fragmentShader: `uniform float on,hot,t;varying vec4 q;
     float line(float d,float w){return 1.-smoothstep(w,w+fwidth(d)*1.3,abs(d));}
     void main(){vec2 h=q.zw,r=h-abs(q.xy);float e=min(r.x,r.y),up=.5+.5*q.y/h.y;
-    float rim=line(e,mix(.022,.045,hot)),two=line(e-.085,.006);vec2 g=abs(fract(q.xy/.2222+.5)-.5)*.2222,f=fwidth(q.xy);float grid=1.-min(smoothstep(0.,f.x*1.2,g.x),smoothstep(0.,f.y*1.2,g.y));
-    float shine=smoothstep(.02,.0,abs(fract((q.x*.8+q.y)*.42+.2)-.5)-.10)*.10;
-    vec4 A=vec4(mix(vec3(.035,.33,.80),vec3(.075,.47,.93),up)+shine+hot*vec3(.10,.16,.07),.80+.10*hot);A.rgb=mix(A.rgb,vec3(.30,.70,1.),grid*.22);A=mix(A,vec4(.80,.95,1.,.95),max(rim,two*.75));
+    float rim=line(e,mix(.030,.055,hot)),two=line(e-.115,.009);
+    float d=fract((q.x*.55+q.y)*.36+.13),shine=(smoothstep(.10,.0,abs(d-.5)-.07)*.09+smoothstep(.03,.0,abs(d-.78)-.015)*.07);
+    vec4 A=vec4(mix(vec3(.028,.29,.74),vec3(.060,.40,.87),up)+shine+hot*vec3(.10,.17,.09),.74+.12*hot);
+    A=mix(A,vec4(.56,.80,1.,.90),two*.8);A=mix(A,vec4(.93,.98,1.,.98),rim);
     float x=max(line((q.x/h.x-q.y/h.y)*min(h.x,h.y)*.7071,.014),line((q.x/h.x+q.y/h.y)*min(h.x,h.y)*.7071,.014))*step(.16,e);
-    vec4 B=vec4(.55,.53,.50,.78+.10*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.55+.35*hot)));
+    vec4 B=vec4(.55,.53,.50,.62+.14*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.45+.4*hot)));
     gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.07*sin(t*7.);
     #include <colorspace_fragment>
     }`,
