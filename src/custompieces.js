@@ -115,17 +115,26 @@ export function ownModel(key, data) {
     open.onsuccess = () => { const db = open.result, t = db.transaction('glb', data === undefined ? 'readonly' : 'readwrite'), S = t.objectStore('glb'), q = key === '*' ? S.getAllKeys() : data === undefined ? S.get(key) : data === null ? S.delete(key) : S.put(data, key); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
   });
 }
-const shared = async file => { if (!FILE.test(file)) throw new Error(`"${file}" must be the name of a .glb in the custom folder`); const r = await fetch(new URL(encodeURIComponent(file), HOME)); if (!r.ok) throw new Error(`custom/${file} is not there`); return r.arrayBuffer(); };
+const shared = async file => { if (!FILE.test(file)) throw new Error(`"${file}" must be the name of a .glb in the custom folder`); const r = await fetch(new URL(encodeURIComponent(file), HOME), { cache: 'no-cache' /* a new file often has the name of the old one: ask whether it is still the same */ }); if (!r.ok) throw new Error(`custom/${file} is not there`); return r.arrayBuffer(); };
+/** what is on the page for everybody at this moment, in a few words: the settings and how big each file is. null: nothing of its own there, or it cannot be asked */
+export async function sharedMark() {
+  const set = await sharedSet(), L = [...new Set([set.file, ...Object.keys(MATS).map(k => set[k]), ...Object.values(set.pieces).map(p => p.file)])].filter(f => f && FILE.test(f)).sort(); if (!L.length) return null;
+  try { return JSON.stringify([set, await Promise.all(L.map(async f => { const r = await fetch(new URL(encodeURIComponent(f), HOME), { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }); await r.body?.cancel().catch(() => {}); return [f, r.status === 206 ? r.headers.get('content-range')?.split('/')[1] : r.ok ? r.headers.get('content-length') : 0]; }))]); } catch { return null; }
+}
+/** did somebody put other pieces on the page since these were kept in this browser? then those count, for everybody the same. kept before this was written down: also yes */
+export async function newerShared() { const m = await sharedMark(); let was = null; try { was = localStorage.getItem(KEPT + '.seen'); } catch { /* no storage */ } return m !== null && m !== was; }
+export async function markShared() { const m = await sharedMark(); try { if (m) localStorage.setItem(KEPT + '.seen', m); else localStorage.removeItem(KEPT + '.seen'); } catch { /* no storage */ } }
 export const readPack = open;
 
 /**
  * Called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file per material, of which only the pieces of that material are taken (all of them, if the names in it speak of one other material only).
- * After those comes the pack somebody picked in the Maker, then single pieces. What was saved in the Maker counts instead of custom/pieces.json, in that browser. A mistake here never stops the game.
+ * After those comes the pack somebody picked in the Maker, then single pieces. What was saved in the Maker counts instead of custom/pieces.json, in that browser, until there are other pieces on the page. A mistake here never stops the game.
  * report(file, result) hears about every file. returns the names of all replaced pieces.
  * draft: what the Maker is trying out and has not kept yet: { set, own: Map of key -> file, files: Map that remembers what was read }
  */
 export async function loadPieces(report, draft) {
-  const mine = draft ? draft.set : localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(draft ? draft.own.keys() : await ownModel('*').catch(() => [])), done = new Set(), files = draft?.files || new Map(), readOwn = draft ? async k => draft.own.get(k) : ownModel; if (draft) layers.length = 0;
+  const kept = draft ? [] : await ownModel('*').catch(() => []), old = !draft && (localSet() || kept.length) && await newerShared(); if (old) console.info('Custom building pieces: the ones on the page are newer than the ones kept in this browser');
+  const mine = draft ? draft.set : old ? null : localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(draft ? draft.own.keys() : old ? [] : kept), done = new Set(), files = draft?.files || new Map(), readOwn = draft ? async k => draft.own.get(k) : ownModel; if (draft) layers.length = 0;
   const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length && parts.length && !o.single && !o.mat && !matsOf(parts).length) throw new Error('nothing in it says wood, brick or metal. Write its name behind one of these words in pieces.json instead of "file"'); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, { ...r, parts }); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
   const pack = () => use('piecepack', 'own:piecepack', () => readOwn('piecepack'), bare, {}), mats = Object.keys(MATS);
   for (const key of ['file', ...mats.filter(k => !have.has(k)), 'piecepack', ...mats.filter(k => have.has(k))]) { if (key === 'piecepack') { if (have.has(key)) await pack(); continue; } const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? readOwn(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }

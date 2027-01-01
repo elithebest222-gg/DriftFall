@@ -344,8 +344,7 @@ GitHub takes files of up to 25 MB in the browser. Three materials in one file ca
 
 ```json
 {
-  "file": "",
-  "wood": "",
+  "file": "my-pieces.glb",
   "brick": "my-bricks.glb",
   "metal": "my-metal.glb",
   "pieces": {
@@ -358,8 +357,8 @@ GitHub takes files of up to 25 MB in the browser. Three materials in one file ca
 
 | Word | What it does |
 |---|---|
-| `file` | one file, every piece in it is used |
-| `wood`, `brick`, `metal` | one file per material, only the pieces of that material are used. If the names in it speak of one other material only, all of them are used |
+| `file` | one file, every piece in it is used. Wood, brick and metal can all be in it, then you need no other line |
+| `wood`, `brick`, `metal` | only if a material has a file of its own, left out or empty otherwise. One file per material, only the pieces of that material are used. If the names in it speak of one other material only, all of them are used |
 | `grid` | only if the automatic measuring is wrong: width of a tile and height of a storey in the file, for example `[512, 384]` |
 | `pieces` | changes to single pieces: `file` (a file of its own), `from` (name of the object in the file), `move` (metres), `turn` (degrees), `scale`, `mirror`, `off` (use the piece of the game) |
 
