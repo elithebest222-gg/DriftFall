@@ -63,7 +63,9 @@ export function bake(object) {
       const a=(xy*zz-zy*xz)/det, b=(zy*xx-xy*xz)/det, d=sy/count-a*sx/count-b*sz/count;
       const bb=r.boundingBox, minX=bb.min.x, maxX=bb.max.x, minZ=bb.min.z, maxZ=bb.max.z;
       const planeY=(x,z)=>a*x+b*z+d;
-      const deckColor=[.42,.45,.49, .25/16];
+      const deckColor=[0,0,0,.25/16]; let deckSamples=0;
+      for(let i=0;i<p.count;i+=3){const ax=p.getX(i),ay=p.getY(i),az=p.getZ(i),bx=p.getX(i+1),by=p.getY(i+1),bz=p.getZ(i+1),cx=p.getX(i+2),cy=p.getY(i+2),cz=p.getZ(i+2),ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,ny=uz*vx-ux*vz,len=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx)||1,mx=(ax+bx+cx)/3,my=(ay+by+cy)/3,mz=(az+bz+cz)/3;if(ny/len>.65&&Math.abs(my-planeY(mx,mz))<.42){for(let j=0;j<3;j++){const k=i+j;deckColor[0]+=c.getX(k);deckColor[1]+=c.getY(k);deckColor[2]+=c.getZ(k);deckSamples++;}}}
+      if(deckSamples){deckColor[0]/=deckSamples;deckColor[1]/=deckSamples;deckColor[2]/=deckSamples;}
       // Remove only upward-facing tread triangles close to the fitted deck.
       for (let i=0;i<p.count;i+=3) {
         const ax=p.getX(i), ay=p.getY(i), az=p.getZ(i), bx=p.getX(i+1), by=p.getY(i+1), bz=p.getZ(i+1), cx=p.getX(i+2), cy=p.getY(i+2), cz=p.getZ(i+2);
