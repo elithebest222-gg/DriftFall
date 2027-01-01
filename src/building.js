@@ -265,7 +265,7 @@ function tileShapes(kind) {
   const quad = pts => { const g = new THREE.BufferGeometry(), len = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])), w = (len(pts[0], pts[1]) + len(pts[3], pts[2])) / 4, h = (len(pts[1], pts[2]) + len(pts[0], pts[3])) / 4; g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute([-w, -h, w, h, w, -h, w, h, w, h, w, h, -w, h, w, h], 4)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, out = [];
   if (kind === 'wall') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, y = Math.floor(k / 3) * H / 3, w = T / 3, h = H / 3; out.push(quad([[x, y, 0], [x + w, y, 0], [x + w, y + h, 0], [x, y + h, 0]])); }
   else if (kind === 'floor') for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, .1, 0], [a * 2, .1, 0], [a * 2, .1, b * 2], [0, .1, b * 2]]));
-  else if (kind === 'ramp') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, j = Math.floor(k / 3), z = (j - 1.5) * T / 3, y = j * H / 3 + .12, w = T / 3; out.push(quad([[x, y, z], [x + w, y, z], [x + w, y + H / 3, z + w], [x, y + H / 3, z + w]])); }
+  else if (kind === 'ramp') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, j = Math.floor(k / 3), z = (j - 1.5) * T / 3, w = T / 3, lift = .2, y = H / 2 + H / T * z + lift; out.push(quad([[x, y, z], [x + w, y, z], [x + w, y + H / T * w, z + w], [x, y + H / T * w, z + w]])); }
   else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, .14, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
   return out;
 }
