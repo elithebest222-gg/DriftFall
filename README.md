@@ -94,6 +94,8 @@ All keys can be changed in **Settings, Keyboard**. Click a field, then press a k
 
 **Repair and upgrade:** look at a piece of your team and press H. A damaged one gets a quarter of its strength back for 3 of its material. A whole one becomes the next better material for 10 of it: wood to stone, stone to metal. While you hold H it only repairs.
 
+**The light** changes while a battle royale goes on: day at the start, an orange evening, a blue night with lamps in the houses, and a bright morning for the last circle. Near the storm the sky turns violet. It is the same for everybody in a match, and the night is bright enough to see everybody. Blitz, and seasons that are dark anyway, keep their own light.
+
 **When you are out** of a battle royale, the screen says which place you made and who eliminated you, how many eliminations they have and with which weapon, while the camera looks at them. It goes on after six seconds, or at once with Continue, Space or Enter, to the numbers of your match: assists, accuracy, hits, damage to players and to buildings, damage you took, materials gathered and used, distance and more.
 
 **Traps** lie in chests, mostly one at a time. T shows where one goes: a wall, a floor or a ceiling of your own team or of the island, without an opening. After a second it is ready. An opponent who comes close hears a click and has less than half a second to get away, then the spikes take 150. Five seconds later it is ready again. It goes when the piece breaks or somebody edits it. Your own team is safe.
@@ -406,6 +408,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | Path | Role |
 |---|---|
 | `src/main.js` | Boot, renderer, quality, frame loop, moving between menu and match |
+| `src/daylight.js` | The light of a battle royale: day, evening, night and morning, and the violet sky at the storm |
 | `src/game.js` | One match: actors, damage, rules, results. Runs as `local`, `server` or `client` |
 | `src/player.js`, `animation.js`, `camera.js`, `control.js` | Movement, animation layers, camera, input |
 | `src/weapons.js`, `inventory.js`, `loot.js`, `acts.js` | Guns, items, chests, checked player actions |
