@@ -47,14 +47,21 @@ export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|
 
 /** Individual overrides: each GLB supplies exactly one named piece or edit. */
 async function loadIndividual(set, done) {
-  for (const [name, file] of Object.entries(set?.pieces || {})) {
-    if (!/^(full|ed|skirt|leg)_\w+$/.test(name)) continue;
+  // Local Maker uploads must load even when there is no shared pieces.json entry.
+  // Use every known game piece name plus any names configured for shared uploads.
+  const names = new Set([...Object.keys(geo), ...Object.keys(set?.pieces || {})]);
+  for (const name of names) {
+    if (!PIECE.test(name) || !geo[name]) continue;
     const mine = await ownModel('piece:' + name).catch(() => null);
-    if (!mine && !/^[\w .()-]+\.glb$/i.test(String(file || ''))) continue;
+    const file = String(set?.pieces?.[name] || '').trim();
+    if (!mine && !file) continue;
     try {
+      if (!mine && !/^[\\w .()-]+\\.glb$/i.test(file)) throw new Error('filename must be a .glb in the custom folder');
       const gl = new GLTFLoader();
-      const model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
-      const got = takePieces(model.scene, new RegExp('^' + name + '$'));
+      const model = mine
+        ? await gl.parseAsync(mine, '')
+        : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
+      const got = takePieces(model.scene, new RegExp('^' + name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '$'));
       if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
       done.push(name);
     } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
