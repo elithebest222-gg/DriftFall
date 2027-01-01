@@ -8,6 +8,48 @@ import { mirrored } from './editset.js';
 const HOME = new URL('../custom/', import.meta.url), PIECE = /^(full|ed|skirt|leg)_/, FINE = .16, MOST = 6000;
 const white = new THREE.Color(1, 1, 1);
 
+// Original Fortnite mesh names used by the supplied PBW_M1 metal pack.
+// GLTF node names and mesh names are separate fields; either may be the
+// DriftFall name depending on how the GLB was exported.
+const FORTNITE_PIECES = {
+  PBW_M1_StairW_LOD0: 'full_metal_ramp',
+  PBW_M1_StairF_LOD0: 'ed_ramphalf_metal',
+  PBW_M1_StairT_LOD0: 'ed_rampl_metal',
+  PBW_M1_Floor_LOD0: 'full_metal_floor',
+  PBW_M1_Solid_LOD0: 'full_metal_wall',
+  PBW_M1_RoofC_LOD0: 'full_metal_roof',
+  PBW_M1_Archway_LOD0: 'ed_arch_metal',
+  PBW_M1_BalconyD_LOD0: 'ed_bridge_metal',
+  PBW_M1_RoofO_LOD0: 'ed_corner34_metal',
+  PBW_M1_BalconyO_LOD0: 'ed_corner_metal',
+  PBW_M1_DoorC_LOD0: 'ed_door_metal',
+  PBW_M1_DoorSide_LOD0: 'ed_doorside_metal',
+  PBW_M1_DoorS_LOD0: 'ed_doorwindow_metal',
+  PBW_M1_BalconyI_LOD0: 'ed_floor34_metal',
+  PBW_M1_BalconyS_LOD0: 'ed_floorhalf_metal',
+  PBW_M1_HalfWallHalf_LOD0: 'ed_half_metal',
+  PBW_M1_ArchwayLarge_LOD0: 'ed_halfarch_metal',
+  PBW_M1_HalfWallDoor_LOD0: 'ed_halfdoor_metal',
+  PBW_M1_HalfWallDoorS_LOD0: 'ed_halfdoorside_metal',
+  PBW_M1_RoofD_LOD0: 'ed_ridge_metal',
+  PBW_M1_ArchwayLargeSupport_LOD0: 'ed_side_metal',
+  PBW_M1_QuarterWallHalf_LOD0: 'ed_sidesmall_metal',
+  PBW_M1_RoofS_LOD0: 'ed_slope_metal',
+  PBW_M1_RoofWall_LOD0: 'ed_triangle_metal',
+  PBW_M1_Brace_LOD0: 'ed_trianglehang_metal',
+  PBW_M1_RoofI_LOD0: 'ed_valley_metal',
+  PBW_M1_WindowC_LOD0: 'ed_window_metal',
+  PBW_M1_Windows_LOD0: 'ed_windows_metal',
+  PBW_M1_WindowSide_LOD0: 'ed_windowside_metal',
+  PBW_M1_QuarterWallS_LOD0: 'skirt_metal'
+};
+function pieceName(object, parser) {
+  if (geo[object.name]) return object.name;
+  const link = parser?.associations?.get(object);
+  const meshName = link?.meshes === undefined ? '' : parser.json?.meshes?.[link.meshes]?.name || '';
+  return FORTNITE_PIECES[meshName] || FORTNITE_PIECES[object.name] || '';
+}
+
 /** the picture of a material as something that can be asked for the colour at a place */
 function reader(map) {
   const img = map?.image; if (!img) return null; const w = Math.min(512, img.width), h = Math.min(512, img.height), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, col = new THREE.Color();
@@ -16,7 +58,7 @@ function reader(map) {
 }
 
 /** one object of the file as a geometry the game can draw. pictures become colours, on triangles cut small enough to keep them */
-export function bake(object) {
+export function bake(object, pieceName = object.name) {
   object.updateWorldMatrix(true, true); const pos = [], nor = [], colr = [];
   const home = new THREE.Matrix4().makeTranslation(new THREE.Vector3().setFromMatrixPosition(object.matrixWorld).negate());   // where it lies in the file does not matter
   object.traverse(o => {
@@ -47,7 +89,7 @@ export function bake(object) {
   // stair/ramp surfaces with generated quads or infer a new ramp rotation:
   // edit variants are authored as separate meshes and those guesses distort
   // their original Fortnite geometry.
-  const target = geo[object.name];
+  const target = geo[pieceName];
   if (target) {
     if (!target.boundingBox) target.computeBoundingBox();
     const from = r.boundingBox, to = target.boundingBox;
@@ -65,7 +107,7 @@ export function bake(object) {
       // Whole building pieces use the pack's opposite horizontal forward
       // convention. Edit meshes are authored in the edit-grid coordinate
       // space, so rotating those a second time puts the cut on the wrong side.
-      const flip = !object.name.startsWith('ed_');
+      const flip = !pieceName.startsWith('ed_');
       p.setXYZ(i,
         (flip ? -1 : 1) * (p.getX(i) - ac.x) * scale + bc.x,
         (p.getY(i) - ac.y) * scale + bc.y,
@@ -88,8 +130,13 @@ export function bake(object) {
 }
 
 /** puts every object of a loaded file that carries the name of a piece in its place. returns the names */
-export function takePieces(scene, only) {
-  const done = []; scene.traverse(o => { if (!PIECE.test(o.name) || (only && !only.test(o.name)) || !geo[o.name] || done.includes(o.name)) return; const g = bake(o); if (g) { geo[o.name] = g; done.push(o.name); } });
+export function takePieces(scene, only, parser) {
+  const done = []; scene.traverse(o => {
+    const name = pieceName(o, parser);
+    if (!name || !PIECE.test(name) || (only && !only.test(name)) || !geo[name] || done.includes(name)) return;
+    const g = bake(o, name);
+    if (g) { geo[name] = g; done.push(name); }
+  });
   // A custom pack or individual upload may contain only one handed ramp edit.
   // Generate its missing counterpart here for every loading path.
   for (const n of [...done]) {
@@ -112,7 +159,7 @@ async function loadIndividual(set, done) {
   const pack = await ownModel('piecepack').catch(() => null);
   if (pack) try {
     const model = await new GLTFLoader().parseAsync(pack, '');
-    done.push(...takePieces(model.scene));
+    done.push(...takePieces(model.scene, undefined, model.parser));
   } catch (e) { console.warn('Custom building pack: ' + e.message); }
 
   // Local Maker uploads must load even when there is no shared pieces.json entry.
@@ -129,7 +176,40 @@ async function loadIndividual(set, done) {
       const model = mine
         ? await gl.parseAsync(mine, '')
         : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
-      const got = takePieces(model.scene, new RegExp('^' + name + '$'));
+      const got = takePieces(model.scene, new RegExp('^' + name + '
+      if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
+      done.push(name);
+    } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
+  }
+}
+
+/** the model files somebody picked in the Paint Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read */
+export function ownModel(key, data) {
+  return new Promise((ok, no) => {
+    const open = indexedDB.open('driftfall.models', 1); open.onupgradeneeded = () => open.result.createObjectStore('glb'); open.onerror = () => no(open.error);
+    open.onsuccess = () => { const db = open.result, t = db.transaction('glb', data === undefined ? 'readonly' : 'readwrite'), S = t.objectStore('glb'), q = data === undefined ? S.get(key) : data === null ? S.delete(key) : S.put(data, key); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
+  });
+}
+
+/** called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file
+ *  per material, of which only the pieces of that material are taken. a mistake here never stops the game */
+export async function loadPieces() {
+  let set; const done = [];
+  try { const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); set = r.ok ? await r.json() : {}; } catch (e) { console.warn('Custom building pieces: ' + e.message); set = {}; }
+  for (const key of ['file', ...Object.keys(MATS)]) {
+    const file = String(set[key] || '').trim(), mine = MATS[key] ? await ownModel(key).catch(() => null) : null; if (!file && !mine) continue;
+    try {
+      if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
+      const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
+      const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]), model.parser);
+      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); for (const n of [...got]) { const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_'); if (other !== n && geo[other] && !got.includes(other)) { geo[other] = mirrored(geo[n]); got.push(other); } }   // a ramp edit that is only there for one side
+      done.push(...got);
+    } catch (e) { console.warn('Custom building pieces: ' + e.message); }
+  }
+  await loadIndividual(set, done);
+  return done;
+}
+), model.parser);
       if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
       done.push(name);
     } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
