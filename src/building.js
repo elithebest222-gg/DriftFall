@@ -25,6 +25,7 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
 /** a strip with sloping edges as upright boxes */
 function strips([x0, x1, a0, a1, b0, b1], box) { const n = a0 === a1 && b0 === b1 ? 1 : Math.max(1, Math.ceil((x1 - x0) / .25)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, lo = a0 + (a1 - a0) * t, hi = b0 + (b1 - b0) * t; if (hi - lo > .02) box(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, lo, hi); } }
 const BOARDS = false; /* true: a new piece goes up as a frame of logs and then board by board. false: it is whole at once and pops into place */
+const FADE = .85; /* seconds from blueprint to solid */
 const STAGE = 4, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
 /** the milky boards of every unfinished piece in four draw calls */
 class Panes {
@@ -155,7 +156,7 @@ export class Structures {
   /** a ramp or pyramid of another shape hangs on other edges. returns the pieces that were connected to it, or null when nothing moved */
   turn(a, dir, mask) { const ids = this.edgeIds({ ...a, dir, mask }); a.dir = dir; a.mask = mask; if (ids.join() === a.eids.join()) return null; const near = new Set(); for (const e of a.eids) { const S = this.edges.get(e); if (!S) continue; S.delete(a); for (const n of S) near.add(n); if (!S.size) this.edges.delete(e); } a.eids = ids; for (const e of a.eids) { let S = this.edges.get(e); if (!S) this.edges.set(e, S = new Set()); S.add(a); } return near; }
   /** a piece gets strength back (mat empty) or is rebuilt in a better material on top of what it has left */
-  mend(a, hp, mat) { if (mat && mat !== a.mat) { a.mat = mat; a.max = MATERIALS[mat].hp; a.t = 0; this.rebuild(a); } a.hp = Math.min(a.max, hp); a.fresh = 0; if (!this.anim.includes(a)) this.anim.push(a); }
+  mend(a, hp, mat) { if (mat && mat !== a.mat) { a.mat = mat; a.max = MATERIALS[mat].hp; a.t = 0; this.rebuild(a); } a.hp = Math.min(a.max, hp); a.fresh = .5; if (!this.anim.includes(a)) this.anim.push(a); }
   damage(a, n, by, at) {
     if (a.dead) return false; a.hp -= n; a.hitT = .3; if (!this.anim.includes(a)) this.anim.push(a); if (a.hp > 0) { this.w.onPieceHit?.(a, n, by, at); return false; }
     this.destroy(a, by); return true;
@@ -173,18 +174,18 @@ export class Structures {
     if (this.falling.length) { const f = this.falling; this.falling = []; for (const x of f) { x.t -= dt; if (x.t <= 0) this.destroy(x.a, null, true); else this.falling.push(x); } }
     this.panes?.begin(); for (let k = this.anim.length - 1; k >= 0; k--) {
       const a = this.anim[k]; if (a.dead) { this.anim.splice(k, 1); continue; } let scale = 1, sh = 0, busy = false;
-      if (a.t !== undefined && a.t < MATERIALS[a.mat]?.grow) { a.t += dt; const g = MATERIALS[a.mat].grow; a.hp = Math.min(a.max, a.hp + (a.max - MATERIALS[a.mat].start) * dt / g); const u = clamp(a.t / .14); scale = .86 + .14 * (1 - (1 - u) ** 3); busy = true; }
-      if (a.fresh < 1.4) { a.fresh += dt; const u = clamp(a.fresh / .18); scale = Math.min(scale, u < 1 ? .92 + .08 * u : 1); busy = true; } if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .03 * a.hitT / .3; busy = true; }
+      if (a.t !== undefined && a.t < MATERIALS[a.mat]?.grow) { a.t += dt; const g = MATERIALS[a.mat].grow; a.hp = Math.min(a.max, a.hp + (a.max - MATERIALS[a.mat].start) * dt / g); const u = clamp(a.t / .12); scale = .955 + .045 * (1 - (1 - u) ** 3); busy = true; }
+      if (a.fresh < 1.4) { a.fresh += dt; const u = clamp(a.fresh / .12); scale = Math.min(scale, .97 + .03 * u * (2 - u)); busy = true; } if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .03 * a.hitT / .3; busy = true; }
       if (a.full !== (scale === 1 && !sh)) { a.full = scale === 1 && !sh; } if (busy || a.moved) { a.moved = scale !== 1 || sh !== 0; const o = a.o, yh = a.kind === 'wall' ? o.y + H / 2 * (1 - scale) : o.y; m.compose(p.set(o.x + sh, yh, o.z + sh), q.setFromAxisAngle(Y, o.yaw), s.set(scale, scale * (a.sy || 1), scale)); a.inst.forEach((id, n) => this.w.batch.set(id, a.at ? m2.multiplyMatrices(m, a.at[n]) : m)); }
       if (this.panes) this.dress(a, busy);
       if (!busy) this.anim.splice(k, 1);
     } this.panes?.end(); if (this.gates.size) this.doors(dt);
   }
-  /** new pieces start as a frame of logs with milky boards in it. the real boards go in one after the other while it gains strength. every hit makes a piece flash red */
+  /** a new or edited piece starts pale blue like the blueprint and turns into its material. every hit makes a piece flash red */
   dress(a, busy) {
     const B = this.w.batch, full = a.mask === FULL[a.kind], g = MATERIALS[a.mat]?.grow ?? 0, long = Math.min(STAGE, g), t = a.world || a.t === undefined || a.t >= g ? 9 : a.t, u = BOARDS ? t / long : 9, st = !full || u >= .8 ? 0 : u < .3 ? 1 : u < .55 ? 2 : 3, put = st === 1 || u > 1.2 ? 0 : frac(1 - (u - (st ? st === 2 ? .3 : .55 : .8)) * long / .22);
-    if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const pale = Math.max(frac(1 - t / (BOARDS ? long : .3)), a.fresh === undefined ? 0 : frac(1.25 - a.fresh * 1.1)), hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
-    const lit = pale * pale * .3 + put * .22, r = 1 + lit + hit * .7, q = (1 + lit) * (1 - hit * .72), b = (1 + lit * 1.25) * (1 - hit * .8); if (a.glow !== r + q * 7 + b * 49) { a.glow = r + q * 7 + b * 49; for (const id of a.inst) B.glow(id, r, q, b); }
+    if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const u2 = frac((Math.min(t, a.fresh ?? 9) - .1) / FADE), pale = (1 - u2) * (1 - u2) * (1 + 2 * u2), hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
+    const lit = put * .22, r = 1 + lit + hit * .7, q = (1 + lit) * (1 - hit * .72), b = (1 + lit * 1.25) * (1 - hit * .8); const now = r + q * 7 + b * 49 + pale * 343; if (a.glow !== now) { a.glow = now; for (const id of a.inst) B.glow(id, r, q, b, pale); }
     if (BOARDS && full && t < long * .8) this.panes.add(a.kind, m, frac((long * .8 - t) * 2), frac(1 - t / .3), KIND[a.mat] ?? 0);
   }
   /** a wall on side s of a tile that nobody can walk through */
@@ -234,7 +235,7 @@ export class Structures {
 /** translucent blueprint shown while building, plus the blue/white edit tiles */
 export class BuildPreview {
   constructor(scene) {
-    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#3f8dff'); this.bad = ghostMaterial('#ff3a48'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
+    this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#3f8dff'); this.bad = ghostMaterial('#ff3a48'); this.mesh = new THREE.Mesh(need('ghost_wall') /* a real shape from the start: the shaders are made ready for it while the loading picture is up */, this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
     this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.clock = 0; this.fade = { value: 1 }; this.glow = { value: 0 }; this.out = 0;
     // what the edit turns into, seen through: first only its depth, then its nearest surface, so that the boards behind do not show twice
     this.will = new THREE.Group(); const near = new THREE.Mesh(this.mesh.geometry, hintMaterial(this.fade)), skin = new THREE.Mesh(near.geometry, hintMaterial(this.fade)); near.material.colorWrite = false; near.renderOrder = 9; skin.renderOrder = 10; this.will.add(near, skin); this.g.add(this.will); this.will.visible = false;
@@ -258,7 +259,7 @@ export class BuildPreview {
     for (const m of w.children) m.geometry = g; w.position.set(o.x, o.y, o.z); w.rotation.y = o.yaw + (to.dir - a.dir) * HP + E.yaw; w.visible = true;
   }
   /** the edit is closed: the tiles melt away over the piece, with a flash when it has a new shape */
-  close(done) { this.edit(null); if (!this.tiles.visible) return; this.len = this.out = done ? .22 : .1; this.glow.value = done ? 1 : 0; }
+  close(done) { this.edit(null); if (!this.tiles.visible) return; this.len = this.out = done ? .16 : .09; this.glow.value = done ? 1 : 0; }
   /** the edit starts again: all tiles light up once */
   pulse() { for (const t of this.set.tiles) t.material.uniforms.hot.value = 1.6; }
   tick(dt) { if (this.out <= 0) return; this.out -= dt; const k = Math.max(0, this.out / this.len); this.fade.value = k * k; if (this.glow.value) this.glow.value = k; if (this.out <= 0) this.tiles.visible = this.will.visible = false; }
@@ -269,7 +270,7 @@ export class BuildPreview {
       this.kind = a.kind; for (const k of KINDS) this.sets[k].g.visible = k === a.kind; this.set = this.sets[a.kind];
       this.set.tiles.forEach((m, n) => { const u = m.material.uniforms; u.on.value = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1; u.hot.value = 0; });
     }
-    const now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - this.clock) * 26); this.clock = now;
+    const now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - this.clock) * 38); this.clock = now;
     const cell = a.kind === 'ramp' && this.at?.on && hover >= 0 ? Math.min(2, Math.max(0, Math.floor((this.at.z + 2) / T * 3))) * 3 + Math.min(2, Math.max(0, Math.floor((this.at.x + 2) / T * 3))) : -1;
     for (let n = 0; n < this.set.tiles.length; n++) { const u = this.set.tiles[n].material.uniforms, on = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1, hot = n === (a.kind === 'ramp' ? cell : hover) ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
     if (a.kind === 'ramp') this.set.arrows.forEach((t, n) => { let x = 0, z = 0, d = to; if (path) { t.visible = n + 1 < path.length; if (!t.visible) return; const p = tileAt(path[n]), q = tileAt(path[n + 1]); x = (p[0] + q[0]) / 2; z = (p[1] + q[1]) / 2; d = stepOf(path[n], path[n + 1]); } else { t.visible = n < 2; if (d & 1) x = n ? 1 : -1; else z = n ? 1 : -1; if (d & 1) x *= .55; else z *= .55; } t.position.set(x, .05, z); t.rotation.y = d * HP; });
@@ -282,22 +283,20 @@ const at = new THREE.Vector3();
 /** an arrow head with a notch, flat on the ramp */
 const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .42, -.46, 0, -.16, -.46, 0, .1, 0, 0, .68, .46, 0, -.16, .46, 0, .1], 3)); arrow.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]);
 /**
- * One tile of the blueprint. The corners know their place on the tile in metres, so the lines are equally thick everywhere. on: it stays (flat sky blue with fine white lines),
- * off: it is taken out (solid grey), hot: the crosshair is on it
+ * One tile of the blueprint. The corners know their place on the tile in metres, so the lines are equally thick everywhere. on: it stays (flat bright blue, a fine white line around it, small
+ * corners and a plus in the middle), off: it is taken out (sand, crossed out from corner to corner), hot: the crosshair is on it. Between two tiles there is a narrow gap
  */
 const tileMaterial = (on, fade, glow) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { on: { value: on }, hot: { value: 0 }, t: U.time, fade, glow },
   vertexShader: 'attribute vec4 spot;varying vec4 q;void main(){q=spot;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float on,hot,t,fade,glow;varying vec4 q;
     float line(float d,float w){return 1.-smoothstep(w,w+fwidth(d)*1.3,abs(d));}
-    void main(){vec2 h=q.zw,r=h-abs(q.xy);float e=min(r.x,r.y),up=.5+.5*q.y/h.y;
-    float rim=line(e,mix(.024,.050,hot)),frame=line(e-.15,.010),bevel=line((r.x-r.y)*.7071,.009)*step(e,.15),band=1.-step(.15,e);
-    float d=fract((q.x*.55+q.y)*.36+.13),shine=(smoothstep(.10,.0,abs(d-.5)-.07)*.07+smoothstep(.03,.0,abs(d-.78)-.015)*.05);
-    float edges=max(frame*.75,bevel*.65);
-    vec4 A=vec4(mix(vec3(.012,.25,.66),vec3(.030,.36,.82),up)+shine+band*vec3(.030,.085,.10)+hot*vec3(.10,.17,.09),.86+.08*hot);
-    A=mix(A,vec4(.50,.78,1.,.95),edges);A=mix(A,vec4(.92,.98,1.,1.),rim);
-    vec4 B=vec4(mix(vec3(.40,.41,.40),vec3(.52,.53,.52),up)+shine+band*.05+hot*.12,.86+.08*hot);B=mix(B,vec4(.86,.87,.86,.97),edges);B=mix(B,vec4(1.,1.,1.,1.),rim);
-    gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.07*sin(t*7.);gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.80,.95,1.),glow*.75);gl_FragColor.a*=fade*mix(1.,on,glow);
+    void main(){vec2 h=q.zw-.028,a=abs(q.xy),r=h-a;float e=min(r.x,r.y),px=fwidth(e),up=.5+.5*q.y/h.y;
+    float rim=1.-smoothstep(0.,px*1.2,e-mix(.016,.034,hot)),corner=1.-smoothstep(0.,px*1.5,r.x+r.y-.055),tick=1.-smoothstep(0.,px*1.5,min(r.y+a.x,r.x+a.y)-.045);
+    float plus=max(line(a.x,.005)*step(a.y,.085),line(a.y,.005)*step(a.x,.085)),cross=line((a.x/h.x-a.y/h.y)*h.x*h.y/length(h),.011);
+    vec4 A=vec4(mix(vec3(.009,.27,.68),vec3(.016,.36,.79),up)+hot*vec3(.05,.13,.10),.90+.05*hot);A=mix(A,vec4(.62,.86,1.,.96),max(plus*.85,tick*.8));A=mix(A,vec4(.86,.95,1.,1.),max(rim,corner));
+    vec4 B=vec4(mix(vec3(.30,.245,.165),vec3(.36,.30,.21),up)+hot*.06,.95);B=mix(B,vec4(.90,.87,.78,1.),max(max(rim,corner),cross));
+    gl_FragColor=mix(B,A,on);gl_FragColor.a*=smoothstep(-px,0.,e);gl_FragColor.rgb*=1.+hot*.05*sin(t*7.);gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.80,.95,1.),glow*.75);gl_FragColor.a*=fade*mix(1.,on,glow);
     #include <colorspace_fragment>
     }`,
 });
