@@ -187,3 +187,26 @@ input[type=text],input[type=password],textarea,select{background:#081131;border:
 .sheet.islands,.sheet.isletools{width:min(46rem,94vw);max-height:90vh;overflow:auto;pointer-events:auto}.islands .row,.isletools .row{display:flex;flex-wrap:wrap;gap:.4rem}.isles{display:grid;gap:.4rem;margin:.6rem 0}.isle{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;background:#0a1f63;padding:.5rem .7rem}.isle b{flex:1;min-width:10rem}.isle small{display:block;font-weight:600;color:#b9c6ea}.sel{user-select:text;-webkit-user-select:text}.isletools .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.4rem;margin:.6rem 0}.isletools .grid.small{grid-template-columns:repeat(auto-fill,minmax(7rem,1fr))}.isletools .grid button{background:#0a1f63;border-left:.3rem solid var(--c,#38c6ff);padding:.45rem .55rem;text-align:left}.isletools .grid button:hover{background:var(--blue)}.isletools .grid small{display:block;font-size:.78rem;color:#b9c6ea}.isletools .opts{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0}.isletools input,.isletools select{pointer-events:auto}
 .tab{grid-template-rows:auto auto;align-content:center;gap:.22rem;font-size:1.55rem}.tab>span{position:static;transform:none;background:none;padding:0;opacity:1;color:inherit;font:800 .68rem/1 Mont;text-transform:uppercase;letter-spacing:.02em;margin-bottom:.2rem}.tab.on:after{bottom:.12rem;height:.2rem}.vitals .stam{height:.3rem;background:#0008;transition:opacity .25s;opacity:0}.vitals .stam i{display:block;height:100%;background:#ffd23f;transform-origin:left}.vitals .stam.out i{background:#ff6b5a}
 @media (max-aspect-ratio:13/10),(max-width:700px){.tab>span{display:none}}
+
+/* Chapter 2-inspired DriftFall presentation pass: crisp blue panels, brighter HUD and clearer build slots. */
+:root{--ink:#08152e;--navy:#0b1c3b;--navy2:#12315c;--navy3:#1b4778;--line:#397bc2;--blue:#1689e8;--blue2:#42b7ff;--bluex:#075ca8;--cyan:#65d7ff;--sun:#ffd23f;--glass:#07162dcc}
+.box,.sheet,.drawer{background:linear-gradient(145deg,#102c55f5,#07152ff5);border-color:#4aa9ed;box-shadow:0 .7rem 2rem #020a1b66,inset 0 1px #b5e7ff26}
+#lobby .rail{background:linear-gradient(180deg,#0a1b38f2,#102c50ed);border-bottom:2px solid #4aa9ed;box-shadow:0 .35rem 1rem #02081770}
+#lobby .tab{color:#b9d9f3}
+#lobby .tab:hover{background:#1a4c79;color:#fff}
+#lobby .tab.on{background:linear-gradient(180deg,#218edb,#1261aa);color:#fff;box-shadow:inset 0 -3px #ffe17a}
+#hud .vitals .bar{border:1px solid #ffffff8c;box-shadow:0 2px 6px #0008}
+#hud .vitals .hp{background:linear-gradient(90deg,#20b95b,#54e47b)}
+#hud .vitals .sh{background:linear-gradient(90deg,#1388e8,#52c6ff)}
+#hud .vitals .stam{height:.38rem;border:1px solid #ffffff55;background:#06152ccc;border-radius:2px;overflow:hidden}
+#hud .vitals .stam i{background:linear-gradient(90deg,#f7a928,#ffe76c);box-shadow:0 0 .4rem #ffdc58}
+#hud .slots .slot{background:linear-gradient(155deg,#0a1a35d9,#18365ad9);border:1px solid #9cc9e866;box-shadow:0 3px 8px #02081755}
+#hud .slots .slot.on{background:linear-gradient(155deg,#247fc3,#104c87);border:2px solid #ffe17a;box-shadow:0 0 0 1px #fff,0 0 .8rem #45baff88}
+#hud .builds div{background:linear-gradient(145deg,#0b1e3bd9,#1c4772d9);border:1px solid #9bd8ff66}
+#hud .builds div.on{background:linear-gradient(145deg,#2aa6f4,#1266b4);border:2px solid #fff;box-shadow:0 0 .8rem #45baff99}
+#hud .mats{filter:drop-shadow(0 2px 5px #0009)}
+#hud .cross.build i{background:#51d5ff;box-shadow:0 0 5px #1aaaff}
+#hud .edit{filter:drop-shadow(0 2px 5px #001126)}
+.btn{box-shadow:0 3px 0 #061b3a,0 5px 12px #0004}
+.btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #061b3a}
+@media (prefers-reduced-motion:reduce){#lobby .tab,.btn,.slot{transition:none!important}}

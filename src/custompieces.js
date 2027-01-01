@@ -45,6 +45,22 @@ export function takePieces(scene, only) {
 export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' };   // the word in pieces.json -> the word in the names of pieces
 export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|leg_${m}$)`);
 
+/** Individual overrides: each GLB supplies exactly one named piece or edit. */
+async function loadIndividual(set, done) {
+  for (const [name, file] of Object.entries(set?.pieces || {})) {
+    if (!/^(full|ed|skirt|leg)_\w+$/.test(name)) continue;
+    const mine = await ownModel('piece:' + name).catch(() => null);
+    if (!mine && !/^[\w .()-]+\.glb$/i.test(String(file || ''))) continue;
+    try {
+      const gl = new GLTFLoader();
+      const model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
+      const got = takePieces(model.scene, new RegExp('^' + name + '$'));
+      if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
+      done.push(name);
+    } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
+  }
+}
+
 /** the model files somebody picked in the Paint Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read */
 export function ownModel(key, data) {
   return new Promise((ok, no) => {
@@ -68,5 +84,6 @@ export async function loadPieces() {
       done.push(...got);
     } catch (e) { console.warn('Custom building pieces: ' + e.message); }
   }
+  await loadIndividual(set, done);
   return done;
 }

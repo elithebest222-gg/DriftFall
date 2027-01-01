@@ -340,3 +340,25 @@ You only need the pieces you want to change; the rest stay as they are. A piece 
 Open `paint.html` (add it to the end of the game's address). Pick what to paint, draw it or load a picture of your own, and press **Use in my game** to try it (only in your browser; reload the game).
 
 To give it to everybody: press **Download**, upload the PNG into this folder and write its name into `paint.json`, for example `"wood": "wood.png"`, or for an icon `"icons": { "weapon:ar": "icon-weapon-ar.png" }`. Only use art you made or are allowed to share.
+
+### Custom building pieces: your own wall, floor, ramp and cone styles
+
+Use the Build Maker (paint.html) to paint your own wood, stone and metal textures, or load a GLB model for the building-piece set. The maker previews the pieces in 3D and can save the result for your game. For a shared, repository-wide set, put the model in custom/buildings/ and define the piece names in custom/pieces.json, following the starter file and piece naming convention. The custom model changes appearance only: DriftFall keeps its own collision, support, edit shapes and network rules, so decorative geometry cannot give a player a gameplay advantage.
+
+Keep custom work original or use files you have permission to share. Test walls, floors, ramps, cones and edited variants in a private Creative island before publishing.
+
+## Individual building pieces
+
+You can override a single piece without replacing an entire material set. In `custom/pieces.json`, add a `pieces` object where each key is the exact GLB object name and each value is the GLB filename in this folder. Example:
+
+```json
+{
+  "pieces": {
+    "full_wood_wall": "my-wood-wall.glb",
+    "ed_door_wood": "my-wood-door-edit.glb",
+    "ed_ramp_half_stone": "my-brick-ramp-edit.glb"
+  }
+}
+```
+
+Each file should contain the one object named by its key. The Maker tab can also save individual overrides locally in the browser; local overrides take priority over shared entries. Unspecified pieces keep the game's default models. Collision, support, placement and edit rules remain controlled by the game.

@@ -1,5 +1,5 @@
 // maker.html: skins, emotes, animations, maps and loading screens put together with the mouse. It writes the text for the files in the folder "custom", the person puts it on GitHub.
-import { loadPieces } from './custompieces.js';
+import { loadPieces, ownModel } from './custompieces.js';
 import { detailMaterial } from './materials.js';
 import { KEPT, allEdits, loadEdits, offList, setOff, mirrorList, setMirror, piecesOf, mirrored } from './editset.js';
 import * as THREE from '../vendor/three/three.module.js';
@@ -70,6 +70,7 @@ const say = (t, bad) => { const e = $('#say'); e.textContent = t; e.classList.to
 // ---------------------------------------------------------------- the entry for the file
 function entry() {
   if (now.tab === 'map') return map.entry();
+  if (now.tab === 'build') return null;
   if (now.tab === 'skin') {
     const s = now.skin, o = { on: true, id: slug(s.name), name: s.name, text: s.text, rarity: s.rarity }; if (s.way === 'file') return { ...o, file: s.file || 'my-model.glb', body: s.shape || 'm', ...(s.bright !== 1 ? { bright: s.bright } : {}) }; o.body = s.body;
     for (const k of ['skin', 'hair', 'hairColor', 'hat', 'hatColor', 'hatColor2', 'face', 'eyes', 'top', 'topColor', 'topColor2', 'pattern', 'sleeves', 'sleeveColor', 'pants', 'pantsColor', 'pantsColor2', 'shoes', 'shoesColor', 'soleColor', 'gloves', 'logo', 'logoColor', 'extras', 'extrasColor', 'extrasColor2']) { const none = s[k] === null || s[k] === 'none' && k !== 'hair' && k !== 'face'; if (none || k.startsWith('hat') && k !== 'hat' && s.hat === 'none' || k === 'logoColor' && s.logo === 'none' || k.startsWith('extras') && !s.extras.length) continue; o[k] = s[k]; } return o;
@@ -93,7 +94,7 @@ export function merged(text, key, o, more = {}) {
 }
 let writing = 0;
 async function write() {
-  const tab = now.tab, box = $('#out'); if (!box) return; if (tab === 'shop') { shop.box(); return; } const me = ++writing, [key, f] = KEY[tab], o = entry(); if (texts[tab] === undefined) { box.value = JSON.stringify(o, null, 2); texts[tab] = await current(tab); } if (me !== writing || now.tab !== tab) return;
+  const tab = now.tab, box = $('#out'); if (!box || tab === 'build') return; if (tab === 'shop') { shop.box(); return; } const me = ++writing, [key, f] = KEY[tab], o = entry(); if (texts[tab] === undefined) { box.value = JSON.stringify(o, null, 2); texts[tab] = await current(tab); } if (me !== writing || now.tab !== tab) return;
   const r = merged(texts[tab], key, o, tab === 'screen' && now.screen.all ? { everybody: o.id } : {}), hint = $('#hint2'); box.value = r.text || JSON.stringify(o, null, 2); hint.className = r.error ? 'bad' : ''; hint.textContent = r.error || (r.old ? `This replaces "${r.old}" in custom/${f}. Give it another name to keep both.` : `This is the whole file custom/${f} with everything that was in it, and your new ${{ skin: 'skin', emote: 'emote', screen: 'loading screen', map: 'map' }[tab]} at the end.`);
 }
 
@@ -111,6 +112,14 @@ const small = (f, what) => `<p>Save the small file. It only has what the game ne
 /** the pictures on a model can be swapped one by one: some files come with the wrong ones */
 const paints = () => { const i = model?.suit?.info; if (!i?.paintable.length) return ''; const odd = i.odd.filter(k => !model.paint[k]); return `<details${odd.length || Object.keys(model.paint).length ? ' open' : ''}><summary>Wrong colours? Change its pictures</summary>${odd.length ? `<p class="bad">In this file ${odd.map(k => `<b>${esc(k)}</b>`).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} a mask where the colours should be. The right picture is not in the file. If you have it (its name often ends in _D, _Color or _BaseColor), pick it here.</p>` : ''}<div class="duo">${i.paintable.slice(0, 8).map(k => F(esc(k) + (model.paint[k] ? ` <i class="ok">${esc(model.paint[k].name)}</i>` : ''), `<input type="file" data-paint="${esc(k)}" accept=".png,.jpg,.jpeg,.webp" aria-label="Picture for ${esc(k)}">`)).join('')}</div></details>`; };
 const PAGE = {
+  build() {
+    const mats = [['wood','Wood'],['stone','Brick'],['metal','Metal']], kinds = [['wall','Wall'],['floor','Floor'],['ramp','Ramp'],['roof','Cone']];
+    const rows = mats.map(([mat,label]) => {
+      const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat))));
+      return '<details open><summary>' + label + ' — individual pieces and edits</summary><div class="piecegrid">' + names.map(name => '<label class="fld"><b>' + esc(name) + '</b><input type="file" accept=".glb" data-piece="' + esc(name) + '"><small>One GLB for this piece only</small></label>').join('') + '</div></details>';
+    }).join('');
+    return '<h2>Custom player building</h2><p>Customize every building piece separately. Upload a different GLB for each wall, floor, ramp, cone and edit shape. You can mix custom and default pieces; changing one does not replace the others.</p><p>Each GLB must contain one mesh/object with the exact name shown. Keep the piece centred and close to the default piece scale. Placement, collision and edit rules remain game-controlled.</p>' + rows + '<p class="ok" id="buildSay">Choose any individual piece to save it in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>For shared custom pieces, upload each GLB to custom/ and add its exact object name and filename to the pieces object in custom/pieces.json.</p>';
+  },
   edits() {
     const off = new Set(offList()), flip = new Set(mirrorList()), mat = now.mat, group = { wall: 'Walls', floor: 'Floors', ramp: 'Ramps', roof: 'Cones' };
     const row = (id, n, full) => { const names = piecesOf(id, mat); return `<label>${full ? '' : `<input type="checkbox" data-ed="${id}" aria-label="${esc(n)} on"${off.has(id) ? '' : ' checked'}>`}${esc(n)}</label><label><input type="checkbox" data-flip="${names.join(' ')}"${flip.has(names[0]) ? ' checked' : ''}>Mirror</label><button class="b q" data-look="${names[0]}">See</button>`; };
@@ -212,7 +221,18 @@ function changed(e) {
   else if (d.m) { const v = form.querySelector(`[data-c=${d.m}]`).value; o[d.m] = t.value === 'same' ? null : (t.value === 'cloth' ? '' : t.value + ':') + v; } else if (d.k) { o[d.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.type === 'range' ? +t.value || 0 : t.value; if (d.k === 'skin') { const c = form.querySelector('[data-c=skin]'); if (SKINS[t.value]) c.value = SKINS[t.value]; } if (d.k === 'way' || d.k === 'sound') { draw(); return; } if (d.k === 'shape') { if (model) fitModel(t.value); return; } if (d.k === 'bright') o.bright = Math.min(3, Math.max(.4, o.bright || 1)); } else return;
   clearTimeout(wait); const quiet = ['name', 'text', 'icon', 'kind', 'rarity', 'all'].includes(d.k); wait = setTimeout(() => { if (!quiet && ready) { if (now.tab === 'skin') dress(); else if (now.tab === 'emote') d.k === 'soundOf' || d.k === 'walk' ? play() : move(); } write(); }, 120);
 }
-form.addEventListener('input', changed); form.addEventListener('change', e => { if (e.target.type === 'file') changed(e); });
+form.addEventListener('input', changed); form.addEventListener('change', e => {
+  if (e.target.type !== 'file') return;
+  if (e.target.dataset.piece) {
+    const f = e.target.files && e.target.files[0], name = e.target.dataset.piece;
+    if (!f) return;
+    if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
+    f.arrayBuffer().then(buf => ownModel('piece:' + name, buf)).then(() => {
+      const q = $('#buildSay'); if (q) q.textContent = name + ' saved from ' + f.name + '. Reload the game to use this piece.';
+      say('Saved custom ' + name);
+    }).catch(err => say('Could not save model: ' + err.message, true));
+  } else changed(e);
+});
 /** the page may draw the form again while the window for choosing files is open. the files then arrive at the old input, which is not on the page any more */
 form.addEventListener('click', e => { const t = e.target; if (t.type === 'file') t.onchange = q => { if (!t.isConnected) changed(q); }; }, true);
 const map = mapTab({ canvas, renderer: () => R, say, redraw: () => { if (now.tab === 'map') { const m = $('#form'), y = scrollY; m.innerHTML = PAGE.map(); map.sums(); scrollTo(0, y); write(); } }, write, F, sel, txt, num, box, esc, slug, send, up, tool: $('#tool') });
@@ -228,6 +248,12 @@ form.addEventListener('click', async e => {
     return;
   } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
+  else if (b.id === 'buildClear') {
+    for (const mat of ['wood','brick','metal']) await ownModel(mat, null);
+    const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat)))));
+    for (const name of names) await ownModel('piece:' + name, null);
+    const q = $('#buildSay'); if (q) q.textContent = 'All local custom building pieces removed. Reload the game.';
+  }
   else if (d.move) showMove(d.move); else if (d.see) { const [tab, id] = d.see.split(':'); $('#poster').hidden = tab !== 'screen'; hush(); if (tab === 'gear') { still(); const t = pageTools.find(t => t.id === id); gear.hold(t.kind, id, true).then(() => say(t.name)); } else if (tab === 'skin') { still(); wear(id); say(OUTFITS[id].name); } else if (tab === 'emote') { if (!anims.m.clips[id]) return; wanted = null; man.s.speed = 0; man.s.emote = id; man.play(id, { loop: EMOTES[id].loop, hold: true, fade: .1 }); say(EMOTES[id].name); const u = EMOTES[id].snd && ((await import('./audio.js')).OWN[EMOTES[id].snd] || assetURL(`audio/${EMOTES[id].snd}.mp3`)); if (u) { song = new Audio(u); song.loop = EMOTES[id].loop; song.volume = .6; song.play().catch(() => {}); } } else { $('#poster').style.backgroundImage = `url(${JSON.stringify(LOADINGS[id].img)})`; say(''); } }
 });
 $('nav').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { now.tab = t; history.replaceState(null, '', '#' + t); draw(); } });
