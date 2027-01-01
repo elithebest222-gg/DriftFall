@@ -64,7 +64,7 @@ export function claimPass(p) { if (!passReady(p)) return null; const k = p.passC
 export function claimRoad(p) { const S = season(), w = road(p), r = S?.track[w.claimed]; if (!r || w.stars < r.at) return null; const k = w.claimed++; return reward(p, r, `season:${S.id}:${k}`, 'event'); }
 
 /** what a finished match pays: [[type, amount, note]] */
-export const matchCoins = (m, kills, won, place) => m.practice || m.creative ? [] : [['eliminations', Math.min(COINS.max, kills * (m.goal ? COINS.round : COINS.elim)), `${kills} eliminations`], ['victory', won ? m.goal ? COINS.duel : COINS.win : 0, 'Victory'], ['placement', m.br && !won ? COINS.place[Math.min(4, Math.floor((place - 1) / 2))] || 0 : 0, `Finished #${place}`]].map(([k, n, t]) => [k, Math.round(n * (m.pay || 1)), t]);
+export const matchCoins = (m, kills, won, place) => m.practice || m.creative ? [] : [['eliminations', Math.min(COINS.max, kills * (m.goal ? COINS.round : COINS.elim)), `${kills} elimination${kills === 1 ? '' : 's'}`], ['victory', won ? m.goal ? COINS.duel : COINS.win : 0, 'Victory'], ['placement', m.br && !won ? COINS.place[Math.min(4, Math.floor((place - 1) / 2))] || 0 : 0, `Finished #${place}`]].map(([k, n, t]) => [k, Math.round(n * (m.pay || 1)), t]);
 /**
  * Books a finished match once. m: {id, mode, br, place, won, kills, teams, xp: [[kind, count, amount]], stats, season: its id}
  * Returns what the reward screen shows, or null when this match was booked before.

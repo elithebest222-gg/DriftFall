@@ -18,7 +18,7 @@ import { ICON, PIECE_ICON, cls, esc, h, htm, key, put, relabel, sty, vis } from 
 import { Wheel } from './wheel.js';
 import { drawBig, drawCompass, drawMini } from './mapview.js';
 import { goalText } from './islands.js';
-import { inventorySheet, pauseSheet, resultScreen } from './sheets.js';
+import { inventorySheet, pauseSheet, outScreen, resultScreen } from './sheets.js';
 import { cupHud, cupPoints, cupScreen } from './cupview.js';
 import { Marks } from './pings.js';
 import { BETTER, dented } from './acts.js';
@@ -53,7 +53,7 @@ export class UI {
   }
   /** one row per teammate; rebuilt when somebody joins or leaves */
   roster() { const g = this.g; if (!this.hud) return; this.teamEl.textContent = ''; this.questEl.style.setProperty('--n', g.actors.filter(a => a.team === g.player.team && a !== g.player).length); this.tEl = g.actors.filter(a => a.team === g.player.team && a !== g.player).map(a => { const e = h('div', 'mate', `<em>${ICON.heart}</em><span>${esc(a.name)}</span><i class="s"></i><i></i><small></small>`); e.style.setProperty('--m', a.color); this.teamEl.append(e); const [ic, , s, hp, st] = e.children; return { a, e, ic, s, hp, st }; }); }
-  end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.hud = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
+  end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
   resize() { if (!this.hud) return; const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.compass, this.mini]) { c.width = Math.round(c.clientWidth * d) || 300; c.height = Math.round(c.clientHeight * d) || 40; } this.bm.width = this.bm.height = 1024; this.cy = null; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); }
 
   // ================================================================ input that belongs to menus. called before game.update
@@ -197,7 +197,7 @@ export class UI {
   inventory() { inventorySheet(this); }
   /** the local player's match ended: r is the settled result with everything that was earned */
   result(r) {
-    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); vis(this.bigmap, false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); this.wait(() => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }, r.won ? 2600 : 1700);
+    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); vis(this.bigmap, false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : 1700);
   }
 }
 void rarityVars;

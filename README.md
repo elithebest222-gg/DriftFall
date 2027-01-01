@@ -94,6 +94,8 @@ All keys can be changed in **Settings, Keyboard**. Click a field, then press a k
 
 **Repair and upgrade:** look at a piece of your team and press H. A damaged one gets a quarter of its strength back for 3 of its material. A whole one becomes the next better material for 10 of it: wood to stone, stone to metal. While you hold H it only repairs.
 
+**When you are out** of a battle royale, the screen says which place you made and who eliminated you, how many eliminations they have and with which weapon, while the camera looks at them. It goes on after six seconds, or at once with Continue, Space or Enter, to the numbers of your match: assists, accuracy, hits, damage to players and to buildings, damage you took, materials gathered and used, distance and more.
+
 **Traps** lie in chests, mostly one at a time. T shows where one goes: a wall, a floor or a ceiling of your own team or of the island, without an opening. After a second it is ready. An opponent who comes close hears a click and has less than half a second to get away, then the spikes take 150. Five seconds later it is ready again. It goes when the piece breaks or somebody edits it. Your own team is safe.
 
 **Markers:** Left Alt or the middle mouse button marks what you look at: a place, an item with its name, or an opponent. Pressed twice quickly it means danger. Your team sees it in the world, on the compass and on the map, with your name and the distance. The same key on your own marker takes it away. On the big map (M) a click sets one and a right click removes it.

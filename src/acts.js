@@ -24,7 +24,7 @@ export const ACTS = {
   mode(g, a, on) { if (!fit(a) || a.mode !== 'ground' || (on && g.mode.nobuild)) return false; if (on && !a.building) { a.cancel(); a.building = true; a.refit(); a.sound('equip', .4); } else if (!on && a.building) { a.building = false; a.leftBuild = a.clock; a.refit(); } return true; },
   build(g, a, kind, i, L, j, ax, dir, mat) {
     if (!fit(a) || a.mode !== 'ground' || g.mode.nobuild || !(kind in FULL) || !int(i, -130, 130) || !int(j, -130, 130) || !int(L, -3, 40) || !int(ax, 0, 1) || !int(dir, 0, 3) || !MATERIALS[mat] || !g.live) return null; if (a.clock < (a.buildAt || 0)) return null; if (Math.hypot(i * 4 + 2 - a.x, L * 3.2 + 1.6 - a.y - .8, j * 4 + 2 - a.z) > 14) return null; const inv = a.inv; if (!inv.infinite && inv.mats[mat] < BUILD_COST) return null;
-    const S = g.world.structures, p = S.place(kind, i, L, j, ax, dir, mat, a); if (!p) return null; a.buildAt = a.clock + .035; inv.spend(mat, BUILD_COST); g.buildFx(p, mat); a.char.play('build', { half: 'up', speed: 2.1, fade: .04 }); if (a.human && g.auth) { g.tally(a, 'builds'); g.stat(a, 'builds'); g.award(a, 'build'); g.app.pieceNew?.(p); } else if (g.server) g.app.pieceNew(p); return p;
+    const S = g.world.structures, p = S.place(kind, i, L, j, ax, dir, mat, a); if (!p) return null; a.buildAt = a.clock + .035; inv.spend(mat, BUILD_COST); if (!inv.infinite) g.tally(a, 'spent', BUILD_COST); g.buildFx(p, mat); a.char.play('build', { half: 'up', speed: 2.1, fade: .04 }); if (a.human && g.auth) { g.tally(a, 'builds'); g.stat(a, 'builds'); g.award(a, 'build'); g.app.pieceNew?.(p); } else if (g.server) g.app.pieceNew(p); return p;
   },
   /** hold the edit pose, visible to everyone */
   editing(g, a, on) { if (on && fit(a)) a.char.play('trace', { half: 'up', loop: true, fade: .12 }); else if (a.char.one.up?.name === 'trace') a.char.stop('up'); return true; },
@@ -43,7 +43,7 @@ export const ACTS = {
   repair(g, a, key, up) {
     const S = g.world.structures, p = S.pieces.get(String(key)), inv = a.inv; if (!fit(a) || a.mode !== 'ground' || g.mode.nobuild || !g.live || !p || p.dead || p.world || !(p.kind in FULL) || p.owner?.team !== a.team || away(p, a) > 11 || a.clock < (a.mendAt || 0)) return false;
     const hurt = dented(p), mat = hurt ? p.mat : BETTER[p.mat], n = hurt ? MEND_COST : BUILD_COST; if (!hurt && (!up || !mat)) return false; if (!inv.infinite && inv.mats[mat] < n) return false; a.mendAt = a.clock + .3; a.char.play('build', { half: 'up', speed: 2.4, fade: .04 });
-    g.mendFx(p, hurt ? null : mat); if (!g.auth) return true; inv.spend(mat, n); S.mend(p, hurt ? p.hp + p.max * MEND : p.hp, hurt ? null : mat); if (g.server) g.app.pieceMend(p); return true;
+    g.mendFx(p, hurt ? null : mat); if (!g.auth) return true; inv.spend(mat, n); if (!inv.infinite) g.tally(a, 'spent', n); S.mend(p, hurt ? p.hp + p.max * MEND : p.hp, hurt ? null : mat); if (g.server) g.app.pieceMend(p); return true;
   },
   /** a trap on the piece somebody looks at, on the side they stand on */
   trap(g, a, key) {
