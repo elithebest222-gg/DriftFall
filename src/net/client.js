@@ -25,7 +25,7 @@ export class NetGame extends Game {
     if (this.mode.cup) { const [round, of, pts, rank] = (Array.isArray(I.cup) ? I.cup : []).map(v => Math.max(0, Math.round(+v) || 0)); this.cup = { round: round || 1, of: of || this.mode.cup, pts: pts || 0, rank: rank || 1 }; }
   }
   start() {
-    const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.versus ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.versus) this.board(); audio.playMusic(m.versus ? 'music_battle' : null, { vol: .55 }); return; }
+    const m = this.mode; this.ui.begin?.(this); this.go = false; if (!m.br) { this.phase = m.goal ? 'ready' : 'play'; this.count = 3.4; this.seats(); for (const a of this.actors) a.spawn(...a.home); if (m.goal) this.board(); audio.playMusic(m.goal ? 'music_battle' : null, { vol: .55 }); return; }
     if (m.drop) { this.storm = new Storm(this, rng(1)); this.phase = 'ready'; this.count = 3.4; for (const a of this.actors) { a.spawn(0, 90, 0, 0, 'glide'); a.char.setGlider(a.look.glider || 'canopy'); } audio.playMusic('music_battle', { vol: .5 }); return; }   // the first message says where everybody hangs
     const R = rng(1); this.storm = new Storm(this, R); this.bus = new Bus(this, R); this.phase = 'count'; this.count = m.wait || 6.5; for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); audio.playMusic(null);
   }
@@ -39,7 +39,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- frame
   update(dt) {
     dt = Math.min(dt, .1); this.frame++; if (this.off !== null) { const t = now() + this.off, e = t - this.time; this.time += dt; if (Math.abs(e) > .4) this.time = t; else this.time += e * Math.min(1, dt * 3); } else this.time += dt;
-    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.studio?.update(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
+    this.flow(dt); this.control?.update(dt); this.own(dt); for (const a of this.actors) if (a.remote) this.replay(a, dt); this.world.clock = this.time + (this.link.ping || 0) / 1000; this.combat.tick(dt); this.studio?.update(dt); this.made?.update(dt); this.loot.update(dt, this.lv.x, this.lv.z); this.team.update(dt); this.traps.update(dt); if (this.show) this.show.update(dt); else { this.world.structures.update(dt); this.world.props.update(dt); this.world.aims(dt); } if (this.over) this.over.t += dt;
   }
   flow(dt) {
     if (this.phase === 'count') { if (this.go) this.count = Math.max(0, this.count - dt); this.bus?.update(this.go ? dt * .4 : 0); } else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } } if (this.phase !== 'count' && this.phase !== 'ready' && this.storm) this.storm.update(dt);
@@ -119,14 +119,14 @@ export class NetGame extends Game {
   clock(T) { const o = T - now(), L = this.offs; L.push(o); if (L.length > 60) L.shift(); const best = Math.max(...L); this.off = best; let late = 0; for (const q of L) late = Math.max(late, best - q); this.delay += (clamp(.075 + late * .9, .1, .28) - this.delay) * .03; }
   full(m) {
     const S = this.world.structures, L = this.loot, p = this.player; this.offs.length = 0; this.clock(m.T); this.time = m.T; this.quiet = true; this.go = m.go; this.phase = m.phase; this.count = m.count; this.guess.clear(); this.log.length = this.acts.length = this.out.length = 0;
-    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } if (this.storm && m.storm) Object.assign(this.storm, m.storm); if (m.score) this.scored(m.score); if (this.cup && Array.isArray(m.pts)) { this.points(m.pts); this.ui.pts?.(this.cup.pts, this.cup.rank); }
+    if (m.bus && this.bus) { Object.assign(this.bus, m.bus); this.bus.place(0); } else if (this.bus) { this.bus.dispose(); this.bus = null; } if (this.storm && m.storm) Object.assign(this.storm, m.storm); if (m.score) this.scored(m.score); if (m.made) this.made?.open(m.made); if (this.cup && Array.isArray(m.pts)) { this.points(m.pts); this.ui.pts?.(this.cup.pts, this.cup.rank); }
     if (!L.boxes.length) for (const [i] of m.boxes) L.box(this.world.spots[i]); m.boxes.forEach(([, o], i) => { const b = L.boxes[i]; if (o && !b.opened) { b.opened = true; L.opening.push(b); } }); const keep = new Set(m.items.map(i => i[0])); for (const e of [...L.items]) if (!keep.has(e.id)) L.remove(e); for (const i of m.items) this.item(i);
     const have = new Set(m.pieces.map(([k, i, l, j, ax]) => S.constructor.key(k, i, l, j, ax))); for (const q of [...S.pieces.values()]) if (!q.world && !have.has(q.key)) S.destroy(q, null, true); for (const r of m.gone) this.vanish(r); for (const q of m.pieces) this.piece(q, true); S.anim.length = 0; this.traps.clear(); for (const t of m.traps || []) this.trap(t);
     for (const c of [...this.team.cards]) this.team.removeCard(c, null); for (const c of m.cards) this.card(c); for (const [id, s] of m.held) { const a = this.byId.get(id); if (a) a.card = s; } m.vans.forEach((c, i) => { this.world.vans[i].cool = c; });
     for (const r of m.at) this.record(r, m.T); const [x, y, z, vx, vy, vz, mode, hp, sh] = m.me; if (p.alive) { const md = MODE[mode]; if (md === 'bus') p.mode = 'bus'; else if (p.mode === 'bus') this.setMode(p, md); Object.assign(p, { x, y, z, vx, vy, vz, hp, sh }); if (this.rig) this.rig.snap = true; } for (const [id, ...s] of m.slow) this.slow(this.byId.get(id), s, true); this.takeInv(m.inv, 1e12); this.quiet = false; this.synced = true; if (p.mode !== 'bus' && p.alive) p.refit();
     if (this.rig && !this.placed) { this.placed = true; this.rig.yaw = this.bus?.yaw ?? m.yaw ?? 0; } if (this.go && this.ui.bannerEl) this.ui.bannerEl.classList.remove('on');
   }
-  scored(s) { if (!this.mode.versus) return; this.score = [+s[0] || 0, +s[1] || 0]; this.ui.score?.(this.score); this.board(); }
+  scored(s) { if (!this.mode.goal) return; this.score = this.score.map((n, i) => +s[i] || 0); this.ui.score?.(this.score); this.board(); }
   item([id, it, x, y, z, vx, vy, vz]) { const e = this.loot.byId.get(id), v = openItem(it); if (!v) return; if (e) { e.it = v; e.x = x; e.y = y; e.z = z; return; } this.loot.drop(v, x, y, z, vx, vy, vz, id); }
   piece([kind, i, L, j, ax, dir, mat, mask, by, hp], still) { const S = this.world.structures, k = S.constructor.key(kind, i, L, j, ax), old = S.pieces.get(k); if (old?.world) { if (old.mask !== mask || !old.edited) S.edit(old, mask); return; } this.guess.delete('+' + k); if (old && this.guess.has('/' + k)) mask = old.mask; const p = S.put({ kind, i, L, j, ax, dir, mat, mask, owner: this.byId.get(by) || null, hp, t: still ? 9 : 0 }); if (p && !still && this.phase !== 'count') S.shove(p, p.owner); }
   card([id, who, x, y, z, t]) { const v = this.byId.get(who), c = { isCard: true, id, team: v.team, who: v, x, y, z, t }; v.card = 'ground'; v.cardRef = c; this.team.cards.add(c); }
@@ -164,6 +164,7 @@ export class NetGame extends Game {
       case 'ph': this.phase = e[1]; this.count = e[2]; break;
       case 'go': this.go = true; this.ui.bannerEl?.classList.remove('on'); if (!this.mode.br) this.ui.intro?.(this.mode); break;
       case 'sc': this.scored(e.slice(1)); break;
+      case 'md': this.made?.open(e.slice(1)); break;
       case 'tg': { const p = this.world.targets?.[e[1]]; if (p) this.world.hitTarget(p); break; }
       case 'sm': if (this.storm) Object.assign(this.storm, e[1]); break;
       case 'bs': if (this.bus) { this.bus.s += (e[1] - this.bus.s) * (Math.abs(e[1] - this.bus.s) > 12 ? 1 : .3); this.bus.open = !!e[2]; } break;

@@ -16,13 +16,23 @@ Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as 
 
 Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
 
-## Island Studio
+## Make your own game modes
 
-Menu → **Island Studio**. Build an island on an empty deck or on the big island: devices (start pad, checkpoint, finish, tokens, jump pad, portals, weapon stands and more), scenery objects and your own walls, floors and ramps. In the editor open the inventory and press *Island tools*; `.` places the last thing again, `,` takes away what is in front. A party can play your island together.
+Play → the picture of the mode → **Made by players** (or Menu → **Make your own game**). There are three ways in:
 
-To share one you need an online account. **Submit** sends it to the admins; others see it only after an admin approved it, and every change needs a new approval.
+- **Ready games**: Weapon Ladder, Hold the Tower, Last One Standing, Container Yard, Sniper Towers and Sky Race. Play them, or press **Copy and change** and make them yours.
+- **Make your own game**: start on an empty deck, the big island, the small island or the farm land. Build walls, floors and ramps, and open the tools with the inventory key: devices (start pads for everybody or one side, zones, switches and gates, danger fields, portals, weapon stands and more), scenery objects, and **Rules of the game**.
+- **Games by others**: what players have shared on this page.
 
-For whoever runs the page: publish `firestore.rules` in the Firebase console, then make an admin by creating the document `admins/<account ID>` in Firestore (any field). The account ID is shown under Island Studio → My islands.
+The rules are chosen with the mouse: what wins (eliminations, last one standing, hold the zones, weapon ladder, a race, tokens, or nothing at all), everybody alone or Blue against Red, how many players, AI players and how good they are, points, time, weapons and their rarity, shield, building, and when you come back. **Test the game** starts it right away, and **Back to editing** in the pause menu brings you back. `.` places the last thing again, `,` takes away what is in front.
+
+A party plays your game together. With two sides the leader picks **Play together** or **Against each other**. These games give no XP, coins or challenges, so nobody can build a machine that makes coins.
+
+Share a game with **Share** → **Copy a link** (whoever opens it can play it at once) or **Save as a file**. Games you want everybody to find go into `custom/games`, see [custom/README.md](custom/README.md).
+
+For the list **Games by others** you need an online account. **Share** → **Submit for everybody** sends a game to the admins; others see it only after an admin approved it, and every change needs a new approval.
+
+For whoever runs the page: publish `firestore.rules` in the Firebase console, then make an admin by creating the document `admins/<account ID>` in Firestore (any field). The account ID is shown under Make your own game → My islands.
 
 ## Start it on your computer
 

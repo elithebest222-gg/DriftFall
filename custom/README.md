@@ -9,6 +9,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | a pickaxe or a glider | nothing, if you upload `my-gear.dfgear` from the Maker. Otherwise [`gear.json`](gear.json) | the finished file or 3D models in [`gear/`](gear) |
 | other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
 | a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
+| game modes for everybody | nothing, if you upload `my-games.dfgames` from the game | the file in [`games/`](games) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 | to choose what is in the shop, the battle pass or a cup, and for how much | [`shop.json`](shop.json) | nothing |
 
@@ -208,6 +209,14 @@ After a minute or two reload the game. To change it, upload a new one with the s
 | `plan` | Blueprint in hand | `death` | Out |
 
 `n` is ahead, `s` back, `e` right, `w` left.
+
+### Game modes: `my-games.dfgames`
+
+1. Open the game, **Play** → the picture of the mode → **Make your own game**. Build it, choose the rules, press **Test the game**.
+2. Under **My islands** press **Download for GitHub** (you see it when you are logged in as an admin). You get one file, `my-games.dfgames`, with all games of your list.
+3. Upload it into [`custom/games`](games), over the file with the same name.
+
+A minute or two later they are under **Ready games** for everybody. The file always holds all games of your list, so upload a new one after every change. No admin? **Share** → **Save as a file** saves one game. Rename it to `my-games.dfgames` and upload it, that works too.
 
 ### Maps: `my-map.dfmap` or `maps.json`
 
