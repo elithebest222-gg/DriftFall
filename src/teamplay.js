@@ -34,21 +34,25 @@ export class Teamplay {
       let best = null, bs = 9; const near = (o, reach, k) => { const x = o.x - a.x, z = o.z - a.z, d = Math.hypot(x, z); if (d > reach || Math.abs(o.y - a.y) > 1.7) return; const dot = d > .5 ? (x * dx + z * dz) / d : 1; if (dot < -.2) return; const s = d - dot + k; if (s < bs) { bs = s; best = o; } };
       for (const m of this.mates(a)) if (m.alive && m.downed && !m.reviver) near(m, K.reach, -3); for (const c of this.cards) if (c.team === a.team) near(c, 2, -2); if (this.held(a).length) for (const v of g.world.vans || []) if (!(v.cool > 0) && !v.user) near(v, 4.1, -2); if (best) return best;
     }
-    return g.loot.focus(a, dx, dz);
+    /* a door comes after everything else, unless it is shut and what lies there is behind it */
+    const f = g.loot.focus(a, dx, dz), d = g.world.structures.doorAt(a, dx, dz); if (!d || (f && (d.gate.to || this.side(d, f) === this.side(d, a)))) return f; return d;
   }
+  side(d, o) { return (o.x - d.gate.cx) * d.gate.nx + (o.z - d.gate.cz) * d.gate.nz > 0; }
+  /** is this no longer there to be used? */
+  spent(f) { return !f || f.gone || f.opened || (f.isPiece && (f.dead || !f.gate)); }
   /** a remote player says what they are using: only things that really are within reach and allowed count */
   reach(a, f) {
     if (!f || f.gone || f.opened) return false; const k = this.kind(f), d = Math.hypot(f.x - a.x, f.z - a.z), y = f.y - a.y; if (k === 'take') return !(f.lock > 0) && !loose(f.it) && d < 2.9 && y < 2.3 && y > -1.7; if (k === 'box') return d < 2.8 && y < 2.3 && y > -1.7;
     if (!this.on || Math.abs(y) > 2) return false; if (k === 'revive') return f !== a && f.team === a.team && f.alive && f.downed && !f.reviver && d < K.reach + .5; if (k === 'card') return f.team === a.team && d < 2.5; return !(f.cool > 0) && !f.user && d < 4.5 && this.held(a).length > 0;
   }
   held(a) { return this.mates(a).filter(m => !m.alive && m.card === 'held' && !m.gone); }
-  kind(f) { return f.isBox ? 'box' : f.isCard ? 'card' : f.isVan ? 'reboot' : f.downed !== undefined ? 'revive' : 'take'; }
+  kind(f) { return f.isPiece ? 'door' : f.isBox ? 'box' : f.isCard ? 'card' : f.isVan ? 'reboot' : f.downed !== undefined ? 'revive' : 'take'; }
   valid(a, t) { const f = t.ref, far = Math.hypot(f.x - a.x, f.z - a.z) > (t.kind === 'reboot' ? 4.6 : 3.2); if (far || Math.hypot(a.x - t.x, a.z - t.z) > .55 || !a.grounded) return false; if (t.kind === 'box') return !f.opened; if (t.kind === 'card') return !f.gone; if (t.kind === 'revive') return f.alive && f.downed && a.lastHurt <= t.at; return a.lastHurt <= t.at && this.held(a).length > 0 && !(f.cool > 0); }
   interact(a, dt) {
     const g = this.g, c = a.ctl; if (!a.alive || a.downed || a.mode !== 'ground' || g.phase === 'ready' || g.phase === 'over') { this.stop(a); a.focus = null; return; }
     if (a.task) { const t = a.task; if (t.kind !== 'box' && Math.hypot(c.mx, c.mz) > .1) t.walk = (t.walk || 0) + dt; if (!c.use || t.walk > .16 || !this.valid(a, t)) { this.stop(a, c.use); return; } t.t += dt; if (t.t >= t.dur) { a.task = null; a.useLock = true; if (g.auth) this.done(a, t); else if (t.kind !== 'box') a.char.stop(); a.focus = null; a.focusT = .12; } return; }
-    if (!c.use) a.useLock = false; if (a.bot) { a.focus = a.wants && !a.wants.gone && !a.wants.opened ? a.wants : null; } else if (a.pick !== undefined) a.focus = this.reach(a, a.pick) ? a.pick : null; else { a.focusT = (a.focusT || 0) - dt; if (a.focusT <= 0) { a.focusT = .06; a.focus = this.focus(a); } } const f = a.focus; if (!f || f.gone || f.opened) { a.focus = null; return; }
-    const kind = this.kind(f); if (kind === 'take') { if (c.used && g.auth) { const was = g.src; g.src = null; if (!g.loot.take(a, f, true)) g.to(a).deny(a.inv.sel < 0 ? 'Inventory full: select a slot to swap' : 'No room for that'); g.src = was; a.focus = null; a.focusT = 0; } else if (c.used) a.focus = null; return; }
+    if (!c.use) a.useLock = false; if (a.bot) { a.focus = a.wants && !a.wants.gone && !a.wants.opened ? a.wants : null; } else if (a.pick !== undefined) a.focus = this.reach(a, a.pick) ? a.pick : null; else { a.focusT = (a.focusT || 0) - dt; if (a.focusT <= 0) { a.focusT = .06; a.focus = this.focus(a); } } const f = a.focus; if (this.spent(f)) { a.focus = null; return; }
+    const kind = this.kind(f); if (kind === 'door') { if (c.used && a.local) { g.act(a, 'door', f.key, !f.gate.to); a.focus = null; a.focusT = 0; } return; } if (kind === 'take') { if (c.used && g.auth) { const was = g.src; g.src = null; if (!g.loot.take(a, f, true)) g.to(a).deny(a.inv.sel < 0 ? 'Inventory full: select a slot to swap' : 'No room for that'); g.src = was; a.focus = null; a.focusT = 0; } else if (c.used) a.focus = null; return; }
     if (c.use && !a.useLock && a.grounded) { if (kind !== 'box') { a.cancel(); if (a.building) { a.building = false; a.refit(); } if (g.builder?.a === a) g.builder.stop(); } a.task = { kind, ref: f, t: 0, dur: HOLD[kind], x: a.x, z: a.z, at: g.time }; if (kind === 'revive') f.reviver = a; if (kind === 'reboot') f.user = a; const [n, o] = ANIM[kind]; a.char.play(n, o); if (kind === 'revive') g.to(f).mate(a, 'reviving'); }
   }
   stop(a, broken) { const t = a.task; if (!t) return; a.task = null; a.useLock = true; if (t.kind === 'revive' && t.ref.reviver === a) t.ref.reviver = null; if (t.kind === 'reboot' && t.ref.user === a) t.ref.user = null; a.char.stop(); if (broken && t.kind !== 'box' && this.g.auth) this.g.to(a).deny('Interrupted'); }
@@ -66,7 +70,7 @@ export class Teamplay {
   }
   /** what the prompt shows for the thing in focus */
   describe(a, f) {
-    const kind = this.kind(f); if (kind === 'box') return f.kind === 'ammo' ? ['Ammo box', 'Hold to open', '#8fd36a'] : [this.g.world.look.decor?.chest === 'gift' ? 'Gift chest' : 'Chest', 'Hold to open', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
+    const kind = this.kind(f); if (kind === 'door') return ['Door', f.gate.to ? 'Press to close' : 'Press to open', '#7fd4ff']; if (kind === 'box') return f.kind === 'ammo' ? ['Ammo box', 'Hold to open', '#8fd36a'] : [this.g.world.look.decor?.chest === 'gift' ? 'Gift chest' : 'Chest', 'Hold to open', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
   }
   progress(a) { return a.task ? clamp(a.task.t / a.task.dur) : 0; }
   dispose() { this.cards.clear(); }
