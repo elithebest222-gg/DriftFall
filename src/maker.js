@@ -226,7 +226,7 @@ form.addEventListener('input', changed); form.addEventListener('change', e => {
   if (e.target.id === 'buildPack') {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
+    if (!/\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
     f.arrayBuffer().then(buf => ownModel('piecepack', buf)).then(() => {
       const q = $('#buildSay'); if (q) q.textContent = 'Complete pack ' + f.name + ' saved. All matching named pieces will load after you reload the game.';
       say('Saved complete building pack');
@@ -234,7 +234,7 @@ form.addEventListener('input', changed); form.addEventListener('change', e => {
   } else if (e.target.dataset.piece) {
     const f = e.target.files && e.target.files[0], name = e.target.dataset.piece;
     if (!f) return;
-    if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
+    if (!/\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
     f.arrayBuffer().then(buf => ownModel('piece:' + name, buf)).then(() => {
       const q = $('#buildSay'); if (q) q.textContent = name + ' saved from ' + f.name + '. Reload the game to use this piece.';
       say('Saved custom ' + name);
