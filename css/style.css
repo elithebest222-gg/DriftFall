@@ -210,3 +210,17 @@ input[type=text],input[type=password],textarea,select{background:#081131;border:
 .btn{box-shadow:0 3px 0 #061b3a,0 5px 12px #0004}
 .btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #061b3a}
 @media (prefers-reduced-motion:reduce){#lobby .tab,.btn,.slot{transition:none!important}}
+
+/* the match screen: health and shield bottom left, the hotbar bottom right with the build pieces and the materials stacked on top of it */
+#hud .bottom{left:0;right:0;bottom:0;width:auto;height:0;transform:none}
+#hud .bottom .vitals{position:absolute;left:4.6rem;bottom:2.4rem;width:24rem;margin:0;gap:.25rem}
+#hud .bottom .vitals .bar{background:#0007;transform:skewX(-8deg);transform-origin:0 100%}#hud .bottom .vitals .bar.sh{height:1.15rem}#hud .bottom .vitals .bar.hp{height:1.65rem}
+#hud .bottom .vitals .bar i,#hud .bottom .vitals .bar u{box-shadow:inset 0 .18rem 0 #fff5}#hud .bottom .vitals .bar.sh i{background:linear-gradient(90deg,#1a7fe0,#2fd3f0)}#hud .bottom .vitals .bar.hp i{background:linear-gradient(90deg,#25b824,#7ee83a)}
+#hud .bottom .vitals .bar b{left:calc(100% + .7rem);transform:skewX(8deg);font:italic 800 1.3rem/1.15rem Mont}#hud .bottom .vitals .bar.hp b{line-height:1.65rem}#hud .bottom .vitals .bar:before{right:calc(100% + .8rem);top:50%;margin-top:-.65rem;width:1.3rem;height:1.3rem}
+#hud .bottom .slots{position:absolute;right:1.4rem;bottom:2.3rem;margin:0;gap:.3rem}#hud .bottom .slot{flex:none;width:4.4rem;height:4.4rem}#hud .bottom .slot.on{transform:translateY(-.3rem)}#hud .bottom .slot kbd{top:calc(100% + .35rem);bottom:auto}#hud .bottom .slot.on kbd{top:calc(100% + .05rem)}
+#hud .builds{position:absolute;right:1.4rem;bottom:7.5rem;margin:0;gap:.3rem;align-items:center}#hud .builds>u{width:3rem;height:3rem;color:#fff;filter:drop-shadow(0 .12rem .1rem #000a);text-decoration:none}#hud .builds>u svg{padding:.5rem}#hud .builds div{width:4rem;height:3rem;background:none;color:#8fd8ff;filter:drop-shadow(0 .12rem .15rem #0009)}#hud .builds div.on{background:#5fd4ff55;box-shadow:inset 0 0 0 .14rem #bfeeff;color:#fff}#hud .builds svg{padding:.3rem}
+#hud .mats{right:1.4rem;bottom:12.4rem;align-items:center}#hud .mats>kbd{font-size:.8rem;height:1.4rem;margin-right:.2rem}#hud .mats div{background:none;border:.16rem solid transparent;border-radius:.6rem;filter:drop-shadow(0 .12rem .1rem #0009)}#hud .mats div.on{border-color:#fff;background:#fff2}
+#hud .ammo{right:auto;left:50%;bottom:2.4rem;transform:translateX(-50%);text-align:center}#hud .picked{bottom:18.4rem}
+#hud .feed{bottom:8rem}#hud .fps{left:1.2rem;bottom:.3rem}
+#hud .bottom .vitals .bar{border:0}#hud .bottom .vitals .bar.sh,#hud .bottom .vitals .bar.hp{background:#0007}
+#hud .builds div{border:0}#hud .builds div.on{background:#5fd4ff55;border:0;box-shadow:inset 0 0 0 .14rem #bfeeff}
