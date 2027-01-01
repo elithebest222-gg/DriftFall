@@ -1,8 +1,12 @@
 {
-  "help": "Own building pieces, made with maker.html#build. file: a .glb with any pieces. wood, brick, metal: one .glb per material. pieces: changes to single ones, for example { \"ed_door_metal\": { \"from\": \"object in the file\", \"turn\": [0, 180, 0] } }. Everything is explained in README.md.",
-  "file": "",
+  "help": "Own building pieces. file: a .glb with any pieces. wood, brick, metal: one .glb per material. pieces: changes to single ones: file, from (object in the file), move, turn, scale, mirror, off. Made in the Maker, see README.md.",
+  "pieces": {
+    "full_metal_wall": {
+      "file": "my-pieces-small.glb"
+    }
+  },
+  "file": "s-small.glb",
   "wood": "",
   "brick": "",
-  "metal": "",
-  "pieces": {}
+  "metal": "my-pieces-small.glb"
 }
