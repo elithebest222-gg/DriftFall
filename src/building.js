@@ -5,7 +5,7 @@ import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtil
 import { need } from './assets.js';
 import { ghostMaterial, paneMaterial, U } from './materials.js';
 import { TILE, STOREY, MATERIALS, BUILD_COST, HALF } from './config.js';
-import { FULL, LAST, shapeOf, rampExit, tileAt, stepOf } from './shapes.js';
+import { DECK, FULL, LAST, POST, RAIL, feetOf, postsOf, shapeOf, rampExit, tileAt, stepOf } from './shapes.js';
 import { clamp, wrap } from './util.js';
 export { FULL, LAST };
 
@@ -87,7 +87,7 @@ export class Structures {
   }
   /** online: the server says this piece exists. the client may have placed it already on its own */
   put(d) {
-    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; this.turn(old, d.dir, d.mask); old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; }
+    const k = Structures.key(d.kind, d.i, d.L, d.j, d.ax), old = this.pieces.get(k); if (old) { if (old.kind !== d.kind) { /* a ramp and a pyramid share their place: this is not the piece that was guessed here */ const was = this.passive; this.passive = true; this.destroy(old, null, true); this.passive = was; } else { old.owner = d.owner; if (old.mat !== d.mat || old.mask !== d.mask || old.dir !== d.dir) { old.mat = d.mat; this.turn(old, d.dir, d.mask); old.max = MATERIALS[d.mat].hp; this.rebuild(old); } old.hp = Math.max(old.hp, d.hp); return old; } }
     const a = this.insert({ ...d, max: MATERIALS[d.mat].hp }); if (a && d.hp < a.max) { a.t = d.t ?? 0; this.anim.push(a); } return a;
   }
   /** small things standing where a piece goes are knocked over instead of poking through it */
@@ -104,25 +104,37 @@ export class Structures {
       else if (k === 'fill') a.cols.push(ph.box(o.x, o.y + 1.2, o.z, 2, 1.2, .1, o.yaw, a, a.mat)); else if (k === 'para') a.cols.push(ph.box(o.x, o.y + .42, o.z, 2, .42, .14, o.yaw, a, a.mat));
       return;
     }
-    if (!a.world) { const d = this.drop(a); if (d) { a.foot.push(B.add(k === 'wall' ? `skirt_${a.mat}` : `leg_${a.mat}`, m2.compose(p, q, s.set(1, d, 1)), {})); s.set(1, 1, 1); if (k === 'wall') a.cols.push(ph.box(o.x, o.y - d / 2, o.z, 2, d / 2, .08, o.yaw, a, a.mat)); } }
-    const E = a.shape = shapeOf(k, a.mask) || shapeOf(k, FULL[k]), full = E.id === 'full'; a.at = null; this.gates.delete(a); a.gate = null;
+    const E = a.shape = shapeOf(k, a.mask) || shapeOf(k, FULL[k]), full = E.id === 'full', d = a.world ? 0 : this.drop(a); if (d) this.stand(a, E, d);
+    a.at = null; this.gates.delete(a); a.gate = null;
     if (full) a.inst.push(B.add(`full_${a.mat}_${k}`, m, {})); else { a.at = [new M4().makeRotationY(E.yaw)]; a.inst.push(B.add(`ed_${E.id}_${a.mat}`, m2.multiplyMatrices(m, a.at[0]), {})); }
     if (k === 'wall') {
-      const flip = E.yaw ? -1 : 1, c = Math.cos(o.yaw), n = Math.sin(o.yaw), box = (x0, x1, y0, y1) => { const u = (x0 + x1) / 2 * flip; a.cols.push(ph.box(o.x + u * c, o.y + (y0 + y1) / 2, o.z - u * n, (x1 - x0) / 2, (y1 - y0) / 2, .1, o.yaw, a, a.mat)); };
-      if (full) box(-2, 2, 0, H); else for (const r of E.def.area) strips(r, box); const g = !full && E.def.gate; if (g && !this.w.headless) { a.at.push(new M4()); a.gate = { x: g[0], open: 0, to: 0, tall: g[2] > 1.5, cx: o.x + (g[0] + g[1]) / 2 * flip * c, cz: o.z - (g[0] + g[1]) / 2 * flip * n, nx: n * flip, nz: c * flip }; this.swing(a, 0); a.inst.push(B.add(`ed_gate_${a.gate.tall ? 'tall' : 'low'}_${a.mat}`, m2.multiplyMatrices(m, a.at[1]), {})); this.gates.add(a); }
-    } else if (k === 'floor') { if (full) a.cols.push(ph.box(o.x, o.y, o.z, 2, .08, 2, 0, a, a.mat)); else { const c = Math.cos(E.yaw), n = Math.sin(E.yaw); for (const r of E.def.area) strips(r, (x0, x1, z0, z1) => { const u = (x0 + x1) / 2, v = (z0 + z1) / 2; a.cols.push(ph.box(o.x + u * c + v * n, o.y, o.z - u * n + v * c, (x1 - x0) / 2, .08, (z1 - z0) / 2, E.yaw, a, a.mat)); }); } }
-    else if (k === 'ramp') { if (full) a.cols.push(ph.ramp(o.x, o.y, o.z, a.dir, H, 2, 4, a, a.mat)); else { const c = uz[a.dir], n = ux[a.dir]; for (const [x, z, d, y, hw, hl] of E.def.parts) { const X = o.x + x * c + z * n, Z = o.z - x * n + z * c; if (d < 0) a.cols.push(ph.box(X, o.y + y - .08, Z, a.dir & 1 ? hl : hw, .08, a.dir & 1 ? hw : hl, 0, a, a.mat)); else a.cols.push(ph.ramp(X, o.y + y, Z, (d + a.dir) % 4, H * hl / 2, hw, hl * 2, a, a.mat)); } } }
+      const flip = E.yaw ? -1 : 1, c = Math.cos(o.yaw), n = Math.sin(o.yaw), at = u => [o.x + u * flip * c, o.z - u * flip * n], box = (x0, x1, y0, y1) => { const [x, z] = at((x0 + x1) / 2), b = ph.box(x, o.y + (y0 + y1) / 2, z, (x1 - x0) / 2, (y1 - y0) / 2, .1, o.yaw, a, a.mat); a.cols.push(b); return b; };
+      if (full) box(-2, 2, 0, H); else for (const [x0, x1, a0, a1, b0, b1] of E.def.area) if (a0 === a1 && b0 === b1) box(x0, x1, a0, b0); else { const [x, z] = at((x0 + x1) / 2), y = o.y, L = flip < 0 ? [a1, a0, b1, b0] : [a0, a1, b0, b1]; a.cols.push(ph.wedge(x, z, (x1 - x0) / 2, .1, o.yaw, ...L.map(v => v + y), a, a.mat)); }
+      const g = !full && E.def.gate; if (g) { /* the leaf is solid while it is closed, for everybody: shots and looks do not go through it, and it opens before anybody runs into it */ a.leaf = box(g[0], g[1], 0, g[2]); a.leaf.leaf = true; a.at.push(new M4()); a.gate = { x: g[0], open: 0, to: 0, tall: g[2] > 1.5, cx: o.x + (g[0] + g[1]) / 2 * flip * c, cz: o.z - (g[0] + g[1]) / 2 * flip * n, nx: n * flip, nz: c * flip }; this.swing(a, 0); if (!this.w.headless) a.inst.push(B.add(`ed_gate_${a.gate.tall ? 'tall' : 'low'}_${a.mat}`, m2.multiplyMatrices(m, a.at[1]), {})); this.gates.add(a); a.gate.to = this.caller(a); this.latch(a); }
+    } else if (k === 'floor') { const y = o.y + DECK - .08; if (full) a.cols.push(ph.box(o.x, y, o.z, 2, .08, 2, 0, a, a.mat)); else { const c = Math.cos(E.yaw), n = Math.sin(E.yaw); for (const r of E.def.area) strips(r, (x0, x1, z0, z1) => { const u = (x0 + x1) / 2, v = (z0 + z1) / 2; a.cols.push(ph.box(o.x + u * c + v * n, y, o.z - u * n + v * c, (x1 - x0) / 2, .08, (z1 - z0) / 2, E.yaw, a, a.mat)); }); this.rails(a, E.def.rails, E.yaw); } }
+    else if (k === 'ramp') { if (full) a.cols.push(ph.ramp(o.x, o.y, o.z, a.dir, H, 2, 4, a, a.mat)); else { const c = uz[a.dir], n = ux[a.dir]; for (const [x, z, d, y, hw, hl] of E.def.parts) { const X = o.x + x * c + z * n, Z = o.z - x * n + z * c; if (d < 0) a.cols.push(ph.box(X, o.y + y - .08, Z, a.dir & 1 ? hl : hw, .08, a.dir & 1 ? hw : hl, 0, a, a.mat)); else a.cols.push(ph.ramp(X, o.y + y, Z, (d + a.dir) % 4, H * hl / 2, hw, hl * 2, a, a.mat)); } this.rails(a, E.def.rails, o.yaw); } }
     else if (k === 'roof') { if (full) a.cols.push(ph.cone(o.x, o.y, o.z, 1.6, 15, a, a.mat)); else { const c = Math.round(Math.cos(E.yaw)), n = Math.round(Math.sin(E.yaw)), r = ([x, z, h]) => [x * c + z * n, z * c - x * n, h]; a.cols.push(ph.fold(o.x, o.y, o.z, r([1, -1, 0]), r(E.def.a), r(E.def.b), H, a, a.mat)); } }
+  }
+  /** the low walls where a floor or a ramp was cut, they go up with the ramp */
+  rails(a, L, yaw) { const o = a.o, c = Math.cos(yaw), n = Math.sin(yaw); for (const [u, v, r, l, y0, y1] of L) a.cols.push(this.w.physics.wedge(o.x + u * c + v * n, o.z - u * n + v * c, l, RAIL.t, yaw + r, o.y + y0, o.y + y1, o.y + y0 + RAIL.h, o.y + y1 + RAIL.h, a, a.mat)); }
+  /** what reaches down to lower ground: boards below a wall, but only where the wall itself comes down to its foot, and posts below the corners of everything else. they are as solid as they look */
+  stand(a, E, d) {
+    const B = this.w.batch, ph = this.w.physics, o = a.o, wall = a.kind === 'wall', yaw = o.yaw + E.yaw, c = Math.cos(yaw), n = Math.sin(yaw), P = wall ? feetOf(E.id).map(([u, v]) => [(u + v) / 2, 0, (v - u) / 2, .08]) : postsOf(a.kind, E.id).map(([u, v]) => [u, v, .12, .12]), one = !wall && P.length === 4;
+    for (const [u, v, hx, hz] of P) { const x = o.x + u * c + v * n, z = o.z - u * n + v * c; a.cols.push(ph.box(x, o.y - d / 2, z, hx, d / 2, hz, yaw, a, a.mat)); if (!one) a.foot.push(B.add(wall ? `skirt_${a.mat}` : `post_${a.mat}`, m2.compose(new THREE.Vector3(x, o.y, z), new THREE.Quaternion().setFromAxisAngle(Y, yaw), new THREE.Vector3(wall ? hx / 2 : 1, d, 1)), {})); }
+    if (one) a.foot.push(B.add(`leg_${a.mat}`, m2.compose(new THREE.Vector3(o.x, o.y, o.z), new THREE.Quaternion(), new THREE.Vector3(1, d, 1)), {}));
   }
   /** a door stands on hinges at its low x edge. u = how far it is open, -1..1 */
   swing(a, u) { const g = a.gate; g.open = u; a.at[1].makeRotationY(u * 1.75).setPosition(g.x, 0, 0).premultiply(a.at[0]); }
   /** doors open by themselves for whoever walks up, away from them, and close again behind */
   doors(dt) {
     for (const a of this.gates) {
-      const g = a.gate; let to = 0; for (const u of this.w.actors || []) { if (!u.alive || Math.abs(u.y - a.o.y) > 1.6) continue; const x = u.x - g.cx, z = u.z - g.cz; if (x * x + z * z > 2.1) continue; const s = x * g.nx + z * g.nz; to = g.to || (s > 0 ? 1 : -1); break; }
-      g.to = to; const u = g.open + (to - g.open) * (1 - Math.exp(-dt * (to ? 13 : 5))); if (Math.abs(u - g.open) < 1e-3 && Math.abs(u - to) < .004) continue; if (to && Math.abs(g.open) < .1 && !g.on) { g.on = true; this.w.onDoor?.(a, true); } else if (!to && g.on && Math.abs(u) < .1) { g.on = false; this.w.onDoor?.(a, false); } this.swing(a, Math.abs(u - to) < .004 ? to : u); const id = a.inst[1]; if (id !== undefined) { m.compose(p.set(a.o.x, a.o.y, a.o.z), q.setFromAxisAngle(Y, a.o.yaw), s.set(1, a.sy || 1, 1)); this.w.batch.set(id, m2.multiplyMatrices(m, a.at[1])); }
+      const g = a.gate; const to = g.to = this.caller(a); const u = g.open + (to - g.open) * (1 - Math.exp(-dt * (to ? 13 : 5))); if (Math.abs(u - g.open) < 1e-3 && Math.abs(u - to) < .004) continue; if (to && Math.abs(g.open) < .1 && !g.on) { g.on = true; this.w.onDoor?.(a, true); } else if (!to && g.on && Math.abs(u) < .1) { g.on = false; this.w.onDoor?.(a, false); } this.swing(a, Math.abs(u - to) < .004 ? to : u); this.latch(a); const id = a.inst[1]; if (id !== undefined) { m.compose(p.set(a.o.x, a.o.y, a.o.z), q.setFromAxisAngle(Y, a.o.yaw), s.set(1, a.sy || 1, 1)); this.w.batch.set(id, m2.multiplyMatrices(m, a.at[1])); }
     }
   }
+  /** the way a door swings for whoever stands at it, 0 when nobody does */
+  caller(a) { const g = a.gate; for (const u of this.w.actors || []) { if (!u.alive || Math.abs(u.y - a.o.y) > 1.6) continue; const x = u.x - g.cx, z = u.z - g.cz; if (x * x + z * z <= 2.1) return g.to || (x * g.nx + z * g.nz > 0 ? 1 : -1); } return 0; }
+  /** the leaf of a door is only in the way while it is as good as closed */
+  latch(a) { const c = a.leaf, shut = Math.abs(a.gate.open) < .12 && !a.gate.to; if (shut !== c.live) { if (shut) this.w.physics.add(c); else this.w.physics.remove(c); } }
   /** apply an edit mask (bit set = tile kept, ramps see shapes.js). Only patterns that make a shape are accepted. Island walls turn into plain walls of their own material when edited. */
   edit(a, mask, dir = a.dir) {
     if (!(a.kind in FULL) || !shapeOf(a.kind, mask) || (a.world && a.kind === 'ramp') || (mask === a.mask && dir === a.dir) || (dir !== a.dir && a.kind !== 'ramp')) return false; if (a.world) { a.edited = true; } const old = this.turn(a, dir, mask); this.rebuild(a); a.fresh = 0; this.w.onPieceEdit?.(a); if (!this.anim.includes(a)) this.anim.push(a);

@@ -21,8 +21,8 @@ export function mirrored(g) {
   const c = g.clone(); for (const n of ['position', 'normal']) { const a = c.attributes[n]; for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); }
   const I = c.index ? Array.from(c.index.array) : Array.from({ length: c.attributes.position.count }, (_, i) => i); for (let i = 0; i + 2 < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; c.setIndex(I); c.computeBoundingBox(); c.computeBoundingSphere(); return c;
 }
-/** swaps the listed models in geo for their mirror images. the stages a piece goes through while it is built turn with it */
-export function mirrorPieces(geo) { for (const n of flipped) for (const m of [n, n + '_1', n + '_2', n + '_3']) if (geo[m]) geo[m] = mirrored(geo[m]); }
+/** swaps the listed models in geo for their mirror images. the stages a piece goes through while it is built turn with it. fitted: pieces from an own file, they face the right way already and have a mirror switch of their own */
+export function mirrorPieces(geo, fitted = []) { for (const n of flipped) if (!fitted.includes(n)) for (const m of [n, n + '_1', n + '_2', n + '_3']) if (geo[m]) geo[m] = mirrored(geo[m]); }
 
 export async function loadEdits() {
   const take = o => { if (Array.isArray(o.off)) setOff(o.off); if (Array.isArray(o.mirror)) setMirror(o.mirror); };

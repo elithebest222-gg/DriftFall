@@ -13,6 +13,10 @@ export class Physics {
     const c = Math.cos(yaw), s = Math.sin(yaw), ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
     return this.add({ t: BOX, x, y, z, hx, hy, hz, c, s, y0: y - hy, y1: y + hy, x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, ref, mat, stamp: 0 });
   }
+  /** box whose lower edge goes from a0 to a1 and its upper edge from b0 to b1 along its local x: gables and arches are as solid as they look, without steps. heights are absolute */
+  wedge(x, z, hx, hz, yaw, a0, a1, b0, b1, ref = null, mat = 'stone') {
+    const lo = Math.min(a0, a1), hi = Math.max(b0, b1), c = this.box(x, (lo + hi) / 2, z, hx, (hi - lo) / 2, hz, yaw, ref, mat); c.w = { a: (a0 + a1) / 2, k: (a1 - a0) / 2 / hx, b: (b0 + b1) / 2, q: (b1 - b0) / 2 / hx }; return c;
+  }
   /** slope rising along dir (0:+Z 1:+X 2:-Z 3:-X); hw = half width across, len = run */
   ramp(x, y, z, dir, rise, hw = 2, len = 4, ref = null, mat = 'wood', th = .16) {
     const alongX = dir & 1, ex = alongX ? len / 2 : hw, ez = alongX ? hw : len / 2;
@@ -49,8 +53,8 @@ export class Physics {
     let best = -1e3, ref = null; const th = this.height(x, z); if (th <= y + Math.max(step, 1.2)) best = th;
     this.query(x - r, z - r, x + r, z + r, c => {
       if (c.t === BOX) {
-        if (c.y1 > y + step || c.y1 <= best) return; const dx = x - c.x, dz = z - c.z, lx = Math.abs(dx * c.c - dz * c.s) - c.hx, lz = Math.abs(dx * c.s + dz * c.c) - c.hz;
-        if (lx < r && lz < r) { best = c.y1; ref = c; }
+        if (c.y1 <= best || (c.y1 > y + step && !c.w)) return; const dx = x - c.x, dz = z - c.z, u = dx * c.c - dz * c.s, lx = Math.abs(u) - c.hx, lz = Math.abs(dx * c.s + dz * c.c) - c.hz; if (lx >= r || lz >= r) return;
+        const h = c.w ? c.w.b + c.w.q * clamp(u, -c.hx, c.hx) : c.y1; if (h <= y + step && h > best) { best = h; ref = c; }
       } else if (c.t === CYL) { if (c.y1 <= y + step && c.y1 > best && Math.hypot(x - c.x, z - c.z) < c.r + r) { best = c.y1; ref = c; } }
       else { const h = this.surf(c, x, z, .12); if (h !== null && h > best && h <= y + step + .25) { best = h; ref = c; } }
     });
@@ -60,7 +64,7 @@ export class Physics {
   ceiling(x, z, y, r = .2) {
     let best = 1e4;
     this.query(x - r, z - r, x + r, z + r, c => {
-      if (c.t === BOX) { if (c.y0 < y || c.y0 >= best) return; const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.c - dz * c.s) - c.hx < r && Math.abs(dx * c.s + dz * c.c) - c.hz < r) best = c.y0; }
+      if (c.t === BOX) { if (c.y0 >= best || (c.y0 < y && !c.w)) return; const dx = x - c.x, dz = z - c.z, u = dx * c.c - dz * c.s; if (Math.abs(u) - c.hx >= r || Math.abs(dx * c.s + dz * c.c) - c.hz >= r) return; const h = c.w ? c.w.a + c.w.k * clamp(u, -c.hx, c.hx) : c.y0; if (h >= y && h < best) best = h; }
       else if (c.t !== CYL) { const h = this.surf(c, x, z); if (h !== null && h - c.th >= y && h - c.th < best) best = h - c.th; }
     }); return this.mesh ? this.mesh.ceiling(x, z, y, r, best) : best;
   }
@@ -73,9 +77,9 @@ export class Physics {
         if (c.y0 >= hi || c.y1 <= lo) return;
         if (c.t === BOX) {
           const dx = a.x - c.x, dz = a.z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c, qx = clamp(lx, -c.hx, c.hx), qz = clamp(lz, -c.hz, c.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez), push;
-          if (d >= r) return; 
-          if (c.y0 > over && hi - c.y0 < (slope ? .55 : .3)) {     // over the head: that is a ceiling, nothing to be pushed aside by. only the edge of an opening guides a body gently into the opening
-            this.low = true; if (hi - c.y0 > .35 && d > 1e-6 && r - d > .12) this.deep = true; if (!it && d > 1e-6 && r - d > gm) { gm = r - d; push = Math.min(gm, .06) / d; gx = (ex * c.c + ez * c.s) * push; gz = (-ex * c.s + ez * c.c) * push; } return;
+          if (d >= r) return; const y0 = c.w ? c.w.a + c.w.k * qx : c.y0; if (c.w && (y0 >= hi || c.w.b + c.w.q * qx <= lo)) return;
+          if (y0 > over && hi - y0 < (slope ? .55 : .3)) {     // over the head: that is a ceiling, nothing to be pushed aside by. only the edge of an opening guides a body gently into the opening
+            this.low = true; if (hi - y0 > .35 && d > 1e-6 && r - d > .12) this.deep = true; if (!it && d > 1e-6 && r - d > gm) { gm = r - d; push = Math.min(gm, .06) / d; gx = (ex * c.c + ez * c.s) * push; gz = (-ex * c.s + ez * c.c) * push; } return;
           }
           if (d > 1e-6) { push = (r - d) / d; ex *= push; ez *= push; } else { const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz); if (px < pz) { ex = (px + r) * (lx < 0 ? -1 : 1); ez = 0; } else { ez = (pz + r) * (lz < 0 ? -1 : 1); ex = 0; } }
           a.x += ex * c.c + ez * c.s; a.z += -ex * c.s + ez * c.c; moved = true;
@@ -149,6 +153,7 @@ export class Physics {
       if (c.t === BOX) {
         const px = ox - c.x, py = oy - c.y, pz = oz - c.z, lx = px * c.c - pz * c.s, lz = px * c.s + pz * c.c, ex = dx * c.c - dz * c.s, ez = dx * c.s + dz * c.c; let t0 = 0, t1 = best, ax = -1, sg = 1;
         for (let k = 0; k < 3; k++) { const p = k === 0 ? lx : k === 1 ? py : lz, e = k === 0 ? ex : k === 1 ? dy : ez, h = k === 0 ? c.hx : k === 1 ? c.hy : c.hz; if (Math.abs(e) < 1e-9) { if (Math.abs(p) > h) return; continue; } let a = (-h - p) / e, b = (h - p) / e, s = -1; if (a > b) { const q = a; a = b; b = q; s = 1; } if (a > t0) { t0 = a; ax = k; sg = s; } if (b < t1) t1 = b; if (t0 > t1) return; }
+        if (c.w) { const W = c.w; let n = 0; for (const [p, e, s] of [[oy - W.b - W.q * lx, dy - W.q * ex, 1], [W.a + W.k * lx - oy, W.k * ex - dy, 2]]) { if (Math.abs(e) < 1e-9) { if (p > 0) return; continue; } const t = -p / e; if (e < 0) { if (t > t0) { t0 = t; ax = 3; n = s; } } else if (t < t1) t1 = t; if (t0 > t1) return; } if (ax === 3 && t0 < best) { const g = n === 1 ? -W.q : W.k, s = n === 1 ? 1 : -1, L = Math.hypot(g, 1); best = t0; hit = c; nx = g / L * c.c; nz = -g / L * c.s; ny = s / L; return; } }
         if (ax < 0 || t0 >= best) return; best = t0; hit = c; const vx = ax === 0 ? sg : 0, vz = ax === 2 ? sg : 0; ny = ax === 1 ? sg : 0; nx = vx * c.c + vz * c.s; nz = -vx * c.s + vz * c.c;
       } else if (c.t === CYL) {
         const px = ox - c.x, pz = oz - c.z, A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - c.r * c.r;

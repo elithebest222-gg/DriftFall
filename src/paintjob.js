@@ -5,6 +5,8 @@ import * as THREE from '../vendor/three/three.module.js';
 export const MADE = 'driftfall.paint', SURFACES = ['wood', 'stone', 'metal'];
 export const OWN = { uOwn0: { value: null }, uOwn1: { value: null }, uOwn2: { value: null } };
 export const paint = { icons: {}, tex: {} };
+/** the pictures of own 3D models (custompieces.js): one layer for each material, and how much each of them shines like metal */
+export const PACK = { uPack: { value: null }, uShine: { value: new Float32Array(8) } };
 
 const HOME = new URL('../custom/', import.meta.url), FILE = /^[\w .()-]+\.(png|jpg|jpeg|webp)$/i;
 const load = url => new THREE.TextureLoader().loadAsync(url).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; });
@@ -27,7 +29,7 @@ export async function loadPaint() {
 /** tells the pieces of a painted material to show their picture: layers 15, 16 and 17 of the painted material. skip: pieces that came from an own GLB */
 export function paintPieces(geo, skip = []) {
   SURFACES.forEach((m, i) => {
-    if (!paint.tex[m]) return; const mine = new RegExp(`^(full_${m}_(wall|floor|ramp|roof)$|ed_.+_${m}$|skirt_${m}$|leg_${m}$)`);
+    if (!paint.tex[m]) return; const mine = new RegExp(`^(full_${m}_(wall|floor|ramp|roof)$|ed_.+_${m}$|skirt_${m}$|leg_${m}$|post_${m}$)`);
     for (const n in geo) if (mine.test(n) && !skip.includes(n)) { const c = geo[n].attributes.color; for (let k = 0; k < c.count; k++) c.setXYZW(k, 1, 1, 1, (15 + i + .25) / 16); c.needsUpdate = true; }
   });
 }

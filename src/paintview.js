@@ -2,8 +2,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { buildPieces } from './models/build.js';
 import { detailMaterial } from './materials.js';
-import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
-import { loadPieces, takePieces, ownModel, ofMaterial, MATS } from './custompieces.js';
+import { loadPieces, takePieces, readPack, refresh, ownModel, ofMaterial, MATS } from './custompieces.js';
 import { geo } from './assets.js';
 import { OWN, SURFACES, paint, paintPieces } from './paintjob.js';
 
@@ -46,9 +45,9 @@ $('glb').onchange = async e => {
   const f = e.target.files[0], m = what.value; e.target.value = ''; if (!f || !SURFACES.includes(m)) return;
   try {
     if (f.size > 30e6) throw new Error('The file is over 30 MB.');
-    const data = await f.arrayBuffer(), got = takePieces((await new GLTFLoader().parseAsync(data.slice(0), '')).scene, ofMaterial(m));
+    const data = await f.arrayBuffer(), got = takePieces(await readPack(data), {}, { only: ofMaterial(m), mat: m }).names;
     if (!got.length) throw new Error(`No object in it is named like a ${word(m)} piece, for example full_${m}_wall. Start from the starter file.`);
-    for (const n of got) { note(n); if (!own.includes(n)) own.push(n); } shown = '';
+    refresh(); for (const n of got) { note(n); if (!own.includes(n)) own.push(n); } shown = '';
     try { await ownModel(word(m), data); say(`${got.length} pieces loaded and saved for this browser. Reload the game to see them.`); } catch { say(`${got.length} pieces shown, but this browser would not keep the file.`); }
   } catch (err) { say(err.message); }
 };

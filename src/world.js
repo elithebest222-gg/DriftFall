@@ -20,7 +20,7 @@ import { smooth, fbm, clamp, lerp, rng } from './util.js';
 const cache = {}, SPAN = { island: 1000, reload: 430, homestead: 690, range: 200, field: 124 }, SINK = 7;   // how far the sea lies below the deck of an arena
 let solidMat;
 function batchNames() {
-  const skip = /^(w_|p_|b_|g_|i_|a_|m_|v_|h_|ghost_|pane_)/; return [...Object.keys(geo).filter(n => !skip.test(n)), ...['Body', 'Accent', 'Lid'].flatMap(p => ['c_chest_' + p, 'c_ammo_' + p, 'c_gift_' + p]).filter(n => geo[n])].filter((n, i, a) => a.indexOf(n) === i);
+  const skip = /^(w_|p_|b_|g_|i_|a_|m_|v_|h_|ghost_|pane_|rails_)/; return [...Object.keys(geo).filter(n => !skip.test(n)), ...['Body', 'Accent', 'Lid'].flatMap(p => ['c_chest_' + p, 'c_ammo_' + p, 'c_gift_' + p]).filter(n => geo[n])].filter((n, i, a) => a.indexOf(n) === i);
 }
 
 export class World {

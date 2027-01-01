@@ -1,5 +1,5 @@
 // Shared shaders. Every model stores its surface type in the vertex colour alpha: floor(a*16) = surface id, +.5 = takes the instance colour, +.25 = indoors (never snowed on).
-import { OWN } from './paintjob.js';
+import { OWN, PACK } from './paintjob.js';
 import * as THREE from '../vendor/three/three.module.js';
 
 export const U = { time: { value: 0 }, wind: { value: 1 }, sunDir: { value: new THREE.Vector3(.4, .7, .45).normalize() }, sunCol: { value: new THREE.Color('#fff1d6') }, skyTop: { value: new THREE.Color('#1f7fe8') }, skyHor: { value: new THREE.Color('#a9dcff') }, player: { value: new THREE.Vector3() }, storm: { value: new THREE.Vector4(0, 0, 1e5, 0) }, snow: { value: 0 }, cover: { value: new THREE.Color('#f1f7ff') }, night: { value: 0 }, leafA: { value: new THREE.Color('#ffffff') }, leafB: { value: new THREE.Color('#ffffff') }, leafK: { value: 0 }, grain: { value: null } };
@@ -42,7 +42,7 @@ export function detailMaterial(o = {}) {
   const m = painted(new THREE.MeshLambertMaterial({ vertexColors: true, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 }));
   m.userData.tint = { value: new THREE.Color(o.tint ?? '#ffffff') }; m.userData.flash = { value: 0 }; const snow = !!o.snow;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, OWN, { uTint: m.userData.tint, uFlash: m.userData.flash, uTime: U.time, uSnow: U.snow, uCover: U.cover, uNight: U.night, uLA: U.leafA, uLB: U.leafB, uLK: U.leafK, uSunW: U.sunDir, uGr: grain() });
+    Object.assign(s.uniforms, OWN, PACK, { uTint: m.userData.tint, uFlash: m.userData.flash, uTime: U.time, uSnow: U.snow, uCover: U.cover, uNight: U.night, uLA: U.leafA, uLB: U.leafB, uLK: U.leafK, uSunW: U.sunDir, uGr: grain() });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;uniform float uTime;\nflat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn;varying float vLf;').replace('#include <color_vertex>', `
       { float a=color.a*16.0+.06; vMat=floor(a); float fr=fract(a),t=step(.5,fr); vIn=step(.2,mod(fr,.5))+step(.37,mod(fr,.5)); vec3 tc=uTint;
       #ifdef USE_BATCHING_COLOR
@@ -59,15 +59,16 @@ export function detailMaterial(o = {}) {
         #endif
         wq=modelMatrix*wq; if(vMat==3.){float ph=dot(wq.xz,vec2(.21,.17)),h=clamp(transformed.y*.18,0.,1.);float sw=h*(sin(uTime*1.3+ph)*.11+sin(uTime*2.9+ph*3.1)*.035);transformed.x+=sw;transformed.z+=sw*.6;wq.x+=sw;} vWp=wq.xyz; }
         #include <project_vertex>`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uOwn0,uOwn1,uOwn2;uniform float uFlash,uSnow,uNight,uLK;uniform vec3 uSunW,uCover,uLA,uLB;uniform sampler2D uGr;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn,vLf;int lay;vec3 wN;${PATTERN}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uOwn0,uOwn1,uOwn2;uniform mediump sampler2DArray uPack;uniform float uShine[8];uniform float uFlash,uSnow,uNight,uLK;uniform vec3 uSunW,uCover,uLA,uLB;uniform sampler2D uGr;flat varying float vMat;varying vec2 vDuv;varying vec3 vWp;varying float vIn,vLf;int lay;vec3 wN;${PATTERN}`)
       .replace('#include <color_fragment>', `lay=int(vMat+.5);vec4 W=texture2D(uGr,lay==3?vDuv*.42:vDuv.yx*vec2(.62,.11));
         #ifdef LITE
           vec4 G=W;
         #else
           vec4 G=texture2D(uGr,vDuv*.13);
         #endif
-        diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv,G,W);if(lay!=12&&lay!=13)diffuseColor.rgb*=.86+.28*G.r;if(lay>=15){vec3 fn=abs(normalize(cross(dFdx(vWp),dFdy(vWp))));vec2 ou=fn.y>.5?vWp.xz*.25:vec2((fn.x>fn.z?vWp.z:vWp.x)*.25,vWp.y*.3125);vec3 o0=texture2D(uOwn0,ou).rgb,o1=texture2D(uOwn1,ou).rgb,o2=texture2D(uOwn2,ou).rgb;diffuseColor.rgb=lay==15?o0:lay==16?o1:o2;}${snow ? 'if(lay==3&&uLK>0.){float lu=dot(diffuseColor.rgb,vec3(.25,.65,.1));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uLA,uLB,vLf)*clamp(.42+lu*2.1,.35,1.25),uLK);}' : ''}wN=uSnow>0.||lay==4||lay==13?normalize(cross(dFdx(vWp),dFdy(vWp))):vec3(0.,1.,0.);${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.34,wN.y+(hs(floor(vWp.xz*.7))-.5)*.16)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,uCover,sn*.96);}' : ''}`)
+        if(lay>=18)diffuseColor.rgb*=vColor.rgb*texture(uPack,vec3(vDuv,float(lay-18))).rgb;else diffuseColor.rgb*=vColor.rgb*pat(lay,vDuv,G,W);if(lay!=12&&lay!=13&&lay<18)diffuseColor.rgb*=.86+.28*G.r;if(lay>=15&&lay<18){vec3 fn=abs(normalize(cross(dFdx(vWp),dFdy(vWp))));vec2 ou=fn.y>.5?vWp.xz*.25:vec2((fn.x>fn.z?vWp.z:vWp.x)*.25,vWp.y*.3125);vec3 o0=texture2D(uOwn0,ou).rgb,o1=texture2D(uOwn1,ou).rgb,o2=texture2D(uOwn2,ou).rgb;diffuseColor.rgb=lay==15?o0:lay==16?o1:o2;}${snow ? 'if(lay==3&&uLK>0.){float lu=dot(diffuseColor.rgb,vec3(.25,.65,.1));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uLA,uLB,vLf)*clamp(.42+lu*2.1,.35,1.25),uLK);}' : ''}wN=uSnow>0.||lay==4||lay==13||lay>=18?normalize(cross(dFdx(vWp),dFdy(vWp))):vec3(0.,1.,0.);${snow ? 'if(uSnow>0.&&vIn<.5&&lay!=12){float sn=step(.34,wN.y+(hs(floor(vWp.xz*.7))-.5)*.16)*uSnow;diffuseColor.rgb=mix(diffuseColor.rgb,uCover,sn*.96);}' : ''}`)
       .replace('#include <emissivemap_fragment>', `if(lay==12)totalEmissiveRadiance+=vColor.rgb*1.25;
+        if(lay>=18&&uShine[lay-18]>0.){vec3 V=normalize(cameraPosition-vWp),R=reflect(-V,wN);float g=uShine[lay-18]*smoothstep(.02,.55,dot(diffuseColor.rgb,vec3(.3,.59,.11)));totalEmissiveRadiance+=g*diffuseColor.rgb*(vec3(.30,.42,.55)*smoothstep(-.2,.9,R.y)+vec3(1.,.93,.8)*pow(max(dot(R,uSunW),0.),18.)*.9);}
         if(lay==4||lay==13){vec3 V=normalize(cameraPosition-vWp),R=reflect(-V,wN);float g=lay==13?1.:.55;totalEmissiveRadiance+=g*(vec3(.16,.24,.32)*smoothstep(-.1,.9,R.y)*(.4+.6*vColor.rgb)+vec3(1.,.93,.8)*pow(max(dot(R,uSunW),0.),lay==13?48.:14.)*.55);}
         ${snow ? 'if(uNight>0.){if(lay==13)totalEmissiveRadiance+=vec3(1.,.66,.28)*.55*uNight;else if(vIn>1.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.40)*uNight*.95*step(.3,hs(floor(vWp.xz*.0834+.01)));}' : ''}
         totalEmissiveRadiance+=uFlash*vec3(1.,.9,.8);`);
