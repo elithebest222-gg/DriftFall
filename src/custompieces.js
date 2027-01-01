@@ -76,7 +76,7 @@ export function lighter(g, cell) {
 }
 const HEAVY = 900;
 /** gives the game the model of one fit, with lighter ones for further away when it is heavy */
-function hand(f, parts) { const g = build(f, parts); if (!g) return false; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } return true; }
+function hand(f, parts) { const g = build(f, parts); if (!g) return false; g.userData.own = true; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } return true; }
 /** the same object with other changes made by hand (the Maker, while somebody is moving it) */
 export function remake(f, parts, t) { f.tweak = cleanTweak(t); if (f.twice) f.twice.tweak = f.tweak; rate(f, parts); return hand(f, parts); }
 /**

@@ -83,11 +83,11 @@ export class Builder {
   trail(n) { const e = this.ed, b = e.last, k = b && P.on ? Math.min(40, Math.ceil(Math.hypot(P.x - b[0], P.z - b[1]) / .2)) : 1, out = []; for (let i = 1; i < k; i++) { const x = b[0] + (P.x - b[0]) * i / k, z = b[1] + (P.z - b[1]) * i / k; out.push([x, z, tileOf(e.p.kind, x, z)]); } out.push([P.x, P.z, n]); e.last = P.on ? [P.x, P.z] : null; return out; }
   editTick(input, dt = 0) {
     const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
-    if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
+    if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); this.pv.pulse(); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
     // without a mouse: keep the edit key down and move over the tiles, that is the same as dragging with the button
     let down = input.mouse[0]; if (onPad() && !e.over) { if (!input.down('edit')) { if (!e.swept) e.over = true; } else if (e.swept) down = true; else if (P.on) { e.start ||= [P.x, P.z]; if (this.g.time - e.at > .16 && Math.hypot(P.x - e.start[0], P.z - e.start[1]) > .3) { down = e.swept = true; e.last = e.start; } } }
     if (!down && e.paint !== null && this.released()) return; if (e.wait > 0) { if (down) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(down, n); return; }
-    if (down) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } e.lit = e.mask; this.pv.edit(p, S, e.mask, n);
+    if (down) for (const [, , n] of this.trail(e.hover)) { if (n < 0) continue; const on = e.mask >> n & 1; if (e.paint === null) e.paint = on ? 0 : 1; if (on !== e.paint) { const m = e.paint ? e.mask | 1 << n : e.mask & ~(1 << n); if (m) { e.mask = m; e.used = true; audio.play('edit_tick', { vol: .7, rate: 1 + (n % 5) * .06 }); } else if (input.medge[0]) { audio.ui('ui_error'); this.g.ui.toast('At least one tile has to stay'); } } } e.lit = e.mask; this.pv.edit(p, S, e.mask, n); this.pv.hint(p, S, this.edited);
   }
   /** ramps are drawn: the stroke over the tiles is the way up. a stroke that starts between two tiles takes both of them and gives a whole ramp */
   rampTick(down, n) {
@@ -97,11 +97,11 @@ export class Builder {
       } else if (e.pair) { const [u, v] = e.begun, up = [z - v, x - u, v - z, u - x][e.pair[2]]; if (e.whole < 0 && up > .7) { e.whole = e.pair[2]; audio.play('edit_tick', { vol: .8, rate: 1.2 }); } }
       else { const at = e.path, last = at[at.length - 1]; if (n !== last && (ax > .12 && az > .12) && !at.includes(n) && at.length < 4 && stepOf(last, n) >= 0) { at.push(n); audio.play('edit_tick', { vol: .7, rate: 1 + at.length * .08 }); } }
     }
-    const half = e.path && !e.reset, lit = half ? bitsOf(e.path) : e.used && e.pair && e.whole < 0 && !e.reset ? 1 << e.pair[0] | 1 << e.pair[1] : 15, S = this.g.world.structures; e.lit = lit; this.pv.edit(p, S, lit, n, half ? e.path : null, e.whole >= 0 ? e.whole : e.used && e.pair && !e.reset ? e.pair[2] : 0);
+    const half = e.path && !e.reset, lit = half ? bitsOf(e.path) : e.used && e.pair && e.whole < 0 && !e.reset ? 1 << e.pair[0] | 1 << e.pair[1] : 15, S = this.g.world.structures; e.lit = lit; this.pv.edit(p, S, lit, n, half ? e.path : null, e.whole >= 0 ? e.whole : e.used && e.pair && !e.reset ? e.pair[2] : 0); this.pv.hint(p, S, this.edited);
   }
   /** closes the edit. apply = the tiles become the new shape, when they make one */
   finishEdit(apply) {
-    const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.pv.edit(null); this.g.act(a, 'editing', false); const p = e.p; if (to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind]))) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
+    const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.g.act(a, 'editing', false); const p = e.p, fresh = to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind])); this.pv.close(fresh); if (fresh) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
     if (!this.back && a.building) this.g.act(a, 'mode', false);
   }
   dispose() { this.pv.dispose(); this.gv.dispose(); }
