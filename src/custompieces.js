@@ -46,7 +46,7 @@ export function bake(object) {
   // The supplied metal ramp's source mesh is a stair flight (individual flat
   // treads). Keep its side rails/supports, but replace the tread tops with one
   // continuous sloped metal deck so the player and edit surface see a ramp.
-  if (object.name === 'full_metal_ramp') {
+  if (/ramp/i.test(object.name)) {
     const p = r.attributes.position, c = r.attributes.color, keptP = [], keptN = [], keptC = [];
     const top = [];
     for (let i = 0; i < p.count; i += 3) {
