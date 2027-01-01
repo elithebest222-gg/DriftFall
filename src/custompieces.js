@@ -137,11 +137,14 @@ export function takePieces(scene, only, parser) {
     const g = bake(o, name);
     if (g) { geo[name] = g; done.push(name); }
   });
-  // A custom pack or individual upload may contain only one handed ramp edit.
-  // Generate its missing counterpart here for every loading path.
+  // Ramp edits are handed pairs. If an upload contains either side,
+  // generate the opposite side only when that game piece exists.
   for (const n of [...done]) {
-    const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_');
-    if (other !== n && geo[other] && !done.includes(other)) {
+    const match = n.match(/^ed_ramp(half|l|u)(2?)_(wood|stone|metal)$/);
+    if (!match) continue;
+    const [, shape, side, material] = match;
+    const other = `ed_ramp${shape}${side ? '' : '2'}_${material}`;
+    if (geo[other] && !done.includes(other)) {
       geo[other] = mirrored(geo[n]);
       done.push(other);
     }
@@ -202,7 +205,7 @@ export async function loadPieces() {
       if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
       const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
       const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]), model.parser);
-      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); for (const n of [...got]) { const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_'); if (other !== n && geo[other] && !got.includes(other)) { geo[other] = mirrored(geo[n]); got.push(other); } }   // a ramp edit that is only there for one side
+      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall');
       done.push(...got);
     } catch (e) { console.warn('Custom building pieces: ' + e.message); }
   }
