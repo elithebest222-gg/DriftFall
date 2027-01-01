@@ -1,6 +1,6 @@
 // Accounts: a name and a password, with progress of their own. When login.json is filled in they are kept online (net/cloud.js) and work on every device,
 // otherwise in this browser. Without an account you play as a guest, and the first account you make takes that progress along.
-import { save, online, own, setOwn, swap, adopt, forget, waiting, stale, keep, onSave, saveNow } from './save.js';
+import { save, online, own, setOwn, swap, adopt, forget, waiting, stale, keep, onSave, saveNow, joinPrefs } from './save.js';
 import { merge, pack, tidy, unpack } from './progress.js';
 import { Cloud, CloudError, readLogin } from './net/cloud.js';
 
@@ -97,7 +97,7 @@ export class Accounts {
   /** takes over the online copy r. what this device has played since both last agreed is added to it, once */
   take(r) {
     const a = save.acct, { p, revs } = opened(r); if (r.time === a.time) return; const came = a.sent.findLast(x => revs.includes(x.rev)); if (came) a.base = came.text;
-    if (text() === a.base) { setOwn(tidy(p)); a.base = text(); } else { setOwn(merge(a.base && JSON.parse(a.base), own(), p)); a.base = JSON.stringify(p); } a.time = r.time; a.revs = revs; a.sent = []; keep();
+    if (text() === a.base) { setOwn({ ...tidy(p), prefs: p.prefs }); a.base = p.prefs ? text() : JSON.stringify({ ...own(), prefs: undefined }); /* an account from before settings were kept: those of this computer go into it */ } else { const b = a.base && JSON.parse(a.base), m = own(); setOwn({ ...merge(b, m, p), prefs: joinPrefs(b?.prefs, m.prefs, p.prefs) }); a.base = JSON.stringify(p); } a.time = r.time; a.revs = revs; a.sent = []; keep();
   }
   /** the page is closing: one last try, which the browser finishes by itself. what does not get through is sent next time */
   last() { saveNow(); const a = save.acct, s = this.s, me = this.me; if (!me?.online || !this.cloud || !s?.token || s.until - Date.now() < 65000 || this.state === 'busy' || a.time === null || a.sent.length || stale() || !this.unsent) return; const p = own(), t = JSON.stringify(p), rev = random(6), revs = [...a.revs, rev].slice(-40), body = JSON.stringify({ ...p, revs }); if (new TextEncoder().encode(JSON.stringify(body)).length > 58000) return; a.sent = [{ rev, text: t }]; keep(); this.cloud.store(s, me.name, V, body, a.time, true).then(time => { Object.assign(a, { time, base: t, revs, sent: [] }); if (save.acct === a) keep(); }, () => {}); }

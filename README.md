@@ -172,7 +172,7 @@ How it works depends on where the game runs:
 
 ## Accounts
 
-The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank and challenges belong to that account. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
+The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank, challenges and settings belong to that account. Of the settings, everything that is about the player comes along to every computer: keys, mouse and scroll binds, mouse speed, building, camera, sounds, voice and chat. What is about the computer stays on it: picture quality, resolution, full screen, trackpad or mouse, which microphone, and the connection. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
 
 - **Without any setup** accounts are kept in the browser they were made in. A save code (Account, **Save code**) carries the progress to another computer.
 - **On every computer:** the page needs a free place to store them. [ACCOUNTS.md](ACCOUNTS.md) explains the setup in six steps; at the end you enter the values of your Firebase project in `login.json`. The ones in this repository belong to the page of this repository. Whoever copies the game replaces them with their own, or empties them.

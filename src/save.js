@@ -5,6 +5,19 @@ import { cleanCup, cleanSeries } from './cups.js';
 
 const KEY = 'driftfall.save.1', NOW = 'driftfall.now', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
 export const settings = () => ({ quality: 'auto', sens: 1, adsSens: .65, viewWide: 80, master: .8, music: .5, sfx: .9, invert: false, shake: true, autoSprint: true, fps: false, holdCrouch: false, sight: true, camDist: 1, autoEdit: true, autoDoors: false, buildSpeed: 'normal', pad: 'auto', padSens: 1.5, aimHelp: true, autoFire: false, ranked: false, fullscreen: true, difficulty: 'medium', fill: true, online: true, listed: true, stats: true, fpsCap: 0, res: 1, ui: 1, view: 1, shadows: true, grass: true, server: '', layout: 'std', arrows: 'move', chat: true, voice: true, voiceVol: 1, talkMode: 'open', talkTo: 'party', micGate: .5, micId: '', keys: {} });
+/** what belongs to the computer and not to the player: how it draws, trackpad or mouse, its microphone, how it connects, and whether its visits are counted. everything else travels with the account */
+const HERE = new Set(['quality', 'fpsCap', 'res', 'ui', 'fullscreen', 'view', 'shadows', 'grass', 'pad', 'micId', 'server', 'online', 'stats']), FIT = { string: v => /^[\w.-]{0,24}$/.test(v), number: Number.isFinite, boolean: () => true };
+export const travels = k => !HERE.has(k);
+const keysOf = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([a, k]) => /^\w{1,16}$/.test(a) && a !== '__proto__' && typeof k === 'string' && /^\w{2,20}$/.test(k)).sort(([a], [b]) => a < b ? -1 : 1).slice(0, 80));
+/** the settings that travel, as far as they are not the usual ones */
+export function prefs(S = save.settings) { const D = settings(), o = {}; for (const k in D) if (travels(k) && k !== 'keys' && S[k] !== D[k]) o[k] = S[k]; const q = keysOf(S.keys); if (Object.keys(q).length) o.keys = q; return o; }
+/** the settings of an account are used from now on. f hears which ones are different now */
+let worn = null; export const onPrefs = f => { worn = f; };
+function usePrefs(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return; const D = settings(), S = save.settings, now = new Set(); for (const k in D) { if (!travels(k)) continue; const v = k === 'keys' ? keysOf(o.keys) : typeof o[k] === typeof D[k] && FIT[typeof D[k]](o[k]) ? o[k] : D[k]; if (k === 'keys' ? JSON.stringify(v) !== JSON.stringify(keysOf(S.keys)) : v !== S[k]) { S[k] = v; now.add(k); } } if (now.size) worn?.(now);
+}
+/** joins what was changed on two computers. base: what both had before, if that is known. what this computer has changed counts, the rest is taken from the account */
+export function joinPrefs(base, mine, theirs) { if (!theirs) return mine; const o = { ...mine, ...theirs }; if (!base) return o; const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y); for (const k of new Set([...Object.keys(base), ...Object.keys(o)])) { const v = eq(mine[k], base[k]) ? theirs[k] : mine[k]; if (v === undefined) delete o[k]; else o[k] = v; } return o; }
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };           // storage blocked or damaged: start fresh
 function load() {
   const s = read(), p = P.migrate(s), d = settings(); if (s?.settings) for (const k in d) if (typeof s.settings[k] === typeof d[k]) d[k] = s.settings[k]; if (d.difficulty === 'normal') d.difficulty = 'medium'; p.settings = d; p.party = Array.isArray(s?.party) ? s.party : []; p.mode = typeof s?.mode === 'string' ? s.mode : 'solo'; p.uid = typeof s?.uid === 'string' ? s.uid : ''; p.acct = tagOf(s?.acct); p.cup = { open: cleanSeries(s?.cup?.open, p.acct.id), last: cleanCup(s?.cup?.last) }; set(NOW, p.acct.id); P.unlocks(p); return p;
@@ -37,9 +50,10 @@ export const bump = (k, n) => { if (offline) return; P.bump(save, k, n); persist
 // ---------------------------------------------------------------- one place per account. the one in use is part of the save above, the others wait in their own
 let heard = null; export const onSave = f => { heard = f; };
 const place = id => 'driftfall.slot.' + (id || 'guest');
-/** the profile that belongs to this device or its account, also while a game server shows another one */
-export function own() { const s = offline || save, o = {}; for (const k in s) if (!LOCAL.includes(k)) o[k] = s[k]; return o; }
-export function setOwn(p) { const q = P.migrate(p); P.unlocks(q); Object.assign(offline || save, q); flush(); }
+/** the profile that belongs to this device or its account, also while a game server shows another one, with the settings of the player at its end */
+export function own() { const s = offline || save, o = {}; for (const k in s) if (!LOCAL.includes(k)) o[k] = s[k]; o.prefs = prefs(); return o; }
+/** a profile without settings (older, or from a save code) leaves them as they are */
+export function setOwn(p) { const q = P.migrate(p); P.unlocks(q); Object.assign(offline || save, q); usePrefs(p?.prefs); flush(); }
 function stash() { return set(place(save.acct.id), JSON.stringify({ profile: own(), acct: save.acct })); }
 /** puts the progress in use away and takes out that of another account. fresh: start that one with this profile */
 export function swap(id, fresh = null) {
