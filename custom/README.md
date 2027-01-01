@@ -82,7 +82,7 @@ A colour is written like `"#ff8800"`. Put `metal:`, `glow:`, `glass:` or `leathe
 | `id`, `name`, `rarity` | as above |
 | `icon` | one emoji for the emote wheel |
 | `kind` | `dance` `funny` `celebrate` `victory` `idle` `social` |
-| `file` | your animation in `custom/emotes`: `.fbx`, `.glb` or `.bvh` with one person in it. The game puts it on every skin by itself. The small file from the Maker is best: it only has the moves, not the whole character |
+| `file` | your animation in `custom/emotes`: `.fbx`, `.glb`, `.bvh` or a Unity `.anim` with one person in it. The game puts it on every skin by itself. The small file from the Maker is best: it only has the moves, not the whole character |
 | `moves` | instead of a file: one to six emotes of the game in a row, such as `["Old School Twist", "Side Pump"]` |
 | `from`, `to` | which part of the file, in seconds. `"to": 0` means to the end |
 | `speed` | `1` is normal, `1.5` faster, `0.5` slower |
@@ -137,7 +137,7 @@ With this you change how **everybody** moves: every player with every skin, and 
 
 You do not have to write anything into a list for this.
 
-1. Open the Maker (`maker.html`), **Animations**, and pick your `.dfmoves` file, or your `.glb`, `.fbx` and `.bvh` files. The game looks at every movement: *yours* is used, *from yours* is made out of yours, *the game* stays as it was. Click one to see it.
+1. Open the Maker (`maker.html`), **Animations**, and pick your `.dfmoves` file, your `.glb`, `.fbx`, `.bvh` and `.anim` files, or a whole Unity package (`.unitypackage`). The game looks at every movement: *yours* is used, *from yours* is made out of yours, *the game* stays as it was. Click one to see it.
 2. Press **Save the file**. You get `my-animations.dfmoves`, with only the movements in it. If your file has skins in it as well, the Maker names them, and **Take the skins out** is ticked already. Without the tick you get the file for yourself, for the test page.
 3. Put it into the folder [`animations/`](animations): **Add file**, **Upload files**, drop it, **Commit changes**. It takes the place of the empty one that is there. The name has to stay the same.
 
@@ -146,6 +146,8 @@ After a minute or two reload the game. To change it, upload a new one with the s
 - **Not everything is in your file?** That is fine. For every movement that is missing, the game has its own.
 - **Something is in the wrong place?** The game sees where the steps go and whether somebody stands, crouches or lies. Running to the left under the name `jog_e` is used for `jog_w`. What is broken is left out, the rest still works. The Maker tells you about all of it.
 - Files for single movements (below) go before the one with everything.
+- **What is on GitHub already** comes along when you add single files or a package, so the new file does not lose anything.
+- **A Unity package** (`.unitypackage`) can hold hundreds of movements. The Maker unpacks it on your computer, nothing is sent anywhere, and takes the best one for everything you do not have yet: the normal one for a person, not the starts, stops, turns and variants for special weapons. To use another one, click a movement in the list and choose it under *out of your package*. Do not upload the package itself, the game only needs the small file you save here. In Unity the movements have to be **Humanoid** and saved as text (*Edit, Project Settings, Editor, Asset Serialization: Force Text*), which is the normal setting.
 
 #### One file for one movement: `animations.json`
 
@@ -160,7 +162,7 @@ After a minute or two reload the game. To change it, upload a new one with the s
 
 | Field | What you can write |
 | --- | --- |
-| `file` | your animation in `custom/animations`: `.glb`, `.fbx` or `.bvh` with one person in it. It does not matter whose skeleton it is: the game puts the moves on its own |
+| `file` | your animation in `custom/animations`: `.glb`, `.fbx`, `.bvh` or a Unity `.anim` with one person in it. It does not matter whose skeleton it is: the game puts the moves on its own |
 | `for` | which movement it is, a name from the table below. You can leave it out when the file is called like that: `jog_n.glb`, `sprint.glb`, `jump.glb`. `run.glb` and `walk.glb` are understood too |
 | `clip` | only if there are several animations in the file: which one, as a number (`2` is the second) or its name. Without it the longest one is taken |
 
