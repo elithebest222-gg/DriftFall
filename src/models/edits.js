@@ -1,29 +1,19 @@
 // Models of everything the edit tiles can make: walls with doors, windows, arches and slopes, cut floors, folded pyramids, turning ramps.
 // The outlines come from shapes.js, the same table that places the colliders. Boards, blocks and panels are cut to fit them.
+import { Matrix4 } from '../../vendor/three/three.module.js';
 import { TILE as T, STOREY as H } from '../config.js';
-import { FLOORS, RAMPS, ROOFS, WALLS } from '../shapes.js';
+import { FLOORS, RAIL, RAMPS, ROOFS, WALLS, edges, mid, strip, tidy } from '../shapes.js';
 
 const F = T / 2, th = .1, W = .16, OUT = .012;
 /** part of a convex polygon where a * u + b * v <= c */
 function clip(P, a, b, c) { const R = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], d = a * p[0] + b * p[1] - c, e = a * q[0] + b * q[1] - c; if (d <= 1e-9) R.push(p); if ((d < -1e-9 && e > 1e-9) || (d > 1e-9 && e < -1e-9)) { const t = d / (d - e); R.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return R; }
 const cut = (P, x0, x1, y0, y1) => clip(clip(clip(clip(P, 1, 0, x1), -1, 0, -x0), 0, 1, y1), 0, -1, -y0);
 const size = P => { let s = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; s += p[0] * q[1] - q[0] * p[1]; } return Math.abs(s) / 2; };
-const tidy = P => P.filter((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
-const strip = ([x0, x1, a0, a1, b0, b1]) => tidy([[x0, a0], [x1, a1], [x1, b1], [x0, b0]]);
-const mid = P => P.reduce((s, p) => [s[0] + p[0] / P.length, s[1] + p[1] / P.length], [0, 0]);
-
 /** a convex polygon with thickness: at(u, v, 0 | 1) gives the point on either side. caps = only the two faces */
 function prism(l, P, at, k, caps) {
   P = tidy(P); if (P.length < 3 || size(P) < 6e-4) return; const A = P.map(p => at(p[0], p[1], 0)), B = P.map(p => at(p[0], p[1], 1)), n = P.length, c = [0, 1, 2].map(i => (A.reduce((s, p) => s + p[i], 0) + B.reduce((s, p) => s + p[i], 0)) / n / 2);
   const face = Q => { const [a, b, d] = Q, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], o = x * (a[0] - c[0]) + y * (a[1] - c[1]) + z * (a[2] - c[2]); if (o < 0) Q = [...Q].reverse(); for (let i = 1; i + 1 < Q.length; i++) l.tri(Q[0], Q[i], Q[i + 1], k); };
   face(A); face(B); if (!caps) for (let i = 0; i < n; i++) { const j = (i + 1) % n; face([A[i], A[j], B[j], B[i]]); }
-}
-/** the edges of an area made of strips: { a, b, n (inwards), P (the strip it belongs to) } */
-function edges(area) {
-  const E = [], X = new Map(), add = (a, b, P) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .02) return; const c = mid(P); let n = [b[1] - a[1], a[0] - b[0]]; const L = Math.hypot(...n); n = [n[0] / L, n[1] / L]; if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = [-n[0], -n[1]]; E.push({ a, b, n, P }); };
-  for (const r of area) { const [x0, x1, a0, a1, b0, b1] = r, P = strip(r); add([x0, a0], [x1, a1], P); add([x0, b0], [x1, b1], P); for (const [x, s, lo, hi] of [[x0, 1, a0, b0], [x1, 0, a1, b1]]) { const k = x.toFixed(3); if (!X.has(k)) X.set(k, [[], []]); X.get(k)[s].push([lo, hi, P, x]); } }
-  for (const sides of X.values()) for (const s of [0, 1]) for (const [lo, hi, P, x] of sides[s]) { let open = [[lo, hi]]; for (const [u, v] of sides[1 - s]) open = open.flatMap(([p, q]) => [[p, Math.min(q, u)], [Math.max(p, v), q]].filter(z => z[1] - z[0] > .02)); for (const [p, q] of open) add([x, p], [x, q], P); }
-  return E;
 }
 /** a rail along an edge, inside the strip it belongs to and a hair proud of it */
 function rail({ a, b, n, P }, w) {
@@ -63,24 +53,35 @@ function sheet(l, m, p, faces) {
 }
 const poly = (P, skip = []) => P.map((a, i) => { const b = P[(i + 1) % P.length], c = mid(P); let n = [b[1] - a[1], a[0] - b[0]]; const L = Math.hypot(...n); n = [n[0] / L, n[1] / L]; if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = [-n[0], -n[1]]; return { a, b, n, P }; }).filter((_, i) => !skip.includes(i));
 
-const floor = (l, m, p, area) => { const E = edges(area); sheet(l, m, p, area.map((r, i) => ({ P: strip(r), h: [0, 0, 0], g: [0, 1], rim: i ? [] : E }))); };
+const floor = (l, m, p, { area, rails }) => { const E = edges(area); sheet(l, m, p, area.map((r, i) => ({ P: strip(r), h: [0, 0, 0], g: [0, 1], rim: i ? [] : E }))); for (const r of rails) parapet(l, m, p, r); };
+/** the low wall along an edge where a floor or a ramp was cut. on a ramp its boards stay upright and slide up with it */
+function parapet(l, m, p, [x, z, yaw, L, y0, y1]) {
+  l.at(x, (y0 + y1) / 2, z, { ry: yaw }, () => { l.m.multiply(new Matrix4().makeShear((y1 - y0) / 2 / L, 0, 0, 0, 0, 0)); slats(l, m, p, L); });
+}
+function slats(l, m, p, L) {
+  const h = RAIL.h, t = RAIL.t, k = [p.a, p.b, p.c], box = (u, y, w, b, d, q) => l.box(u, y, 0, w, b, d, q), N = Math.max(1, Math.round(L * 2 / (m === 'wood' ? .45 : m === 'stone' ? .9 : 1.1))), w = L * 2 / N;
+  if (m === 'stone') { box(0, h / 2, L * 2, h, t * 1.5, p.dark); for (let r = 0; r < 2; r++) for (let i = 0; i < N + r; i++) { const a = Math.max(-L, -L + (i - r / 2) * w), b = Math.min(L, -L + (i + 1 - r / 2) * w); if (b - a > .1) box((a + b) / 2, .1 + r * .36 + .18, b - a - .03, .33, t * 1.9, k[(i * 2 + r) % 3]); } box(0, h - .07, L * 2, .14, t * 2, p.c); return; }
+  for (let i = 0; i < N; i++) box(-L + (i + .5) * w, h / 2 - .02, w - (m === 'wood' ? .025 : 0), h - .08, t * (m === 'wood' ? 1 : 1.2), k[(i * 2) % 3]); if (m === 'wood') box(0, h / 2, L * 2, h - .12, t * .5, p.dark);
+  for (const y of [.1, h - .07]) box(0, y, L * 2, .14, t * 2, p.frame); for (const u of [-L + .07, L - .07]) box(u, h / 2, .14, h, t * 1.96, p.frame);
+}
 function roof(l, m, p, d) {
   const same = d.a.every((v, i) => v === d.b[i]), lift = v => [v[0], v[1], v[2]], up = v => [v[0], v[1]]; if (same) { const P = [[-F, -F], [F, -F], [F, F], [-F, F]]; sheet(l, m, p, [{ P, h: lift(d.a), g: up(d.a), rim: poly(P) }]); return; }
   const A = [[-F, -F], [F, -F], [F, F]], B = [[-F, -F], [F, F], [-F, F]]; sheet(l, m, p, [{ P: A, h: lift(d.a), g: up(d.a), rim: poly(A, [2]) }, { P: B, h: lift(d.b), g: up(d.b), rim: poly(B, [0]) }]);
   const y = x => d.a[2] + (d.a[0] + d.a[1]) * x - .13; l.beam([-F + .06, y(-F + .06), -F + .06], [F - .06, y(F - .06), F - .06], .07, .07, 4, p.frame);
 }
-function ramp(l, m, p, parts) {
+function ramp(l, m, p, { parts, rails }) {
+  for (const r of rails) parapet(l, m, p, r);
   const k = H / T; sheet(l, m, p, parts.map(([x, z, d, y, hw, hl]) => { const P = [[x - (d & 1 && d > 0 ? hl : hw), z - (d & 1 && d > 0 ? hw : hl)], [x + (d & 1 && d > 0 ? hl : hw), z - (d & 1 && d > 0 ? hw : hl)], [x + (d & 1 && d > 0 ? hl : hw), z + (d & 1 && d > 0 ? hw : hl)], [x - (d & 1 && d > 0 ? hl : hw), z + (d & 1 && d > 0 ? hw : hl)]]; if (d < 0) return { P, h: [0, 0, y], g: [0, 1], rim: poly(P) }; const g = [[0, 1], [1, 0], [0, -1], [-1, 0]][d]; return { P, h: [g[0] * k, g[1] * k, y + hl * k - (x * g[0] + z * g[1]) * k], g, rim: poly(P) }; }));
 }
-/** a door leaf that hangs at x = 0 and reaches to x = w: planks below, bars above */
+/** a door leaf that hangs at x = 0 and reaches to x = w */
 function gate(l, m, p, w, h, C) {
   const f = m === 'wood' ? p.frame : C.steel, d = m === 'wood' ? p.a : C.dark, t = .035, y1 = h - .06, x1 = w - .05, r = (x, y, a, b, z = t, k = f) => l.box(x, y, 0, a, b, z * 2, k); r(.09, (y1 + .08) / 2, .1, y1 - .08); r(x1 - .05, (y1 + .08) / 2, .1, y1 - .08);
-  const tall = h > 1.5, k = tall ? h * .42 : .1; for (const y of tall ? [.14, k, y1 - .05] : [.14, y1 - .05]) r((x1 + .04) / 2, y, x1 - .04, .11, t * 1.08); if (tall) for (let i = 0; i < 4; i++) r(.14 + (i + .5) * (x1 - .24) / 4, (k + .2) / 2, (x1 - .24) / 4 - .02, k - .2, t * .6, i & 1 ? d : f); for (let i = 1; i < 5; i++) { const lo = tall ? k : .14, hi = y1 - .1; l.box(.09 + i * (x1 - .14) / 5, (lo + hi) / 2, 0, .035, hi - lo, .035, C.steel); }
-  for (const z of [-1, 1]) l.box(x1 - .05, Math.min(1.02, h * .62), z * (t + .02), .05, .16, .04, C.gold); for (const y of [h * .16, h * .82]) l.box(.03, y, 0, .07, .14, t * 2.6, C.dark);
+  const tall = h > 1.5, k = tall ? h * .42 : .1; for (const y of tall ? [.14, k, y1 - .05] : [.14, y1 - .05]) r((x1 + .04) / 2, y, x1 - .04, .11, t * 1.08); /* planks all over: what stops a shot must not look open */ for (const [lo, hi] of tall ? [[.2, k - .05], [k + .05, y1 - .1]] : [[.19, y1 - .1]]) for (let i = 0; i < 4; i++) r(.14 + (i + .5) * (x1 - .24) / 4, (lo + hi) / 2, (x1 - .24) / 4 - .015, hi - lo, t * (i & 1 ? .5 : .7), (i & 1) === (lo < .5 ? 1 : 0) ? d : f); for (const z of [-1, 1]) l.box(x1 - .05, Math.min(1.02, h * .62), z * (t + .02), .05, .16, .04, C.gold); for (const y of [h * .16, h * .82]) l.box(.03, y, 0, .07, .14, t * 2.6, C.dark);
 }
 export function buildEdits(geo, make, P, C) {
   for (const m of ['wood', 'stone', 'metal']) {
-    const p = P[m]; for (const id in WALLS) geo[`ed_${id}_${m}`] = make(l => wall(l, m, p, WALLS[id].area)); for (const id in FLOORS) geo[`ed_${id}_${m}`] = make(l => floor(l, m, p, FLOORS[id].area)); for (const id in ROOFS) geo[`ed_${id}_${m}`] = make(l => roof(l, m, p, ROOFS[id])); for (const k in RAMPS) geo[`ed_${RAMPS[k].id}_${m}`] = make(l => ramp(l, m, p, RAMPS[k].parts));
+    const p = P[m]; for (const id in WALLS) geo[`ed_${id}_${m}`] = make(l => wall(l, m, p, WALLS[id].area)); for (const id in FLOORS) geo[`ed_${id}_${m}`] = make(l => floor(l, m, p, FLOORS[id])); for (const id in ROOFS) geo[`ed_${id}_${m}`] = make(l => roof(l, m, p, ROOFS[id])); for (const k in RAMPS) geo[`ed_${RAMPS[k].id}_${m}`] = make(l => ramp(l, m, p, RAMPS[k]));
+    /* the low walls alone, for own models that come without them */ for (const { id, rails } of [...Object.entries(FLOORS).map(([id, f]) => ({ id, ...f })), ...Object.values(RAMPS)]) geo[`rails_${id}_${m}`] = make(l => { for (const r of rails) parapet(l, m, p, r); });
     geo[`ed_gate_tall_${m}`] = make(l => gate(l, m, p, 1.3, 2.15, C)); geo[`ed_gate_low_${m}`] = make(l => gate(l, m, p, 1.3, 1.3, C));
   }
 }

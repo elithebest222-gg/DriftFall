@@ -1,5 +1,5 @@
 // Player building pieces: timber boards, stone blocks and steel panels on the 4 x 3.2 m grid.
-// full_* are whole pieces, ed_* the shapes they can be edited into (edits.js), skirt_* and leg_* reach down to uneven ground.
+// full_* are whole pieces, ed_* the shapes they can be edited into (edits.js), skirt_*, leg_* (four posts) and post_* (one) reach down to uneven ground.
 import { Lowpoly, col, shade } from '../lowpoly.js';
 import { TILE as T, STOREY as H } from '../config.js';
 import { buildEdits } from './edits.js';
@@ -68,7 +68,7 @@ export function buildPieces(geo) {
   const one = (m, st) => ({ wall: l => face(l, m, -F, F, 0, H, .1, st), floor: l => slab(l, m, -F, F, -F, F, .08, 0, st), ramp: l => slab(l, m, -F, F, -F, F, .08, H, st), roof: l => { for (let k = 0; k < 4; k++) (wooden(m) ? side : quarter)(l, m, k * Math.PI / 2, st); } });
   for (const m of ['wood', 'stone', 'metal']) {
     for (const [k, f] of Object.entries(one(m))) geo[`full_${m}_${k}`] = make(f); for (const st of [1, 2, 3]) for (const [k, f] of Object.entries(one(m, st))) geo[`full_${m}_${k}_${st}`] = make(f);
-    geo[`skirt_${m}`] = make(l => { l.box(0, -.5, 0, T, 1, .16, P[m].dark); }); geo[`leg_${m}`] = make(l => { for (const x of [-1.8, 1.8]) for (const z of [-1.8, 1.8]) l.box(x, -.5, z, .24, 1, .24, P[m].dark); });
+    geo[`skirt_${m}`] = make(l => { l.box(0, -.5, 0, T, 1, .16, P[m].dark); }); geo[`post_${m}`] = make(l => { l.box(0, -.5, 0, .24, 1, .24, P[m].dark); }); geo[`leg_${m}`] = make(l => { for (const x of [-1.8, 1.8]) for (const z of [-1.8, 1.8]) l.box(x, -.5, z, .24, 1, .24, P[m].dark); });
   }
   buildEdits(geo, make, P, { steel: col('#dfe6f0', 'metal', true), dark: col('#5a6478', 'metal', true), gold: col('#e8b64a', 'metal', true) });
   for (const [k, f] of Object.entries(one('plan'))) geo['ghost_' + k] = make(f);

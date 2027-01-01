@@ -35,6 +35,7 @@ export class Batch {
     let v = 0, n = 0; for (const k of names) { const g = need(k); v += g.attributes.position.count; n += g.index.count; }
     const b = this.mesh = new THREE.BatchedMesh(max, v, n, material); b.sortObjects = false; b.frustumCulled = false; b.castShadow = shadow; b.receiveShadow = true; b.matrixAutoUpdate = false;
     this.ids = {}; this.balls = []; for (const k of names) { const g = need(k), c = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'color']) c.setAttribute(a, g.attributes[a]); c.setIndex(g.index); const id = this.ids[k] = b.addGeometry(c); c.computeBoundingSphere(); this.balls[id] = c.boundingSphere; }
+    /* models that come with lighter versions of themselves change to them further away */ this.auto = {}; for (const k of names) if (this.ids[k + '~1'] !== undefined) this.auto[k] = [k, k + '~1', k + '~2'].map(n => this.ids[n] ?? this.ids[k + '~1']);
     this.chunks = new Map(); this.near = []; this.info = []; this.max = max; this.count = 0; this.px = 1e9; this.pz = 1e9; this.cull = cullable(b, () => this.near.length === this.chunks.size ? this.near : this.sorted()); scene.add(b);
   }
   sorted() { for (const c of this.chunks.values()) c.d = Math.hypot(c.x - this.px, c.z - this.pz); return this.near = [...this.chunks.values()].sort((a, b) => a.d - b.d); }
@@ -42,11 +43,11 @@ export class Batch {
   add(name, matrix, { tint, range = 420, lods } = {}) {
     const g = this.ids[name]; if (g === undefined) throw new Error('Batch has no geometry ' + name); if (this.count >= this.max) { this.max = Math.ceil(this.max * 1.25); this.mesh.setInstanceCount(this.max); }
     const id = this.mesh.addInstance(g); this.count++; this.mesh.setMatrixAt(id, matrix); this.mesh.setColorAt(id, C.set(tint ?? '#ffffff')); const x = matrix.elements[12], z = matrix.elements[14], key = Math.floor(x / CH) * 4096 + Math.floor(z / CH);
-    let c = this.chunks.get(key); if (!c) this.chunks.set(key, c = { x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH, items: [], sx: 0, sy: 0, sz: 0, sr: -1, maxR: 0 }); const I = this.info[id] = { id, c, g, k: c.items.length, range, vis: true, lods: lods?.map(n => this.ids[n]), lod: 0, x, z, tint, name, sx: 0, sy: 0, sz: 0, sr: 0 }; c.items.push(I); c.list = null; if (range > c.maxR) c.maxR = range; this.ball(I, matrix); this.show(I, id); return id;
+    let c = this.chunks.get(key); if (!c) this.chunks.set(key, c = { x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH, items: [], sx: 0, sy: 0, sz: 0, sr: -1, maxR: 0 }); const I = this.info[id] = { id, c, g, k: c.items.length, range, vis: true, lods: lods?.map(n => this.ids[n]) || this.auto[name], soon: !lods && !!this.auto[name], lod: 0, x, z, tint, name, sx: 0, sy: 0, sz: 0, sr: 0 }; c.items.push(I); c.list = null; if (range > c.maxR) c.maxR = range; this.ball(I, matrix); this.show(I, id); return id;
   }
   ball(I, m) { const b = this.balls[I.g], e = m.elements; P.copy(b.center).applyMatrix4(m); I.sx = P.x; I.sy = P.y; I.sz = P.z; I.sr = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])); around(I.c, I); this.cull.put(I, this.max); }
   show(I, id) { const d = Math.max(0, Math.hypot(I.x - this.px, I.z - this.pz)); this.pick(I, id, this.px > 1e8 ? 0 : d, this.px > 1e8 ? 1 : this.scale || 1); if (I.vis) I.c.far = false; }
-  pick(I, id, d, k) { const v = !I.hid && d < I.range * k; if (v !== I.vis) { I.vis = v; I.c.list = null; this.cull.dirty = true; } if (v && I.lods) { const l = d < this.l0 ? 0 : d < this.l1 ? 1 : 2; if (l !== I.lod) { I.lod = l; I.g = I.lods[l]; this.mesh.setGeometryIdAt(id, I.g); this.cull.put(I, this.max); } } }
+  pick(I, id, d, k) { const v = !I.hid && d < I.range * k; if (v !== I.vis) { I.vis = v; I.c.list = null; this.cull.dirty = true; } if (v && I.lods) { const l = d < (I.soon ? this.l0 * .5 : this.l0) ? 0 : d < (I.soon ? this.l1 * .6 : this.l1) ? 1 : 2; if (l !== I.lod) { I.lod = l; I.g = I.lods[l]; this.mesh.setGeometryIdAt(id, I.g); this.cull.put(I, this.max); } } }
   /** takes one instance out of the picture for a while (the piece that is being edited) */
   hide(id, on) { const I = this.info[id]; if (I && !!I.hid !== on) { I.hid = on; this.show(I, id); } }
   remove(id) { const I = this.info[id]; if (!I) return; const L = I.c.items, o = L.pop(); if (o !== I) { L[I.k] = o; o.k = I.k; } I.c.list = null; this.info[id] = null; this.mesh.deleteInstance(id); this.count--; this.cull.dirty = true; }
@@ -54,7 +55,7 @@ export class Batch {
   /** multiplies the colour of one instance: 1, 1, 1 is normal */
   glow(id, r, g, b) { const I = this.info[id]; if (!I) return; C.set(I.tint ?? '#ffffff'); C.r *= r; C.g *= g; C.b *= b; this.mesh.setColorAt(id, C); }
   /** another shape at the same place */
-  shape(id, name) { const I = this.info[id]; if (!I || I.name === name) return; I.name = name; I.g = this.ids[name]; this.mesh.setGeometryIdAt(id, I.g); this.mesh.getMatrixAt(id, M); this.ball(I, M); }
+  shape(id, name) { const I = this.info[id]; if (!I || I.name === name) return; I.name = name; I.g = this.ids[name]; I.lods = this.auto[name]; I.soon = !!I.lods; I.lod = 0; this.mesh.setGeometryIdAt(id, I.g); this.mesh.getMatrixAt(id, M); this.ball(I, M); }
   l0 = 45; l1 = 120;
   /** refresh visibility/LOD when the viewer moved. scale multiplies every range (quality setting) */
   update(x, z, scale = 1, force) {

@@ -1,213 +1,124 @@
-// Your own building pieces: one GLB with every wall, floor, ramp, pyramid and edit shape, named in custom/pieces.json. See custom/README.md.
-// Only the look changes: what you can stand on and shoot through stays the game's own.
+// Your own building pieces: GLB files with walls, floors, ramps, pyramids and edit shapes, named in custom/pieces.json or picked in the Maker. See custom/README.md.
+// Only the look changes: what you can stand on and shoot through comes from shapes.js, for everybody the same. piecefit.js puts the models exactly onto those shapes.
 import * as THREE from '../vendor/three/three.module.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { geo } from './assets.js';
-import { mirrored } from './editset.js';
+import { PACK } from './paintjob.js';
+import { cleanTweak, fitFile, hintOf, place, readName } from './piecefit.js';
 
-const HOME = new URL('../custom/', import.meta.url), PIECE = /^(full|ed|skirt|leg)_/, FINE = .16, MOST = 6000;
-const white = new THREE.Color(1, 1, 1);
+const HOME = new URL('../custom/', import.meta.url), FILE = /^[\w .()-]+\.glb$/i, LAYERS = 8, FIRST = 18;
+export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' }, KEPT = 'driftfall.pieces';   // the word in pieces.json -> the word in the names of pieces
+export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|leg_${m}$|post_${m}$)`);
 
-// Original Fortnite mesh names used by the supplied PBW_M1 metal pack.
-// GLTF node names and mesh names are separate fields; either may be the
-// DriftFall name depending on how the GLB was exported.
-const FORTNITE_PIECES = {
-  PBW_M1_StairW_LOD0: 'full_metal_ramp',
-  PBW_M1_StairF_LOD0: 'ed_ramphalf2_metal',
-  PBW_M1_StairT_LOD0: 'ed_rampl_metal',
-  PBW_M1_Floor_LOD0: 'full_metal_floor',
-  PBW_M1_Solid_LOD0: 'full_metal_wall',
-  PBW_M1_RoofC_LOD0: 'full_metal_roof',
-  PBW_M1_Archway_LOD0: 'ed_arch_metal',
-  PBW_M1_BalconyD_LOD0: 'ed_bridge_metal',
-  PBW_M1_RoofO_LOD0: 'ed_corner34_metal',
-  PBW_M1_BalconyO_LOD0: 'ed_corner_metal',
-  PBW_M1_DoorC_LOD0: 'ed_door_metal',
-  PBW_M1_DoorSide_LOD0: 'ed_doorside_metal',
-  PBW_M1_DoorS_LOD0: 'ed_doorwindow_metal',
-  PBW_M1_BalconyI_LOD0: 'ed_floor34_metal',
-  PBW_M1_BalconyS_LOD0: 'ed_floorhalf_metal',
-  PBW_M1_HalfWallHalf_LOD0: 'ed_half_metal',
-  PBW_M1_ArchwayLarge_LOD0: 'ed_halfarch_metal',
-  PBW_M1_HalfWallDoor_LOD0: 'ed_halfdoor_metal',
-  PBW_M1_HalfWallDoorS_LOD0: 'ed_halfdoorside_metal',
-  PBW_M1_RoofD_LOD0: 'ed_ridge_metal',
-  PBW_M1_ArchwayLargeSupport_LOD0: 'ed_side_metal',
-  PBW_M1_QuarterWallHalf_LOD0: 'ed_sidesmall_metal',
-  PBW_M1_RoofS_LOD0: 'ed_slope_metal',
-  PBW_M1_RoofWall_LOD0: 'ed_triangle_metal',
-  PBW_M1_Brace_LOD0: 'ed_trianglehang_metal',
-  PBW_M1_RoofI_LOD0: 'ed_valley_metal',
-  PBW_M1_WindowC_LOD0: 'ed_window_metal',
-  PBW_M1_Windows_LOD0: 'ed_windows_metal',
-  PBW_M1_WindowSide_LOD0: 'ed_windowside_metal',
-  PBW_M1_QuarterWallS_LOD0: 'skirt_metal'
-};
-function pieceName(object, parser) {
-  if (geo[object.name]) return object.name;
-  const link = parser?.associations?.get(object);
-  const meshName = link?.meshes === undefined ? '' : parser.json?.meshes?.[link.meshes]?.name || '';
-  return FORTNITE_PIECES[meshName] || FORTNITE_PIECES[object.name] || '';
+// ---------------------------------------------------------------- reading files
+/** a file without the pictures the game does not use (bumps, glow, blueprint), which are most of it: they would all be unpacked first */
+export function lean(buf) {
+  const v = new DataView(buf); if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error('this is not a .glb file'); const n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n)).replace(/\0+$/, ''));
+  for (const m of J.materials || []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; delete m.emissiveFactor; delete m.extensions; if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness.metallicRoughnessTexture; }
+  for (const m of J.meshes || []) for (const p of m.primitives || []) for (const a in p.attributes) if (!/^(POSITION|NORMAL|TEXCOORD_0|COLOR_0|TEXCOORD_1)$/.test(a)) delete p.attributes[a]; delete J.animations; delete J.skins; for (const q of J.nodes || []) delete q.skin;
+  let T = new TextEncoder().encode(JSON.stringify(J)); const pad = (4 - T.length % 4) % 4, rest = new Uint8Array(buf, 20 + n), out = new Uint8Array(20 + T.length + pad + rest.length), w = new DataView(out.buffer); out.fill(32, 20 + T.length, 20 + T.length + pad); out.set(T, 20); out.set(rest, 20 + T.length + pad); w.setUint32(0, 0x46546c67, true); w.setUint32(4, 2, true); w.setUint32(8, out.length, true); w.setUint32(12, T.length + pad, true); w.setUint32(16, 0x4e4f534a, true); return out.buffer;
+}
+const open = async buf => { const g = await new GLTFLoader().parseAsync(lean(buf), ''); return objectsOf(g.scene, g.parser); };
+const I4 = new THREE.Matrix4(), V = new THREE.Vector3(), N3 = new THREE.Matrix3();
+/** one mesh as plain numbers, seen from the anchor of its object */
+function numbers(o, home) {
+  const g = o.geometry, M = home.clone().multiply(o.matrixWorld), P = g.attributes.position, n = P.count; if (!g.attributes.normal) g.computeVertexNormals(); const Q = g.attributes.normal, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); N3.getNormalMatrix(M);
+  for (let i = 0; i < n; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pos, i * 3); V.fromBufferAttribute(Q, i).applyMatrix3(N3).normalize().toArray(nor, i * 3); } const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i); if (M.determinant() < 0) for (let i = 0; i + 2 < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; return { pos, nor, idx, mesh: o };
+}
+const join = (L, k, W) => { const A = new Float32Array(L.reduce((s, q) => s + q[k].length, 0)); let at = 0; for (const q of L) { A.set(q[k], at); at += q[k].length; } return A; };
+const merged = L => { const idx = []; let at = 0; for (const q of L) { for (const i of q.idx) idx.push(i + at); at += q.pos.length / 3; } return { pos: join(L, 'pos'), idx: Uint32Array.from(idx) }; };
+/** every object of a file that can be a piece. what hangs under one with a place of its own (a door leaf) is listed with it */
+export function objectsOf(scene, parser) {
+  scene.updateMatrixWorld(true); const out = [], names = new Set(), own = o => parser?.associations?.get(o)?.nodes !== undefined, meshName = o => { const i = parser?.associations?.get(o)?.meshes; return i === undefined ? '' : parser.json.meshes[i]?.name || ''; };
+  const walk = o => {
+    const hint = hintOf(o.name) || hintOf(meshName(o)), named = readName(o.name), has = o.isMesh || o.children.some(c => c.isMesh && !own(c)); if (o === scene || (!named && !hint && !has)) { for (const c of o.children) walk(c); return; }
+    const home = new THREE.Matrix4().makeTranslation(V.setFromMatrixPosition(o.matrixWorld).negate()), main = [], kids = [], take = q => { if (q.isMesh) main.push(numbers(q, home)); for (const c of q.children) if (own(c)) { if (readName(c.name) || hintOf(meshName(c))) { walk(c); continue; } c.traverse(z => { if (z.isMesh) kids.push({ name: z.name, ...numbers(z, home) }); }); } else take(c); }; take(o); if (!main.length) { if (!kids.length) return; main.push(...kids.splice(0)); }
+    let key = o.name || `object ${out.length + 1}`; while (names.has(key)) key += '+'; names.add(key); out.push({ key, name: named ? o.name : hint, hint, mesh: meshName(main[0].mesh) || meshName(o), main, kids, ...merged(main) });
+  }; walk(scene); return out;
 }
 
-/** the picture of a material as something that can be asked for the colour at a place */
-function reader(map) {
-  const img = map?.image; if (!img) return null; const w = Math.min(512, img.width), h = Math.min(512, img.height), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, col = new THREE.Color();
-  map.updateMatrix(); const uv = new THREE.Vector2();
-  return (u, v) => { uv.set(u, v).applyMatrix3(map.matrix); const x = Math.min(w - 1, Math.floor((uv.x - Math.floor(uv.x)) * w)), y = Math.min(h - 1, Math.floor((uv.y - Math.floor(uv.y)) * h)), k = (y * w + x) * 4; return col.setRGB(d[k] / 255, d[k + 1] / 255, d[k + 2] / 255, THREE.SRGBColorSpace); };
+// ---------------------------------------------------------------- pictures: every material of every file is one layer of one big picture, so the pieces still go to the graphics chip together
+const layers = []; let size = 1024;
+function layerOf(map) {
+  const img = map?.image; if (!img || typeof document === 'undefined') return -1; const at = layers.findIndex(l => l.img === img); if (at >= 0) return at; if (layers.length >= LAYERS) return -1;
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, size, size); layers.push({ img, data: g.getImageData(0, 0, size, size).data, shine: 0 }); return layers.length - 1;
 }
+/** hands the pictures to the graphics chip */
+function develop() {
+  if (!layers.length) return; const n = size * size * 4, D = new Uint8Array(n * layers.length); layers.forEach((l, i) => D.set(l.data, n * i)); const t = new THREE.DataArrayTexture(D, size, size, layers.length); t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  PACK.uPack.value?.dispose(); PACK.uPack.value = t; PACK.uShine.value = Float32Array.from({ length: LAYERS }, (_, i) => layers[i]?.shine || 0);
+}
+export const setPictureSize = n => { size = n; };
 
-/** one object of the file as a geometry the game can draw. pictures become colours, on triangles cut small enough to keep them */
-export function bake(object, pieceName = object.name) {
-  object.updateWorldMatrix(true, true); const pos = [], nor = [], colr = [];
-  const home = new THREE.Matrix4().makeTranslation(new THREE.Vector3().setFromMatrixPosition(object.matrixWorld).negate());   // where it lies in the file does not matter
-  object.traverse(o => {
-    if (!o.isMesh) return; const g = o.geometry, M = home.clone().multiply(o.matrixWorld), N = new THREE.Matrix3().getNormalMatrix(M), P = g.attributes.position, U = g.attributes.uv, C = g.attributes.color, I = g.index, count = I ? I.count : P.count;
-    if (!g.attributes.normal) g.computeVertexNormals(); const Nn = g.attributes.normal, mats = [o.material].flat(), groups = mats.length > 1 ? g.groups : [{ start: 0, count, materialIndex: 0 }];
-    for (const part of groups) {
-      const m = mats[part.materialIndex] || mats[0], at = reader(m.map), base = m.color || white;
-      const corner = k => { const i = I ? I.getX(k) : k; return { p: new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(M), n: new THREE.Vector3().fromBufferAttribute(Nn, i).applyMatrix3(N).normalize(), u: U ? new THREE.Vector2().fromBufferAttribute(U, i) : new THREE.Vector2(), c: C ? new THREE.Color(C.getX(i), C.getY(i), C.getZ(i)) : white.clone() }; };
-      const mid = (a, b) => ({ p: a.p.clone().add(b.p).multiplyScalar(.5), n: a.n.clone().add(b.n).normalize(), u: a.u.clone().add(b.u).multiplyScalar(.5), c: a.c.clone().lerp(b.c, .5) });
-      const out = (a, b, c, deep) => {
-        const L = [a.p.distanceTo(b.p), b.p.distanceTo(c.p), c.p.distanceTo(a.p)], big = Math.max(...L);
-        if (at && big > FINE && deep < 12 && pos.length / 9 < MOST) { const k = L.indexOf(big), [x, y, z] = [[a, b, c], [b, c, a], [c, a, b]][k], h = mid(x, y); out(x, h, z, deep + 1); out(h, y, z, deep + 1); return; }
-        for (const v of [a, b, c]) { const col = v.c.clone().multiply(base); if (at) col.multiply(at(v.u.x, v.u.y)); pos.push(v.p.x, v.p.y, v.p.z); nor.push(v.n.x, v.n.y, v.n.z); colr.push(col.r, col.g, col.b, .25 / 16); }   // the fourth: plain paint, no snow on it
-      };
-      for (let k = part.start; k + 2 < Math.min(count, part.start + part.count); k += 3) out(corner(k), corner(k + 1), corner(k + 2), 0);
-    }
-  });
-  if (!pos.length) return null;
-  const n = pos.length / 3, r = new THREE.BufferGeometry();
-  r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  r.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  r.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
-  r.setIndex(Array.from({ length: n }, (_, i) => i));
-  r.computeBoundingBox();
-
-  // Preserve the uploaded GLB mesh exactly. In particular, do not replace
-  // stair/ramp surfaces with generated quads or infer a new ramp rotation:
-  // edit variants are authored as separate meshes and those guesses distort
-  // their original Fortnite geometry.
-  const target = geo[pieceName];
-  if (target) {
-    if (!target.boundingBox) target.computeBoundingBox();
-    const from = r.boundingBox, to = target.boundingBox;
-    const a = from.getSize(new THREE.Vector3()), b = to.getSize(new THREE.Vector3());
-    const ac = from.getCenter(new THREE.Vector3()), bc = to.getCenter(new THREE.Vector3());
-    // Match the built-in edit/collision envelope on each axis. A uniform
-    // "fit inside" scale leaves custom meshes undersized whenever the GLB's
-    // proportions differ from DriftFall's grid, making the edit/collision
-    // area appear displaced from the visible custom piece.
-    const sx = a.x > 1e-5 && b.x > 1e-5 ? b.x / a.x : 1;
-    const sy = a.y > 1e-5 && b.y > 1e-5 ? b.y / a.y : 1;
-    const sz = a.z > 1e-5 && b.z > 1e-5 ? b.z / a.z : 1;
-    const p = r.attributes.position, normals = r.attributes.normal;
-    const flip = !pieceName.startsWith('ed_');
-    for (let i = 0; i < p.count; i++) {
-      // Whole pieces use the pack's opposite horizontal forward convention.
-      // Edit meshes already use edit-grid coordinates and must not be flipped.
-      p.setXYZ(i,
-        (flip ? -1 : 1) * (p.getX(i) - ac.x) * sx + bc.x,
-        (p.getY(i) - ac.y) * sy + bc.y,
-        (flip ? -1 : 1) * (p.getZ(i) - ac.z) * sz + bc.z
-      );
-      // Inverse-transpose scaling keeps lighting correct after non-uniform fit.
-      const nx = (flip ? -1 : 1) * normals.getX(i) / sx;
-      const ny = normals.getY(i) / sy;
-      const nz = (flip ? -1 : 1) * normals.getZ(i) / sz;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      normals.setXYZ(i, nx * inv, ny * inv, nz * inv);
-    }
-    p.needsUpdate = true;
-    r.attributes.normal.needsUpdate = true;
-    // Uniform scaling preserves normal directions and the original mesh shape.
-    r.computeBoundingBox();
+// ---------------------------------------------------------------- making models
+const slim = g => { const o = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[n], k = A.itemSize, B = new Float32Array(A.count * k); for (let i = 0; i < A.count; i++) for (let q = 0; q < k; q++) B[i * k + q] = A.getComponent(i, q); o.setAttribute(n, new THREE.BufferAttribute(B, k)); } return o.setIndex(new THREE.BufferAttribute(Uint16Array.from(g.index.array), 1)); };
+/** the triangles of one fit as a model the game can draw */
+function build(f, parts) {
+  const L = []; for (const q of f.twice ? [f, f.twice] : [f]) {
+    const [key, kid] = f.kind === 'gate' && q.key.includes('/') ? q.key.split('/') : [q.key], p = parts.find(x => x.key === key); if (!p) return null;
+    for (const g of kid !== undefined ? [p.kids[+kid]] : f.kind === 'wall' ? [...p.main, ...p.kids.filter(k => !k.leaf)] : [...p.main, ...p.kids]) L.push({ g, r: place(q, g.pos, g.nor) });
   }
-  r.computeBoundingSphere();
-  return r;
-}
-
-/** puts every object of a loaded file that carries the name of a piece in its place. returns the names */
-export function takePieces(scene, only, parser) {
-  const done = []; scene.traverse(o => {
-    const name = pieceName(o, parser);
-    if (!name || !PIECE.test(name) || (only && !only.test(name)) || !geo[name] || done.includes(name)) return;
-    const g = bake(o, name);
-    if (g) { geo[name] = g; done.push(name); }
-  });
-  // Ramp edits are handed pairs. If an upload contains either side,
-  // generate the opposite side only when that game piece exists.
-  for (const n of [...done]) {
-    const match = n.match(/^ed_ramp(half|l|u)(2?)_(wood|stone|metal)$/);
-    if (!match) continue;
-    const [, shape, side, material] = match;
-    const other = `ed_ramp${shape}${side ? '' : '2'}_${material}`;
-    if (geo[other] && !done.includes(other)) {
-      geo[other] = mirrored(geo[n]);
-      done.push(other);
-    }
+  if (!L.length) return null; const rail = f.bare && geo[`rails_${f.id}_${f.mat}`]; /* the low walls at a cut edge are there for everybody. a model without them gets those of the game */
+  let n = 0, t = 0; for (const { g } of L) { n += g.pos.length / 3; t += g.idx.length; } const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 4), idx = n > 65535 ? new Uint32Array(t) : new Uint16Array(t); let v = 0, i = 0; const C = new THREE.Color(), U = new THREE.Vector2();
+  for (const { g, r } of L) {
+    const G = g.mesh.geometry, m = g.pos.length / 3; pos.set(r.pos, v * 3); nor.set(r.nor, v * 3); const A = G.attributes.uv, B = G.attributes.color, mats = [g.mesh.material].flat(), all = mats.length > 1 && G.groups.length ? G.groups : [{ start: 0, count: g.idx.length, materialIndex: 0 }];
+    for (const s of all) { const M = mats[s.materialIndex] || mats[0], lay = A ? layerOf(M.map) : -1, tone = M.color || C.set('#ffffff'), to = Math.min(g.idx.length, s.start + s.count); if (lay >= 0) layers[lay].shine = Math.max(layers[lay].shine, M.metalness ?? 0); if (lay >= 0) M.map.updateMatrix(); for (let k = s.start; k < to; k++) { const q = g.idx[k], w = v + q; if (lay >= 0) { U.fromBufferAttribute(A, q).applyMatrix3(M.map.matrix); uv[w * 2] = U.x; uv[w * 2 + 1] = U.y; } col[w * 4] = tone.r * (B ? B.getX(q) : 1); col[w * 4 + 1] = tone.g * (B ? B.getY(q) : 1); col[w * 4 + 2] = tone.b * (B ? B.getZ(q) : 1); col[w * 4 + 3] = (lay < 0 ? .25 : FIRST + lay + .25) / 16; } }
+    for (let k = 0; k + 2 < g.idx.length; k += 3) { const [a, b, c] = [g.idx[k], g.idx[k + 1], g.idx[k + 2]]; idx[i++] = a + v; idx[i++] = (r.flip ? c : b) + v; idx[i++] = (r.flip ? b : c) + v; } v += m;
   }
-  return done;
+  let o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.setAttribute('color', new THREE.BufferAttribute(col, 4)); o.setIndex(new THREE.BufferAttribute(idx, 1)); if (rail) o = mergeGeometries([o, slim(rail)]); o.computeBoundingBox(); o.computeBoundingSphere(); return o;
+}
+/** the same model with fewer triangles for further away: corners that are closer together than `cell` become one */
+export function lighter(g, cell) {
+  const P = g.attributes.position, Q = g.attributes.normal, seen = new Map(), to = new Uint32Array(P.count), keep = [], side = v => v > .5 ? 2 : v < -.5 ? 0 : 1; for (let i = 0; i < P.count; i++) { const k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${side(Q.getX(i))}${side(Q.getY(i))}${side(Q.getZ(i))}`; let j = seen.get(k); if (j === undefined) { seen.set(k, j = keep.length); keep.push(i); } to[i] = j; }
+  const idx = [], had = new Set(), I = g.index; for (let i = 0; i + 2 < I.count; i += 3) { const a = to[I.getX(i)], b = to[I.getX(i + 1)], c = to[I.getX(i + 2)]; if (a === b || b === c || a === c) continue; const k = a < b && a < c ? `${a},${b},${c}` : b < c ? `${b},${c},${a}` : `${c},${a},${b}`; if (had.has(k)) continue; had.add(k); idx.push(a, b, c); }
+  const r = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[n], B = new Float32Array(keep.length * A.itemSize); keep.forEach((i, j) => { for (let k = 0; k < A.itemSize; k++) B[j * A.itemSize + k] = A.array[i * A.itemSize + k]; }); r.setAttribute(n, new THREE.BufferAttribute(B, A.itemSize)); } r.setIndex(idx); r.computeBoundingBox(); r.computeBoundingSphere(); return r;
+}
+const HEAVY = 900;
+/**
+ * Puts the pieces of one file into the game. set: the cleaned pieces.json; o: { only: names that may change, single: the one piece this file is for }.
+ * returns { names, fit }: what was replaced, and what piecefit.js found out about the file
+ */
+export function takePieces(parts, set = {}, o = {}) {
+  const ask = {}; for (const [n, t] of Object.entries(set.pieces || {})) if (!t.file && (!o.only || o.only.test(n))) ask[n] = t;
+  if (o.single) { const t = set.pieces?.[o.single], one = parts.find(p => p.name === o.single) || (parts.length === 1 ? parts[0] : null); for (const n in ask) delete ask[n]; ask[o.single] = { ...t, from: t?.from || one?.key }; if (!ask[o.single].from) delete ask[o.single].from; }
+  const fit = fitFile(parts, { grid: set.grid, pieces: ask, mat: o.single ? readName(o.single)?.mat : o.mat }), names = []; for (const f of Object.values(fit.fits)) {
+    if (!geo[f.name] || (o.only && !o.only.test(f.name)) || (o.single && f.name !== o.single && f.other !== o.single)) continue; const g = build(f, parts); if (!g) continue; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } names.push(f.name);
+  } return { names, fit };
 }
 
-export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' };   // the word in pieces.json -> the word in the names of pieces
-export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|leg_${m}$)`);
-
-/** Individual overrides: each GLB supplies exactly one named piece or edit. */
-async function loadIndividual(set, done) {
-  // A complete named GLB pack can be uploaded once from the Maker. Load all
-  // matching objects in one pass; individual overrides below still take priority.
-  const pack = await ownModel('piecepack').catch(() => null);
-  if (pack) try {
-    const model = await new GLTFLoader().parseAsync(pack, '');
-    done.push(...takePieces(model.scene, undefined, model.parser));
-  } catch (e) { console.warn('Custom building pack: ' + e.message); }
-
-  // Local Maker uploads must load even when there is no shared pieces.json entry.
-  // Use every known game piece name plus any names configured for shared uploads.
-  const names = new Set([...Object.keys(geo), ...Object.keys(set?.pieces || {})]);
-  for (const name of names) {
-    if (!PIECE.test(name) || !geo[name]) continue;
-    const mine = await ownModel('piece:' + name).catch(() => null);
-    const file = String(set?.pieces?.[name] || '').trim();
-    if (!mine && !file) continue;
-    try {
-      if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('filename must be a .glb in the custom folder');
-      const gl = new GLTFLoader();
-      const model = mine
-        ? await gl.parseAsync(mine, '')
-        : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
-      const got = takePieces(model.scene, new RegExp('^' + name + '$'), model.parser);
-      if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
-      done.push(name);
-    } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
-  }
+// ---------------------------------------------------------------- settings
+/** pieces.json or the copy of the Maker, whatever was written into it */
+export function cleanSet(o) {
+  const set = { pieces: {} }; for (const k of ['file', ...Object.keys(MATS)]) set[k] = typeof o?.[k] === 'string' ? o[k].trim() : ''; if (Array.isArray(o?.grid) && o.grid.length === 2 && o.grid.every(v => v > 0 && v < 1e5)) set.grid = o.grid.map(Number);
+  for (const [n, v] of Object.entries(o?.pieces || {})) { if (!readName(n)) continue; const t = typeof v === 'string' ? { file: v } : v || {}, e = {}; if (typeof t.file === 'string' && t.file.trim()) e.file = t.file.trim(); if (typeof t.from === 'string' && t.from) e.from = t.from.slice(0, 120); if (t.off === true) e.off = true; Object.assign(e, cleanTweak(t)); if (Object.keys(e).length) set.pieces[n] = e; } return set;
 }
+export const localSet = () => { try { const o = JSON.parse(localStorage.getItem(KEPT)); return o ? cleanSet(o) : null; } catch { return null; } };
+export const keepSet = set => { try { if (set) localStorage.setItem(KEPT, JSON.stringify(set)); else localStorage.removeItem(KEPT); return true; } catch { return false; } };
+export async function sharedSet() { try { const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); return cleanSet(r.ok ? await r.json() : {}); } catch (e) { console.warn('Custom building pieces: ' + e.message); return cleanSet({}); } }
 
-/** the model files somebody picked in the Paint Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read */
+/** the model files somebody picked in the Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read. key '*': the names of all of them */
 export function ownModel(key, data) {
   return new Promise((ok, no) => {
     const open = indexedDB.open('driftfall.models', 1); open.onupgradeneeded = () => open.result.createObjectStore('glb'); open.onerror = () => no(open.error);
-    open.onsuccess = () => { const db = open.result, t = db.transaction('glb', data === undefined ? 'readonly' : 'readwrite'), S = t.objectStore('glb'), q = data === undefined ? S.get(key) : data === null ? S.delete(key) : S.put(data, key); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
+    open.onsuccess = () => { const db = open.result, t = db.transaction('glb', data === undefined ? 'readonly' : 'readwrite'), S = t.objectStore('glb'), q = key === '*' ? S.getAllKeys() : data === undefined ? S.get(key) : data === null ? S.delete(key) : S.put(data, key); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
   });
 }
+const shared = async file => { if (!FILE.test(file)) throw new Error(`"${file}" must be the name of a .glb in the custom folder`); const r = await fetch(new URL(encodeURIComponent(file), HOME)); if (!r.ok) throw new Error(`custom/${file} is not there`); return r.arrayBuffer(); };
+export const readPack = open;
 
-/** called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file
- *  per material, of which only the pieces of that material are taken. a mistake here never stops the game */
-export async function loadPieces() {
-  let set; const done = [];
-  try { const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); set = r.ok ? await r.json() : {}; } catch (e) { console.warn('Custom building pieces: ' + e.message); set = {}; }
-  for (const key of ['file', ...Object.keys(MATS)]) {
-    const file = String(set[key] || '').trim(), mine = MATS[key] ? await ownModel(key).catch(() => null) : null; if (!file && !mine) continue;
-    try {
-      if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
-      const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
-      const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]), model.parser);
-      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall');
-      done.push(...got);
-    } catch (e) { console.warn('Custom building pieces: ' + e.message); }
-  }
-  await loadIndividual(set, done);
-  return done;
+/**
+ * Called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file per material, of which only the pieces of that material are taken.
+ * After those comes the pack somebody picked in the Maker, then single pieces. What was saved in the Maker counts instead of custom/pieces.json, in that browser. A mistake here never stops the game.
+ * report(file, result) hears about every file. returns the names of all replaced pieces
+ */
+export async function loadPieces(report) {
+  const mine = localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(await ownModel('*').catch(() => [])), done = new Set(), files = new Map();
+  const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, r); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
+  for (const key of ['file', ...Object.keys(MATS)]) { const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? ownModel(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }
+  if (have.has('piecepack')) await use('piecepack', 'own:piecepack', () => ownModel('piecepack'), bare, {});
+  for (const n of new Set([...Object.keys(set.pieces).filter(n => set.pieces[n].file), ...[...have].filter(k => String(k).startsWith('piece:')).map(k => k.slice(6))])) { if (!geo[n]) continue; const own = have.has('piece:' + n), file = set.pieces[n]?.file; await use(n, own ? 'own:piece:' + n : file, () => own ? ownModel('piece:' + n) : shared(file), own ? bare : set, { single: n }); }
+  develop(); files.clear(); return [...done];
 }
+/** shows changes at once, without loading everything again (the Maker) */
+export const refresh = develop;
