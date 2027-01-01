@@ -209,12 +209,6 @@ export async function loadPieces() {
   await loadIndividual(set, done);
   return done;
 }
-), model.parser);
-      if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
-      done.push(name);
-    } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
-  }
-}
 
 /** the model files somebody picked in the Paint Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read */
 export function ownModel(key, data) {
