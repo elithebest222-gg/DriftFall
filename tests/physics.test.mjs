@@ -1,5 +1,6 @@
 // node tests/physics.test.mjs  — unit checks for movement and raycasts
 import assert from 'node:assert/strict'; import { Physics } from '../src/physics.js';
+import { rayActor } from '../src/weapons.js';
 const mk = () => { const p = new Physics(); p.height = () => 0; return p; }, actor = o => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .38, h: 1.75, grounded: true, ...o });
 const sim = (p, a, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(a); a.vy -= 26 / 60; p.move(a, 1 / 60); } };
 const T = { 
@@ -29,6 +30,9 @@ const T = {
       const a = actor({ x: uz * u - ux * 1.5, z: ux * u - uz * 1.5, y: .42, r: .32, h: 1.62 }); let far = 0; for (let k = 0; k < 90; k++) { const x = a.x, z = a.z; a.vx = ux * 8; a.vz = uz * 8; if (jump && a.grounded) { a.vy = jump; a.grounded = false; } a.vy -= 19 / 60; p.move(a, 1 / 60); far = Math.max(far, Math.hypot(a.x - x, a.z - z)); }
       assert.ok(a.y > .4 && Math.abs(a.x) < 2.1 && Math.abs(a.z) < 2.1 && far < .2, `${over} dir ${dir} at ${u}${jump ? ' jumping' : ''}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)}, ${far.toFixed(2)} m in a frame`);
     }
+  },
+  'a shot at a body hits it at every height, also between neck and head'() {
+    for (const pose of ['stand', 'crouched', 'sliding', 'downed']) { const a = { x: 0, y: 0, z: 0, [pose]: true }; let top = 0, holes = ''; for (let y = .02; y < 1.8; y += .01) if (rayActor(a, 0, y, -12, 0, 0, 1, 40)) { if (top && y - top > .011) holes += ` ${top.toFixed(2)}-${y.toFixed(2)}`; top = y; } assert.ok(top > .6 && !holes, `${pose}: ${holes}`); }
   },
   'removed colliders stop colliding'() { const p = mk(), c = p.box(0, 1, 3, 2, 1, .1); p.remove(c); const a = actor(); sim(p, a, 1, a => { a.vz = 6; }); assert.ok(a.z > 5); assert.equal(p.count, 0); },
   'never NaN when starting inside geometry'() { const p = mk(); p.box(0, 1, 0, 1, 1, 1); p.cyl(0, 0, 0, .5, 3); p.ramp(0, 0, 0, 1, 3.2); const a = actor(); sim(p, a, 1); assert.ok(Number.isFinite(a.x + a.y + a.z)); },

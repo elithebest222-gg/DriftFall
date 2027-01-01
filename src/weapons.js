@@ -14,7 +14,7 @@ const V = THREE.Vector3, RAD = Math.PI / 180, _o = new V(), _d = new V(), _m = n
 export function rayActor(a, ox, oy, oz, dx, dy, dz, max) {
   const Z = BODY / .9, H = (a.downed ? .85 : a.sliding ? .92 : a.crouched ? 1.2 : a.mode === 'swim' ? 1.6 : 1.68) * Z, r = .33 * Z, hr = .2 * Z, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19 * Z; let best = null;
   { const py = oy - hy, B = px * dx + py * dy + pz * dz, C = px * px + py * py + pz * pz - hr * hr, D = B * B - C; if (D > 0) { const t = -B - Math.sqrt(D); if (t > 0 && t < max) best = { t, head: true }; } }
-  const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - r * r, D = B * B - A * C; if (A > 1e-8 && D > 0) { const t = Math.max(0, (-B - Math.sqrt(D)) / A), y = oy + dy * t; if (t < max && y > a.y && y < a.y + H - .36 && (!best || t < best.t - .25)) best = { t, head: false }; }
+  const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - r * r, D = B * B - A * C; if (A > 1e-8 && D > 0) { const t = Math.max(0, (-B - Math.sqrt(D)) / A), y = oy + dy * t; if (t < max && y > a.y && y < a.y + H - .36 * Z && (!best || t < best.t - .25)) best = { t, head: false }; }
   return best;
 }
 
