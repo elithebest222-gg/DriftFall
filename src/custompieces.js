@@ -86,6 +86,14 @@ export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|
 
 /** Individual overrides: each GLB supplies exactly one named piece or edit. */
 async function loadIndividual(set, done) {
+  // A complete named GLB pack can be uploaded once from the Maker. Load all
+  // matching objects in one pass; individual overrides below still take priority.
+  const pack = await ownModel('piecepack').catch(() => null);
+  if (pack) try {
+    const model = await new GLTFLoader().parseAsync(pack, '');
+    done.push(...takePieces(model.scene));
+  } catch (e) { console.warn('Custom building pack: ' + e.message); }
+
   // Local Maker uploads must load even when there is no shared pieces.json entry.
   // Use every known game piece name plus any names configured for shared uploads.
   const names = new Set([...Object.keys(geo), ...Object.keys(set?.pieces || {})]);
