@@ -209,30 +209,3 @@ export async function loadPieces() {
   await loadIndividual(set, done);
   return done;
 }
-
-/** the model files somebody picked in the Paint Maker, kept in this browser only. data: an ArrayBuffer, null to remove, nothing to read */
-export function ownModel(key, data) {
-  return new Promise((ok, no) => {
-    const open = indexedDB.open('driftfall.models', 1); open.onupgradeneeded = () => open.result.createObjectStore('glb'); open.onerror = () => no(open.error);
-    open.onsuccess = () => { const db = open.result, t = db.transaction('glb', data === undefined ? 'readonly' : 'readwrite'), S = t.objectStore('glb'), q = data === undefined ? S.get(key) : data === null ? S.delete(key) : S.put(data, key); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
-  });
-}
-
-/** called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file
- *  per material, of which only the pieces of that material are taken. a mistake here never stops the game */
-export async function loadPieces() {
-  let set; const done = [];
-  try { const r = await fetch(new URL('pieces.json', HOME), { cache: 'no-cache' }); set = r.ok ? await r.json() : {}; } catch (e) { console.warn('Custom building pieces: ' + e.message); set = {}; }
-  for (const key of ['file', ...Object.keys(MATS)]) {
-    const file = String(set[key] || '').trim(), mine = MATS[key] ? await ownModel(key).catch(() => null) : null; if (!file && !mine) continue;
-    try {
-      if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
-      const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
-      const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]), model.parser);
-      if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); for (const n of [...got]) { const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_'); if (other !== n && geo[other] && !got.includes(other)) { geo[other] = mirrored(geo[n]); got.push(other); } }   // a ramp edit that is only there for one side
-      done.push(...got);
-    } catch (e) { console.warn('Custom building pieces: ' + e.message); }
-  }
-  await loadIndividual(set, done);
-  return done;
-}
