@@ -51,6 +51,7 @@ export class Bot {
     const g = this.g, a = this.a, now = g.time, storm = g.storm; this.breaks = false; if (a.use) return; const foeD = this.foe ? Math.hypot(this.foe.x - a.x, this.foe.z - a.z) : 1e9, armed = this.usableGuns().length > 0;
     const out = storm ? storm.outside(a.x, a.z) : -99, nxt = storm && storm.state !== 'done' ? Math.hypot(a.x - storm.next.x, a.z - storm.next.z) - storm.next.r : -99, late = storm && nxt > 0 && (storm.state === 'shrink' || storm.t < nxt / 5.2 + 14), edge = storm ? this.edge = Math.min(5, storm.r * .22) : 0;
     if (this.duty(foeD, out)) return; const busy = this.holdT > 0 && a.wants?.isBox && !a.wants.opened && this.want === a.wants; if (!busy) a.wants = null;   // a hand on a chest stays there until it opens or a fight starts
+    if (g.made?.zones?.length && this.hold(foeD)) return;
     if (this.foe && armed && (this.vis || now - this.seen < 4 || this.duel) && !(storm?.dmg >= 5 ? out > 1 && foeD > 9 : out > 6 && foeD > 25)) { this.st = 'fight'; this.fight(foeD); if (this.foe) return; }
     if (this.foe && !armed && this.vis && foeD < 5 && a.mode !== 'swim' && !(g.truce && this.foe.bot)) { this.st = 'melee'; this.goTo(this.foe.x, this.foe.y, this.foe.z, 1.2); this.sel(-1); return; }
     const hurtLately = now - a.lastHurt < 3.2; const h = this.heals(); if (h && !hurtLately && out < 0 && !(this.foe && this.vis)) { this.st = 'heal'; this.goal = null; this.sel(h.i); this.wantUse = true; if (a.inv.mats.wood + a.inv.mats.stone >= 50 && this.buildy > .5 && this.healT < now - 20 && now - a.lastHurt < 25) { this.healT = now; this.box(); } return; } this.wantUse = false;
@@ -67,6 +68,12 @@ export class Bot {
     if (this.heard && now - this.heard.t < 8 && armed && this.skill > .35 && !this.leader) { this.st = 'hunt'; this.setGoal(this.heard.x, this.heard.y, this.heard.z, 'hunt', 6); this.heard = null; return; }
     if (L) { const d = Math.hypot(L.x - a.x, L.z - a.z); if (d > 11 || this.gk !== 'follow' || (!this.goal && now > (this.moveT || 0))) this.follow(L, d); else if (this.arrived) this.goal = null; return; }
     this.st = 'roam'; if (!this.goal || this.arrived || this.gk !== 'roam') { const P = g.world.places, z = storm?.next; let p = null; for (let k = 0; k < 8 && !p; k++) { const q = P[Math.floor(R() * P.length)]; if (q && (!z || Math.hypot(q.x - z.x, q.z - z.z) < z.r) && Math.hypot(q.x - a.x, q.z - a.z) < 230) { const x = q.x + rr(-.6, .6) * q.r, z = q.z + rr(-.6, .6) * q.r; if (g.world.heightAt(x, z) > .8) p = { x, z }; } } p ??= this.inZone(); this.setGoal(p.x, g.world.heightAt(p.x, p.z), p.z, 'roam', 4); }
+  }
+  /** a game with zones: go there, and stay. whoever stands in the way is shot on the way in */
+  hold(foeD) {
+    const a = this.a, z = this.g.made.post(a); if (!z) return false; const d = Math.hypot(z.x - a.x, z.z - a.z); if (this.vis && foeD < (d < 7 ? 30 : 16)) return false; this.wantUse = false; const h = d < 9 && !this.vis && this.g.time - a.lastHurt > 3 ? this.heals() : null; if (h) { this.st = 'heal'; this.goal = null; this.sel(h.i); this.wantUse = true; return true; }
+    this.st = 'zone'; const q = this.pickGun(20); if (q && !a.reloadT) { this.sel(q.i); if (q.s.mag < WEAPONS[q.s.id].mag * .6 && a.inv.reserve(WEAPONS[q.s.id].ammo) > 0) a.ctl.reload = true; }
+    if (d > 2.6) { const t = this.seed % 6.28; if (this.gk !== 'zone' || !this.goal || this.arrived) this.setGoal(z.x + Math.sin(t) * 1.8, z.y, z.z + Math.cos(t) * 1.8, 'zone', 1); } else if (this.arrived) this.goal = null; return true;
   }
   /** walk next to the leader: everybody has a side of their own, and stays there until the leader goes on */
   follow(L, d) { this.st = 'follow'; const now = this.g.time; if (this.gk === 'follow' && this.goal && !this.arrived && Math.hypot(this.goal.x - L.x, this.goal.z - L.z) < 9) return; if (d < 9 && now < (this.moveT || 0) && this.gk === 'follow') return; this.moveT = now + rr(4, 9); if (d < 9) this.seed += rr(-1, 1); const r = 3.5 + this.seed % 2.5; this.setGoal(L.x + Math.sin(this.seed) * r, L.y, L.z + Math.cos(this.seed) * r, 'follow', 2); }

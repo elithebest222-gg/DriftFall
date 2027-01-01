@@ -24,7 +24,7 @@ export function cleanText(s) {
   return [...t.replace(/\s+/g, ' ').trim()].slice(0, 120).join('');
 }
 /** the end of a match as numbers, whatever was sent */
-export function cleanResult(r) { const T = r?.tally || {}, t = {}; for (const k of ['damage', 'shots', 'hits', 'headshots', 'builds', 'chests', 'revives', 'reboots', 'harvest', 'distance']) t[k] = +T[k] || 0; return { won: r?.won === true, place: int(r?.place, 1, 100), by: r?.by ? String(r.by).slice(0, 24) : null, byId: r?.byId, kills: int(r?.kills, 0, 99), tally: t, time: int(r?.time, 0, 36000), score: [int(r?.score?.[0], 0, 99), int(r?.score?.[1], 0, 99)], book: r?.book || null }; }
+export function cleanResult(r) { const T = r?.tally || {}, t = {}; for (const k of ['damage', 'shots', 'hits', 'headshots', 'builds', 'chests', 'revives', 'reboots', 'harvest', 'distance']) t[k] = +T[k] || 0; return { won: r?.won === true, place: int(r?.place, 1, 100), by: r?.by ? String(r.by).slice(0, 24) : null, byId: r?.byId, kills: int(r?.kills, 0, 99), tally: t, time: int(r?.time, 0, 36000), score: Array.isArray(r?.score) ? r.score.slice(0, 16).map(n => int(n, 0, 999)) : [0, 0], table: Array.isArray(r?.table) ? r.table.slice(0, 16).filter(Array.isArray).map(q => [String(q[0]).slice(0, 24), int(q[1], 0, 999), int(q[2], 0, 99)]) : null, book: r?.book || null }; }
 
 export const packItem = it => !it ? 0 : it.type === 'weapon' ? ['w', it.id, it.rarity || 0, it.mag] : [it.type[0], it.id, it.n];
 const TYPE = { i: ['item', CONSUMABLES], a: ['ammo', AMMO], m: ['mat', MATERIALS], t: ['trap', TRAPS] };
