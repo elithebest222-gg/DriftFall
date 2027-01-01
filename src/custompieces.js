@@ -61,7 +61,7 @@ async function loadIndividual(set, done) {
       const model = mine
         ? await gl.parseAsync(mine, '')
         : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
-      const got = takePieces(model.scene, new RegExp('^' + name + '
+      const got = takePieces(model.scene, new RegExp('^' + name + '$'));
       if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
       done.push(name);
     } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
