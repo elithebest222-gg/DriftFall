@@ -43,6 +43,39 @@ export function bake(object) {
   r.setIndex(Array.from({ length: n }, (_, i) => i));
   r.computeBoundingBox();
 
+  // Ramp meshes in uploaded GLBs can be authored facing the opposite way from
+  // DriftFall's canonical ramp. Align their uphill direction to the built-in
+  // piece before fitting the bounds, so a placed ramp cannot appear backwards.
+  const target = geo[object.name];
+  if (target && /ramp/i.test(object.name)) {
+    const slope = geometry => {
+      const a = geometry.attributes.position;
+      let sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+        sx += x; sy += y; sz += z; sxx += x*x; szz += z*z; sxz += x*z; sxy += x*y; szy += z*y;
+      }
+      const n = a.count, xx = sxx - sx*sx/n, zz = szz - sz*sz/n, xz = sxz - sx*sz/n;
+      const xy = sxy - sx*sy/n, zy = szy - sz*sy/n, det = xx*zz - xz*xz;
+      return Math.abs(det) < 1e-8 ? null : [(xy*zz - zy*xz)/det, (zy*xx - xy*xz)/det];
+    };
+    const fromSlope = slope(r), toSlope = slope(target);
+    if (fromSlope && toSlope && Math.hypot(...fromSlope) > 1e-4 && Math.hypot(...toSlope) > 1e-4) {
+      const fromAngle = Math.atan2(fromSlope[1], fromSlope[0]);
+      const toAngle = Math.atan2(toSlope[1], toSlope[0]);
+      const turn = fromAngle - toAngle;
+      if (Math.abs(turn) > 0.08) {
+        const pivot = r.boundingBox.getCenter(new THREE.Vector3());
+        const rotation = new THREE.Matrix4().makeRotationY(turn);
+        const toOrigin = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+        const back = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z);
+        const transform = back.multiply(rotation).multiply(toOrigin);
+        r.applyMatrix4(transform);
+        r.computeBoundingBox();
+      }
+    }
+  }
+
   // Custom packs are often authored on a larger Blender grid than DriftFall.
   // Fit each named object to the bounds of that exact built-in piece, not to
   // one global scale: walls, floors, ramps and edit variants have different
