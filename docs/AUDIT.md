@@ -42,6 +42,10 @@ The trailer is older than the game. It shows the plain hooded figure with a blac
 
 ## 5. WebGPU, WASM and Workers
 - **WebGPU is the largest risk in the brief.** `vendor/` holds no WebGPU build of Three.js, and eight files use hand-written GLSL (grass, terrain, water, sky, storm, effects, build pieces, menu stage). `WebGPURenderer` does not run those, not even in its WebGL2 fallback: each needs rewriting in TSL. Proposal: first try one scene behind a `?gpu` switch, compare frame times on a real Chromebook and a desktop, and only then decide. The current renderer stays the default until then.
+- **Decision for building (4.45.0):** the renderer stays WebGL 2. Building is drawn with one multi-draw call for all pieces, which WebGL offers on Chromebooks and which the WebGPU renderer of Three.js replaces by one call per piece, so a switch would cost the shaders above and make building slower, not faster. What did cost time was measured and fixed instead:
+  - own pieces: 217 pieces of `custom/s.glb` around the player on *low* added 550,000 triangles, now 250,000 (the lighter versions keep the outline and start closer). The built-in pieces add 26,000.
+  - the first piece and every edit had shaders prepared in the middle of the match. Tiles are now made once, plan and pencil are prepared while the match loads: no new shader when an edit opens.
+  - placing a piece takes 0.03 to 0.06 ms, an edit 0.03 ms, a ray through the world 3 µs, on the test machine. Five matches in a row leave no memory behind.
 - **WASM:** nothing has been shown to be slow enough to need it. Candidates to time first: island generation, bot navigation, collisions. Keep it only if it wins clearly.
 - **Workers:** the next candidate is island generation during loading.
 
