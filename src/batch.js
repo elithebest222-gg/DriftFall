@@ -47,7 +47,7 @@ export class Batch {
   }
   ball(I, m) { const b = this.balls[I.g], e = m.elements; P.copy(b.center).applyMatrix4(m); I.sx = P.x; I.sy = P.y; I.sz = P.z; I.sr = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])); around(I.c, I); this.cull.put(I, this.max); }
   show(I, id) { const d = Math.max(0, Math.hypot(I.x - this.px, I.z - this.pz)); this.pick(I, id, this.px > 1e8 ? 0 : d, this.px > 1e8 ? 1 : this.scale || 1); if (I.vis) I.c.far = false; }
-  pick(I, id, d, k) { const v = !I.hid && d < I.range * k; if (v !== I.vis) { I.vis = v; I.c.list = null; this.cull.dirty = true; } if (v && I.lods) { const l = d < (I.soon ? this.l0 * .5 : this.l0) ? 0 : d < (I.soon ? this.l1 * .6 : this.l1) ? 1 : 2; if (l !== I.lod) { I.lod = l; I.g = I.lods[l]; this.mesh.setGeometryIdAt(id, I.g); this.cull.put(I, this.max); } } }
+  pick(I, id, d, k) { const v = !I.hid && d < I.range * k; if (v !== I.vis) { I.vis = v; I.c.list = null; this.cull.dirty = true; } if (v && I.lods) { const l = d < (I.soon ? this.l0 * .3 : this.l0) ? 0 : d < (I.soon ? this.l1 * .3 : this.l1) ? 1 : 2; if (l !== I.lod) { I.lod = l; I.g = I.lods[l]; this.mesh.setGeometryIdAt(id, I.g); this.cull.put(I, this.max); } } }
   /** takes one instance out of the picture for a while (the piece that is being edited) */
   hide(id, on) { const I = this.info[id]; if (I && !!I.hid !== on) { I.hid = on; this.show(I, id); } }
   remove(id) { const I = this.info[id]; if (!I) return; const L = I.c.items, o = L.pop(); if (o !== I) { L[I.k] = o; o.k = I.k; } I.c.list = null; this.info[id] = null; this.mesh.deleteInstance(id); this.count--; this.cull.dirty = true; }

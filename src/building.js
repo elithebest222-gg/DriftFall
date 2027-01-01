@@ -228,7 +228,11 @@ export class BuildPreview {
     this.will = new THREE.Group(); const near = new THREE.Mesh(this.mesh.geometry, hintMaterial(this.fade)), skin = new THREE.Mesh(near.geometry, hintMaterial(this.fade)); near.material.colorWrite = false; near.renderOrder = 9; skin.renderOrder = 10; this.will.add(near, skin); this.g.add(this.will); this.will.visible = false;
     // a model of one's own is its own blueprint: one sees exactly what is going to stand there
     const one = { value: 1 }; this.okOwn = hintMaterial(one, [.10, .42, .95], .30); this.badOwn = hintMaterial(one, [.95, .10, .14], .30); this.deep = new THREE.Mesh(near.geometry, near.material); this.deep.renderOrder = 4; this.deep.visible = false; this.mesh.add(this.deep);
-    this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
+    // the tiles of all kinds are made once and stay: a new edit only shows them, nothing has to be prepared for the graphics chip in the middle of a fight
+    this.sets = {}; for (const k of KINDS) {
+      const g = new THREE.Group(), set = this.sets[k] = { g, arrows: [], tiles: tileShapes(k).map(q => { const m = new THREE.Mesh(q, tileMaterial(1, this.fade, this.glow)); m.renderOrder = 7; g.add(m); return m; }) }; g.visible = false; this.tiles.add(g);
+      if (k === 'ramp') for (let n = 0; n < 3; n++) { const w = new THREE.Mesh(arrow, this.white); w.renderOrder = 8; g.add(w); set.arrows.push(w); }
+    } this.set = this.sets.wall;
   }
   show(slot, S, mat) { if (!slot || slot.taken) { this.mesh.visible = false; return; } const o = S.origin(slot); const mine = need(`full_${mat || 'wood'}_${slot.kind}`), own = this.deep.visible = !!mine.userData.own; this.mesh.geometry = this.deep.geometry = own ? mine : need(`ghost_${slot.kind}`); this.mesh.material = own ? slot.ok ? this.okOwn : this.badOwn : slot.ok ? this.ok : this.bad; // the preview glides to its new place in the grid; a long way, another kind of piece or a turn is taken at once
     const M = this.mesh, now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - (this.shown || 0)) * 30); this.shown = now; const glide = M.visible && this.was === slot.kind && M.rotation.y === o.yaw && Math.hypot(o.x - M.position.x, o.y - M.position.y, o.z - M.position.z) < 7; this.was = slot.kind;
@@ -244,21 +248,21 @@ export class BuildPreview {
   /** the edit is closed: the tiles melt away over the piece, with a flash when it has a new shape */
   close(done) { this.edit(null); if (!this.tiles.visible) return; this.len = this.out = done ? .22 : .1; this.glow.value = done ? 1 : 0; }
   /** the edit starts again: all tiles light up once */
-  pulse() { for (const t of this.tiles.children) if (t.material.uniforms?.hot) t.material.uniforms.hot.value = 1.6; }
+  pulse() { for (const t of this.set.tiles) t.material.uniforms.hot.value = 1.6; }
   tick(dt) { if (this.out <= 0) return; this.out -= dt; const k = Math.max(0, this.out / this.len); this.fade.value = k * k; if (this.glow.value) this.glow.value = k; if (this.out <= 0) this.tiles.visible = this.will.visible = false; }
   /** editing overlay: a blueprint of tiles. the blue ones stay, the open ones are taken out. path (ramps only) = the stroke over the tiles, null for a plain ramp leading in direction to */
   edit(a, S, mask, hover, path, to = 0) {
     if (S) this.S = S; this.veil(a); if (!a) { this.kind = null; U.clear.value.w = 0; return; } const o = S.origin(a), flat = a.kind !== 'wall'; this.out = this.glow.value = 0; this.fade.value = 1; if (flat) U.clear.value.set(o.x, o.y, o.z, T / 2); this.tiles.position.set(o.x, o.y + layOf(a, S), o.z); this.tiles.rotation.y = o.yaw; const fresh = this.kind !== a.kind || !this.tiles.visible; this.tiles.visible = true;
     if (fresh) {
-      for (const t of this.tiles.children) t.material?.dispose?.(); this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach((g, n) => { const m = new THREE.Mesh(g, tileMaterial(a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1, this.fade, this.glow)); m.renderOrder = 7; this.tiles.add(m); });
-      this.arrows = []; if (a.kind === 'ramp') for (let n = 0; n < 3; n++) { const t = new THREE.Group(), w = new THREE.Mesh(arrow, this.white); w.renderOrder = 8; t.add(w); this.tiles.add(t); this.arrows.push(t); }
+      this.kind = a.kind; for (const k of KINDS) this.sets[k].g.visible = k === a.kind; this.set = this.sets[a.kind];
+      this.set.tiles.forEach((m, n) => { const u = m.material.uniforms; u.on.value = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1; u.hot.value = 0; });
     }
     const now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - this.clock) * 26); this.clock = now;
     const cell = a.kind === 'ramp' && this.at?.on && hover >= 0 ? Math.min(2, Math.max(0, Math.floor((this.at.z + 2) / T * 3))) * 3 + Math.min(2, Math.max(0, Math.floor((this.at.x + 2) / T * 3))) : -1;
-    for (let n = 0; n < this.shape[a.kind].length; n++) { const u = this.tiles.children[n].material.uniforms, on = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1, hot = n === (a.kind === 'ramp' ? cell : hover) ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
-    if (a.kind === 'ramp') this.arrows.forEach((t, n) => { let x = 0, z = 0, d = to; if (path) { t.visible = n + 1 < path.length; if (!t.visible) return; const p = tileAt(path[n]), q = tileAt(path[n + 1]); x = (p[0] + q[0]) / 2; z = (p[1] + q[1]) / 2; d = stepOf(path[n], path[n + 1]); } else { t.visible = n < 2; if (d & 1) x = n ? 1 : -1; else z = n ? 1 : -1; if (d & 1) x *= .55; else z *= .55; } t.position.set(x, .05, z); t.children[0].rotation.y = d * HP; });
+    for (let n = 0; n < this.set.tiles.length; n++) { const u = this.set.tiles[n].material.uniforms, on = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1, hot = n === (a.kind === 'ramp' ? cell : hover) ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
+    if (a.kind === 'ramp') this.set.arrows.forEach((t, n) => { let x = 0, z = 0, d = to; if (path) { t.visible = n + 1 < path.length; if (!t.visible) return; const p = tileAt(path[n]), q = tileAt(path[n + 1]); x = (p[0] + q[0]) / 2; z = (p[1] + q[1]) / 2; d = stepOf(path[n], path[n + 1]); } else { t.visible = n < 2; if (d & 1) x = n ? 1 : -1; else z = n ? 1 : -1; if (d & 1) x *= .55; else z *= .55; } t.position.set(x, .05, z); t.rotation.y = d * HP; });
   }
-  dispose() { U.clear.value.w = 0; this.g.removeFromParent(); }
+  dispose() { U.clear.value.w = 0; this.g.removeFromParent(); for (const k of KINDS) for (const m of this.sets[k].tiles) { m.geometry.dispose(); m.material.dispose(); } for (const m of [this.ok, this.bad, this.okOwn, this.badOwn, this.white, ...this.will.children.map(c => c.material)]) m.dispose(); }
 }
 /** the quarters of a ramp (bits of its mask) under one of its nine tiles */
 const coverOf = n => { const c = n % 3, r = Math.floor(n / 3), out = []; for (const x of c === 1 ? [0, 1] : [c === 2 ? 0 : 1]) for (const z of r === 1 ? [0, 2] : [r === 2 ? 2 : 0]) out.push(x + z); return out; };

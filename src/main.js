@@ -14,7 +14,7 @@ import { audio } from './audio.js';
 import { CONSUMABLES, COSMETICS, EMOTES, MATERIALS, MODES, PICKAXES, WEAPONS } from './config.js';
 import { Game } from './game.js';
 import { addMap, fileIn, headOf, isOwn, needMap, usual } from './ownmap.js';
-import { Character, STYLE, worn } from './animation.js';
+import { Character, STYLE, makeItem, worn } from './animation.js';
 import { install } from './moves.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
@@ -103,7 +103,8 @@ class App {
   /** loads the pickaxes and gliders made of files that this match needs, and forgets others */
   async unpack() { const L = new Set(); for (const a of this.game.actors) for (const s of ['pickaxe', 'glider']) { const m = COSMETICS[s][a.look?.[s]]?.model; if (GEAR[m]) L.add(m); } spareGear(this.game.quality?.lite ? 6 : 12, L); for (const m of L) GEAR[m].load(); }
   /** build shader programs before anything is shown */
-  async warm() { try { await this.renderer.compileAsync(this.stageScene, this.cam); } catch (e) { console.warn('shader warm-up', e); } this.draw(); await frame(); }
+  /** prepares everything for the graphics chip while the loading picture is still up. plan and pencil come along, otherwise the first piece or edit of a match would stall for a moment */
+  async warm() { const s = this.stageScene, kit = this.game && !this.lobby ? ['h_plan', 'h_pencil'].map(n => makeItem(n).root) : []; for (const k of kit) { k.visible = false; s.add(k); } try { await this.renderer.compileAsync(s, this.cam); } catch (e) { console.warn('shader warm-up', e); } for (const k of kit) s.remove(k); this.draw(); await frame(); }
   /** the loading screen between lobby and match: the picture from the locker, what is coming and a tip */
   veil(title, sub = '') {
     this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; e.style.backgroundImage = loadingBack(save.look.loading); e.innerHTML = '<div class="load-in"><small></small><h2></h2><div class="boot-bar run"><i></i></div><p class="boot-tip"><b>Tip</b><span></span></p></div><h1 class="logo">DRIFT<b>FALL</b></h1>'; e.querySelector('small').textContent = sub; e.querySelector('h2').textContent = title; e.querySelector('span').textContent = tip(); this.uiRoot.append(e);

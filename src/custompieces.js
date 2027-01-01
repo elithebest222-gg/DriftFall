@@ -68,15 +68,22 @@ function build(f, parts) {
   }
   let o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.setAttribute('color', new THREE.BufferAttribute(col, 4)); o.setIndex(new THREE.BufferAttribute(idx, 1)); if (rail) o = mergeGeometries([o, slim(rail)]); o.computeBoundingBox(); o.computeBoundingSphere(); return o;
 }
-/** the same model with fewer triangles for further away: corners that are closer together than `cell` become one */
+/**
+ * The same model with fewer triangles for further away: corners closer together than `cell` that look the same way become one, the outermost of them, so that the outline stays and no gap opens to the next piece.
+ * triangles without an area left and those that lie on top of each other go as well
+ */
 export function lighter(g, cell) {
-  const P = g.attributes.position, Q = g.attributes.normal, seen = new Map(), to = new Uint32Array(P.count), keep = [], side = v => v > .5 ? 2 : v < -.5 ? 0 : 1; for (let i = 0; i < P.count; i++) { const k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${side(Q.getX(i))}${side(Q.getY(i))}${side(Q.getZ(i))}`; let j = seen.get(k); if (j === undefined) { seen.set(k, j = keep.length); keep.push(i); } to[i] = j; }
-  const idx = [], had = new Set(), I = g.index; for (let i = 0; i + 2 < I.count; i += 3) { const a = to[I.getX(i)], b = to[I.getX(i + 1)], c = to[I.getX(i + 2)]; if (a === b || b === c || a === c) continue; const k = a < b && a < c ? `${a},${b},${c}` : b < c ? `${b},${c},${a}` : `${c},${a},${b}`; if (had.has(k)) continue; had.add(k); idx.push(a, b, c); }
+  const P = g.attributes.position.array, Q = g.attributes.normal.array, count = P.length / 3, seen = new Map(), to = new Uint32Array(count), keep = [], far = [], spot = new Map(), at = []; for (let i = 0; i < count; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = Q[i * 3], b = Q[i * 3 + 1], c = Q[i * 3 + 2], A = Math.abs(a), B = Math.abs(b), C = Math.abs(c), side = A > B && A > C ? a > 0 ? 0 : 1 : B > C ? b > 0 ? 2 : 3 : c > 0 ? 4 : 5, k = (((Math.round(x / cell) + 128) * 256 + Math.round(y / cell) + 128) * 256 + Math.round(z / cell) + 128) * 8 + side, e = Math.abs(x) + Math.abs(y - 1.6) + 2 * Math.abs(z);
+    let j = seen.get(k); if (j === undefined) { seen.set(k, j = keep.length); keep.push(i); far.push(e); } else if (e > far[j]) { keep[j] = i; far[j] = e; } to[i] = j;
+  }
+  keep.forEach((i, j) => { const k = `${P[i * 3].toFixed(3)},${P[i * 3 + 1].toFixed(3)},${P[i * 3 + 2].toFixed(3)}`; if (!spot.has(k)) spot.set(k, spot.size); at[j] = spot.get(k); });
+  const idx = [], had = new Set(), I = g.index.array; for (let i = 0; i + 2 < I.length; i += 3) { const a = to[I[i]], b = to[I[i + 1]], c = to[I[i + 2]], u = at[a], v = at[b], w = at[c]; if (u === v || v === w || u === w) continue; const lo = Math.min(u, v, w), hi = Math.max(u, v, w), k = (lo * 65536 + (u + v + w - lo - hi)) * 65536 + hi; if (had.has(k)) continue; had.add(k); idx.push(a, b, c); }
   const r = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[n], B = new Float32Array(keep.length * A.itemSize); keep.forEach((i, j) => { for (let k = 0; k < A.itemSize; k++) B[j * A.itemSize + k] = A.array[i * A.itemSize + k]; }); r.setAttribute(n, new THREE.BufferAttribute(B, A.itemSize)); } r.setIndex(idx); r.computeBoundingBox(); r.computeBoundingSphere(); return r;
 }
 const HEAVY = 900;
 /** gives the game the model of one fit, with lighter ones for further away when it is heavy */
-function hand(f, parts) { const g = build(f, parts); if (!g) return false; g.userData.own = true; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } return true; }
+function hand(f, parts) { const g = build(f, parts); if (!g) return false; g.userData.own = true; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .12); geo[f.name + '~2'] = lighter(g, .4); } return true; }
 /** the same object with other changes made by hand (the Maker, while somebody is moving it) */
 export function remake(f, parts, t) { f.tweak = cleanTweak(t); if (f.twice) f.twice.tweak = f.tweak; rate(f, parts); return hand(f, parts); }
 /**
