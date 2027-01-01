@@ -331,6 +331,13 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 
 **What the game does by itself.** It measures the tile size of the file, looks at the shape of every object and puts it on the building grid: turned, mirrored and scaled as it has to be. It does not matter in which size or direction the pieces were made, or whether an object has the name of another piece. Doors that are part of a wall become doors that open. If the file has only one hand of a ramp, the other one is made in a mirror.
 
+**Wood, brick and metal.** They can all be in one file. You do not have to know the names of the pieces, only the material has to be clear:
+
+- The word `wood`, `brick` (or `stone`) or `metal` is in the name of the object, or in the name of its material (its paint). Example: copy all your metal pieces in your 3D program and give the copies a material called `Wood`.
+- Or use one file per material and say in the Maker, behind the name of the file, what it is for. The file can even be a copy of your metal file with other colours: the game sorts it by the shape of the pieces.
+
+GitHub takes files of up to 25 MB in the browser. Three materials in one file can be bigger than that: **Save a smaller model file** in the Maker fixes it.
+
 **In the Maker** (tab "Custom building") you see each piece on the grid, with red lines around what is solid. For each piece you can choose another object of the file, give it a file of its own, move, turn, scale and mirror it, and put it back. The page says which pieces are missing and which do not look like their solid shape. **Save a smaller model file** writes the same pieces without what the game never shows, often five times smaller. That matters, because every player has to load it.
 
 **For everybody:** upload the `.glb` into this folder, then `pieces.json` from the button **Download pieces.json**.
@@ -352,11 +359,11 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 | Word | What it does |
 |---|---|
 | `file` | one file, every piece in it is used |
-| `wood`, `brick`, `metal` | one file per material, only the pieces of that material are used |
+| `wood`, `brick`, `metal` | one file per material, only the pieces of that material are used. If the names in it speak of one other material only, all of them are used |
 | `grid` | only if the automatic measuring is wrong: width of a tile and height of a storey in the file, for example `[512, 384]` |
 | `pieces` | changes to single pieces: `file` (a file of its own), `from` (name of the object in the file), `move` (metres), `turn` (degrees), `scale`, `mirror`, `off` (use the piece of the game) |
 
-**Names.** You do not need them, but they help: `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof`, and `ed_..._wood` for the edits. The same with `stone` (brick) and `metal`. `skirt_...`, `leg_...` and `post_...` reach down to uneven ground, `ed_gate_tall_...` and `ed_gate_low_...` are the leaves of doors. All of them are in the starter files `wood-template.glb`, `brick-template.glb`, `metal-template.glb` and `pieces-template.glb` (everything). A piece is 4 m wide, a wall 3.2 m high.
+**Names.** You do not need them. If you want to be exact: `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof`, and `ed_..._wood` for the edits. The same with `stone` (brick) and `metal`. `skirt_...`, `leg_...` and `post_...` reach down to uneven ground, `ed_gate_tall_...` and `ed_gate_low_...` are the leaves of doors. All of them are in the starter files `wood-template.glb`, `brick-template.glb`, `metal-template.glb` and `pieces-template.glb` (everything). A piece is 4 m wide, a wall 3.2 m high.
 
 You only need the pieces you want to change, the rest stay as they are. Each material of your file keeps its own picture (up to 8, shown at 1024 x 1024). **Only the look changes:** what you stand on and shoot through is the same for every player, so nobody gets an advantage. `node tests/pieces.test.mjs custom/my-metal.glb` checks a file against that. Use models you made yourself or are allowed to share.
 

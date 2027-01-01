@@ -5,7 +5,7 @@ import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { geo } from './assets.js';
 import { PACK } from './paintjob.js';
-import { cleanTweak, fitFile, hintOf, place, rate, readName } from './piecefit.js';
+import { cleanTweak, copyOf, fitFile, hintOf, matIn, matsOf, place, rate, readName, recast } from './piecefit.js';
 
 const HOME = new URL('../custom/', import.meta.url), FILE = /^[\w .()-]+\.glb$/i, LAYERS = 8, FIRST = 18;
 export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' }, KEPT = 'driftfall.pieces';   // the word in pieces.json -> the word in the names of pieces
@@ -32,9 +32,9 @@ const merged = L => { const idx = []; let at = 0; for (const q of L) { for (cons
 export function objectsOf(scene, parser) {
   scene.updateMatrixWorld(true); const out = [], names = new Set(), own = o => parser?.associations?.get(o)?.nodes !== undefined, meshName = o => { const i = parser?.associations?.get(o)?.meshes; return i === undefined ? '' : parser.json.meshes[i]?.name || ''; };
   const walk = o => {
-    const hint = hintOf(o.name) || hintOf(meshName(o)), named = readName(o.name), has = o.isMesh || o.children.some(c => c.isMesh && !own(c)); if (o === scene || (!named && !hint && !has)) { for (const c of o.children) walk(c); return; }
+    const hint = hintOf(o.name) || hintOf(meshName(o)), copy = copyOf(o.name), named = readName(o.name), has = o.isMesh || o.children.some(c => c.isMesh && !own(c)); if (o === scene || (!copy && !hint && !has)) { for (const c of o.children) walk(c); return; }
     const home = new THREE.Matrix4().makeTranslation(V.setFromMatrixPosition(o.matrixWorld).negate()), main = [], kids = [], take = q => { if (q.isMesh) main.push(numbers(q, home)); for (const c of q.children) if (own(c)) { if (readName(c.name) || hintOf(meshName(c))) { walk(c); continue; } c.traverse(z => { if (z.isMesh) kids.push({ name: z.name, ...numbers(z, home) }); }); } else take(c); }; take(o); if (!main.length) { if (!kids.length) return; main.push(...kids.splice(0)); }
-    let key = o.name || `object ${out.length + 1}`; while (names.has(key)) key += '+'; names.add(key); out.push({ key, name: named ? o.name : hint, hint, mesh: meshName(main[0].mesh) || meshName(o), main, kids, ...merged(main) });
+    let key = o.name || `object ${out.length + 1}`; while (names.has(key)) key += '+'; names.add(key); const mesh = meshName(main[0].mesh) || meshName(o), tone = named?.mat || matIn(...main.flatMap(q => [q.mesh.material].flat()).map(m => m?.name)) /* what one sees is its paint */ || readName(copy || hint)?.mat || matIn(o.name, mesh), as = recast(hint, tone); out.push({ key, name: named ? o.name : recast(copy, tone) || as, hint: as, tone, mesh, main, kids, ...merged(main) });
   }; walk(scene); return out;
 }
 
@@ -119,16 +119,16 @@ const shared = async file => { if (!FILE.test(file)) throw new Error(`"${file}" 
 export const readPack = open;
 
 /**
- * Called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file per material, of which only the pieces of that material are taken.
+ * Called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file per material, of which only the pieces of that material are taken (all of them, if the names in it speak of one other material only).
  * After those comes the pack somebody picked in the Maker, then single pieces. What was saved in the Maker counts instead of custom/pieces.json, in that browser. A mistake here never stops the game.
  * report(file, result) hears about every file. returns the names of all replaced pieces.
  * draft: what the Maker is trying out and has not kept yet: { set, own: Map of key -> file, files: Map that remembers what was read }
  */
 export async function loadPieces(report, draft) {
   const mine = draft ? draft.set : localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(draft ? draft.own.keys() : await ownModel('*').catch(() => [])), done = new Set(), files = draft?.files || new Map(), readOwn = draft ? async k => draft.own.get(k) : ownModel; if (draft) layers.length = 0;
-  const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, { ...r, parts }); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
-  for (const key of ['file', ...Object.keys(MATS)]) { const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? readOwn(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }
-  if (have.has('piecepack')) await use('piecepack', 'own:piecepack', () => readOwn('piecepack'), bare, {});
+  const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length && parts.length && !o.single && !o.mat && !matsOf(parts).length) throw new Error('nothing in it says wood, brick or metal. Write its name behind one of these words in pieces.json instead of "file"'); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, { ...r, parts }); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
+  const pack = () => use('piecepack', 'own:piecepack', () => readOwn('piecepack'), bare, {}), mats = Object.keys(MATS);
+  for (const key of ['file', ...mats.filter(k => !have.has(k)), 'piecepack', ...mats.filter(k => have.has(k))]) { if (key === 'piecepack') { if (have.has(key)) await pack(); continue; } const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? readOwn(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }
   for (const n of new Set([...Object.keys(set.pieces).filter(n => set.pieces[n].file), ...[...have].filter(k => String(k).startsWith('piece:')).map(k => k.slice(6))])) { if (!geo[n]) continue; const own = have.has('piece:' + n), file = set.pieces[n]?.file; await use(n, own ? 'own:piece:' + n : file, () => own ? readOwn('piece:' + n) : shared(file), own ? bare : set, { single: n }); }
   develop(); if (!draft) files.clear(); return [...done];
 }
