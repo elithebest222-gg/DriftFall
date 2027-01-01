@@ -176,7 +176,7 @@ async function loadIndividual(set, done) {
       const model = mine
         ? await gl.parseAsync(mine, '')
         : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);
-      const got = takePieces(model.scene, new RegExp('^' + name + '
+      const got = takePieces(model.scene, new RegExp('^' + name + '$'), model.parser);
       if (!got.includes(name)) throw new Error('GLB must contain an object named ' + name);
       done.push(name);
     } catch (e) { console.warn('Custom building piece ' + name + ': ' + e.message); }
@@ -234,7 +234,7 @@ export async function loadPieces() {
     try {
       if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('"' + key + '" must be the name of a .glb in the custom folder');
       const gl = new GLTFLoader(), model = mine ? await gl.parseAsync(mine, '') : await gl.loadAsync(new URL(encodeURIComponent(file), HOME).href);   // the player's own file wins
-      const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]));
+      const got = takePieces(model.scene, MATS[key] && ofMaterial(MATS[key]), model.parser);
       if (!got.length) throw new Error('no object in ' + (mine ? 'your model' : file) + ' has the name of a piece, for example full_' + (MATS[key] || 'wood') + '_wall'); for (const n of [...got]) { const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_'); if (other !== n && geo[other] && !got.includes(other)) { geo[other] = mirrored(geo[n]); got.push(other); } }   // a ramp edit that is only there for one side
       done.push(...got);
     } catch (e) { console.warn('Custom building pieces: ' + e.message); }
