@@ -135,7 +135,7 @@ async function loadIndividual(set, done) {
     const file = String(set?.pieces?.[name] || '').trim();
     if (!mine && !file) continue;
     try {
-      if (!mine && !/^[\\w .()-]+\\.glb$/i.test(file)) throw new Error('filename must be a .glb in the custom folder');
+      if (!mine && !/^[\w .()-]+\.glb$/i.test(file)) throw new Error('filename must be a .glb in the custom folder');
       const gl = new GLTFLoader();
       const model = mine
         ? await gl.parseAsync(mine, '')
