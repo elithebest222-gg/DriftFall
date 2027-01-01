@@ -1,5 +1,4 @@
 // maker.html: skins, emotes, animations, maps and loading screens put together with the mouse. It writes the text for the files in the folder "custom", the person puts it on GitHub.
-import { loadPieces, ownModel } from './custompieces.js';
 import { detailMaterial } from './materials.js';
 import { KEPT, allEdits, loadEdits, offList, setOff, mirrorList, setMirror, piecesOf, mirrored } from './editset.js';
 import * as THREE from '../vendor/three/three.module.js';
@@ -21,6 +20,7 @@ import { mapTab } from './mapmaker.js';
 import { GROUND, MAPS } from './ownmap.js';
 import { gearTab } from './gearmaker.js';
 import { shopTab } from './shopmaker.js';
+import { pieceTab } from './piecemaker.js';
 
 const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), slug = s => 'my-' + String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^(my-)+|^-+|-+$/g, '').slice(0, 28);
 const REPO = HUB?.slice(19);
@@ -57,7 +57,7 @@ function setUp() {
   R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; scene.add(new THREE.HemisphereLight('#ffffff', '#8c9ad6', 2.1)); const k = new THREE.DirectionalLight('#fff4dc', 2.8), r = new THREE.DirectionalLight('#9fd0ff', 1.6); k.position.set(3, 5, 5); r.position.set(-4, 3, -4); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -2, near: 1, far: 14 }); k.shadow.normalBias = .03;
   const f = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, .12, 10).translate(0, -.06, 0), new THREE.MeshStandardMaterial({ color: '#6f9bff', roughness: .8, flatShading: true })); f.receiveShadow = true; scene.add(k, r, f);
   canvas.addEventListener('pointerdown', e => { held = e.clientX; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', e => { if (held === null) return; turn += (e.clientX - held) * .011; held = e.clientX; }); canvas.addEventListener('pointerup', () => { held = null; }); canvas.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') turn -= .3; if (e.key === 'ArrowRight') turn += .3; });
-  let last = performance.now(); const frame = t => { requestAnimationFrame(frame); const dt = Math.min(.1, (t - last) / 1000); last = t; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || $('#poster').hidden === false) return; const p = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(w * p) || canvas.height !== Math.round(h * p)) { R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h; } if (piece) piece.rotation.y = turn; if (now.tab === 'map' && ready) { map.frame(dt, w, h); return; } R.setClearColor(0, 0); const G = ready ? gear.view() : null, d = Math.max(4.9, 2.5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(.8, cam.aspect) * .8) * (G?.far || 1); cam.position.set(0, (G?.y || .92) + .33, d); cam.lookAt(0, G?.y || .92, 0); cam.updateProjectionMatrix(); spin += (turn - spin) * Math.min(1, dt * 10); if (man) { man.group.rotation.y = spin; man.update(dt); } R.render(scene, cam); };
+  let last = performance.now(); const frame = t => { requestAnimationFrame(frame); const dt = Math.min(.1, (t - last) / 1000); last = t; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || $('#poster').hidden === false) return; const p = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(w * p) || canvas.height !== Math.round(h * p)) { R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h; } if (piece) piece.rotation.y = turn; if (now.tab === 'map' && ready) { map.frame(dt, w, h); return; } if (now.tab === 'build' && ready) { pieces.frame(dt, w, h); return; } R.setClearColor(0, 0); const G = ready ? gear.view() : null, d = Math.max(4.9, 2.5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(.8, cam.aspect) * .8) * (G?.far || 1); cam.position.set(0, (G?.y || .92) + .33, d); cam.lookAt(0, G?.y || .92, 0); cam.updateProjectionMatrix(); spin += (turn - spin) * Math.min(1, dt * 10); if (man) { man.group.rotation.y = spin; man.update(dt); } R.render(scene, cam); };
   requestAnimationFrame(frame);
 }
 /** puts a character on the plate. look: a plan from readSkin, or the id of a character */
@@ -112,14 +112,7 @@ const small = (f, what) => `<p>Save the small file. It only has what the game ne
 /** the pictures on a model can be swapped one by one: some files come with the wrong ones */
 const paints = () => { const i = model?.suit?.info; if (!i?.paintable.length) return ''; const odd = i.odd.filter(k => !model.paint[k]); return `<details${odd.length || Object.keys(model.paint).length ? ' open' : ''}><summary>Wrong colours? Change its pictures</summary>${odd.length ? `<p class="bad">In this file ${odd.map(k => `<b>${esc(k)}</b>`).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} a mask where the colours should be. The right picture is not in the file. If you have it (its name often ends in _D, _Color or _BaseColor), pick it here.</p>` : ''}<div class="duo">${i.paintable.slice(0, 8).map(k => F(esc(k) + (model.paint[k] ? ` <i class="ok">${esc(model.paint[k].name)}</i>` : ''), `<input type="file" data-paint="${esc(k)}" accept=".png,.jpg,.jpeg,.webp" aria-label="Picture for ${esc(k)}">`)).join('')}</div></details>`; };
 const PAGE = {
-  build() {
-    const mats = [['wood','Wood'],['stone','Brick'],['metal','Metal']], kinds = [['wall','Wall'],['floor','Floor'],['ramp','Ramp'],['roof','Cone']];
-    const rows = mats.map(([mat,label]) => {
-      const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat))));
-      return '<details open><summary>' + label + ' — individual pieces and edits</summary><div class="piecegrid">' + names.map(name => '<label class="fld"><b>' + esc(name) + '</b><input type="file" accept=".glb" data-piece="' + esc(name) + '"><small>One GLB for this piece only</small></label>').join('') + '</div></details>';
-    }).join('');
-    return '<h2>Custom player building</h2><p>Upload one complete named GLB pack to use all of its building parts at once, or upload individual pieces below to override them. The game matches object names and fits each part to its own built-in build-grid dimensions.</p><label class="fld"><b>Complete building pack (.glb)</b><input type="file" accept=".glb" id="buildPack"><small>One file containing many named objects, such as s.glb</small></label>' + rows + '<p class="ok" id="buildSay">Choose a complete pack or individual pieces. Files are saved in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>Object names must match DriftFall piece names, such as full_metal_wall, full_metal_floor, full_metal_ramp and ed_arch_metal. Placement, collision and edit rules remain game-controlled.</p>';
-  },
+  build() { return ready ? pieces.page() : '<p>One moment</p>'; },
   edits() {
     const off = new Set(offList()), flip = new Set(mirrorList()), mat = now.mat, group = { wall: 'Walls', floor: 'Floors', ramp: 'Ramps', roof: 'Cones' };
     const row = (id, n, full) => { const names = piecesOf(id, mat); return `<label>${full ? '' : `<input type="checkbox" data-ed="${id}" aria-label="${esc(n)} on"${off.has(id) ? '' : ' checked'}>`}${esc(n)}</label><label><input type="checkbox" data-flip="${names.join(' ')}"${flip.has(names[0]) ? ' checked' : ''}>Mirror</label><button class="b q" data-look="${names[0]}">See</button>`; };
@@ -179,8 +172,8 @@ async function addMoves(L) {
   pack = P; fit(); const first = tally(P.files).have[0]; if (first) shown = P.files.m.jog_n ? 'jog_n' : first.id; if (now.tab === 'moves') draw();
 }
 function draw() {
-  if (now.tab !== 'edits' && piece) look(null);
-  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.t === now.tab); map.show(now.tab === 'map' && ready); const g = gear.show(now.tab === 'gear' && ready); g.catch?.(e => { console.warn(e); say(e.message, true); }); shop.show(now.tab === 'shop' && ready); $('#form').innerHTML = PAGE[now.tab](); $('#poster').hidden = now.tab !== 'screen'; $('.turn').hidden = now.tab === 'screen' || now.tab === 'map'; $('#walk').hidden = now.tab === 'moves'; hush(); if (!ready) return; if (now.tab !== 'emote' && now.tab !== 'moves') still(); if (now.tab === 'gear') return; if (now.tab === 'shop') { shop.box(); return; } if (now.tab === 'mine') folder(); if (now.tab === 'skin') dress(); else if (now.tab === 'emote') move(); else if (now.tab === 'moves') { if (!anims.m.moves) { fit(); $('#form').innerHTML = PAGE.moves(); } showMove(shown || 'jog_n'); } else if (now.tab === 'map') map.sums(); else say(now.tab === 'screen' ? (now.screen.image ? '' : 'Pick a picture') : ''); write();
+  if (now.tab !== 'edits' && piece) look(null); if (now.tab === 'edits' && ready) pieces.ready();
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.t === now.tab); map.show(now.tab === 'map' && ready); const g = gear.show(now.tab === 'gear' && ready); g.catch?.(e => { console.warn(e); say(e.message, true); }); shop.show(now.tab === 'shop' && ready); pieces.show(now.tab === 'build' && ready); $('#form').innerHTML = PAGE[now.tab](); $('#poster').hidden = now.tab !== 'screen'; $('.turn').hidden = ['screen', 'map', 'build'].includes(now.tab); $('#walk').hidden = now.tab === 'moves'; hush(); if (!ready) return; if (now.tab !== 'emote' && now.tab !== 'moves') still(); if (now.tab === 'gear' || now.tab === 'build') return; if (now.tab === 'shop') { shop.box(); return; } if (now.tab === 'mine') folder(); if (now.tab === 'skin') dress(); else if (now.tab === 'emote') move(); else if (now.tab === 'moves') { if (!anims.m.moves) { fit(); $('#form').innerHTML = PAGE.moves(); } showMove(shown || 'jog_n'); } else if (now.tab === 'map') map.sums(); else say(now.tab === 'screen' ? (now.screen.image ? '' : 'Pick a picture') : ''); write();
 }
 /** shows the skin as it is set up now */
 function dress() { const s = now.skin; if (s.way === 'file') { if (!model) { wear('plain_m'); say('Pick a 3D model. Until then somebody plain stands here'); } else { model.suit.materials.forEach(m => m.color.setScalar(s.bright)); wear({ ...readSkin(entry()).look, dress: c => c.suit(model.suit) }); say(run ? '' : 'Drag to turn. Press Run to see it move'); } return; } { const r = readSkin(entry()); if (r.error) { say(r.error, true); return; } wear(r.look); if (r.bad.length) { say(r.bad[0], true); return; } } say('Drag to turn'); }
@@ -192,7 +185,7 @@ async function fitModel(sex) {
 }
 /** files from the button or dropped on the page */
 async function take(list) {
-  if (now.tab === 'map') { await map.take(list); return; } if (now.tab === 'gear') { await gear.take(list); return; } if (now.tab === 'moves') { if (list.length) await addMoves(list); return; } const L = [...list], o = now[now.tab]; if (!L.length || (now.tab !== 'skin' && now.tab !== 'emote')) return; const ends = now.tab === 'skin' ? /\.(glb|gltf|vrm|fbx)$/i : /\.(fbx|glb|bvh)$/i, f = L.find(x => ends.test(x.name)); if (!f) { say(`This is not a file for ${now.tab === 'skin' ? 'a skin. It has to be .glb, .vrm or .fbx' : 'an emote. It has to be .fbx, .glb or .bvh'}`, true); return; } const buf = await f.arrayBuffer(); o.way = 'file';
+  if (now.tab === 'map') { await map.take(list); return; } if (now.tab === 'build') { await pieces.take(list); return; } if (now.tab === 'gear') { await gear.take(list); return; } if (now.tab === 'moves') { if (list.length) await addMoves(list); return; } const L = [...list], o = now[now.tab]; if (!L.length || (now.tab !== 'skin' && now.tab !== 'emote')) return; const ends = now.tab === 'skin' ? /\.(glb|gltf|vrm|fbx)$/i : /\.(fbx|glb|bvh)$/i, f = L.find(x => ends.test(x.name)); if (!f) { say(`This is not a file for ${now.tab === 'skin' ? 'a skin. It has to be .glb, .vrm or .fbx' : 'an emote. It has to be .fbx, .glb or .bvh'}`, true); return; } const buf = await f.arrayBuffer(); o.way = 'file';
   if (now.tab === 'emote') { file = { buf, name: f.name }; o.file = smallName(f.name, '-emote'); if (o.name === 'My Dance') o.name = titled(f.name); draw(); return; }
   if (o.name === 'My Hero' || o.name === model?.titled) o.name = titled(f.name); o.file = smallName(f.name, '-skin'); o.shape = ''; if (model?.suit) dropSkin(model.suit); model = { main: { buf, name: f.name }, titled: titled(f.name), paint: {}, files: Object.fromEntries(L.filter(x => x !== f).map(x => [x.name.toLowerCase(), URL.createObjectURL(x)])), facts: '' }; await fitModel();
 }
@@ -213,7 +206,7 @@ const roll = () => { const s = now.skin, hue = () => { const c = new THREE.Color
 
 const form = $('#form'); let wait = 0;
 function changed(e) {
-  const t = e.target, d = t.dataset, o = now[now.tab]; if (now.tab === 'edits') { if (t.id === 'edLoad') { if (e.type === 'change' && t.files[0]) openSave(t.files[0]); return; } if (d.ed) setOff(t.checked ? offList().filter(x => x !== d.ed) : [...new Set([...offList(), d.ed])]); else if (d.flip) { const N = d.flip.split(' '); setMirror(t.checked ? [...new Set([...mirrorList(), ...N])] : mirrorList().filter(x => !N.includes(x))); look(N[0]); } else if (d.mat && t.checked && now.mat !== d.mat) { now.mat = d.mat; const y = scrollY; draw(); scrollTo(0, y); } return; } if (now.tab === 'mine') return; if (now.tab === 'map') { map.changed(e); return; } if (now.tab === 'gear') { gear.changed(e); return; } if (now.tab === 'shop') { shop.changed(e); return; } if (now.tab === 'moves') { if (t.id === 'moves' && e.type === 'change') take(t.files); if (t.id === 'bare' && e.type === 'input') { pack.bare = t.checked; $('#form').innerHTML = PAGE.moves(); } return; }
+  const t = e.target, d = t.dataset, o = now[now.tab]; if (now.tab === 'edits') { if (t.id === 'edLoad') { if (e.type === 'change' && t.files[0]) openSave(t.files[0]); return; } if (d.ed) setOff(t.checked ? offList().filter(x => x !== d.ed) : [...new Set([...offList(), d.ed])]); else if (d.flip) { const N = d.flip.split(' '); setMirror(t.checked ? [...new Set([...mirrorList(), ...N])] : mirrorList().filter(x => !N.includes(x))); look(N[0]); } else if (d.mat && t.checked && now.mat !== d.mat) { now.mat = d.mat; const y = scrollY; draw(); scrollTo(0, y); } return; } if (now.tab === 'mine') return; if (now.tab === 'build') { pieces.changed(e); return; } if (now.tab === 'map') { map.changed(e); return; } if (now.tab === 'gear') { gear.changed(e); return; } if (now.tab === 'shop') { shop.changed(e); return; } if (now.tab === 'moves') { if (t.id === 'moves' && e.type === 'change') take(t.files); if (t.id === 'bare' && e.type === 'input') { pack.bare = t.checked; $('#form').innerHTML = PAGE.moves(); } return; }
   if (d.paint) { if (e.type === 'change' && t.files[0] && model) { model.paint[d.paint] = t.files[0]; fitModel(now.skin.shape); } return; }
   if (t.id === 'anim' || t.id === 'model') { if (e.type === 'change') take(t.files); return; }
   if (t.id === 'tune' || t.id === 'pic') { const f = t.files[0]; if (!f || e.type !== 'change') return; if (t.id === 'pic') { o.image = f.name; const u = URL.createObjectURL(f); $('#poster').style.backgroundImage = `url(${JSON.stringify(u)})`; draw(); } else { o.song = f.name; o.url = URL.createObjectURL(f); draw(); } return; }
@@ -221,30 +214,12 @@ function changed(e) {
   else if (d.m) { const v = form.querySelector(`[data-c=${d.m}]`).value; o[d.m] = t.value === 'same' ? null : (t.value === 'cloth' ? '' : t.value + ':') + v; } else if (d.k) { o[d.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.type === 'range' ? +t.value || 0 : t.value; if (d.k === 'skin') { const c = form.querySelector('[data-c=skin]'); if (SKINS[t.value]) c.value = SKINS[t.value]; } if (d.k === 'way' || d.k === 'sound') { draw(); return; } if (d.k === 'shape') { if (model) fitModel(t.value); return; } if (d.k === 'bright') o.bright = Math.min(3, Math.max(.4, o.bright || 1)); } else return;
   clearTimeout(wait); const quiet = ['name', 'text', 'icon', 'kind', 'rarity', 'all'].includes(d.k); wait = setTimeout(() => { if (!quiet && ready) { if (now.tab === 'skin') dress(); else if (now.tab === 'emote') d.k === 'soundOf' || d.k === 'walk' ? play() : move(); } write(); }, 120);
 }
-form.addEventListener('input', changed); form.addEventListener('change', e => {
-  if (e.target.type !== 'file') return;
-  if (e.target.id === 'buildPack') {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    if (!/\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
-    f.arrayBuffer().then(buf => ownModel('piecepack', buf)).then(() => {
-      const q = $('#buildSay'); if (q) q.textContent = 'Complete pack ' + f.name + ' saved. All matching named pieces will load after you reload the game.';
-      say('Saved complete building pack');
-    }).catch(err => say('Could not save model: ' + err.message, true));
-  } else if (e.target.dataset.piece) {
-    const f = e.target.files && e.target.files[0], name = e.target.dataset.piece;
-    if (!f) return;
-    if (!/\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
-    f.arrayBuffer().then(buf => ownModel('piece:' + name, buf)).then(() => {
-      const q = $('#buildSay'); if (q) q.textContent = name + ' saved from ' + f.name + '. Reload the game to use this piece.';
-      say('Saved custom ' + name);
-    }).catch(err => say('Could not save model: ' + err.message, true));
-  } else changed(e);
-});
+form.addEventListener('input', changed); form.addEventListener('change', e => { if (e.target.type === 'file') changed(e); });
 /** the page may draw the form again while the window for choosing files is open. the files then arrive at the old input, which is not on the page any more */
 form.addEventListener('click', e => { const t = e.target; if (t.type === 'file') t.onchange = q => { if (!t.isConnected) changed(q); }; }, true);
 const map = mapTab({ canvas, renderer: () => R, say, redraw: () => { if (now.tab === 'map') { const m = $('#form'), y = scrollY; m.innerHTML = PAGE.map(); map.sums(); scrollTo(0, y); write(); } }, write, F, sel, txt, num, box, esc, slug, send, up, tool: $('#tool') });
 const gear = gearTab({ renderer: () => R, man: () => man, say, redraw: () => { if (now.tab === 'gear') { const y = scrollY; $('#form').innerHTML = PAGE.gear(); scrollTo(0, y); gear.pictures(); } }, F, sel, txt, esc, up, RARE, REPO });
+const pieces = pieceTab({ canvas, renderer: () => R, say, esc, F, up, tool: $('#tool'), redraw: () => { if (now.tab === 'build') { const y = scrollY; $('#form').innerHTML = PAGE.build(); scrollTo(0, y); } } });
 const shop = shopTab({ renderer: () => R, say, esc, redraw: () => { if (now.tab === 'shop') { const y = scrollY; $('#form').innerHTML = PAGE.shop(); shop.box(); scrollTo(0, y); } }, send: () => send([], 'the shop has changed for every player'), current: () => current('shop') });
 form.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (now.tab === 'edits') {
@@ -254,15 +229,8 @@ form.addEventListener('click', async e => {
     else if (b.id === 'edSave') { let paint = {}; try { paint = JSON.parse(localStorage.getItem('driftfall.paint')) || {}; } catch { /* no storage */ } const a = document.createElement('a'); a.download = 'driftfall-save.json'; a.href = URL.createObjectURL(new Blob([JSON.stringify({ save: 'driftfall', off: offList(), mirror: mirrorList(), paint })], { type: 'application/json' })); a.click(); URL.revokeObjectURL(a.href); }
     else if (b.id === 'edBack') { try { localStorage.removeItem(KEPT); } catch { /* no storage */ } setOff([]); setMirror([]); await loadEdits(); draw(); tell('Back to the list everybody gets.'); }
     return;
-  } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
+  } if (now.tab === 'build') { pieces.click(b); return; } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
-  else if (b.id === 'buildClear') {
-    await ownModel('piecepack', null);
-    for (const mat of ['wood','brick','metal']) await ownModel(mat, null);
-    const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat)))));
-    for (const name of names) await ownModel('piece:' + name, null);
-    const q = $('#buildSay'); if (q) q.textContent = 'All local custom building pieces removed. Reload the game.';
-  }
   else if (d.move) showMove(d.move); else if (d.see) { const [tab, id] = d.see.split(':'); $('#poster').hidden = tab !== 'screen'; hush(); if (tab === 'gear') { still(); const t = pageTools.find(t => t.id === id); gear.hold(t.kind, id, true).then(() => say(t.name)); } else if (tab === 'skin') { still(); wear(id); say(OUTFITS[id].name); } else if (tab === 'emote') { if (!anims.m.clips[id]) return; wanted = null; man.s.speed = 0; man.s.emote = id; man.play(id, { loop: EMOTES[id].loop, hold: true, fade: .1 }); say(EMOTES[id].name); const u = EMOTES[id].snd && ((await import('./audio.js')).OWN[EMOTES[id].snd] || assetURL(`audio/${EMOTES[id].snd}.mp3`)); if (u) { song = new Audio(u); song.loop = EMOTES[id].loop; song.volume = .6; song.play().catch(() => {}); } } else { $('#poster').style.backgroundImage = `url(${JSON.stringify(LOADINGS[id].img)})`; say(''); } }
 });
 $('nav').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { now.tab = t; history.replaceState(null, '', '#' + t); draw(); } });
@@ -272,4 +240,4 @@ $('#walk').onclick = e => { run = !run; e.target.textContent = run ? 'Stand' : '
 
 const first = location.hash.slice(1); if (PAGE[first]) now.tab = first;
 loadEdits().then(() => { if (now.tab === 'edits') draw(); });
-draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); steps = await loadSteps((i, n) => say(`Reading your animations, ${i} of ${n}`)); base = standard({}); standard(base); await loadPieces(); ready = true; wear('plain_f'); draw(); globalThis.MAKER = { now, gear, shop, man: () => man, model: () => model, entry, merged, draw, take, save, pack: () => pack, map }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();
+draw(); (async () => { try { setUp(); await Promise.all([loadCustom(), loadAssets((d, t) => say(`Loading ${Math.round(d / t * 100)}%`))]); await loadMoves(); steps = await loadSteps((i, n) => say(`Reading your animations, ${i} of ${n}`)); base = standard({}); standard(base); ready = true; wear('plain_f'); draw(); globalThis.MAKER = { now, gear, shop, pieces, man: () => man, model: () => model, entry, merged, draw, take, save, pack: () => pack, map }; } catch (e) { console.error(e); say(/webgl/i.test(e.message) ? 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings.' : 'Something went wrong: ' + e.message, true); } })();

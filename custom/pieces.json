@@ -1,5 +1,5 @@
 {
-  "help": "Put GLBs in this folder. The legacy file/wood/brick/metal entries load combined sets. For one-at-a-time overrides, use pieces: { exact_object_name: filename.glb }. Each GLB must contain the exact named object. Local Maker uploads override shared entries. See README.md.",
+  "help": "Own building pieces, made with maker.html#build. file: a .glb with any pieces. wood, brick, metal: one .glb per material. pieces: changes to single ones, for example { \"ed_door_metal\": { \"from\": \"object in the file\", \"turn\": [0, 180, 0] } }. Everything is explained in README.md.",
   "file": "",
   "wood": "",
   "brick": "",

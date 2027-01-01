@@ -413,6 +413,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `maker.html`, `src/maker.js`, `mapmaker.js`, `squares.js`, `mapwrite.js`, `keep.js` | The page that puts them together with the mouse |
 | `src/ownmap.js`, `mapfile.js`, `ownview.js`, `trimesh.js` | Maps of whoever owns the page: reading `.glb`, `.obj` and text files, the plan and the finished `.dfmap` file, where loot, vans, bus and storm go, drawing it, and walking and shooting on any 3D model |
 | `src/gear.js`, `gearfile.js`, `gearmaker.js` | Pickaxes and gliders of whoever owns the page: the finished `.dfgear` file and what the hands hold, reading any 3D file and finding out what it is and which way round, the tab of the Maker |
+| `src/custompieces.js`, `piecefit.js`, `piecepack.js`, `piecemaker.js` | Own 3D building pieces: reading a file, putting every object onto the shapes of `shapes.js`, writing a small file, the tab of the Maker. `tests/pieces.test.mjs` compares what one sees with what is solid |
 | `src/sift.js` | Looks at every movement of a `.dfmoves` file on its own: is it there, is it whole, is it what its name says |
 | `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |

@@ -318,47 +318,41 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 
 ## Your own building pieces
 
-One `.glb` file can change how every built piece looks.
+3D files (`.glb`) can change how walls, floors, ramps, cones and all their edits look. The easy way is the Maker: open `maker.html#build`, pick your file, look at every piece, and press **Use in my game**.
 
-1. Download `pieces-template.glb` from this folder and open it in Blender. It holds the game's own pieces.
-2. Change the shapes, colours or textures. **Keep the object names**: the name says which piece it is.
-3. Export as `.glb`, upload it here, and write its file name into `pieces.json`.
+**What the game does by itself.** It measures the tile size of the file, looks at the shape of every object and puts it on the building grid: turned, mirrored and scaled as it has to be. It does not matter in which size or direction the pieces were made, or whether an object has the name of another piece. Doors that are part of a wall become doors that open. If the file has only one hand of a ramp, the other one is made in a mirror.
 
-**One file per material:** `wood-template.glb`, `brick-template.glb` and `metal-template.glb` each hold every wall, floor, ramp, cone and edit of that material. Change one, upload it under a new name, and write it into `pieces.json`, for example `"metal": "my-metal.glb"`. (Inside the files brick is called `stone`.)
+**In the Maker** (tab "Custom building") you see each piece on the grid, with red lines around what is solid. For each piece you can choose another object of the file, give it a file of its own, move, turn, scale and mirror it, and put it back. The page says which pieces are missing and which do not look like their solid shape. **Save a smaller model file** writes the same pieces without what the game never shows, often five times smaller. That matters, because every player has to load it.
 
-| Name | Piece |
+**For everybody:** upload the `.glb` into this folder, then `pieces.json` from the button **Download pieces.json**.
+
+```json
+{
+  "file": "",
+  "wood": "",
+  "brick": "my-bricks.glb",
+  "metal": "my-metal.glb",
+  "pieces": {
+    "full_wood_wall": "my-wood-wall.glb",
+    "ed_door_metal": { "from": "Cube 12", "turn": [0, 180, 0] },
+    "ed_arch_metal": { "off": true }
+  }
+}
+```
+
+| Word | What it does |
 |---|---|
-| `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof` | whole wooden pieces |
-| `full_stone_...` and `full_metal_...` | the same in brick and metal |
-| `ed_..._wood`, `ed_..._stone`, `ed_..._metal` | every edit shape (all are in the template) |
-| `skirt_...`, `leg_...` | what reaches down to uneven ground |
+| `file` | one file, every piece in it is used |
+| `wood`, `brick`, `metal` | one file per material, only the pieces of that material are used |
+| `grid` | only if the automatic measuring is wrong: width of a tile and height of a storey in the file, for example `[512, 384]` |
+| `pieces` | changes to single pieces: `file` (a file of its own), `from` (name of the object in the file), `move` (metres), `turn` (degrees), `scale`, `mirror`, `off` (use the piece of the game) |
 
-You only need the pieces you want to change; the rest stay as they are. A piece is 4 m wide and a wall 3.2 m high, so keep the size and the origin of the template. Textures are turned into paint on the model, so big simple patterns look better than fine detail. Only the look changes: walking and shooting through work as before. Use art you made yourself or are allowed to share.
+**Names.** You do not need them, but they help: `full_wood_wall`, `full_wood_floor`, `full_wood_ramp`, `full_wood_roof`, and `ed_..._wood` for the edits. The same with `stone` (brick) and `metal`. `skirt_...`, `leg_...` and `post_...` reach down to uneven ground, `ed_gate_tall_...` and `ed_gate_low_...` are the leaves of doors. All of them are in the starter files `wood-template.glb`, `brick-template.glb`, `metal-template.glb` and `pieces-template.glb` (everything). A piece is 4 m wide, a wall 3.2 m high.
+
+You only need the pieces you want to change, the rest stay as they are. Each material of your file keeps its own picture (up to 8, shown at 1024 x 1024). **Only the look changes:** what you stand on and shoot through is the same for every player, so nobody gets an advantage. `node tests/pieces.test.mjs custom/my-metal.glb` checks a file against that. Use models you made yourself or are allowed to share.
 
 ## Paint Maker: materials, traps, jump pads and icons
 
 Open `paint.html` (add it to the end of the game's address). Pick what to paint, draw it or load a picture of your own, and press **Use in my game** to try it (only in your browser; reload the game).
 
 To give it to everybody: press **Download**, upload the PNG into this folder and write its name into `paint.json`, for example `"wood": "wood.png"`, or for an icon `"icons": { "weapon:ar": "icon-weapon-ar.png" }`. Only use art you made or are allowed to share.
-
-### Custom building pieces: your own wall, floor, ramp and cone styles
-
-Use the Build Maker (paint.html) to paint your own wood, stone and metal textures, or load a GLB model for the building-piece set. The maker previews the pieces in 3D and can save the result for your game. For a shared, repository-wide set, put the model in custom/buildings/ and define the piece names in custom/pieces.json, following the starter file and piece naming convention. The custom model changes appearance only: DriftFall keeps its own collision, support, edit shapes and network rules, so decorative geometry cannot give a player a gameplay advantage.
-
-Keep custom work original or use files you have permission to share. Test walls, floors, ramps, cones and edited variants in a private Creative island before publishing.
-
-## Individual building pieces
-
-You can override a single piece without replacing an entire material set. In `custom/pieces.json`, add a `pieces` object where each key is the exact GLB object name and each value is the GLB filename in this folder. Example:
-
-```json
-{
-  "pieces": {
-    "full_wood_wall": "my-wood-wall.glb",
-    "ed_door_wood": "my-wood-door-edit.glb",
-    "ed_ramp_half_stone": "my-brick-ramp-edit.glb"
-  }
-}
-```
-
-Each file should contain the one object named by its key. The Maker tab can also save individual overrides locally in the browser; local overrides take priority over shared entries. Unspecified pieces keep the game's default models. Collision, support, placement and edit rules remain controlled by the game.
