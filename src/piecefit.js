@@ -17,8 +17,19 @@ export function readName(name) {
 }
 /** mesh names that ready-made packs use for these shapes, without the part that says which pack it is: PBW_M1_StairW_LOD0 is the whole ramp of a metal pack */
 const KNOWN = { Solid: 'full:wall', Floor: 'full:floor', StairW: 'full:ramp', RoofC: 'full:roof', WindowC: 'window', WindowSide: 'windowside', Windows: 'windows', DoorC: 'door', DoorSide: 'doorside', DoorS: 'doorwindow', HalfWall: 'half', HalfWallS: 'half', HalfWallDoor: 'halfdoor', HalfWallDoorS: 'halfdoorside', HalfWallHalf: 'sidesmall', QuarterWallS: 'low', QuarterWallHalf: 'lowsmall', ArchwayLargeSupport: 'side', RoofWall: 'triangle', Brace: 'trianglehang', Archway: 'arch', ArchwayLarge: 'halfarch', BalconyI: 'floor34', BalconyS: 'floorhalf', BalconyO: 'corner', BalconyD: 'bridge', RoofO: 'corner34', RoofS: 'slope', RoofI: 'valley', RoofD: 'ridge', StairF: 'ramphalf', StairT: 'rampl', StairR: 'rampu' };
+/** a name without the number that 3D programs put behind a copy: ed_door_metal.001 */
+const bare = n => String(n || '').replace(/[._ ]?\d{3}$/, '');
 /** the piece a mesh is meant for, going by the name it was made with. '' when that says nothing */
-export function hintOf(mesh) { const m = /^PBW_([WSM])\d+_([A-Za-z]+?)(?:_LOD0)?$/.exec(mesh || ''), k = m && KNOWN[m[2]]; if (!k) return ''; const mat = { W: 'wood', S: 'stone', M: 'metal' }[m[1]]; return k.startsWith('full:') ? `full_${mat}_${k.slice(5)}` : `ed_${k}_${mat}`; }
+export function hintOf(mesh) { const m = /^PBW_([WSM])\d+_([A-Za-z]+?)(?:_LOD0)?$/.exec(bare(mesh)), k = m && KNOWN[m[2]]; if (!k) return ''; const mat = { W: 'wood', S: 'stone', M: 'metal' }[m[1]]; return k.startsWith('full:') ? `full_${mat}_${k.slice(5)}` : `ed_${k}_${mat}`; }
+/** the piece a copied object was: ed_door_metal.001 is a second ed_door_metal */
+export const copyOf = name => readName(bare(name)) ? bare(name) : '';
+const SAYS = [[/wood|plank|timber/i, 'wood'], [/brick|stone/i, 'stone'], [/metal|steel/i, 'metal']];
+/** the material that is meant by some names ("Wood wall", "M_Brick_02"). '' when they say none, or several */
+export function matIn(...names) { const L = SAYS.filter(([re]) => names.some(n => re.test(n || ''))); return L.length === 1 ? L[0][1] : ''; }
+/** the name of the same piece in another material */
+export const recast = (name, mat) => { const N = readName(name || ''); return !N || !mat || N.mat === mat ? name : name.replace(new RegExp(`(^|_)${N.mat}(?=_|$)`), `$1${mat}`); };
+/** what the names in a file say about its materials: ['wood', 'metal'] */
+export const matsOf = parts => [...new Set(parts.flatMap(p => [readName(p.name || '')?.mat, readName(p.hint || '')?.mat, p.tone]).filter(Boolean))];
 export const defOf = (kind, id) => id === 'full' ? null : { wall: WALLS, floor: FLOORS, ramp: RAMP_ID, roof: ROOFS }[kind][id];
 
 // ---------------------------------------------------------------- pictures of shapes: walls from the front (is something there), everything else from above (how high is its top)
@@ -93,17 +104,18 @@ function middle(P, I) { const L = []; let all = 0; for (let t = 0; t + 2 < I.len
 function aim(R, kind, id) { let best = { score: -1 }; for (const flip of [false, true]) for (const q of QUARTERS[kind]) { const v = compare(R, kind, id, q, flip) - (flip ? .12 : 0); if (v > best.score + .004) best = { score: v, turn: q, mirror: flip }; } if (best.mirror) best.score += .12; return best; }
 
 /**
- * Looks at every object of a file. parts: [{ key, name (a piece name or ''), hint (the piece its mesh name stands for), pos, idx, kids: [{ name, pos, idx }] }], all corners relative to the anchor of the object.
+ * Looks at every object of a file. parts: [{ key, name (a piece name or ''), hint (the piece its mesh name stands for), tone (its material, if anything says it), pos, idx, kids: [{ name, pos, idx }] }], all corners relative to the anchor of the object.
  * o: { grid: [tile, storey], pieces: { piece name: { from: key, move, turn, scale, mirror, off } } } from custom/pieces.json.
  * returns { grid, fits: { piece name: fit }, notes, spare: keys of objects nobody needs }
  */
 export function fitFile(parts, o = {}) {
-  const fits = {}, notes = [], solid = parts.filter(p => p.idx.length), mats = [...new Set(solid.flatMap(p => [p.name, p.hint]).map(n => readName(n || '')?.mat).filter(Boolean))], mat = o.mat || (mats.length === 1 ? mats[0] : null), small = p => ['skirt', 'leg', 'post', 'gate'].includes(readName(p.name)?.kind);
+  const said = matsOf(parts); /* a file for one material whose objects all have the names of another: a copy in new colours */ if (o.mat && said.length === 1 && said[0] !== o.mat) parts = parts.map(p => ({ ...p, name: recast(p.name, o.mat), hint: recast(p.hint, o.mat), tone: o.mat }));
+  const fits = {}, notes = [], solid = parts.filter(p => p.idx.length), mats = matsOf(solid), mat = o.mat || (mats.length === 1 ? mats[0] : null), small = p => ['skirt', 'leg', 'post', 'gate'].includes(readName(p.name)?.kind);
   const main = solid.filter(p => !small(p)); if (!main.length && !solid.length) return { grid: null, fits, notes, spare: [] }; for (const p of solid) p.box = box(p.pos); const grid = gridOf((main.length ? main : solid).map(p => p.box), o.grid), k = [T / grid.tile, H / grid.storey, T / grid.tile], ask = o.pieces || {};
   const plain = { size: k, from: grid.anchor, turn: 0, mirror: false }, asked = new Map(Object.entries(ask).filter(([, t]) => typeof t?.from === 'string' && t.from).map(([n, t]) => [n, t.from]));
   for (const p of main) { const wall = p.box.size[2] * k[2] < .9 && p.box.size[1] * k[1] > .45; p.wall = wall; p.from = wall ? [grid.anchor[0], grid.anchor[1], 0] : grid.anchor; const own = place({ ...plain, from: p.from }, p.pos); p.pic = picture(own.pos, p.idx, wall); }
   // which shape is it? the name counts, but what one sees counts more: every object is compared with every shape, the surest pairs come first
-  const L = []; for (const p of main) { const N = readName(p.name), G = readName(p.hint || ''), M = N?.mat || G?.mat || mat; if (!M) continue; p.mat = M; const is = (Q, kind, id) => Q?.kind === kind && Q.id === id, C = [], look = ([kind, id]) => { if ((kind === 'wall') === p.wall) C.push({ kind, id, ...aim(p.pic, kind, id) }); };
+  const L = []; for (const p of main) { const N = readName(p.name), G = readName(p.hint || ''), M = N?.mat || p.tone || G?.mat || mat; if (!M) continue; p.mat = M; const is = (Q, kind, id) => Q?.kind === kind && Q.id === id, C = [], look = ([kind, id]) => { if ((kind === 'wall') === p.wall) C.push({ kind, id, ...aim(p.pic, kind, id) }); };
     if (N && defOf(N.kind, N.id) !== undefined) look([N.kind, N.id]); if (!(C[0]?.score > .8 && !C[0].mirror)) { C.length = 0; SHAPES.forEach(look); } const top = Math.max(...C.map(c => c.score)); for (const c of C) { const close = c.score > top - .03; L.push({ p, ...c, name: pieceName(c.kind, c.id, M), sure: c.score + (close && is(N, c.kind, c.id) ? .05 : 0) + (is(G, c.kind, c.id) ? .05 : 0) - (c.mirror ? .1 : 0) }); } }
   for (const [name, key] of asked) { const p = main.find(q => q.key === key), N = readName(name); if (!p || !N || !['wall', 'floor', 'ramp', 'roof'].includes(N.kind)) { if (!solid.some(q => q.key === key)) notes.push({ level: 'bad', piece: name, text: `"${key}" is not in the file` }); continue; } const wall = N.kind === 'wall', own = place({ ...plain, from: wall ? [grid.anchor[0], grid.anchor[1], 0] : grid.anchor }, p.pos), pic = wall === p.wall ? p.pic : picture(own.pos, p.idx, wall); fits[name] = { name, key, ...N, ...plain, from: wall ? [grid.anchor[0], grid.anchor[1], 0] : grid.anchor, ...aim(pic, N.kind, N.id), pic, chosen: true }; }
   // an object somebody chose for another piece by hand still is the piece it has the name of
