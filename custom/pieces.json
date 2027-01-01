@@ -1,7 +1,8 @@
 {
-  "help": "Put your GLB into this folder and write its name between the quotes. wood, brick, metal = one file with every piece of that material. file = one file with anything. Empty = the game's own pieces. See README.md.",
+  "help": "Put GLBs in this folder. The legacy file/wood/brick/metal entries load combined sets. For one-at-a-time overrides, use pieces: { exact_object_name: filename.glb }. Each GLB must contain the exact named object. Local Maker uploads override shared entries. See README.md.",
   "file": "",
   "wood": "",
   "brick": "",
-  "metal": ""
+  "metal": "",
+  "pieces": {}
 }
