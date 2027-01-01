@@ -43,107 +43,33 @@ export function bake(object) {
   r.setIndex(Array.from({ length: n }, (_, i) => i));
   r.computeBoundingBox();
 
-  // The supplied metal ramp's source mesh is a stair flight (individual flat
-  // treads). Keep its side rails/supports, but replace the tread tops with one
-  // continuous sloped metal deck so the player and edit surface see a ramp.
-  if (/ramp/i.test(object.name)) {
-    const p = r.attributes.position, c = r.attributes.color, keptP = [], keptN = [], keptC = [];
-    const top = [];
-    for (let i = 0; i < p.count; i += 3) {
-      const ax=p.getX(i), ay=p.getY(i), az=p.getZ(i), bx=p.getX(i+1), by=p.getY(i+1), bz=p.getZ(i+1), cx=p.getX(i+2), cy=p.getY(i+2), cz=p.getZ(i+2);
-      const ux=bx-ax, uy=by-ay, uz=bz-az, vx=cx-ax, vy=cy-ay, vz=cz-az;
-      const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, len=Math.hypot(nx,ny,nz)||1;
-      if (ny/len > .65) top.push([(ax+bx+cx)/3,(ay+by+cy)/3,(az+bz+cz)/3]);
-    }
-    // Fit the ramp deck to the upper stair surfaces: y = ax + bz + d.
-    let sx=0, sz=0, sy=0, sxx=0, szz=0, sxz=0, sxy=0, szy=0, count=0;
-    for (const [x,y,z] of top) { sx+=x; sy+=y; sz+=z; sxx+=x*x; szz+=z*z; sxz+=x*z; sxy+=x*y; szy+=z*y; count++; }
-    const xx=sxx-sx*sx/count, zz=szz-sz*sz/count, xz=sxz-sx*sz/count, xy=sxy-sx*sy/count, zy=szy-sz*sy/count, det=xx*zz-xz*xz;
-    if (count > 10 && Math.abs(det) > 1e-8) {
-      const a=(xy*zz-zy*xz)/det, b=(zy*xx-xy*xz)/det, d=sy/count-a*sx/count-b*sz/count;
-      const bb=r.boundingBox, minX=bb.min.x, maxX=bb.max.x, minZ=bb.min.z, maxZ=bb.max.z;
-      const planeY=(x,z)=>a*x+b*z+d;
-      const deckColor=[0,0,0,.25/16]; let deckSamples=0;
-      for(let i=0;i<p.count;i+=3){const ax=p.getX(i),ay=p.getY(i),az=p.getZ(i),bx=p.getX(i+1),by=p.getY(i+1),bz=p.getZ(i+1),cx=p.getX(i+2),cy=p.getY(i+2),cz=p.getZ(i+2),ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,ny=uz*vx-ux*vz,len=Math.hypot(uy*vz-uz*vy,ny,ux*vy-uy*vx)||1,mx=(ax+bx+cx)/3,my=(ay+by+cy)/3,mz=(az+bz+cz)/3;if(ny/len>.65&&Math.abs(my-planeY(mx,mz))<.42){for(let j=0;j<3;j++){const k=i+j;deckColor[0]+=c.getX(k);deckColor[1]+=c.getY(k);deckColor[2]+=c.getZ(k);deckSamples++;}}}
-      if(deckSamples){deckColor[0]/=deckSamples;deckColor[1]/=deckSamples;deckColor[2]/=deckSamples;}
-      // Remove only upward-facing tread triangles close to the fitted deck.
-      for (let i=0;i<p.count;i+=3) {
-        const ax=p.getX(i), ay=p.getY(i), az=p.getZ(i), bx=p.getX(i+1), by=p.getY(i+1), bz=p.getZ(i+1), cx=p.getX(i+2), cy=p.getY(i+2), cz=p.getZ(i+2);
-        const ux=bx-ax, uy=by-ay, uz=bz-az, vx=cx-ax, vy=cy-ay, vz=cz-az, ny=uz*vx-ux*vz, nx=uy*vz-uz*vy, nz=ux*vy-uy*vx, len=Math.hypot(nx,ny,nz)||1;
-        const mx=(ax+bx+cx)/3, my=(ay+by+cy)/3, mz=(az+bz+cz)/3;
-        const tread=ny/len>.65 && Math.abs(my-planeY(mx,mz))<.42;
-        if (tread) continue;
-        for (let j=0;j<3;j++) { const k=i+j; keptP.push(p.getX(k),p.getY(k),p.getZ(k)); keptN.push(r.attributes.normal.getX(k),r.attributes.normal.getY(k),r.attributes.normal.getZ(k)); keptC.push(c.getX(k),c.getY(k),c.getZ(k),c.getW(k)); }
-      }
-      const deck=[[minX,planeY(minX,minZ),minZ],[maxX,planeY(maxX,minZ),minZ],[maxX,planeY(maxX,maxZ),maxZ],[minX,planeY(minX,maxZ),maxZ]];
-      for (const q of [0,1,2,0,2,3]) { const v=deck[q], normal=new THREE.Vector3(-a,1,-b).normalize(); keptP.push(...v); keptN.push(normal.x,normal.y,normal.z); keptC.push(...deckColor); }
-      r.setAttribute('position',new THREE.Float32BufferAttribute(keptP,3));
-      r.setAttribute('normal',new THREE.Float32BufferAttribute(keptN,3));
-      r.setAttribute('color',new THREE.Float32BufferAttribute(keptC,4));
-      r.setIndex(Array.from({length:keptP.length/3},(_,i)=>i));
-      r.computeBoundingBox(); r.computeBoundingSphere();
-    }
-  }
-
-  // Ramp meshes in uploaded GLBs can be authored facing the opposite way from
-  // DriftFall's canonical ramp. Align their uphill direction to the built-in
-  // piece before fitting the bounds, so a placed ramp cannot appear backwards.
+  // Preserve the uploaded GLB mesh exactly. In particular, do not replace
+  // stair/ramp surfaces with generated quads or infer a new ramp rotation:
+  // edit variants are authored as separate meshes and those guesses distort
+  // their original Fortnite geometry.
   const target = geo[object.name];
-  if (target && /ramp/i.test(object.name)) {
-    const slope = geometry => {
-      const a = geometry.attributes.position;
-      let sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
-      for (let i = 0; i < a.count; i++) {
-        const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
-        sx += x; sy += y; sz += z; sxx += x*x; szz += z*z; sxz += x*z; sxy += x*y; szy += z*y;
-      }
-      const n = a.count, xx = sxx - sx*sx/n, zz = szz - sz*sz/n, xz = sxz - sx*sz/n;
-      const xy = sxy - sx*sy/n, zy = szy - sz*sy/n, det = xx*zz - xz*xz;
-      return Math.abs(det) < 1e-8 ? null : [(xy*zz - zy*xz)/det, (zy*xx - xy*xz)/det];
-    };
-    const fromSlope = slope(r), toSlope = slope(target);
-    if (fromSlope && toSlope && Math.hypot(...fromSlope) > 1e-4 && Math.hypot(...toSlope) > 1e-4) {
-      const fromAngle = Math.atan2(fromSlope[1], fromSlope[0]);
-      const toAngle = Math.atan2(toSlope[1], toSlope[0]);
-      const turn = fromAngle - toAngle;
-      if (Math.abs(turn) > 0.08) {
-        const pivot = r.boundingBox.getCenter(new THREE.Vector3());
-        const rotation = new THREE.Matrix4().makeRotationY(turn);
-        const toOrigin = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
-        const back = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z);
-        const transform = back.multiply(rotation).multiply(toOrigin);
-        r.applyMatrix4(transform);
-        r.computeBoundingBox();
-      }
-    }
-  }
-
-  // Custom packs are often authored on a larger Blender grid than DriftFall.
-  // Fit each named object to the bounds of that exact built-in piece, not to
-  // one global scale: walls, floors, ramps and edit variants have different
-  // proportions and thicknesses. This keeps every uploaded piece on the
-  // game's 4-unit build grid while preserving its own shape.
   if (target) {
     if (!target.boundingBox) target.computeBoundingBox();
     const from = r.boundingBox, to = target.boundingBox;
     const a = from.getSize(new THREE.Vector3()), b = to.getSize(new THREE.Vector3());
     const ac = from.getCenter(new THREE.Vector3()), bc = to.getCenter(new THREE.Vector3());
-    const scale = new THREE.Vector3(
-      a.x > 1e-5 ? b.x / a.x : 1,
-      a.y > 1e-5 ? b.y / a.y : 1,
-      a.z > 1e-5 ? b.z / a.z : 1
-    );
+    // One uniform scale keeps the source proportions and all bevels/steps.
+    // Fit inside the built-in piece bounds rather than stretching each axis.
+    const ratios = [];
+    if (a.x > 1e-5 && b.x > 1e-5) ratios.push(b.x / a.x);
+    if (a.y > 1e-5 && b.y > 1e-5) ratios.push(b.y / a.y);
+    if (a.z > 1e-5 && b.z > 1e-5) ratios.push(b.z / a.z);
+    const scale = ratios.length ? Math.min(...ratios) : 1;
     const p = r.attributes.position;
     for (let i = 0; i < p.count; i++) {
       p.setXYZ(i,
-        (p.getX(i) - ac.x) * scale.x + bc.x,
-        (p.getY(i) - ac.y) * scale.y + bc.y,
-        (p.getZ(i) - ac.z) * scale.z + bc.z
+        (p.getX(i) - ac.x) * scale + bc.x,
+        (p.getY(i) - ac.y) * scale + bc.y,
+        (p.getZ(i) - ac.z) * scale + bc.z
       );
     }
     p.needsUpdate = true;
-    // Non-uniform fitting changes the normal directions.
-    r.computeVertexNormals();
+    // Uniform scaling preserves normal directions and the original mesh shape.
     r.computeBoundingBox();
   }
   r.computeBoundingSphere();
