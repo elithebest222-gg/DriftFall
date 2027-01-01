@@ -199,7 +199,10 @@ export class Structures {
       if (c.far && first?.taken) continue;
       const r = this.refuse(c, u.by); if (!r) return { ...c, ok: true }; if (r === 'Space is taken') { const old = this.get(kind, c.i, c.L, c.j, c.ax), next = cand[cand.indexOf(c) + 1]; first = { ...c, ok: false, reason: r, taken: old?.kind === kind }; if (next?.extra) continue; return first; }
       if (!first || c === cand[0]) first = { ...c, ok: false, reason: r };
-    } return first;
+    }
+    // nothing holds a piece up where the crosshair points: the nearest spot that does, on the builder's own storey or above the head, so that a click or a held button still builds
+    if (first?.reason === 'Needs support') for (const c of cand) { if (c.extra) continue; for (const d of [{ ...c, L: c.L - 1 }, { ...c, i: ci, j: cj }, { ...c, i: ci, j: cj, L: c.L - 1 }]) { if (kind === 'wall' && (d.i !== c.i || d.j !== c.j)) continue; if (d.L < base - (kind === 'ramp' ? 1 : 0)) continue; if (!this.refuse(d, u.by)) return { ...d, ok: true }; } }
+    return first;
   }
   dispose() { this.pieces.clear(); this.edges.clear(); this.gates.clear(); this.anim = []; this.falling = []; }
 }
