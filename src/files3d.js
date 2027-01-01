@@ -1,4 +1,4 @@
-// Reading and writing 3D files (GLB, VRM, FBX, BVH) for custom skins and emotes. Only loaded when the custom folder or the Maker needs it.
+// Reading and writing 3D files (GLB, VRM, FBX, BVH, and movements out of Unity) for custom skins and emotes. Only loaded when the custom folder or the Maker needs it.
 import * as THREE from 'three';
 
 const JSON_ = 0x4E4F534A, BIN = 0x004E4942, text = b => new TextDecoder().decode(b);
@@ -26,6 +26,7 @@ function people(J) { const a = J.extensions?.VRM?.humanoid?.humanBones, b = J.ex
 /** opens a file. o: { moves: only the animation is wanted, both: the animation as well, dir: address of the folder it lies in, files: { name: address } of pictures picked together with it }. @returns { root, clips, human: our bone names -> bones, if the file says so } */
 export async function open3d(buf, name, o = {}) {
   const kind = name.toLowerCase().split('.').pop(), man = new THREE.LoadingManager(); if (o.files) man.setURLModifier(u => /^(blob|data):/.test(u) ? u : o.files[decodeURIComponent(u.split(/[\\/]/).pop()).toLowerCase()] || u);
+  if (kind === 'anim') { const { readAnim, asClip } = await import('./unityanim.js'), an = readAnim(text(buf), name); if (!an.human) throw new Error('it does not move a person, or only the bones of its own model. In Unity the model has to be set to Humanoid'); const { root, clip } = asClip(an); return { root, clips: [clip] }; }
   if (kind === 'bvh') { const { BVHLoader } = await import('three/addons/loaders/BVHLoader.js'), r = new BVHLoader().parse(text(buf)), root = new THREE.Group(); root.add(r.skeleton.bones[0]); return { root, clips: [r.clip] }; }
   if (kind === 'fbx') {
     const [{ FBXLoader }, { TGALoader }] = await Promise.all([import('three/addons/loaders/FBXLoader.js'), import('three/addons/loaders/TGALoader.js')]); let busy = 0, free = null; man.addHandler(/\.tga$/i, new TGALoader(man)); const a = man.itemStart, b = man.itemEnd; man.itemStart = u => { busy++; a(u); }; man.itemEnd = u => { b(u); if (!--busy) free?.(); };

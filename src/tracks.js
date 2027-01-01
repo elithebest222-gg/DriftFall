@@ -10,11 +10,13 @@ export async function titleOf(file) { const b = await file.slice(0, LONG).arrayB
 
 /** small changes to other movements, single poses, starts and stops, and the moving parts of weapons */
 const PIECE = /additive|(^|_)AO(_|$)|_W$|_(start|stop|pivot|pose|poses|lean_center)(_|$)|transition|preview/i;
-/** which of many files is the best one for which movement. L: [{ title }]. @returns { slot: [the best one, the next best, ...] } */
-export function sortOut(L) {
+/** in a package: what somebody does only with a special thing, in a special place or as somebody special, and what is no movement that goes on */
+const SPECIAL = /hoverboard|balloon|carry|carried|fireman|robot|[a-z]bot_|heavy|injured|zombie|npc|patrol|vehicle|mount|guard|noise|break|turn|_to_|crouch_?sprint|sprint.*crouch|swim.*(dbno|downed)|(dbno|downed).*(swim|fall|death)|melee|minigun|bow(_|$)|sword|_copy$|foot_?forward|\.\d+$/i;
+/** which of many files is the best one for which movement. L: [{ title }], pack: they come out of a package, only what anybody can do is wanted, held like a rifle. @returns { slot: [the best one, the next best, ...] } */
+export function sortOut(L, pack = false) {
   const out = {}, main = L.some(f => /\/MainPlayer\//.test(f.title)); for (const f of L) {
-    const n = f.title.split('/').pop(), id = !PIECE.test(n) && (!main || /\/MainPlayer\//.test(f.title)) && slotOf(n); if (!id) continue; const is = (re, k) => re.test(f.title) ? k : 0;
-    f.fit = is(/_Core(_|$)/, 3) + is(/two_?handed|THMelee/i, 2) + is(/NoWep|NoWeapon|_Default|_Base/, 1.5) + is(/AssaultRifle|_AR/, 1) + is(/_CMM|\/Male\/|\/M_/, 1) - is(/_CMF|\/Female\/|\/F_/, 1) - is(/heavy|injured|carr|zombie|npc|vehicle|mount|hoverboard|interrogat|emote|dance|minigun|bow|sword/i, 4) - n.length * .03; (out[id] ||= []).push(f);
+    const n = f.title.split('/').pop(), id = !PIECE.test(n) && (!main || /\/MainPlayer\//.test(f.title)) && slotOf(n); if (!id || pack && SPECIAL.test(n)) continue; const is = (re, k) => re.test(f.title) ? k : 0;
+    f.fit = is(/_Core(_|$)/, 3) + is(/two_?handed|THMelee/i, 2) + is(/NoWep|NoWeapon|_Default|_Base/, 1.5) + is(/AssaultRifle|_AR/, 1) + is(/_CMM|\/Male\/|\/M_/, 1) - is(/_CMF|\/Female\/|\/F_/, 1) - is(/heavy|injured|carr|zombie|npc|vehicle|mount|hoverboard|interrogat|emote|dance|minigun|bow|sword/i, 4) + (pack ? is(/ARRelaxed|Walk_AR_|Sprint_(Default|AR|Pistol)$|Shotgun/i, 4) - is(/blueprint|pistol|smg|dual|launcher|consumable/i, /^sprint_/.test(id) ? 0 : 3) : 0) - n.length * .03; (out[id] ||= []).push(f);
   }
   for (const id in out) out[id].sort((a, b) => b.fit - a.fit); return out;
 }

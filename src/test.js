@@ -8,6 +8,7 @@ import { HUB } from './custom.js';
 import { readFile, retarget } from './retarget.js';
 import { isTracks, readTracks, sortOut, titleOf } from './tracks.js';
 import { sift } from './sift.js';
+import { choose as best, isPack, readPack, short } from './unitypack.js';
 import { dropSkin, packSkin, readSkinFile } from './skinfile.js';
 import { MOST, SKIN, chosen, dropSet, isMine, isSet, keepSet, keptSet, packSet, readSet, setMine, wearable } from './testset.js';
 
@@ -67,7 +68,7 @@ const whose = (slot, c) => set.names[slot] ? `Your file: ${esc(set.names[slot])}
 /** how the movements get to everybody: through the folder custom on GitHub, only by whoever owns the page */
 const shared = () => { const go = (kind, at, t) => HUB ? `<a class="b q" target="_blank" rel="noopener" href="${HUB}/${kind}/main/custom/${at}">${t}</a>` : ''; return `<details><summary>Give the movements to every player</summary><p>This is for whoever owns the page on GitHub.</p><ol><li>Save one small file with only the movements in it, without characters.<div class="row"><button class="b" data-x="share">Save only the movements</button></div></li><li>Put it into the folder <b>custom/animations</b> and press Commit changes. It takes the place of the one that is there. Its name has to stay <b>my-animations.dfmoves</b>.<div class="row">${go('upload', 'animations', 'Open custom/animations')}</div></li><li>That is all. After a minute or two reload the game. What is not in your file, the game has itself.</li></ol><p>Everybody can download what is on your page. Only put movements there that you made or are allowed to share, not ones out of other games.</p></details>`; };
 function draw() {
-  const n = Object.keys(set.files.m).length, C = anims[sex]?.clips || {}, sk = chosen(set), source = sk?.src, dye = source?.dye || {}; $('#form').innerHTML = `<h2>1. Your files</h2><p>Movements as .glb or .fbx, all at once. The game finds out from the file name which one is for what: jog_n is running ahead, sprinting_ar is sprinting with a rifle, blueprint_place is placing a piece. A saved test file (.dfmoves) works too.</p><input type="file" id="pick" multiple accept=".glb,.gltf,.fbx,.bvh,.dfmoves,.png,.jpg,.jpeg,.webp" aria-label="Pick your files">
+  const n = Object.keys(set.files.m).length, C = anims[sex]?.clips || {}, sk = chosen(set), source = sk?.src, dye = source?.dye || {}; $('#form').innerHTML = `<h2>1. Your files</h2><p>Movements as .glb, .fbx or .anim, all at once, or a whole Unity package (.unitypackage). The game finds out from the file name which one is for what: jog_n is running ahead, sprinting_ar is sprinting with a rifle, blueprint_place is placing a piece. A saved test file (.dfmoves) works too.</p><input type="file" id="pick" multiple accept=".glb,.gltf,.fbx,.bvh,.anim,.unitypackage,.dfmoves,.png,.jpg,.jpeg,.webp" aria-label="Pick your files">
   <p>Or a whole folder, also with files that have no ending. The game looks into every one of them and takes what fits. Your browser asks whether you want to "upload" the folder, but nothing leaves your computer.</p><div class="row"><label class="b q">Pick a whole folder<input type="file" id="folder" webkitdirectory multiple hidden></label></div>
   ${busy ? `<p>${esc(busy)}</p>` : ''}${n && !busy ? `<p class="ok">${n} of your movements ${n > 1 ? 'are' : 'is'} in. Everything else is new and made in the same style.</p>` : ''}${told ? `<p class="ok">${esc(told)}</p>` : ''}${notes.map(t => `<p class="bad">${esc(t)}</p>`).join('')}${lost.map((l, i) => `<div class="row"><label>${esc(l.name)} is for <select data-lost="${i}"><option value="">nothing</option>${SLOTS.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label></div>`).join('')}
   <h2>2. Your characters</h2>${set.skins.length ? `<div class="row">${[...set.skins.map((k, i) => [i, k.name]), [-1, 'Normal character']].map(([i, t]) => `<button class="b q" data-who="${i}" aria-pressed="${set.at === i}">${esc(t)}</button>`).join('')}</div><div class="row"><button class="b q" data-x="bare">Remove all characters</button><span>Your movements stay.</span></div>` : ''}${sk ? `<div class="row"><label>Name <input type="text" id="called" maxlength="24" value="${esc(sk.name)}"></label><button class="b q" data-x="drop">Remove this one</button></div>${source?.dyes?.length ? `<div class="row">${Object.keys(DYES).filter(k => source.dyes.includes(k)).map(k => `<label><input type="color" data-dye="${k}" value="${dye[k] || k === 'sleeves' && dye.top || DYES[k][1]}"> ${DYES[k][0]}</label>`).join('')}</div>` : ''}${source?.miss?.length ? `<p>The colour picture is missing in the file for ${source.miss.length} of ${source.parts} parts, there are only shadows and folds of them. So the colours are put in here, and you can change them above. If you have the real pictures, drop them here too: ${source.miss.map(m => `<b>${esc(wanted(source.maps[m]))}</b>`).join(', ')}.</p>` : ''}` : set.skins.length ? '' : '<p>If one of the files has a character in it, you can play as it. You can put in several and choose.</p>'}
@@ -97,12 +98,18 @@ async function sort(L) {
   }
   const name = id => SLOTS.find(s => s.id === id).name; told = `${L.length} movement files looked through. ${got.length ? `${got.length} ${got.length > 1 ? 'are' : 'is'} in now: ${got.map(name).join(', ')}.` : 'None of them is for something that was still missing.'}${had.length ? ` You had these already, they stay: ${had.map(name).join(', ')}.` : ''} The others are variants, or small pieces that do nothing by themselves.`; return got;
 }
+/** a Unity package: the best movement in it for everything that has none yet. to choose others out of it there is the Maker */
+async function unpack(f) {
+  const { list, other, why } = await readPack(f, k => say(`Unpacking ${f.name}, ${Math.round(k * 100)}%`)); if (!list.length) throw new Error(other ? why : 'there is no animation in it'); const { got, had } = await best(list, id => id in set.names, async (i, n) => { say(`Fitting your movements (${i} of ${n})`); await wait(); }), G = Object.keys(got), names = L => L.map(id => SLOTS.find(s => s.id === id).name).join(', ');
+  for (const id of G) { for (const s of ['m', 'f']) set.files[s][id] = got[id].C[s]; set.names[id] = short(got[id].title); set.keep = set.keep.filter(k => k !== id); }
+  told = `${f.name}: ${list.length} movements are in it. ${G.length ? `${G.length} ${G.length > 1 ? 'are' : 'is'} in now: ${names(G)}.` : 'None of them is for something that was still missing.'}${had.length ? ` You had these already, they stay: ${names(had)}.` : ''} In the Maker, under Animations, you can choose others out of it.`; return G;
+}
 /** what lies in the folders somebody has dropped. it has to be asked right away, later the browser has forgotten it */
 function dropped(dt) {
   const E = [...dt.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean), flat = [...dt.files]; if (!E.some(e => e.isDirectory)) return Promise.resolve(flat); const out = [], walk = async e => { if (e.isFile) { out.push(await new Promise((y, n) => e.file(y, n))); return; } const r = e.createReader(); for (let L; (L = await new Promise((y, n) => r.readEntries(y, n))).length;) for (const x of L) await walk(x); };
   return (async () => { say('Looking into the folder'); try { for (const e of E) await walk(e); } finally { busy = ''; } return out; })();
 }
-const KNOWN = /\.(glb|gltf|fbx|vrm|bvh|dfmoves|png|jpe?g|webp)$/i;
+const KNOWN = /\.(glb|gltf|fbx|vrm|bvh|anim|unitypackage|dfmoves|png|jpe?g|webp)$/i;
 /** takes the movement files without an ending out of a list. @returns [those, the rest] */
 async function split(L) { const T = [], rest = L.filter(f => KNOWN.test(f.name)), Q = L.filter(f => !KNOWN.test(f.name)), many = L.length > 40; for (let i = 0; i < Q.length; i += 64) { if (Q.length > 64) { say(`Looking through the files (${i} of ${Q.length})`); await wait(); } for (const [f, t] of await Promise.all(Q.slice(i, i + 64).map(async f => [f, await titleOf(f).catch(() => null)]))) if (t) T.push({ file: f, title: t }); else if (!many) rest.push(f); } busy = ''; return [T, rest]; }
 /** the character inside a file. S: { file, name, own, pics, dye }, k: the one it replaces */
@@ -113,7 +120,7 @@ async function character(S, k = null) {
 /** puts one of the characters on. -1: the normal one */
 async function choose(i) { set.at = i; const k = chosen(set); if (k) { sex = k.sex; await wearable(k); } }
 async function take(list) {
-  if (busy) return; told = ''; notes = []; const [tracks, L] = await split([...list]), picture = f => /\.(png|jpe?g|webp)$/i.test(f.name), pics = L.filter(picture), files = L.filter(f => !picture(f)), named = files.some(f => slotOf(f.name)), own = []; lost = []; let base = null, came = [];
+  if (busy) return; told = ''; notes = []; const [tracks, L] = await split([...list]), picture = f => /\.(png|jpe?g|webp)$/i.test(f.name), pics = L.filter(picture), packs = L.filter(f => isPack(f.name)), files = L.filter(f => !picture(f) && !isPack(f.name)), named = files.some(f => slotOf(f.name)), own = []; lost = []; let base = null, came = [];
   try {
     for (const [i, f] of files.entries()) {
       say(`Reading ${f.name} (${i + 1} of ${files.length})`); await wait(); const buf = await f.arrayBuffer(), id = slotOf(f.name), model = /\.(glb|fbx|vrm)$/i.test(f.name); try {
@@ -125,6 +132,7 @@ async function take(list) {
     }
     if (tracks.length) came = await sort(tracks);
     // files that are only a character first. the one inside the movements is there as well, but does not take their place
+    for (const f of packs) try { came.push(...await unpack(f)); } catch (e) { console.warn(e); notes.push(`${f.name} cannot be used: ${e.message}`); }
     const now = chosen(set); for (const f of own) try { await choose(set.skins.indexOf(await character({ file: f, name: f.name, own: true, pics, dye: {} }))); } catch (e) { notes.push(`${f.name}: no character to wear in it (${e.message})`); }
     if (base && !set.skins.some(k => !k.own && !k.src)) try { const old = set.skins.find(k => !k.own), k = await character({ file: base, name: base.name, own: false, pics: [], dye: old?.src?.dye || {} }, old); if (!own.length && (!now || now === k)) await choose(set.skins.indexOf(k)); } catch (e) { console.warn('no character:', e.message); }
     const k = pics.length && !own.length ? [chosen(set), ...set.skins.slice().reverse()].find(q => q?.src && pics.some(p => asks(q.src, p).length)) || chosen(set) : chosen(set); if (pics.length && !own.length && k?.src) { k.src.pics = [...(k.src.pics || []).filter(p => !pics.some(q => q.name === p.name)), ...pics]; await choose(set.skins.indexOf(await character(k.src, k))); }

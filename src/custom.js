@@ -30,7 +30,7 @@ export let pageTools = [];
 export const toolFiles = new Set(), TOOLS = 'gear/my-gear.dfgear', KIT = { pickaxe: PICKAXES, glider: GLIDERS }, PLAINLY = { pickaxe: 'p_default', glider: 'g_canopy' };
 /** a file name inside the custom folder, never anywhere else */
 const fileAt = (dir, v, kinds) => { const s = String(v).trim().replace(/^(\.?\/)?(custom\/)?/, '').replace(new RegExp(`^${dir}/`), ''); return /^[\w .()&'+-]+(\/[\w .()&'+-]+)*$/.test(s) && !s.includes('..') && kinds.test(s) ? `${dir}/${s}` : null; };
-export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i, STEPS = /\.(fbx|glb|bvh|dfmoves)$/i, TOOL = /\.(glb|gltf|fbx)$/i;
+export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i, SOUND = /\.(mp3|ogg|wav|m4a)$/i, MOVES = /\.(fbx|glb|bvh|anim)$/i, MODEL = /\.(glb|gltf|vrm|fbx)$/i, STEPS = /\.(fbx|glb|bvh|anim|dfmoves)$/i, TOOL = /\.(glb|gltf|fbx)$/i;
 
 /** one skin of the file -> { id, outfit, look } or an error text. file: the 3D model it is made of, if it is not put together here */
 export function readSkin(o) {
@@ -58,7 +58,7 @@ export function readEmote(o) {
 }
 /** a movement of the game made out of a file: { file, to: which one, if somebody says it, clip: which animation of the file } or an error text */
 export function readStep(o) {
-  const file = isText(o.file) ? fileAt('animations', o.file, STEPS) : null; if (!file) return { error: `${isText(o.file) ? `file "${words(o.file, 60, '')}" cannot be used` : 'an entry has no "file"'}. Put a .glb, .fbx or .bvh file into custom/animations and write its name` };
+  const file = isText(o.file) ? fileAt('animations', o.file, STEPS) : null; if (!file) return { error: `${isText(o.file) ? `file "${words(o.file, 60, '')}" cannot be used` : 'an entry has no "file"'}. Put a .glb, .fbx, .bvh or .anim file into custom/animations and write its name` };
   return { file, to: isText(o.for) ? words(o.for, 40, '') : '', clip: isText(o.clip) || Number.isInteger(o.clip) ? o.clip : null };
 }
 export function readScreen(o) {
@@ -190,7 +190,7 @@ export async function loadSteps(say) {
   for (const n of notes) if (problems.length < 40) problems.push(n); standard(set.files); ahead = set.dash !== false && !(set.names.jog_n && !set.names.sprint); return set.names;
 }
 /** goes up when files are turned into moves in another way than before */
-const KIND = 2;
+const KIND = 3;
 const broken = (e, f) => { problems.push(e.message === 'gone' ? missing(f) : `custom/${f} cannot be used: ${e.message}`); console.warn(problems.at(-1)); };
 /** what a file is, whatever the page says about its age: on GitHub Pages every file is a new one after every change of anything. its length and a little of its beginning, its middle and its end */
 const prints = new Map(), printOf = r => { const tag = JSON.stringify(r.tag), key = r.file + tag; let p = prints.get(key); if (!p) prints.set(key, p = (async () => {
