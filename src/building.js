@@ -25,7 +25,6 @@ const solid = {}; for (const k in OPEN) { // greedy vertical strips
 /** a strip with sloping edges as upright boxes */
 function strips([x0, x1, a0, a1, b0, b1], box) { const n = a0 === a1 && b0 === b1 ? 1 : Math.max(1, Math.ceil((x1 - x0) / .25)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, lo = a0 + (a1 - a0) * t, hi = b0 + (b1 - b0) * t; if (hi - lo > .02) box(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, lo, hi); } }
 const BOARDS = false; /* true: a new piece goes up as a frame of logs and then board by board. false: it is whole at once and pops into place */
-const FADE = .85; /* seconds from blueprint to solid */
 const STAGE = 4, KIND = { wood: 0, stone: 1, metal: 2 }, frac = v => clamp(v);
 /** the milky boards of every unfinished piece in four draw calls */
 class Panes {
@@ -175,17 +174,17 @@ export class Structures {
     this.panes?.begin(); for (let k = this.anim.length - 1; k >= 0; k--) {
       const a = this.anim[k]; if (a.dead) { this.anim.splice(k, 1); continue; } let scale = 1, sh = 0, busy = false;
       if (a.t !== undefined && a.t < MATERIALS[a.mat]?.grow) { a.t += dt; const g = MATERIALS[a.mat].grow; a.hp = Math.min(a.max, a.hp + (a.max - MATERIALS[a.mat].start) * dt / g); const u = clamp(a.t / .12); scale = .955 + .045 * (1 - (1 - u) ** 3); busy = true; }
-      if (a.fresh < 1.4) { a.fresh += dt; const u = clamp(a.fresh / .12); scale = Math.min(scale, .97 + .03 * u * (2 - u)); busy = true; } if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .03 * a.hitT / .3; busy = true; }
+      if (a.fresh < .14) { a.fresh += dt; const u = clamp(a.fresh / .12); scale = Math.min(scale, .97 + .03 * u * (2 - u)); busy = true; } if (a.hitT > 0) { a.hitT -= dt; sh = Math.sin(a.hitT * 90) * .03 * a.hitT / .3; busy = true; }
       if (a.full !== (scale === 1 && !sh)) { a.full = scale === 1 && !sh; } if (busy || a.moved) { a.moved = scale !== 1 || sh !== 0; const o = a.o, yh = a.kind === 'wall' ? o.y + H / 2 * (1 - scale) : o.y; m.compose(p.set(o.x + sh, yh, o.z + sh), q.setFromAxisAngle(Y, o.yaw), s.set(scale, scale * (a.sy || 1), scale)); a.inst.forEach((id, n) => this.w.batch.set(id, a.at ? m2.multiplyMatrices(m, a.at[n]) : m)); }
       if (this.panes) this.dress(a, busy);
       if (!busy) this.anim.splice(k, 1);
     } this.panes?.end(); if (this.gates.size) this.doors(dt);
   }
-  /** a new or edited piece starts pale blue like the blueprint and turns into its material. every hit makes a piece flash red */
+  /** a new or edited piece has the colour of its material from the first moment, without any glow. every hit makes a piece flash red */
   dress(a, busy) {
     const B = this.w.batch, full = a.mask === FULL[a.kind], g = MATERIALS[a.mat]?.grow ?? 0, long = Math.min(STAGE, g), t = a.world || a.t === undefined || a.t >= g ? 9 : a.t, u = BOARDS ? t / long : 9, st = !full || u >= .8 ? 0 : u < .3 ? 1 : u < .55 ? 2 : 3, put = st === 1 || u > 1.2 ? 0 : frac(1 - (u - (st ? st === 2 ? .3 : .55 : .8)) * long / .22);
-    if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const u2 = frac((Math.min(t, a.fresh ?? 9) - .1) / FADE), pale = (1 - u2) * (1 - u2) * (1 + 2 * u2), hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
-    const lit = put * .22, r = 1 + lit + hit * .7, q = (1 + lit) * (1 - hit * .72), b = (1 + lit * 1.25) * (1 - hit * .8); const now = r + q * 7 + b * 49 + pale * 343; if (a.glow !== now) { a.glow = now; for (const id of a.inst) B.glow(id, r, q, b, pale); }
+    if (full && a.inst.length === 1 && (!a.world || a.edited)) B.shape(a.inst[0], `full_${a.mat}_${a.kind}${st ? '_' + st : ''}`); const hit = busy && a.hitT > 0 ? frac(a.hitT / .2) : 0;
+    const lit = put * .22, r = 1 + lit + hit * .7, q = (1 + lit) * (1 - hit * .72), b = (1 + lit * 1.25) * (1 - hit * .8); const now = r + q * 7 + b * 49; if (a.glow !== now) { a.glow = now; for (const id of a.inst) B.glow(id, r, q, b); }
     if (BOARDS && full && t < long * .8) this.panes.add(a.kind, m, frac((long * .8 - t) * 2), frac(1 - t / .3), KIND[a.mat] ?? 0);
   }
   /** a wall on side s of a tile that nobody can walk through */
