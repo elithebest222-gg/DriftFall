@@ -207,7 +207,7 @@ export class Structures {
 export class BuildPreview {
   constructor(scene) {
     this.g = new THREE.Group(); scene.add(this.g); this.ok = ghostMaterial('#3f8dff'); this.bad = ghostMaterial('#ff3a48'); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.ok); this.mesh.renderOrder = 5; this.g.add(this.mesh); this.mesh.visible = false; this.tiles = new THREE.Group(); this.g.add(this.tiles); this.tiles.visible = false;
-    this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.clock = 0;
+    this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.clock = 0; this.faint = new THREE.MeshBasicMaterial({ color: '#3f8dff', transparent: true, opacity: .22, depthWrite: false });
     this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
   }
   show(slot, S) { if (!slot || slot.taken) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
@@ -218,20 +218,24 @@ export class BuildPreview {
   edit(a, S, mask, hover, path, to = 0) {
     if (S) this.S = S; this.veil(a); if (!a) { this.tiles.visible = false; this.kind = null; return; } const o = S.origin(a); this.tiles.position.set(o.x, o.y, o.z); this.tiles.rotation.y = o.yaw; const fresh = this.kind !== a.kind || !this.tiles.visible; this.tiles.visible = true;
     if (fresh) {
-      for (const t of this.tiles.children) t.material?.dispose?.(); this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach((g, n) => { const m = new THREE.Mesh(g, tileMaterial(mask >> n & 1)); m.renderOrder = 7; this.tiles.add(m); });
+      for (const t of this.tiles.children) t.material?.dispose?.(); this.kind = a.kind; this.tiles.clear(); this.shape[a.kind].forEach((g, n) => { const m = new THREE.Mesh(g, tileMaterial(a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1)); m.renderOrder = 7; this.tiles.add(m); });
+      if (a.kind === 'roof') { const w = new THREE.Mesh(need('ghost_roof'), this.faint); w.renderOrder = 6; this.tiles.add(w); }   // the cone stays to be seen over its tiles
       this.arrows = []; if (a.kind === 'ramp') for (let n = 0; n < 3; n++) { const t = new THREE.Group(), w = new THREE.Mesh(arrow, this.white); w.renderOrder = 8; t.rotation.x = -Math.atan(H / T); t.add(w); this.tiles.add(t); this.arrows.push(t); }
     }
     const now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - this.clock) * 26); this.clock = now;
-    for (let n = 0; n < this.shape[a.kind].length; n++) { const u = this.tiles.children[n].material.uniforms, on = mask >> n & 1, hot = n === hover ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
+    const cell = a.kind === 'ramp' && this.at?.on && hover >= 0 ? Math.min(2, Math.max(0, Math.floor((this.at.z + 2) / T * 3))) * 3 + Math.min(2, Math.max(0, Math.floor((this.at.x + 2) / T * 3))) : -1;
+    for (let n = 0; n < this.shape[a.kind].length; n++) { const u = this.tiles.children[n].material.uniforms, on = a.kind === 'ramp' ? +coverOf(n).every(q => mask >> q & 1) : mask >> n & 1, hot = n === (a.kind === 'ramp' ? cell : hover) ? 1 : 0; u.on.value += (on - u.on.value) * k; u.hot.value += (hot - u.hot.value) * k; }
     if (a.kind === 'ramp') this.arrows.forEach((t, n) => { let x = 0, z = 0, d = to; if (path) { t.visible = n + 1 < path.length; if (!t.visible) return; const p = tileAt(path[n]), q = tileAt(path[n + 1]); x = (p[0] + q[0]) / 2; z = (p[1] + q[1]) / 2; d = stepOf(path[n], path[n + 1]); } else { t.visible = n < 2; if (d & 1) x = n ? 1 : -1; else z = n ? 1 : -1; if (d & 1) x *= .55; else z *= .55; } t.position.set(x, H * (z + 2) / T + .22, z); t.children[0].rotation.y = d * HP; });
   }
   dispose() { this.g.removeFromParent(); }
 }
+/** the quarters of a ramp (bits of its mask) under one of its nine tiles */
+const coverOf = n => { const c = n % 3, r = Math.floor(n / 3), out = []; for (const x of c === 1 ? [0, 1] : [c === 2 ? 0 : 1]) for (const z of r === 1 ? [0, 2] : [r === 2 ? 2 : 0]) out.push(x + z); return out; };
 /** an arrow head with a notch, flat on the ramp */
 const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .42, -.46, 0, -.16, -.46, 0, .1, 0, 0, .68, .46, 0, -.16, .46, 0, .1], 3)); arrow.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]);
 /**
  * One tile of the blueprint. The corners know their place on the tile in metres, so the lines are equally thick everywhere. on: it stays (flat sky blue with fine white lines),
- * off: it is taken out (almost clear, with a cross), hot: the crosshair is on it
+ * off: it is taken out (solid grey), hot: the crosshair is on it
  */
 const tileMaterial = on => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { on: { value: on }, hot: { value: 0 }, t: U.time },
@@ -239,12 +243,12 @@ const tileMaterial = on => new THREE.ShaderMaterial({
   fragmentShader: `uniform float on,hot,t;varying vec4 q;
     float line(float d,float w){return 1.-smoothstep(w,w+fwidth(d)*1.3,abs(d));}
     void main(){vec2 h=q.zw,r=h-abs(q.xy);float e=min(r.x,r.y),up=.5+.5*q.y/h.y;
-    float rim=line(e,mix(.030,.055,hot)),two=line(e-.115,.009);
-    float d=fract((q.x*.55+q.y)*.36+.13),shine=(smoothstep(.10,.0,abs(d-.5)-.07)*.09+smoothstep(.03,.0,abs(d-.78)-.015)*.07);
-    vec4 A=vec4(mix(vec3(.028,.29,.74),vec3(.060,.40,.87),up)+shine+hot*vec3(.10,.17,.09),.74+.12*hot);
-    A=mix(A,vec4(.56,.80,1.,.90),two*.8);A=mix(A,vec4(.93,.98,1.,.98),rim);
-    float x=max(line((q.x/h.x-q.y/h.y)*min(h.x,h.y)*.7071,.014),line((q.x/h.x+q.y/h.y)*min(h.x,h.y)*.7071,.014))*step(.16,e);
-    vec4 B=vec4(.55,.53,.50,.62+.14*hot);B=mix(B,vec4(1.,1.,1.,.80+.15*hot),max(rim*.85,x*(.45+.4*hot)));
+    float rim=line(e,mix(.024,.050,hot)),frame=line(e-.15,.010),bevel=line((r.x-r.y)*.7071,.009)*step(e,.15),band=1.-step(.15,e);
+    float d=fract((q.x*.55+q.y)*.36+.13),shine=(smoothstep(.10,.0,abs(d-.5)-.07)*.07+smoothstep(.03,.0,abs(d-.78)-.015)*.05);
+    float edges=max(frame*.75,bevel*.65);
+    vec4 A=vec4(mix(vec3(.012,.25,.66),vec3(.030,.36,.82),up)+shine+band*vec3(.030,.085,.10)+hot*vec3(.10,.17,.09),.86+.08*hot);
+    A=mix(A,vec4(.50,.78,1.,.95),edges);A=mix(A,vec4(.92,.98,1.,1.),rim);
+    vec4 B=vec4(mix(vec3(.40,.41,.40),vec3(.52,.53,.52),up)+shine+band*.05+hot*.12,.86+.08*hot);B=mix(B,vec4(.86,.87,.86,.97),edges);B=mix(B,vec4(1.,1.,1.,1.),rim);
     gl_FragColor=mix(B,A,on);gl_FragColor.rgb*=1.+hot*.07*sin(t*7.);
     #include <colorspace_fragment>
     }`,
@@ -254,14 +258,14 @@ function tileShapes(kind) {
   const quad = pts => { const g = new THREE.BufferGeometry(), len = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])), w = (len(pts[0], pts[1]) + len(pts[3], pts[2])) / 4, h = (len(pts[1], pts[2]) + len(pts[0], pts[3])) / 4; g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute([-w, -h, w, h, w, -h, w, h, w, h, w, h, -w, h, w, h], 4)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }, out = [];
   if (kind === 'wall') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, y = Math.floor(k / 3) * H / 3, w = T / 3, h = H / 3; out.push(quad([[x, y, 0], [x + w, y, 0], [x + w, y + h, 0], [x, y + h, 0]])); }
   else if (kind === 'floor') for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, .1, 0], [a * 2, .1, 0], [a * 2, .1, b * 2], [0, .1, b * 2]]));
-  else if (kind === 'ramp') for (const [z, y] of [[-2, 0], [0, H / 2]]) for (const a of [1, -1]) out.push(quad([[0, y + .12, z], [a * 2, y + .12, z], [a * 2, y + H / 2 + .12, z + 2], [0, y + H / 2 + .12, z + 2]]));
-  else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, 1.72, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
+  else if (kind === 'ramp') for (let k = 0; k < 9; k++) { const x = (k % 3 - 1.5) * T / 3, j = Math.floor(k / 3), z = (j - 1.5) * T / 3, y = j * H / 3 + .12, w = T / 3; out.push(quad([[x, y, z], [x + w, y, z], [x + w, y + H / 3, z + w], [x, y + H / 3, z + w]])); }
+  else for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) out.push(quad([[0, .14, 0], [a * 2, .14, 0], [a * 2, .14, b * 2], [0, .14, b * 2]]));
   return out;
 }
 /** which edit tile a ray hits, or -1. at = also the place in the plane of the piece, in its own space (walls: x and height), even next to the piece */
 export function pickTile(a, S, ox, oy, oz, dx, dy, dz, dist, at) {
   if (at) at.on = false; const o = S.origin(a), c = Math.cos(-o.yaw), n = Math.sin(-o.yaw), px = ox - o.x, pz = oz - o.z, lx = px * c + pz * n, lz = -px * n + pz * c, ly = oy - o.y, ex = dx * c + dz * n, ez = -dx * n + dz * c, wall = a.kind === 'wall';
-  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .8 : 0, t = wall ? -lz / ez : (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = wall ? ly + dy * t : lz + ez * t; if (at) { at.x = x; at.z = z; at.on = true; } const m = tileOf(a.kind, x, z); return dist && m >= 0 ? t : m;
+  const k = a.kind === 'ramp' ? H / T : 0, y0 = a.kind === 'ramp' ? H / 2 : a.kind === 'roof' ? .14 : 0, t = wall ? -lz / ez : (y0 + k * lz - ly) / (dy - k * ez); if (!(t > 0 && t < 30)) return -1; const x = lx + ex * t, z = wall ? ly + dy * t : lz + ez * t; if (at) { at.x = x; at.z = z; at.on = true; } const m = tileOf(a.kind, x, z); return dist && m >= 0 ? t : m;
 }
 /** the edit tile at a place in the plane of a piece, or -1 */
 export function tileOf(kind, x, z) {
