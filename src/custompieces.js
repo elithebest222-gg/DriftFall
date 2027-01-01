@@ -5,7 +5,7 @@ import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { geo } from './assets.js';
 import { PACK } from './paintjob.js';
-import { cleanTweak, fitFile, hintOf, place, readName } from './piecefit.js';
+import { cleanTweak, fitFile, hintOf, place, rate, readName } from './piecefit.js';
 
 const HOME = new URL('../custom/', import.meta.url), FILE = /^[\w .()-]+\.glb$/i, LAYERS = 8, FIRST = 18;
 export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' }, KEPT = 'driftfall.pieces';   // the word in pieces.json -> the word in the names of pieces
@@ -75,6 +75,10 @@ export function lighter(g, cell) {
   const r = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[n], B = new Float32Array(keep.length * A.itemSize); keep.forEach((i, j) => { for (let k = 0; k < A.itemSize; k++) B[j * A.itemSize + k] = A.array[i * A.itemSize + k]; }); r.setAttribute(n, new THREE.BufferAttribute(B, A.itemSize)); } r.setIndex(idx); r.computeBoundingBox(); r.computeBoundingSphere(); return r;
 }
 const HEAVY = 900;
+/** gives the game the model of one fit, with lighter ones for further away when it is heavy */
+function hand(f, parts) { const g = build(f, parts); if (!g) return false; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } return true; }
+/** the same object with other changes made by hand (the Maker, while somebody is moving it) */
+export function remake(f, parts, t) { f.tweak = cleanTweak(t); if (f.twice) f.twice.tweak = f.tweak; rate(f, parts); return hand(f, parts); }
 /**
  * Puts the pieces of one file into the game. set: the cleaned pieces.json; o: { only: names that may change, single: the one piece this file is for }.
  * returns { names, fit }: what was replaced, and what piecefit.js found out about the file
@@ -83,7 +87,7 @@ export function takePieces(parts, set = {}, o = {}) {
   const ask = {}; for (const [n, t] of Object.entries(set.pieces || {})) if (!t.file && (!o.only || o.only.test(n))) ask[n] = t;
   if (o.single) { const t = set.pieces?.[o.single], one = parts.find(p => p.name === o.single) || (parts.length === 1 ? parts[0] : null); for (const n in ask) delete ask[n]; ask[o.single] = { ...t, from: t?.from || one?.key }; if (!ask[o.single].from) delete ask[o.single].from; }
   const fit = fitFile(parts, { grid: set.grid, pieces: ask, mat: o.single ? readName(o.single)?.mat : o.mat }), names = []; for (const f of Object.values(fit.fits)) {
-    if (!geo[f.name] || (o.only && !o.only.test(f.name)) || (o.single && f.name !== o.single && f.other !== o.single)) continue; const g = build(f, parts); if (!g) continue; geo[f.name] = g; for (const k of ['~1', '~2']) delete geo[f.name + k]; if (g.index.count / 3 > HEAVY) { geo[f.name + '~1'] = lighter(g, .09); geo[f.name + '~2'] = lighter(g, .24); } names.push(f.name);
+    if (!geo[f.name] || (o.only && !o.only.test(f.name)) || (o.single && f.name !== o.single && f.other !== o.single)) continue; if (hand(f, parts)) names.push(f.name);
   } return { names, fit };
 }
 
@@ -110,15 +114,16 @@ export const readPack = open;
 /**
  * Called once after the models of the game are loaded. "file" holds any pieces; "wood", "brick" and "metal" name one file per material, of which only the pieces of that material are taken.
  * After those comes the pack somebody picked in the Maker, then single pieces. What was saved in the Maker counts instead of custom/pieces.json, in that browser. A mistake here never stops the game.
- * report(file, result) hears about every file. returns the names of all replaced pieces
+ * report(file, result) hears about every file. returns the names of all replaced pieces.
+ * draft: what the Maker is trying out and has not kept yet: { set, own: Map of key -> file, files: Map that remembers what was read }
  */
-export async function loadPieces(report) {
-  const mine = localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(await ownModel('*').catch(() => [])), done = new Set(), files = new Map();
-  const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, r); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
-  for (const key of ['file', ...Object.keys(MATS)]) { const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? ownModel(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }
-  if (have.has('piecepack')) await use('piecepack', 'own:piecepack', () => ownModel('piecepack'), bare, {});
-  for (const n of new Set([...Object.keys(set.pieces).filter(n => set.pieces[n].file), ...[...have].filter(k => String(k).startsWith('piece:')).map(k => k.slice(6))])) { if (!geo[n]) continue; const own = have.has('piece:' + n), file = set.pieces[n]?.file; await use(n, own ? 'own:piece:' + n : file, () => own ? ownModel('piece:' + n) : shared(file), own ? bare : set, { single: n }); }
-  develop(); files.clear(); return [...done];
+export async function loadPieces(report, draft) {
+  const mine = draft ? draft.set : localSet(), set = mine || await sharedSet(), bare = mine || cleanSet({}), have = new Set(draft ? draft.own.keys() : await ownModel('*').catch(() => [])), done = new Set(), files = draft?.files || new Map(), readOwn = draft ? async k => draft.own.get(k) : ownModel; if (draft) layers.length = 0;
+  const get = (id, load) => { if (!files.has(id)) files.set(id, load().then(open)); return files.get(id); }, use = async (label, id, load, how, o) => { try { const parts = await get(id, load), r = takePieces(parts, how, o); if (!r.names.length) throw new Error('no object in it looks like a piece or has the name of one, for example full_metal_wall'); r.names.forEach(n => done.add(n)); report?.(label, { ...r, parts }); } catch (e) { console.warn(`Custom building pieces (${label}): ${e.message}`); report?.(label, { names: [], error: e.message }); } };
+  for (const key of ['file', ...Object.keys(MATS)]) { const own = MATS[key] && have.has(key); if (own || set[key]) await use(key, own ? 'own:' + key : set[key], () => own ? readOwn(key) : shared(set[key]), own ? bare : set, MATS[key] ? { only: ofMaterial(MATS[key]), mat: MATS[key] } : {}); }
+  if (have.has('piecepack')) await use('piecepack', 'own:piecepack', () => readOwn('piecepack'), bare, {});
+  for (const n of new Set([...Object.keys(set.pieces).filter(n => set.pieces[n].file), ...[...have].filter(k => String(k).startsWith('piece:')).map(k => k.slice(6))])) { if (!geo[n]) continue; const own = have.has('piece:' + n), file = set.pieces[n]?.file; await use(n, own ? 'own:piece:' + n : file, () => own ? readOwn('piece:' + n) : shared(file), own ? bare : set, { single: n }); }
+  develop(); if (!draft) files.clear(); return [...done];
 }
 /** shows changes at once, without loading everything again (the Maker) */
 export const refresh = develop;
