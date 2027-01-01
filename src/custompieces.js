@@ -89,7 +89,17 @@ export function bake(object) {
 
 /** puts every object of a loaded file that carries the name of a piece in its place. returns the names */
 export function takePieces(scene, only) {
-  const done = []; scene.traverse(o => { if (!PIECE.test(o.name) || (only && !only.test(o.name)) || !geo[o.name] || done.includes(o.name)) return; const g = bake(o); if (g) { geo[o.name] = g; done.push(o.name); } }); return done;
+  const done = []; scene.traverse(o => { if (!PIECE.test(o.name) || (only && !only.test(o.name)) || !geo[o.name] || done.includes(o.name)) return; const g = bake(o); if (g) { geo[o.name] = g; done.push(o.name); } });
+  // A custom pack or individual upload may contain only one handed ramp edit.
+  // Generate its missing counterpart here for every loading path.
+  for (const n of [...done]) {
+    const other = n.replace(/^(ed_ramp(half|l|u))_/, '$12_');
+    if (other !== n && geo[other] && !done.includes(other)) {
+      geo[other] = mirrored(geo[n]);
+      done.push(other);
+    }
+  }
+  return done;
 }
 
 export const MATS = { wood: 'wood', brick: 'stone', metal: 'metal' };   // the word in pieces.json -> the word in the names of pieces
