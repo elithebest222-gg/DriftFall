@@ -118,7 +118,7 @@ const PAGE = {
       const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat))));
       return '<details open><summary>' + label + ' — individual pieces and edits</summary><div class="piecegrid">' + names.map(name => '<label class="fld"><b>' + esc(name) + '</b><input type="file" accept=".glb" data-piece="' + esc(name) + '"><small>One GLB for this piece only</small></label>').join('') + '</div></details>';
     }).join('');
-    return '<h2>Custom player building</h2><p>Customize every building piece separately. Upload a different GLB for each wall, floor, ramp, cone and edit shape. You can mix custom and default pieces; changing one does not replace the others.</p><p>Each GLB must contain one mesh/object with the exact name shown. Keep the piece centred and close to the default piece scale. Placement, collision and edit rules remain game-controlled.</p>' + rows + '<p class="ok" id="buildSay">Choose any individual piece to save it in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>For shared custom pieces, upload each GLB to custom/ and add its exact object name and filename to the pieces object in custom/pieces.json.</p>';
+    return '<h2>Custom player building</h2><p>Upload one complete named GLB pack to use all of its building parts at once, or upload individual pieces below to override them. The game matches object names and fits each part to its own built-in build-grid dimensions.</p><label class="fld"><b>Complete building pack (.glb)</b><input type="file" accept=".glb" id="buildPack"><small>One file containing many named objects, such as s.glb</small></label>' + rows + '<p class="ok" id="buildSay">Choose a complete pack or individual pieces. Files are saved in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>Object names must match DriftFall piece names, such as full_metal_wall, full_metal_floor, full_metal_ramp and ed_arch_metal. Placement, collision and edit rules remain game-controlled.</p>';
   },
   edits() {
     const off = new Set(offList()), flip = new Set(mirrorList()), mat = now.mat, group = { wall: 'Walls', floor: 'Floors', ramp: 'Ramps', roof: 'Cones' };
@@ -223,7 +223,15 @@ function changed(e) {
 }
 form.addEventListener('input', changed); form.addEventListener('change', e => {
   if (e.target.type !== 'file') return;
-  if (e.target.dataset.piece) {
+  if (e.target.id === 'buildPack') {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
+    f.arrayBuffer().then(buf => ownModel('piecepack', buf)).then(() => {
+      const q = $('#buildSay'); if (q) q.textContent = 'Complete pack ' + f.name + ' saved. All matching named pieces will load after you reload the game.';
+      say('Saved complete building pack');
+    }).catch(err => say('Could not save model: ' + err.message, true));
+  } else if (e.target.dataset.piece) {
     const f = e.target.files && e.target.files[0], name = e.target.dataset.piece;
     if (!f) return;
     if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
@@ -249,6 +257,7 @@ form.addEventListener('click', async e => {
   } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
   else if (b.id === 'buildClear') {
+    await ownModel('piecepack', null);
     for (const mat of ['wood','brick','metal']) await ownModel(mat, null);
     const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat)))));
     for (const name of names) await ownModel('piece:' + name, null);

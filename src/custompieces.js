@@ -34,7 +34,46 @@ export function bake(object) {
       for (let k = part.start; k + 2 < Math.min(count, part.start + part.count); k += 3) out(corner(k), corner(k + 1), corner(k + 2), 0);
     }
   });
-  if (!pos.length) return null; const n = pos.length / 3, r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2)); r.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4)); r.setIndex(Array.from({ length: n }, (_, i) => i)); r.computeBoundingBox(); r.computeBoundingSphere(); return r;
+  if (!pos.length) return null;
+  const n = pos.length / 3, r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  r.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  r.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
+  r.setIndex(Array.from({ length: n }, (_, i) => i));
+  r.computeBoundingBox();
+
+  // Custom packs are often authored on a larger Blender grid than DriftFall.
+  // Fit each named object to the bounds of that exact built-in piece, not to
+  // one global scale: walls, floors, ramps and edit variants have different
+  // proportions and thicknesses. This keeps every uploaded piece on the
+  // game's 4-unit build grid while preserving its own shape.
+  const target = geo[object.name];
+  if (target) {
+    if (!target.boundingBox) target.computeBoundingBox();
+    const from = r.boundingBox, to = target.boundingBox;
+    const a = from.getSize(new THREE.Vector3()), b = to.getSize(new THREE.Vector3());
+    const ac = from.getCenter(new THREE.Vector3()), bc = to.getCenter(new THREE.Vector3());
+    const scale = new THREE.Vector3(
+      a.x > 1e-5 ? b.x / a.x : 1,
+      a.y > 1e-5 ? b.y / a.y : 1,
+      a.z > 1e-5 ? b.z / a.z : 1
+    );
+    const p = r.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.setXYZ(i,
+        (p.getX(i) - ac.x) * scale.x + bc.x,
+        (p.getY(i) - ac.y) * scale.y + bc.y,
+        (p.getZ(i) - ac.z) * scale.z + bc.z
+      );
+    }
+    p.needsUpdate = true;
+    // Non-uniform fitting changes the normal directions.
+    r.computeVertexNormals();
+    r.computeBoundingBox();
+  }
+  r.computeBoundingSphere();
+  return r;
 }
 
 /** puts every object of a loaded file that carries the name of a piece in its place. returns the names */
@@ -47,6 +86,14 @@ export const ofMaterial = m => new RegExp(`^(full_${m}_|ed_.+_${m}$|skirt_${m}$|
 
 /** Individual overrides: each GLB supplies exactly one named piece or edit. */
 async function loadIndividual(set, done) {
+  // A complete named GLB pack can be uploaded once from the Maker. Load all
+  // matching objects in one pass; individual overrides below still take priority.
+  const pack = await ownModel('piecepack').catch(() => null);
+  if (pack) try {
+    const model = await new GLTFLoader().parseAsync(pack, '');
+    done.push(...takePieces(model.scene));
+  } catch (e) { console.warn('Custom building pack: ' + e.message); }
+
   // Local Maker uploads must load even when there is no shared pieces.json entry.
   // Use every known game piece name plus any names configured for shared uploads.
   const names = new Set([...Object.keys(geo), ...Object.keys(set?.pieces || {})]);
