@@ -211,7 +211,9 @@ export class BuildPreview {
     this.white = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }); this.clock = 0; this.faint = new THREE.MeshBasicMaterial({ color: '#3f8dff', transparent: true, opacity: .22, depthWrite: false });
     this.shape = {}; for (const k of KINDS) this.shape[k] = tileShapes(k);
   }
-  show(slot, S) { if (!slot || slot.taken) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; this.mesh.position.set(o.x, o.y, o.z); this.mesh.rotation.y = o.yaw; this.mesh.visible = true; }
+  show(slot, S) { if (!slot || slot.taken) { this.mesh.visible = false; return; } const o = S.origin(slot); this.mesh.geometry = need(`ghost_${slot.kind}`); this.mesh.material = slot.ok ? this.ok : this.bad; // the preview glides to its new place in the grid; a long way, another kind of piece or a turn is taken at once
+    const M = this.mesh, now = performance.now() / 1000, k = 1 - Math.exp(-Math.min(.05, now - (this.shown || 0)) * 30); this.shown = now; const glide = M.visible && this.was === slot.kind && M.rotation.y === o.yaw && Math.hypot(o.x - M.position.x, o.y - M.position.y, o.z - M.position.z) < 7; this.was = slot.kind;
+    if (glide) M.position.lerp(at.set(o.x, o.y, o.z), k); else M.position.set(o.x, o.y, o.z); M.rotation.y = o.yaw; M.visible = true; }
   hide() { this.mesh.visible = false; }
   /** the piece itself makes room for the tiles while it is being edited, only on this screen */
   veil(a) { const B = this.S?.w.batch, v = this.veiled; if (v && v !== a && B) for (const id of [...v.inst, ...(v.foot || [])]) B.hide(id, false); this.veiled = a; if (a && B) for (const id of [...a.inst, ...(a.foot || [])]) B.hide(id, true); }
@@ -232,6 +234,7 @@ export class BuildPreview {
 }
 /** the quarters of a ramp (bits of its mask) under one of its nine tiles */
 const coverOf = n => { const c = n % 3, r = Math.floor(n / 3), out = []; for (const x of c === 1 ? [0, 1] : [c === 2 ? 0 : 1]) for (const z of r === 1 ? [0, 2] : [r === 2 ? 2 : 0]) out.push(x + z); return out; };
+const at = new THREE.Vector3();
 /** an arrow head with a notch, flat on the ramp */
 const arrow = new THREE.BufferGeometry(); arrow.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .42, -.46, 0, -.16, -.46, 0, .1, 0, 0, .68, .46, 0, -.16, .46, 0, .1], 3)); arrow.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 5, 0, 5, 4]);
 /**

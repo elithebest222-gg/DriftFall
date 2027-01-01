@@ -22,7 +22,7 @@ export class Actor {
   spawn(x, y, z, yaw = 0, mode = 'ground') {
     Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, yaw, footYaw: yaw, pitch: 0, hp: 100, sh: 0, alive: true, mode, grounded: mode === 'ground', h: STAND, deadT: 0 }); this.reset(); this.lift = this.slipX = this.slipZ = 0; this.floor.ref = null; const s = this.char.s; Object.assign(s, { dead: false, emote: null, glide: false, skydive: false, slide: false, swim: false, down: false, twist: 0, stepping: false }); this.char.one = { lo: null, up: null }; this.char.group.visible = mode !== 'bus'; this.char.setGlider(null); this.refit(); this.sync(0);
   }
-  eye() { return this.y + (this.downed ? .5 : this.crouched ? .95 : this.sliding ? .78 : 1.43); }
+  eye() { return this.y + (this.downed ? .5 : this.crouched ? .95 : this.sliding ? .78 : 1.43) * (BODY / .9); }
   get holding() { return this.building ? { type: 'build' } : this.inv.current(); }
   /** put the right thing in the hands */
   refit() { const it = this.inv.current(), c = this.char; if (this.dummy || this.downed) { c.equip(null); return; } if (this.building) c.equip({ type: 'build', id: '' }); else if (!it) c.equip({ type: 'pickaxe', id: this.look.pickaxe || 'default' }); else c.equip({ type: it.type, id: it.id, rarity: it.rarity }); }

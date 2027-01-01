@@ -1,7 +1,7 @@
 // Shared constants and data tables. No game logic lives here.
 export const TILE = 4, STOREY = 3.2, WORLD = 1000, HALF = WORLD / 2;
-/** people are drawn and simulated at this scale: a wall is twice as tall as a person */
-export const BODY = .9;
+/** people are drawn and simulated at this scale: a wall is well over twice as tall as a person, a floor four times as wide */
+export const BODY = .8;
 export const SLOT_KEYS = ['1', '2', '3', '4', '5'];
 
 export const RARITY = [

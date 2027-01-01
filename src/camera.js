@@ -1,4 +1,5 @@
 // Third-person shoulder camera: collision, aim zoom, recoil, shake and the cinematic modes.
+import { BODY } from './config.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { clamp, damp, lerp, wrap } from './util.js';
 import { save } from './save.js';
@@ -20,7 +21,7 @@ export class CameraRig {
     this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.crouch = damp(this.crouch, a.downed ? 1.9 : a.crouched || a.sliding ? 1 : 0, a.downed ? 5 : 11, dt);
     // recoil spring: part of the kick stays in the aim, the rest settles back
     const ky = this.vy * Math.min(1, dt * 22), kx = this.vx * Math.min(1, dt * 22); this.vy -= ky; this.vx -= kx; this.pitch = clamp(this.pitch + ky, -1.45, 1.42); this.yaw = wrap(this.yaw + kx);
-    const want = o.glide ? 6.2 + (o.fall || 0) * 1.4 : BACK * (S.camDist ?? 1), tight = o.sight ? .6 : 2.2; this.dist = damp(this.dist, want, 6, dt); const dist = lerp(this.dist, tight, this.ads), side = lerp(o.glide ? 0 : SIDE, o.sight ? .2 : .52, this.ads), h = lerp(1.47, 1.02, this.crouch) + (o.glide ? .5 : 0);
+    const want = o.glide ? 6.2 + (o.fall || 0) * 1.4 : BACK * (S.camDist ?? 1), tight = o.sight ? .6 : 2.2; this.dist = damp(this.dist, want, 6, dt); const dist = lerp(this.dist, tight, this.ads), side = lerp(o.glide ? 0 : SIDE, o.sight ? .2 : .52, this.ads), h = lerp(1.47, 1.02, this.crouch) * (BODY / .9) + (o.glide ? .5 : 0);
     const at = a.y + (a.lift || 0); this.py = this.snap || Math.abs(this.py - at) > 3 ? at : damp(this.py, at, a.grounded ? 16 : 40, dt); const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp, rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
     const hx = a.x + (a.slipX || 0), hy = this.py + h, hz = a.z + (a.slipZ || 0), ph = o.physics, skip = c => (c.ref?.isProp && !c.ref.big && c.x1 - c.x0 < .5) || (a.lift < -.02 && c.ref?.isPiece && c.ref.t < .6); /* on the way up onto a new ramp the ramp is not in the way */ let sd = side; if (ph) { const r = ph.ray(hx, hy, hz, rx, 0, rz, side + .25, skip); if (r) sd = Math.max(0, r.t - .25); }
     const ox = hx + rx * sd, oy = hy + .1, oz = hz + rz * sd; let d = dist; if (ph) { for (const [e, f] of [[0, 0], [.16, .1], [-.16, .1], [0, -.14]]) { const r = ph.ray(ox + rx * e, oy + f, oz + rz * e, -dx, -dy, -dz, dist + .25, skip); if (r) d = Math.min(d, Math.max(.35, r.t - .22)); } }
