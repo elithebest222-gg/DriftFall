@@ -95,30 +95,29 @@ export function bake(object, pieceName = object.name) {
     const from = r.boundingBox, to = target.boundingBox;
     const a = from.getSize(new THREE.Vector3()), b = to.getSize(new THREE.Vector3());
     const ac = from.getCenter(new THREE.Vector3()), bc = to.getCenter(new THREE.Vector3());
-    // One uniform scale keeps the source proportions and all bevels/steps.
-    // Fit inside the built-in piece bounds rather than stretching each axis.
-    const ratios = [];
-    if (a.x > 1e-5 && b.x > 1e-5) ratios.push(b.x / a.x);
-    if (a.y > 1e-5 && b.y > 1e-5) ratios.push(b.y / a.y);
-    if (a.z > 1e-5 && b.z > 1e-5) ratios.push(b.z / a.z);
-    const scale = ratios.length ? Math.min(...ratios) : 1;
-    const p = r.attributes.position;
+    // Match the built-in edit/collision envelope on each axis. A uniform
+    // "fit inside" scale leaves custom meshes undersized whenever the GLB's
+    // proportions differ from DriftFall's grid, making the edit/collision
+    // area appear displaced from the visible custom piece.
+    const sx = a.x > 1e-5 && b.x > 1e-5 ? b.x / a.x : 1;
+    const sy = a.y > 1e-5 && b.y > 1e-5 ? b.y / a.y : 1;
+    const sz = a.z > 1e-5 && b.z > 1e-5 ? b.z / a.z : 1;
+    const p = r.attributes.position, normals = r.attributes.normal;
+    const flip = !pieceName.startsWith('ed_');
     for (let i = 0; i < p.count; i++) {
-      // Whole building pieces use the pack's opposite horizontal forward
-      // convention. Edit meshes are authored in the edit-grid coordinate
-      // space, so rotating those a second time puts the cut on the wrong side.
-      const flip = !pieceName.startsWith('ed_');
+      // Whole pieces use the pack's opposite horizontal forward convention.
+      // Edit meshes already use edit-grid coordinates and must not be flipped.
       p.setXYZ(i,
-        (flip ? -1 : 1) * (p.getX(i) - ac.x) * scale + bc.x,
-        (p.getY(i) - ac.y) * scale + bc.y,
-        (flip ? -1 : 1) * (p.getZ(i) - ac.z) * scale + bc.z
+        (flip ? -1 : 1) * (p.getX(i) - ac.x) * sx + bc.x,
+        (p.getY(i) - ac.y) * sy + bc.y,
+        (flip ? -1 : 1) * (p.getZ(i) - ac.z) * sz + bc.z
       );
-      const normals = r.attributes.normal;
-      normals.setXYZ(i,
-        flip ? -normals.getX(i) : normals.getX(i),
-        normals.getY(i),
-        flip ? -normals.getZ(i) : normals.getZ(i)
-      );
+      // Inverse-transpose scaling keeps lighting correct after non-uniform fit.
+      const nx = (flip ? -1 : 1) * normals.getX(i) / sx;
+      const ny = normals.getY(i) / sy;
+      const nz = (flip ? -1 : 1) * normals.getZ(i) / sz;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+      normals.setXYZ(i, nx * inv, ny * inv, nz * inv);
     }
     p.needsUpdate = true;
     r.attributes.normal.needsUpdate = true;
