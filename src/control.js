@@ -1,4 +1,5 @@
 // Keyboard and mouse of the local player turned into the same `ctl` record and actions that bots and remote players use.
+import { WEAPONS } from './config.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { Trackpad, onPad } from './trackpad.js';
@@ -13,7 +14,7 @@ export class Control {
     const f = this.run ? 1 : (i.down('fwd') ? 1 : 0) - (i.down('back') ? 1 : 0), q = (i.down('right') ? 1 : 0) - (i.down('left') ? 1 : 0), L = Math.hypot(f, q) || 1, s = Math.sin(r.yaw), k = Math.cos(r.yaw), frozen = g.phase === 'ready'; c.mx = frozen ? 0 : (f * s - q * k) / L; c.mz = frozen ? 0 : (f * k + q * s) / L; c.sprint = save.settings.autoSprint || i.down('sprint'); c.tac = i.down('sprint'); c.walk = i.down('walk'); c.use = i.down('use') && !frozen; c.used = c.used || (i.hit('use') && !frozen);
     // crouch: tap to toggle, hold to crouch while held
     if (i.hit('crouch')) { this.at = g.time; this.crouch = !this.crouch; } if (!i.down('crouch') && this.crouch && (save.settings.holdCrouch || this.held)) this.crouch = false; this.held = i.down('crouch') && g.time - this.at > .28; if (i.hit('jump')) { c.jump = true; this.crouch = false; } if (c.sprint && f > 0 && !p.sliding && p.crouched && i.hit('sprint')) this.crouch = false; c.crouch = this.crouch;
-    const b = g.builder, free = !p.building && !b.ed && !frozen; c.fire = free && i.mouse[0]; c.fired = c.fired || (free && i.medge[0]); c.aim = pad ? this.pad.aim(i, p, free) : free && i.mouse[2]; if (pad) { const [down, press] = this.pad.shoot(dt, free); c.fire ||= down; c.fired ||= press; } if (!p.building && i.hit('reload')) c.reload = true;
+    const b = g.builder, free = !p.building && !b.ed && !frozen; c.fire = free && i.mouse[0]; c.fired = c.fired || (free && i.medge[0]); c.aim = pad ? this.pad.aim(i, p, free) : free && i.mouse[2]; if (pad) { const [down, press] = this.pad.shoot(dt, free); c.fire ||= down; c.fired ||= press; } if (!p.building && i.hit('reload')) { c.reload = true; const it = p.inv.current(), W = it?.type === 'weapon' && WEAPONS[it.id]; if (W && free) { const t = p.reloadT > 0 ? 'Already reloading' : it.mag >= W.mag ? 'Already full of ammo' : p.inv.reserve(W.ammo) <= 0 ? 'No ammo left' : ''; if (t) g.ui.toast(t); } }
     if ((p.mode === 'ground' || p.mode === 'swim') && !p.downed) {
       for (let n = 0; n < 5; n++) if (i.hit('slot' + (n + 1))) { b.stop(); g.act(p, 'select', n); } if (i.hit('pickaxe')) { b.stop(); g.act(p, 'select', -1); }
       if (i.spin && !p.building) this.cycle(p, i.spin > 0 ? 1 : -1); else if (i.spin && !b.ed) b.start(KINDS[(KINDS.indexOf(b.kind) + (i.spin > 0 ? 1 : 3)) % 4]); if (i.hit('drop') && p.inv.sel >= 0) g.act(p, 'drop', p.inv.sel); if (p.use && ((c.fired && p.use.t > .3) || (p.sprinting && c.jump))) g.act(p, 'stopuse');
