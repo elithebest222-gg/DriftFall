@@ -81,7 +81,6 @@ export function bake(object) {
   // one global scale: walls, floors, ramps and edit variants have different
   // proportions and thicknesses. This keeps every uploaded piece on the
   // game's 4-unit build grid while preserving its own shape.
-  const target = geo[object.name];
   if (target) {
     if (!target.boundingBox) target.computeBoundingBox();
     const from = r.boundingBox, to = target.boundingBox;
