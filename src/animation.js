@@ -57,8 +57,9 @@ const HOLD = {
 };
 // ---- the pickaxe is always in both hands. the same frame: where the right hand is, which way the handle points, which way the spike points. RH, LH: how far up the handle the hands are
 const RH = .07, LH = -.13, PALM = .08, grip = (hand, up, spike, o) => { const y = new V(...up).normalize(), z = new V(...spike); z.addScaledVector(y, -z.dot(y)).normalize(); return { p: new V(...hand), q: basis(new V().crossVectors(y, z), y, z, new Q()), ...o }; };
-/** SWING: how long a swing takes. HEWS: clips in which the pickaxe is moved. HAND: how long one swing needs to take over from another */
-const SWING = .54, HEWS = /^(t:)?(chop|pick_equip)/, HAND = .1;
+/** SWING: how long a swing takes. HEWS: clips in which the pickaxe is moved. HAND: how long one swing needs to take over from another. SETTLE: how long the arms take from one thing in the hands to the next */
+const SWING = .54, HEWS = /^(t:)?(chop|pick_equip)/, HAND = .1, SETTLE = .2;
+const ARMS = ['l', 'r'].flatMap(s => ['clavicle_', 'upperarm_', 'lowerarm_', 'hand_'].map(b => b + s)), _off = new THREE.Quaternion(), _h0 = { l: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, r: { p: new THREE.Vector3(), q: new THREE.Quaternion() } };
 const TOOL = {
   ready: grip([-.15, -.2, .28], [-.42, .88, .2], [.15, -.1, 1]), run: grip([-.1, -.2, .29], [-.74, .62, .24], [.2, -.1, 1]),
   // at: how much of the swing has passed. the hit counts at .43. ease: over 1 it speeds up, under 1 it slows down. turn, bend: the back
@@ -159,7 +160,7 @@ export class Character {
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
-    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; } if (this.gun2) { this.gun2.root.removeFromParent(); this.gun2 = null; } this.whirl = 0;
+    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; if (this.fresh && this.armQ) this.easeT = 0; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; } if (this.gun2) { this.gun2.root.removeFromParent(); this.gun2 = null; } this.whirl = 0;
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
@@ -181,15 +182,15 @@ export class Character {
   /** a character without a file has its smile painted on: an open mouth lies over it while its player talks */
   lips() { const B = this.bones.Head, inv = B.rq.clone().invert(); if (!this.lip) { const m = this.lip = new THREE.Mesh(mats('lipG', () => new THREE.SphereGeometry(1, 10, 8)), mats('lip', () => new THREE.MeshBasicMaterial({ color: '#4a1620' }))); m.quaternion.copy(inv); m.position.set(0, .026, .022 + .114).applyQuaternion(inv); B.add(m); } this.lip.visible = this.talk > .02 && !this.shape; this.lip.scale.set(.026, .004 + .02 * this.talk, .008); }
   body() { const s = this.shape, m = this.full[0]; if (!s) return; const far = this.lod > 1 && s.small; m.geometry = far ? s.small : this.fine ? s.near : s.far; m.material = far ? s.plainly : s.materials; }
-  blend(half, target, k) {
-    const W = this.w[half]; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
-    for (const n in W) { W[n] = lerp(W[n], target[n] || 0, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }
+  blend(half, target, k, soft) {
+    const W = this.w[half], V = soft; let sum = 0; for (const n in target) if (!(n in W)) W[n] = 0;
+    for (const n in W) { const to = V ? V[n] = lerp(V[n] || 0, target[n] || 0, k) : target[n] || 0; /* soft start: what the body is to do comes in gently as well */ W[n] = lerp(W[n], to, k); if (W[n] < .004 && !target[n]) W[n] = 0; sum += W[n]; }
     return sum || 1;
   }
   update(dt) {
     const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true; if (this.next && ((this.next.t -= dt) <= 0 || s.aim || !this.fresh)) this.now();
     this.talk = s.talk || this.talk > .01 ? damp(this.talk, s.talk || 0, s.talk > this.talk ? 40 : 22, dt) : 0; if (!this.shape && (this.talk || this.lip)) this.lips();
-    this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); this.runW = damp(this.runW, this.fresh ? s.aim ? 0 : this.dash || 0 : s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
+    if (this.fresh) { this.crouchS = damp(this.crouchS ?? 0, s.crouch ? 1 : 0, 26, dt); this.crouchW = damp(this.crouchW, this.crouchS, 26, dt); } else this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); if (this.fresh) { this.runS = damp(this.runS ?? 0, s.aim ? 0 : this.dash || 0, s.aim ? 40 : 18, dt); this.runW = damp(this.runW, this.runS, s.aim ? 40 : 18, dt); } else this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
     // --- locomotion weights
     const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
     if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
@@ -207,7 +208,7 @@ export class Character {
     for (const half of ['lo', 'up']) {
       const o = this.one[half]; let ow = 0;
       if (o) { if (half === 'lo' || this.one.lo !== o) o.t += dt * o.speed; if (o.t >= o.end) { if (o.loop) o.t = o.start + (o.t - o.end) % Math.max(.01, o.end - o.start); else { o.t = o.end; if (!o.hold && !(T && o.name === 'chop' && this.rests(o, dt))) o.dying = true; } } o['w' + half] = toward1(o['w' + half] || 0, o.dying ? 0 : 1, dt / (o.dying ? o.out : o.fade)); ow = o['w' + half] * o.k; if (o.dying && ow <= 0) { this.one[half] = null; ow = 0; } }
-      const sum = this.blend(half, half === 'lo' ? lo : up, 1 - Math.exp(-13 * dt)), W = this.w[half], e = ow * ow * (3 - 2 * ow);
+      const sum = this.blend(half, half === 'lo' ? lo : up, 1 - Math.exp(-(!T ? 13 : half === 'up' && !s.aim ? 17 : 25) * dt), T ? (this.soft ??= { lo: {}, up: {} })[half] : null), W = this.w[half], e = ow * ow * (3 - 2 * ow);
       for (const n in this.act[half]) if (!(n in W) && (!o || n !== o.clip)) this.act[half][n].setEffectiveWeight(0);
       for (const n in W) { const w = W[n] / sum * (1 - e) + (o && this.one[half] && o.clip === n ? e : 0); if (w <= 0 && !this.act[half][n]) continue; const a = this.action(half, n), m = M[n]; a.setEffectiveWeight(w); a.time = m.speed ? ((this.phase + m.steps[0]) % 1) * m.dur : this.at?.[n] ?? this.t % m.dur; }
       if (o && this.one[half]) { const a = this.action(half, o.clip); if (!(o.clip in W)) a.setEffectiveWeight(e); a.time = Math.min(o.t, M[o.clip].dur - .001); }
@@ -237,7 +238,7 @@ export class Character {
     if (s.climb) this.holdW = 0; if (this.holdW > .01) this.arms(dt); else if (this.gun) { this.gun.root.visible = false; if (this.gun2) this.gun2.root.visible = false; }
     if (s.climb) this.grab(s.climb); if (s.glide) this.hang(dt);
     if (T) { /* soles() did it */ } else if (s.grounded && s.ground && full && !s.slide && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
-    this.pose();
+    if (T) this.settle(dt); this.pose();
     if (this.back?.root && this.back.root.name === 'b_drone') this.back.root.position.y += Math.sin(this.t * 3) * .0006;
   }
   pose() {
@@ -246,10 +247,18 @@ export class Character {
     for (const [side, k] of [['l', this.s.glide ? 1.2 : L], ['r', this.s.glide ? 1.2 : R]]) for (const f of this.fingers[side]) { const a = f.thumb ? .28 * k : f.idx && side === 'r' && h?.type === 'gun' ? .55 : k; f.b.quaternion.copy(f.b.rl).multiply(q1.setFromAxisAngle(f.ax, a)); }
     if (this.help) this.flex();
   }
+  /** something else in the hands: the arms glide from the pose they had into the new one instead of jumping there, and what they hold comes along */
+  settle(dt) {
+    const B = this.bones, L = this.armQ ??= ARMS.map(() => new Q()), t = this.easeT; if (t < SETTLE) {
+      if (!t) { this.armOff ??= ARMS.map(() => new Q()); ARMS.forEach((n, i) => this.armOff[i].copy(L[i]).multiply(q1.copy(B[n].quaternion).invert())); } const u = (this.easeT = t + Math.max(dt, 1e-4)) / SETTLE, k = u >= 1 ? 0 : 1 - u * u * (3 - 2 * u);
+      for (const s in _h0) { const h = B['hand_' + s]; h.mq.multiplyQuaternions(h.par.mq, h.quaternion); _h0[s].p.copy(h.mp); _h0[s].q.copy(h.mq).invert(); }
+      if (k) { ARMS.forEach((n, i) => B[n].quaternion.premultiply(_off.identity().slerp(this.armOff[i], k))); this.fk(this.armB ??= ARMS.map(n => B[n])); for (const [s, g] of [['r', this.gun], ['l', this.gun2]]) if (g) { const h = B['hand_' + s]; q1.copy(h.mq).multiply(_h0[s].q); g.root.position.sub(_h0[s].p).applyQuaternion(q1).add(h.mp); g.root.quaternion.premultiply(q1); } }
+    } ARMS.forEach((n, i) => L[i].copy(B[n].quaternion));
+  }
   /** two-bone IK in model space. target/pole are model-space */
   ik(a, b, c, target, pole, len, w) {
     const A = a.mp, l1 = len[0], l2 = len[1]; t1.copy(target); if (w < 1) t1.lerpVectors(c.mp, target, w); t2.subVectors(t1, A); let D = t2.length(); D = clamp(D, .08, (l1 + l2) * .9985); t2.normalize(); const ca = (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D);
-    t3.copy(pole).addScaledVector(t2, -pole.dot(t2)).normalize(); t4.copy(A).addScaledVector(t2, ca * l1).addScaledVector(t3, Math.sqrt(Math.max(0, 1 - ca * ca)) * l1); t5.copy(A).addScaledVector(t2, D);
+    t3.copy(pole).addScaledVector(t2, -pole.dot(t2)).normalize(); if (w < 1) { /* only partly led: the elbow stays as much where it was */ t4.subVectors(b.mp, A); t4.addScaledVector(t2, -t4.dot(t2)); const L = t4.length(); if (L > .004) t3.lerp(t4.multiplyScalar(1 / L), 1 - w).normalize(); } t4.copy(A).addScaledVector(t2, ca * l1).addScaledVector(t3, Math.sqrt(Math.max(0, 1 - ca * ca)) * l1); t5.copy(A).addScaledVector(t2, D);
     q1.setFromUnitVectors(t6.subVectors(b.mp, A).normalize(), t3.subVectors(t4, A).normalize()); this.spin(a, q1); b.mq.multiplyQuaternions(a.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(a.mq).add(A); c.mp.copy(c.position).applyQuaternion(b.mq).add(b.mp);
     q1.setFromUnitVectors(t6.subVectors(c.mp, b.mp).normalize(), t3.subVectors(t5, b.mp).normalize()); this.spin(b, q1); c.mq.multiplyQuaternions(b.mq, c.quaternion); c.mp.copy(c.position).applyQuaternion(b.mq).add(b.mp);
   }
