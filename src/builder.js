@@ -64,7 +64,7 @@ export class Builder {
   look() { if (this.ed || !this.a.alive || this.a.downed || this.a.mode !== 'ground') return null; const p = this.target(); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
   mayEdit(p) { return !!p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || (this.g.mode.creative && p.kind !== 'ramp')) && (!p.owner || p.owner.team === this.a.team); }
   beginEdit() {
-    const g = this.g, a = this.a, p = this.target(); if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }
+    const g = this.g, a = this.a, p = this.target(); if (g.mode.nobuild) { g.ui.toast('No building in this cup'); return; } if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }
     this.back = a.building; if (!a.building) this.g.act(a, 'mode', true); this.g.act(a, 'editing', true); const mask = p.world && !p.edited ? FULL[p.kind] : p.mask; this.ed = { p, mask, from: mask, paint: null, hover: -1, path: p.kind === 'ramp' ? pathOf(mask) : null, whole: -1, dir: p.dir, at: g.time }; a.editing = p; this.pv.hide(); audio.play('ui_open', { vol: .4 });
   }
   /** what the painted tiles stand for: { dir, mask } or null when they are no shape of the table */
