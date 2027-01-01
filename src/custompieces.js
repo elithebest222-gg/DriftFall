@@ -62,13 +62,19 @@ export function bake(object) {
     const scale = ratios.length ? Math.min(...ratios) : 1;
     const p = r.attributes.position;
     for (let i = 0; i < p.count; i++) {
+      // The uploaded Fortnite pack uses the opposite horizontal forward
+      // convention from DriftFall's build grid. Convert local X/Z by 180°
+      // around the vertical axis before fitting; leave height unchanged.
       p.setXYZ(i,
-        (p.getX(i) - ac.x) * scale + bc.x,
+        -(p.getX(i) - ac.x) * scale + bc.x,
         (p.getY(i) - ac.y) * scale + bc.y,
-        (p.getZ(i) - ac.z) * scale + bc.z
+        -(p.getZ(i) - ac.z) * scale + bc.z
       );
+      const normals = r.attributes.normal;
+      normals.setXYZ(i, -normals.getX(i), normals.getY(i), -normals.getZ(i));
     }
     p.needsUpdate = true;
+    r.attributes.normal.needsUpdate = true;
     // Uniform scaling preserves normal directions and the original mesh shape.
     r.computeBoundingBox();
   }
