@@ -2,8 +2,7 @@
   "help": "For everybody. off: edits switched off. mirror: models shown mirrored.",
   "off": [
     "wall:lowsmall",
-    "wall:low",
-    "ramp:rampu"
+    "wall:low"
   ],
   "mirror": []
 }

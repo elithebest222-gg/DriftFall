@@ -33,7 +33,7 @@ export class Builder {
     // without a mouse the key of a piece does the click as well: once more places it, holding it keeps building
     let click = input.medge[0], down = input.mouse[0]; if (onPad()) { const k = PLANS.find(q => input.hit(q)); if (k) { if (a.building && this.kind === k) click = down = true; this.keyAt = g.time; } else if (a.building && input.down(this.kind) && g.time - this.keyAt > .24) down = true; }
     if (input.hit('repair') || (input.down('repair') && this.mendT <= 0)) this.mend(input.hit('repair'));
-    for (const k of PLANS) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (!a.building) { this.pv.hide(); return; }
+    for (const k of PLANS) if (input.hit(k)) this.start(k); if (input.hit('build')) { if (a.building) this.stop(); else this.start(); } if (input.hit('edit')) { this.beginEdit(); return; } if (input.hit('reset')) { /* an edited piece in front is whole again with one press */ const p = this.target(); if (this.mayEdit(p) && p.mask !== FULL[p.kind]) { this.beginEdit(); if (this.ed) { this.wipe(); this.finishEdit(true); } return; } } if (!a.building) { this.pv.hide(); return; }
     if (this.kind === 'trap') { this.pv.hide(); this.trapTick(click, down); return; }
     if (input.hit('reload')) { this.turn = (this.turn + 1) % 4; audio.ui('ui_hover'); } if (input.hit('mat') || input.medge[2]) this.nextMat();
     const s = this.slot = S.aim(this.kind, this.aimFrom(), a.yaw, a.pitch, this.turn); this.pv.show(s, S, this.usable()); // a click that comes a moment too early is kept: in the middle of a jump or a turn the spot is often free a few frames later
@@ -81,9 +81,11 @@ export class Builder {
   wrong() { audio.ui('ui_error'); this.g.ui.toast(this.ed.p.kind === 'ramp' ? 'Drag over the tiles in the direction you want to walk up' : 'These tiles make no shape: right click starts again'); }
   /** the places the crosshair passed since the last frame, so that a quick stroke leaves no tile out */
   trail(n) { const e = this.ed, b = e.last, k = b && P.on ? Math.min(40, Math.ceil(Math.hypot(P.x - b[0], P.z - b[1]) / .2)) : 1, out = []; for (let i = 1; i < k; i++) { const x = b[0] + (P.x - b[0]) * i / k, z = b[1] + (P.z - b[1]) * i / k; out.push([x, z, tileOf(e.p.kind, x, z)]); } out.push([P.x, P.z, n]); e.last = P.on ? [P.x, P.z] : null; return out; }
+  /** all tiles are back */
+  wipe() { const e = this.ed; e.mask = FULL[e.p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); this.pv.pulse(); }
   editTick(input, dt = 0) {
     const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
-    if (input.medge[2]) { e.mask = FULL[p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); this.pv.pulse(); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
+    if (input.medge[2] || input.hit('reset')) { this.wipe(); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
     // without a mouse: keep the edit key down and move over the tiles, that is the same as dragging with the button
     let down = input.mouse[0]; if (onPad() && !e.over) { if (!input.down('edit')) { if (!e.swept) e.over = true; } else if (e.swept) down = true; else if (P.on) { e.start ||= [P.x, P.z]; if (this.g.time - e.at > .16 && Math.hypot(P.x - e.start[0], P.z - e.start[1]) > .3) { down = e.swept = true; e.last = e.start; } } }
     if (!down && e.paint !== null && this.released()) return; if (e.wait > 0) { if (down) e.wait = 0; else if ((e.wait -= dt) <= 0) { this.finishEdit(true); return; } } if (p.kind === 'ramp') { this.rampTick(down, n); return; }

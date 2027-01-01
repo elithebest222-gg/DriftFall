@@ -32,6 +32,13 @@ export const ACTS = {
   edit(g, a, key, mask, dir) {
     const S = g.world.structures, p = S.pieces.get(String(key)); if (!fit(a) || a.mode !== 'ground' || g.mode.nobuild || !g.live || !p || p.dead || !(p.kind in FULL) || !int(mask, 1, LAST[p.kind]) || !editOn(p.kind, mask) || p.max > 1e8 || (p.world && (!g.mode.creative || p.kind === 'ramp')) || (p.owner && p.owner.team !== a.team) || away(p, a) > 11) return false; if (!S.edit(p, mask, p.kind === 'ramp' && int(dir, 0, 3) ? dir : p.dir)) return false; a.char.play('build', { half: 'up', speed: 2.4, fade: .04 }); g.editFx(p); g.stat(a, 'edits'); if (g.server) g.app.pieceEdit(p); return true;
   },
+  /** opens or shuts a door by hand. when that is not possible, the server tells everybody again how the door is */
+  door(g, a, key, open) {
+    const S = g.world.structures, p = S.pieces.get(String(key)), q = p?.gate; if (!q || p.dead) return false; if (!fit(a) || a.mode !== 'ground' || Math.hypot(q.cx - a.x, q.cz - a.z) > 3.2 || Math.abs(p.o.y - a.y) > 2 || !S.door(p, a, open === true)) { q.told = null; return false; }
+    a.char.play('build', { half: 'up', speed: 2.6, fade: .05 }); return true;
+  },
+  /** the setting "Auto open doors" of a player */
+  doors(g, a, on) { a.autoDoor = on === true; return true; },
   /** up: a whole piece is rebuilt in the next better material. otherwise a damaged one gets a quarter of its strength back */
   repair(g, a, key, up) {
     const S = g.world.structures, p = S.pieces.get(String(key)), inv = a.inv; if (!fit(a) || a.mode !== 'ground' || g.mode.nobuild || !g.live || !p || p.dead || p.world || !(p.kind in FULL) || p.owner?.team !== a.team || away(p, a) > 11 || a.clock < (a.mendAt || 0)) return false;

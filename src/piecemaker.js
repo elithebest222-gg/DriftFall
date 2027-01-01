@@ -70,7 +70,7 @@ export function pieceTab(P) {
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(g, 3)); const l = new THREE.LineSegments(G, red); l.renderOrder = 5; return l;
   }
   function frame(dt, w, h) {
-    const R = P.renderer(); if (W) { const A = W.w.actors; A.length = 0; if (door && W.a.gate) A.push({ alive: true, x: W.a.gate.cx + W.a.gate.nx * .6, y: W.o.y, z: W.a.gate.cz + W.a.gate.nz * .6 }); W.w.structures.update(dt); }
+    const R = P.renderer(); if (W) { const A = W.w.actors; A.length = 0; if (door && W.a.gate) A.push({ alive: true, autoDoor: true, x: W.a.gate.cx + W.a.gate.nx * .6, y: W.o.y, z: W.a.gate.cz + W.a.gate.nz * .6 }); W.w.structures.update(dt); }
     cam.aspect = w / h; const d = far * Math.max(1, .95 / cam.aspect); cam.position.set(Math.sin(yaw) * Math.cos(tip) * d, 1.5 + Math.sin(tip) * d, -Math.cos(yaw) * Math.cos(tip) * d); cam.lookAt(0, 1.5, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (W) { W.w.batch.px = cam.position.x - stage.position.x; W.w.batch.pz = cam.position.z - stage.position.z; } R.setClearColor(0, 0); R.render(scene, cam);
   }
   P.canvas.addEventListener('pointerdown', e => { if (on) held = [e.clientX, e.clientY]; }); P.canvas.addEventListener('pointermove', e => { if (!on || !held) return; yaw += (e.clientX - held[0]) * .009; tip = Math.max(-1.3, Math.min(1.45, tip + (e.clientY - held[1]) * .007)); held = [e.clientX, e.clientY]; }); for (const k of ['pointerup', 'pointercancel']) P.canvas.addEventListener(k, () => { held = null; });

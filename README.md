@@ -51,7 +51,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | W A S D or arrow keys | Move | Left mouse | Shoot, place, swing |
 | Mouse | Look | Right mouse | Aim |
 | Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload |
-| Shift | Tactical sprint (you sprint by default; Settings can turn that off) | E | Pick up; hold it to open, revive, collect a card or use a van |
+| Shift | Tactical sprint (you sprint by default; Settings can turn that off) | E | Pick up, open or close a door; hold it to open a chest, revive, collect a card or use a van |
 | Ctrl | Crouch; slide while running | F | Pickaxe |
 | = | Auto-run, on and off | 1-5 | Item slots |
 | ` | Walk quietly | Mouse wheel | Next item |
@@ -67,7 +67,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | G | Edit a piece; right mouse resets the edit; G again finishes it | U | Drop item |
 | H | Repair a damaged piece; upgrade a whole one | | |
 
-All keys can be changed in **Settings, Keyboard**. There are three layouts to start from: **Standard**, **Pickaxe on 1** (items on 2 to 6) and **Old School** (F1 to F5 are wall, floor, ramp, roof and trap, and F1 outside of build mode is the pickaxe; on a Chromebook hold the search key for F1 to F5). The arrow keys walk; the same page lets them look around instead.
+All keys can be changed in **Settings, Keyboard**. Click a field, then press a key or a mouse button (also the two on the side and the wheel itself) or turn the scroll wheel: up and down are two different ones. A mouse button or a wheel direction with an action of its own no longer does what it usually does. **Reset an edited piece** is there for the scroll wheel: one step makes an edited piece whole again, in the edit or just looking at it. There are three layouts to start from: **Standard**, **Pickaxe on 1** (items on 2 to 6) and **Old School** (F1 to F5 are wall, floor, ramp, roof and trap, and F1 outside of build mode is the pickaxe; on a Chromebook hold the search key for F1 to F5). The arrow keys walk; the same page lets them look around instead.
 
 **Trackpad:** a Chromebook asks once whether you play with a trackpad or a mouse. Any other laptop: Settings, Controls, Trackpad controls. With them the game is played like this:
 
