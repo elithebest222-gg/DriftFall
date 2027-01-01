@@ -28,7 +28,7 @@ import { Link } from './net/link.js';
 import { NetGame } from './net/client.js';
 import { Input } from './input.js';
 import { Lobby } from './lobby.js';
-import { openCup, save, persist, saveNow, trimSave } from './save.js';
+import { onPrefs, openCup, save, persist, saveNow, trimSave } from './save.js';
 import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './seasons.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
 import { UI } from './ui.js';
@@ -61,7 +61,7 @@ class App {
   constructor() {
     const canvas = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !WEAK && save.settings.quality !== 'low', powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, .08, 2200);
     this.quality = {}; this.scale = 1; this.uiRoot = $('ui'); this.input = new Input(canvas); this.ui = new UI(this.uiRoot, this); this.admin = false; this.powers = {}; this.accounts = new Accounts(this); this.net = new Link(this); this.board = new WorldBoard(this); this.comms = new Comms(this); this.social = new Social(this); this.friends = new Friends(this); this.drafts = new Drafts(); this.island = null; this.game = null; this.lobby = null; this.busy = false; this.fps = 60; this.slow = 0; this.fast = 0; this.version = VERSION; this.applyQuality(); this.resize();
-    addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); audio.ready(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
+    onPrefs(now => this.prefsCame(now)); addEventListener('resize', () => this.resize()); const unlock = () => audio.unlock(); audio.ready(); addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); this.input.onLock = on => { if (!on && this.game && this.input.enabled && !this.ui.modal && !this.game.over && !this.busy) this.ui.pause(); };
     addEventListener('beforeunload', e => { if ((this.game && !this.game.over && this.input.enabled) || this.net.rooms?.guests) e.preventDefault(); }); addEventListener('pagehide', () => { if (this.game?.mode.ranked || this.game?.mode.cup) { this.net.rooms?.walkOut(this.game); this.game.quit(); this.board.leave(); saveNow(); } this.net.rooms?.stop(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.ui.modal && !this.game.over && !this.busy && this.game.role === 'local') this.ui.pause(); if (audio.ctx) document.hidden && !(this.comms.friends && save.settings.voice) ? audio.ctx.suspend() : audio.ctx.resume(); });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fail(new Error('The graphics driver reset. Reload the page to carry on.')); });
   }
@@ -90,6 +90,8 @@ class App {
   attach(g) { g.rig = new CameraRig(this.cam); g.control = new Control(g); g.builder = new Builder(g, g.player); g.show = new Show(g); }
   note(t) { if (this.game) this.ui.toast(t); }
   /** logged in or out, or something new from another device: the menus show it and the party hears a new name or look */
+  /** an account brought settings along that differ from those in use */
+  prefsCame(now) { const any = (...L) => L.some(k => now.has(k)), c = this.comms; if (any('keys', 'layout', 'arrows')) this.input.rebind(); if (any('master', 'music', 'sfx')) audio.volumes(); if (now.has('listed')) this.board.relist(); if (any('chat', 'voice', 'voiceVol', 'talkMode', 'talkTo', 'micGate')) { if (now.has('talkMode')) c.live = c.held = false; c.renew(); } document.querySelector('.setp')?.redraw?.(); }
   accountChanged() { this.rights(); const k = JSON.stringify([save.name, save.look, save.emotes]); if (this.who !== undefined && this.who !== k) { this.net.sync(); this.board.renew(); } this.who = k; this.poster(); if (!this.game) this.lobby?.refresh(); }
 
   /** is this the account of an admin? then it owns everything (admin.js) */
