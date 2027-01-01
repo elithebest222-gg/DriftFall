@@ -43,6 +43,46 @@ export function bake(object) {
   r.setIndex(Array.from({ length: n }, (_, i) => i));
   r.computeBoundingBox();
 
+  // The supplied metal ramp's source mesh is a stair flight (individual flat
+  // treads). Keep its side rails/supports, but replace the tread tops with one
+  // continuous sloped metal deck so the player and edit surface see a ramp.
+  if (object.name === 'full_metal_ramp') {
+    const p = r.attributes.position, c = r.attributes.color, keptP = [], keptN = [], keptC = [];
+    const top = [];
+    for (let i = 0; i < p.count; i += 3) {
+      const ax=p.getX(i), ay=p.getY(i), az=p.getZ(i), bx=p.getX(i+1), by=p.getY(i+1), bz=p.getZ(i+1), cx=p.getX(i+2), cy=p.getY(i+2), cz=p.getZ(i+2);
+      const ux=bx-ax, uy=by-ay, uz=bz-az, vx=cx-ax, vy=cy-ay, vz=cz-az;
+      const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, len=Math.hypot(nx,ny,nz)||1;
+      if (ny/len > .65) top.push([(ax+bx+cx)/3,(ay+by+cy)/3,(az+bz+cz)/3]);
+    }
+    // Fit the ramp deck to the upper stair surfaces: y = ax + bz + d.
+    let sx=0, sz=0, sy=0, sxx=0, szz=0, sxz=0, sxy=0, szy=0, count=0;
+    for (const [x,y,z] of top) { sx+=x; sy+=y; sz+=z; sxx+=x*x; szz+=z*z; sxz+=x*z; sxy+=x*y; szy+=z*y; count++; }
+    const xx=sxx-sx*sx/count, zz=szz-sz*sz/count, xz=sxz-sx*sz/count, xy=sxy-sx*sy/count, zy=szy-sz*sy/count, det=xx*zz-xz*xz;
+    if (count > 10 && Math.abs(det) > 1e-8) {
+      const a=(xy*zz-zy*xz)/det, b=(zy*xx-xy*xz)/det, d=sy/count-a*sx/count-b*sz/count;
+      const bb=r.boundingBox, minX=bb.min.x, maxX=bb.max.x, minZ=bb.min.z, maxZ=bb.max.z;
+      const planeY=(x,z)=>a*x+b*z+d;
+      const deckColor=[.42,.45,.49, .25/16];
+      // Remove only upward-facing tread triangles close to the fitted deck.
+      for (let i=0;i<p.count;i+=3) {
+        const ax=p.getX(i), ay=p.getY(i), az=p.getZ(i), bx=p.getX(i+1), by=p.getY(i+1), bz=p.getZ(i+1), cx=p.getX(i+2), cy=p.getY(i+2), cz=p.getZ(i+2);
+        const ux=bx-ax, uy=by-ay, uz=bz-az, vx=cx-ax, vy=cy-ay, vz=cz-az, ny=uz*vx-ux*vz, nx=uy*vz-uz*vy, nz=ux*vy-uy*vx, len=Math.hypot(nx,ny,nz)||1;
+        const mx=(ax+bx+cx)/3, my=(ay+by+cy)/3, mz=(az+bz+cz)/3;
+        const tread=ny/len>.65 && Math.abs(my-planeY(mx,mz))<.42;
+        if (tread) continue;
+        for (let j=0;j<3;j++) { const k=i+j; keptP.push(p.getX(k),p.getY(k),p.getZ(k)); keptN.push(r.attributes.normal.getX(k),r.attributes.normal.getY(k),r.attributes.normal.getZ(k)); keptC.push(c.getX(k),c.getY(k),c.getZ(k),c.getW(k)); }
+      }
+      const deck=[[minX,planeY(minX,minZ),minZ],[maxX,planeY(maxX,minZ),minZ],[maxX,planeY(maxX,maxZ),maxZ],[minX,planeY(minX,maxZ),maxZ]];
+      for (const q of [0,1,2,0,2,3]) { const v=deck[q], normal=new THREE.Vector3(-a,1,-b).normalize(); keptP.push(...v); keptN.push(normal.x,normal.y,normal.z); keptC.push(...deckColor); }
+      r.setAttribute('position',new THREE.Float32BufferAttribute(keptP,3));
+      r.setAttribute('normal',new THREE.Float32BufferAttribute(keptN,3));
+      r.setAttribute('color',new THREE.Float32BufferAttribute(keptC,4));
+      r.setIndex(Array.from({length:keptP.length/3},(_,i)=>i));
+      r.computeBoundingBox(); r.computeBoundingSphere();
+    }
+  }
+
   // Ramp meshes in uploaded GLBs can be authored facing the opposite way from
   // DriftFall's canonical ramp. Align their uphill direction to the built-in
   // piece before fitting the bounds, so a placed ramp cannot appear backwards.
