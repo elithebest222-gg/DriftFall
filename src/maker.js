@@ -115,7 +115,7 @@ const PAGE = {
   build() {
     const mats = [['wood','Wood'],['stone','Brick'],['metal','Metal']], kinds = [['wall','Wall'],['floor','Floor'],['ramp','Ramp'],['roof','Cone']];
     const rows = mats.map(([mat,label]) => {
-      const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(kind + ':' + id, mat))));
+      const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat))));
       return '<details open><summary>' + label + ' — individual pieces and edits</summary><div class="piecegrid">' + names.map(name => '<label class="fld"><b>' + esc(name) + '</b><input type="file" accept=".glb" data-piece="' + esc(name) + '"><small>One GLB for this piece only</small></label>').join('') + '</div></details>';
     }).join('');
     return '<h2>Custom player building</h2><p>Customize every building piece separately. Upload a different GLB for each wall, floor, ramp, cone and edit shape. You can mix custom and default pieces; changing one does not replace the others.</p><p>Each GLB must contain one mesh/object with the exact name shown. Keep the piece centred and close to the default piece scale. Placement, collision and edit rules remain game-controlled.</p>' + rows + '<p class="ok" id="buildSay">Choose any individual piece to save it in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>For shared custom pieces, upload each GLB to custom/ and add its exact object name and filename to the pieces object in custom/pieces.json.</p>';
@@ -250,7 +250,7 @@ form.addEventListener('click', async e => {
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
   else if (b.id === 'buildClear') {
     for (const mat of ['wood','brick','metal']) await ownModel(mat, null);
-    const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(kind + ':' + id, mat)))));
+    const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(id, mat)))));
     for (const name of names) await ownModel('piece:' + name, null);
     const q = $('#buildSay'); if (q) q.textContent = 'All local custom building pieces removed. Reload the game.';
   }
