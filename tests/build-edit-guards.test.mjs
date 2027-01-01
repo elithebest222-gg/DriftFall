@@ -15,7 +15,7 @@ function fixture() {
   return { game, actor, piece, editCount: () => edits };
 }
 
-const mask = FULL.wall;
+const mask = 0b111101101; // valid centered door edit
 {
   const { game, actor, editCount } = fixture();
   assert.equal(ACTS.edit(game, actor, 'wall:test', mask), true, 'a living grounded teammate can edit their own piece during a live match');
