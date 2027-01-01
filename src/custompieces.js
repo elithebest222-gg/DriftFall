@@ -13,7 +13,7 @@ const white = new THREE.Color(1, 1, 1);
 // DriftFall name depending on how the GLB was exported.
 const FORTNITE_PIECES = {
   PBW_M1_StairW_LOD0: 'full_metal_ramp',
-  PBW_M1_StairF_LOD0: 'ed_ramphalf_metal',
+  PBW_M1_StairF_LOD0: 'ed_ramphalf2_metal',
   PBW_M1_StairT_LOD0: 'ed_rampl_metal',
   PBW_M1_Floor_LOD0: 'full_metal_floor',
   PBW_M1_Solid_LOD0: 'full_metal_wall',
