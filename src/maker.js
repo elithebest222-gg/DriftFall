@@ -113,7 +113,12 @@ const small = (f, what) => `<p>Save the small file. It only has what the game ne
 const paints = () => { const i = model?.suit?.info; if (!i?.paintable.length) return ''; const odd = i.odd.filter(k => !model.paint[k]); return `<details${odd.length || Object.keys(model.paint).length ? ' open' : ''}><summary>Wrong colours? Change its pictures</summary>${odd.length ? `<p class="bad">In this file ${odd.map(k => `<b>${esc(k)}</b>`).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} a mask where the colours should be. The right picture is not in the file. If you have it (its name often ends in _D, _Color or _BaseColor), pick it here.</p>` : ''}<div class="duo">${i.paintable.slice(0, 8).map(k => F(esc(k) + (model.paint[k] ? ` <i class="ok">${esc(model.paint[k].name)}</i>` : ''), `<input type="file" data-paint="${esc(k)}" accept=".png,.jpg,.jpeg,.webp" aria-label="Picture for ${esc(k)}">`)).join('')}</div></details>`; };
 const PAGE = {
   build() {
-    return '<h2>Custom player building</h2><p>Upload your own GLB building-piece models. These replace the look of your walls, floors, ramps, cones and edit variants while keeping the game\'s placement, collision and edit rules.</p><div class="duo"><label class="fld"><b>Wood building set (.glb)</b><input type="file" accept=".glb" data-buildmat="wood"></label><label class="fld"><b>Brick building set (.glb)</b><input type="file" accept=".glb" data-buildmat="brick"></label><label class="fld"><b>Metal building set (.glb)</b><input type="file" accept=".glb" data-buildmat="metal"></label></div><p class="ok" id="buildSay">Choose a model to save it for this browser.</p><h2>Required model names</h2><p>Wood: full_wood_wall, full_wood_floor, full_wood_ramp, full_wood_roof. Brick: use stone in those names (full_stone_wall, etc). Metal: full_metal_wall, full_metal_floor, full_metal_ramp, full_metal_roof. Edit variants can use names such as ed_door_wood or ed_ramp_half_wood. Keep each piece centred on its own origin and at the starter model scale.</p><div class="row"><button class="b q" id="buildClear">Remove my local building sets</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/upload/main/custom/buildings">Upload shared models</a></div><p>Local models are saved only in this browser. To share a set with everyone, upload the GLBs to custom/ and put their filenames in custom/pieces.json.</p>';
+    const mats = [['wood','Wood'],['stone','Brick'],['metal','Metal']], kinds = [['wall','Wall'],['floor','Floor'],['ramp','Ramp'],['roof','Cone']];
+    const rows = mats.map(([mat,label]) => {
+      const names = kinds.map(([kind]) => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(kind + ':' + id, mat))));
+      return '<details open><summary>' + label + ' — individual pieces and edits</summary><div class="piecegrid">' + names.map(name => '<label class="fld"><b>' + esc(name) + '</b><input type="file" accept=".glb" data-piece="' + esc(name) + '"><small>One GLB for this piece only</small></label>').join('') + '</div></details>';
+    }).join('');
+    return '<h2>Custom player building</h2><p>Customize every building piece separately. Upload a different GLB for each wall, floor, ramp, cone and edit shape. You can mix custom and default pieces; changing one does not replace the others.</p><p>Each GLB must contain one mesh/object with the exact name shown. Keep the piece centred and close to the default piece scale. Placement, collision and edit rules remain game-controlled.</p>' + rows + '<p class="ok" id="buildSay">Choose any individual piece to save it in this browser.</p><div class="row"><button class="b q" id="buildClear">Remove all my local custom pieces</button><a class="b" target="_blank" rel="noopener" href="https://github.com/elithebest222-gg/DriftFall/edit/main/custom/pieces.json">Configure shared pieces.json</a></div><p>For shared custom pieces, upload each GLB to custom/ and add its exact object name and filename to the pieces object in custom/pieces.json.</p>';
   },
   edits() {
     const off = new Set(offList()), flip = new Set(mirrorList()), mat = now.mat, group = { wall: 'Walls', floor: 'Floors', ramp: 'Ramps', roof: 'Cones' };
@@ -218,13 +223,13 @@ function changed(e) {
 }
 form.addEventListener('input', changed); form.addEventListener('change', e => {
   if (e.target.type !== 'file') return;
-  if (e.target.dataset.buildmat) {
-    const f = e.target.files && e.target.files[0], k = e.target.dataset.buildmat;
+  if (e.target.dataset.piece) {
+    const f = e.target.files && e.target.files[0], name = e.target.dataset.piece;
     if (!f) return;
     if (!/\\.glb$/i.test(f.name)) { say('Choose a .glb file.', true); return; }
-    f.arrayBuffer().then(buf => ownModel(k, buf)).then(() => {
-      const q = $('#buildSay'); if (q) q.textContent = f.name + ' saved for this browser. Reload the game to use it.';
-      say('Custom ' + k + ' building set saved');
+    f.arrayBuffer().then(buf => ownModel('piece:' + name, buf)).then(() => {
+      const q = $('#buildSay'); if (q) q.textContent = name + ' saved from ' + f.name + '. Reload the game to use this piece.';
+      say('Saved custom ' + name);
     }).catch(err => say('Could not save model: ' + err.message, true));
   } else changed(e);
 });
@@ -244,8 +249,10 @@ form.addEventListener('click', async e => {
   } if (now.tab === 'gear') gear.click(b); else if (now.tab === 'shop' && shop.click(b)) return; else if (now.tab === 'map' && !/^copy1?$/.test(b.id)) map.click(b); else if (b.id === 'small') save(); else if (b.id === 'dice') { const { name, text, rarity } = now.skin; roll(); Object.assign(now.skin, { name, text, rarity }); draw(); }
   else if (b.id === 'copy' || b.id === 'copy1') { const box = $('#out'), t = b.id === 'copy1' ? JSON.stringify(entry(), null, 2) : box.value; try { await navigator.clipboard.writeText(t); $('#done').textContent = 'Copied'; } catch { box.value = t; box.focus(); box.select(); $('#done').textContent = 'Press Ctrl + C now'; } setTimeout(() => { const q = $('#done'); if (q) q.textContent = ''; }, 4000); }
   else if (b.id === 'buildClear') {
-    for (const k of ['wood','brick','metal']) await ownModel(k, null);
-    const q = $('#buildSay'); if (q) q.textContent = 'Local custom building sets removed. Reload the game.';
+    for (const mat of ['wood','brick','metal']) await ownModel(mat, null);
+    const names = ['wood','stone','metal'].flatMap(mat => ['wall','floor','ramp','roof'].map(kind => 'full_' + mat + '_' + kind).concat(Object.entries(allEdits()).flatMap(([kind,L]) => L.flatMap(([id]) => piecesOf(kind + ':' + id, mat)))));
+    for (const name of names) await ownModel('piece:' + name, null);
+    const q = $('#buildSay'); if (q) q.textContent = 'All local custom building pieces removed. Reload the game.';
   }
   else if (d.move) showMove(d.move); else if (d.see) { const [tab, id] = d.see.split(':'); $('#poster').hidden = tab !== 'screen'; hush(); if (tab === 'gear') { still(); const t = pageTools.find(t => t.id === id); gear.hold(t.kind, id, true).then(() => say(t.name)); } else if (tab === 'skin') { still(); wear(id); say(OUTFITS[id].name); } else if (tab === 'emote') { if (!anims.m.clips[id]) return; wanted = null; man.s.speed = 0; man.s.emote = id; man.play(id, { loop: EMOTES[id].loop, hold: true, fade: .1 }); say(EMOTES[id].name); const u = EMOTES[id].snd && ((await import('./audio.js')).OWN[EMOTES[id].snd] || assetURL(`audio/${EMOTES[id].snd}.mp3`)); if (u) { song = new Audio(u); song.loop = EMOTES[id].loop; song.volume = .6; song.play().catch(() => {}); } } else { $('#poster').style.backgroundImage = `url(${JSON.stringify(LOADINGS[id].img)})`; say(''); } }
 });
