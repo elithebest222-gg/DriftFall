@@ -13,7 +13,7 @@ import { medley, readFile, retarget } from './retarget.js';
 import { dropSkin, packSkin, readSkinFile } from './skinfile.js';
 import { write3d } from './files3d.js';
 import { makeRig } from './models/body.js';
-import { SLOTS, assign, install, settle, standard } from './moves.js';
+import { SLOTS, assign, gunOf, install, settle, standard } from './moves.js';
 import { isSet, packSet, readSet } from './testset.js';
 import { sortOut } from './tracks.js';
 import { sift, tally } from './sift.js';
@@ -166,11 +166,11 @@ function showMove(id) { shown = id; const s = SLOTS.find(x => x.id === id), c = 
 let bag = null;
 /** the list to choose another movement of the package for the one that is shown */
 function swapper() {
-  const at = $('#swap'), s = SLOTS.find(x => x.id === shown); if (!at || !bag || !s) return; const best = sortOut(bag, true)[shown] || [], is = pack?.names[shown], o = f => `<option value="${bag.indexOf(f)}"${short(f.title) === is ? ' selected' : ''}>${esc(short(f.title))}</option>`;
-  at.innerHTML = `<h2>${esc(s.name)} out of your package</h2><p>${is ? `Now it is <b>${esc(is)}</b>.` : 'Now it is the game\'s own.'} There are ${bag.length} movements in the package. Choose another one and look at it here.</p><select id="other" aria-label="Movement out of the package"><option value="">Choose one</option>${best.length ? `<optgroup label="Made for this">${best.map(o).join('')}</optgroup>` : ''}<optgroup label="All the others">${bag.filter(f => !best.includes(f)).map(o).join('')}</optgroup></select><p id="swapno"></p>`;
+  const at = $('#swap'), s = SLOTS.find(x => x.id === shown); if (!at || !bag || !s) return; const best = sortOut(bag, true)[shown] || [], is = pack?.names[shown], o = f => `<option value="${bag.indexOf(f.of || f)}"${short(f.title) === is ? ' selected' : ''}>${esc(short(f.title))}</option>`;
+  at.innerHTML = `<h2>${esc(s.name)} out of your package</h2><p>${is ? `Now it is <b>${esc(is)}</b>.` : 'Now it is the game\'s own.'} There are ${bag.length} movements in the package. Choose another one and look at it here.</p><select id="other" aria-label="Movement out of the package"><option value="">Choose one</option>${best.length ? `<optgroup label="Made for this">${best.map(o).join('')}</optgroup>` : ''}<optgroup label="All the others">${bag.filter(f => !best.some(b => (b.of || b) === f)).map(o).join('')}</optgroup></select><p id="swapno"></p>`;
 }
 async function swap(i) {
-  const f = bag?.[i], id = shown; if (!f || !pack) return; say(`Fitting ${short(f.title)}`); await new Promise(r => setTimeout(r, 30)); let no; try { const r = made(f.an, id); no = r.no; if (!no) { for (const s of ['m', 'f']) pack.files[s][id] = r.C[s]; pack.names[id] = short(f.title); } } catch (x) { console.warn(x); no = x.message; }
+  const f = bag?.[i], id = shown; if (!f || !pack) return; say(`Fitting ${short(f.title)}`); await new Promise(r => setTimeout(r, 30)); let no; try { const r = made(f.an, id, short(f.title)); no = r.no; if (!no) { for (const s of ['m', 'f']) pack.files[s][id] = r.C[s]; pack.names[id] = short(f.title); } } catch (x) { console.warn(x); no = x.message; }
   if (no) { showMove(id); $('#swapno').className = 'bad'; $('#swapno').textContent = `${short(f.title)} does not fit here: ${no}`; return; } fit(); const y = scrollY; draw(); scrollTo(0, y);
 }
 /** a file with everything, files with one movement each, or both. later files go before earlier ones, but a package only fills what is empty */
@@ -184,7 +184,7 @@ async function addMoves(L) {
         const { list, other, why } = await readPack(f, k => say(`Unpacking ${f.name}, ${Math.round(k * 100)}%`)); if (!list.length) throw new Error(other ? why : 'there is no animation in it'); fresh.push(...list); from.push(f.name); if (other) P.notes.push(`${other} more in ${f.name} cannot be used: ${why}`); continue;
       }
       const buf = await f.arrayBuffer(); let q; if (isSet(buf)) { const odd = []; q = readSet(buf, odd); P.notes.push(...sift(q, odd)); P.dash = q.dash; if (q.skins.length) { P.skins = q.skins; P.at = q.at; } if (q.keep.length) P.notes.push(`Only for yourself, so they are not in the file for everybody: ${q.keep.map(id => SLOTS.find(s => s.id === id)?.name || id).join(', ')}`); for (const id of q.keep) { for (const s of ['m', 'f']) { if (q.files[s][id]) P.own.files[s][id] = q.files[s][id]; delete q.files[s][id]; } P.own.names[id] = q.names[id] || id; delete q.names[id]; } }
-      else { const d = await readFile(buf, f.name), inside = d.clips.map(c => c.name), hits = assign(f.name, inside); if (!hits.length) { P.notes.push(`${f.name}: the name does not say what it is for. Call it like the movement, for example jump.glb or jog_n.glb`); continue; } q = { files: { m: {}, f: {} }, names: {}, keep: [] }; for (const [at, id] of hits) { const C = retarget({ root: d.root, clip: at >= 0 ? d.clips[at] : d.clip }, { move: SLOTS.find(s => s.id === id).air ? 'air' : 'ground', gun: /^reload/.test(id) }); for (const s of ['m', 'f']) q.files[s][id] = settle(id, C[s], s); q.names[id] = f.name; } P.notes.push(...sift(q)); }
+      else { const d = await readFile(buf, f.name), inside = d.clips.map(c => c.name), hits = assign(f.name, inside); if (!hits.length) { P.notes.push(`${f.name}: the name does not say what it is for. Call it like the movement, for example jump.glb or jog_n.glb`); continue; } q = { files: { m: {}, f: {} }, names: {}, keep: [] }; for (const [at, id] of hits) { const C = retarget({ root: d.root, clip: at >= 0 ? d.clips[at] : d.clip }, { move: SLOTS.find(s => s.id === id).air ? 'air' : 'ground', gun: gunOf(id) }); for (const s of ['m', 'f']) q.files[s][id] = settle(id, C[s], s); q.names[id] = f.name; } P.notes.push(...sift(q)); }
       for (const s of ['m', 'f']) Object.assign(P.files[s], q.files[s]); Object.assign(P.names, q.names);
     } catch (x) { console.warn(x); P.notes.push(`${f.name} cannot be used: ${x.message}`); }
   }

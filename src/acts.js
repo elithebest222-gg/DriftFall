@@ -35,7 +35,7 @@ export const ACTS = {
   /** opens or shuts a door by hand. when that is not possible, the server tells everybody again how the door is */
   door(g, a, key, open) {
     const S = g.world.structures, p = S.pieces.get(String(key)), q = p?.gate; if (!q || p.dead) return false; if (!fit(a) || a.mode !== 'ground' || Math.hypot(q.cx - a.x, q.cz - a.z) > 3.2 || Math.abs(p.o.y - a.y) > 2 || !S.door(p, a, open === true)) { q.told = null; return false; }
-    a.char.play('build', { half: 'up', speed: 2.6, fade: .05 }); return true;
+    a.char.play('build', { half: 'up', speed: 2.6, fade: .05, door: true }); return true;
   },
   /** the setting "Auto open doors" of a player */
   doors(g, a, on) { a.autoDoor = on === true; return true; },
