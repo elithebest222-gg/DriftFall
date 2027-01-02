@@ -45,6 +45,8 @@ export const readyMilestones = () => MILESTONES.filter(m => !save.done[m.id] && 
 /** every change to the wallet goes through here. online the server decides and answers with the new profile */
 let remote = null; export const setRemote = f => { remote = f; };
 export async function act(name, ...a) { if (offline && remote) return remote(name, a); const r = P[name](save, ...a); if (r) { P.unlocks(save); persist(); } return r; }
+/** a place this profile has been to, for the big map. true the first time */
+export function discover(k) { if (save.found.includes(k)) return false; for (const s of new Set([save, offline || save])) if (Array.isArray(s.found) && !s.found.includes(k)) s.found.push(k); persist(); return true; }
 export const bump = (k, n) => { if (offline) return; P.bump(save, k, n); persist(); };
 
 // ---------------------------------------------------------------- one place per account. the one in use is part of the save above, the others wait in their own

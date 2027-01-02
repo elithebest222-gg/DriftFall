@@ -31,3 +31,6 @@ Object.assign(ICON, {
 });
 const B = p => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor" stroke="#12263a" stroke-width="1.4" stroke-linejoin="round">${p}</svg>`;
 export const PIECE_ICON = { wall: B('<path d="M5 8l22-4v20L5 28z"/><path d="M5 15l22-3M5 21l22-3M16 6v20" fill="none"/>'), floor: B('<path d="M16 9l13 7-13 7L3 16z"/><path d="M9.500 12.500l13 7M22.500 12.500l-13 7" fill="none"/>'), ramp: B('<path d="M3 25L22 6l7 4-15 18z"/><path d="M9.500 18.500l9 4M16 12l8.500 4" fill="none"/>'), roof: B('<path d="M16 6l13 14-13 7L3 20z"/><path d="M16 6v21" fill="none"/>'), trap: B('<path d="M3 21h26v6H3z"/><path d="M5 21l3-14 3 14M13 21l3-16 3 16M21 21l3-14 3 14"/>') };
+/** the sign of a challenge, by what it counts */
+const QUEST = { elims: 'skull', chests: 'chest', builds: 'build', edits: 'pen', revives: 'heart', reboots: 'van', harvest: 'axe', headshots: 'aim', top10: 'cup', wins: 'cup', places: 'map', distance: 'foot', matches: 'play' }, SEASON = { find: 'find', chest: 'gift', still: 'foot', walk: 'foot', elims: 'skull', play: 'play', dance: 'smile', top: 'cup' };
+export const questIcon = q => ICON[q.kind ? SEASON[q.kind] : QUEST[q.stat]] || ICON.star;

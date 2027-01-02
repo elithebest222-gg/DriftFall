@@ -36,8 +36,9 @@ export const terrace = (h, flat = .62) => { const t = h / STOREY, k = Math.floor
 const PEAKS = [[-40, -215, 135, 78], [75, -235, 105, 58], [-140, -190, 85, 40], [215, 60, 60, 24], [-206, -336, 66, 26]];
 /** pads: [{x0,z0,x1,z1,y}] flattened building plots; paths: [{pts,w,kind}]; shore: distance of the coast in every direction, rough: how ragged it is;
  *  hills: how high the land rolls; steep: 2 makes the beach half as wide, bluff: the same for each direction, high values are cliffs; limit: nothing but deep sea further out than this;
+ *  isles: land inside a lake [x, z, radius, height];
  *  step: how much the slopes are stepped, lush: how much steeper a slope may be before the grass on it gives way to earth */
-export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises = [], coast: shore = coast, rough = 26, peaks = PEAKS, hills: high = 46, steep = 1, bluff = null, limit = 1e9, step = .6, lush = 0 }, seed = 5) {
+export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], isles = [], rises = [], coast: shore = coast, rough = 26, peaks = PEAKS, hills: high = 46, steep = 1, bluff = null, limit = 1e9, step = .6, lush = 0 }, seed = 5) {
   const h = F.h; F.limit = limit;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * STEP - HALF, z = j * STEP - HALF; if (x * x + z * z > limit * limit) { h[id(i, j)] = -13; continue; } const a = Math.atan2(z, x), edge = (shore(a) + rough * (fbm(x * .012 + 9, z * .012, 3, seed) - .5) - Math.hypot(x, z * 1.03)) * steep * (bluff ? bluff(a) : 1);    // metres inland
@@ -66,6 +67,7 @@ export function shapeIsland(F, { pads, paths, rivers, lakes, islets = [], rises 
   }
   for (const rv of rivers) each(span(rv.pts, 40), (x, z, k) => { const [d, t] = near(rv.pts, x, z), w = rv.w + 3 * Math.sin(t * .05); if (d > w + 26) return; const bed = lerp(-2.6, -1.0, smooth(0, w * .8, d)); h[k] = Math.min(h[k], lerp(bed, h[k], smooth(w * .75, w * .75 + 3 + Math.max(0, h[k]) * 1.25, d))); });
   for (const l of lakes) each([l.x - l.r - 30, l.z - l.r - 30, l.x + l.r + 30, l.z + l.r + 30], (x, z, k) => { const a = Math.atan2(z - l.z, x - l.x), R = l.r * (1 + .12 * Math.sin(a * 3) + .07 * Math.sin(a * 5 + 1)), d = Math.hypot(x - l.x, z - l.z); if (d > R + 28) return; h[k] = Math.min(h[k], lerp(-3.2 * (1 - (d / R) ** 2) - .5, h[k], smooth(R * .86, R + 3 + Math.max(0, h[k]) * 1.1, d))); });
+  for (const [cx, cz, R, y = 3.17] of isles) each([cx - R * 1.3, cz - R * 1.3, cx + R * 1.3, cz + R * 1.3], (x, z, k) => { const d = Math.hypot(x - cx, z - cz) / R; if (d < 1.25) h[k] = Math.max(h[k], lerp(y, -3.4, smooth(.74, 1.2, d))); });
   // masks: R dirt, G sand, B rock, A asphalt  |  R snow, G field, B paving, A tone
   const M = F.mask, M2 = F.mask2;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -80,15 +82,18 @@ export function heightTexture(F) { const t = new THREE.DataTexture(F.h, N, N, TH
 
 /** shared by the ground and the grass blades so both always match */
 export const GRASS_GLSL = `uniform vec3 uG[6];vec3 grassCol(float tone,float h){vec3 c=mix(uG[0],uG[1],smoothstep(.34,.68,tone));return c*(.93+.14*h);}`;
+/** an island can have regions whose grass has a colour of its own: F.region says where (one channel each), F.regions which colours [dark, light] */
+export const REGION_GLSL = `uniform sampler2D uM3;uniform vec3 uR[6];vec3 regionCol(vec3 g,vec3 w,float tone,float h){float t=smoothstep(.34,.68,tone),k=.93+.14*h;g=mix(g,mix(uR[0],uR[1],t)*k,w.r);g=mix(g,mix(uR[2],uR[3],t)*k,w.g);return mix(g,mix(uR[4],uR[5],t)*k,w.b);}`;
+export const regionColors = F => F.region ? { uM3: { value: F.regionTex }, uR: { value: F.regions.flat().map(c => new THREE.Color(c)) } } : {};
 /** the ground colours of a season as shader values */
 export const groundColors = L => ({ uG: { value: L.ground.map(c => new THREE.Color(c)) }, uCover: { value: new THREE.Color(L.cover?.[0] || '#f1f7ff') }, uSnow: { value: L.cover?.[1] || 0 } });
 /** painted ground: soft hills, patches that fray into each other; roads and paving keep clean edges */
 export function terrainMaterial(F) {
-  F.maskTex = maskTexture(F.mask); F.mask2Tex = maskTexture(F.mask2); const m = painted(new THREE.MeshLambertMaterial()), k = STEP.toFixed(1), still = F.look.still;
+  F.maskTex = maskTexture(F.mask); F.mask2Tex = maskTexture(F.mask2); if (F.region) F.regionTex = maskTexture(F.region); const m = painted(new THREE.MeshLambertMaterial()), k = STEP.toFixed(1), still = F.look.still;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uT: U.time, uGr: grain() }, groundColors(F.look));
+    Object.assign(s.uniforms, { uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uT: U.time, uGr: grain() }, groundColors(F.look), regionColors(F));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uM,uM2,uGr;uniform float uSnow,uT;uniform vec3 uCover;varying vec3 vW;vec3 glo=vec3(0.);float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}${GRASS_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uM,uM2,uGr;uniform float uSnow,uT;uniform vec3 uCover;varying vec3 vW;vec3 glo=vec3(0.);float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}${GRASS_GLSL}${F.region ? REGION_GLSL : ''}`)
       .replace('#include <color_fragment>', `
         vec2 g=(vW.xz+${HALF.toFixed(1)})/${k},i=floor(g),f=g-i;float up=step(1.,f.x+f.y);vec2 mf=(g+.5)/${N.toFixed(1)};vec4 a=texture2D(uM,mf),b=texture2D(uM2,mf),n2=texture2D(uGr,vW.xz*.083);
         #ifdef LITE
@@ -97,16 +102,16 @@ export function terrainMaterial(F) {
           vec4 n1=texture2D(uGr,vW.xz*.0093),n3=texture2D(uGr,vW.xz*.41);
         #endif
         float h=n2.r,fray=(n2.r-.5)*.62+(n3.r-.5)*.22;vec3 wn=uSnow>0.?normalize(cross(dFdx(vW),dFdy(vW))):vec3(0.,1.,0.);
-        vec3 gr=grassCol(b.a+(n1.r-.5)*.5,n1.g)*(.80+.26*n2.r+.16*n3.g),dirt=uG[3]*(.70+.36*n2.r+.24*n3.r)*mix(1.,1.28,smoothstep(.62,.80,n3.b)*step(.45,n2.b)),sand=uG[2]*(.90+.12*n2.r+.08*n3.g),rock=uG[4]*(.70+.16*sin(vW.y*1.9+n2.r*9.+n1.r*7.)+.20*n2.r+.18*n3.r)*mix(vec3(1.12,1.,.86),vec3(1.),smoothstep(8.,40.,vW.y)),snow=vec3(.86,.92,.99)*(.92+.10*n2.r),cov=uCover*(.92+.10*n2.r);
+        vec3 gr=GRASS*(.80+.26*n2.r+.16*n3.g),dirt=uG[3]*(.70+.36*n2.r+.24*n3.r)*mix(1.,1.28,smoothstep(.62,.80,n3.b)*step(.45,n2.b)),sand=uG[2]*(.90+.12*n2.r+.08*n3.g),rock=uG[4]*(.70+.16*sin(vW.y*1.9+n2.r*9.+n1.r*7.)+.20*n2.r+.18*n3.r)*mix(vec3(1.12,1.,.86),vec3(1.),smoothstep(8.,40.,vW.y)),snow=vec3(.86,.92,.99)*(.92+.10*n2.r),cov=uCover*(.92+.10*n2.r);
         float ridge=smoothstep(.25,.75,.5+.5*sin(vW.x*2.64+(n2.r-.5)*1.6));vec3 field=uG[5]*mix(.62,1.12,ridge)*(.86+.28*n3.r);
         gr=mix(gr,cov,uSnow);sand=mix(sand,cov*vec3(.98,.98,.97),uSnow*.8);field=mix(field,cov*mix(.9,1.,ridge),uSnow*.85);dirt=mix(dirt,mix(dirt,cov,.86),uSnow);
         vec3 c=mix(gr,field,smoothstep(.40,.60,b.g+fray*.3));c=mix(c,dirt,smoothstep(.36,.66,a.r+fray));c=mix(c,sand,smoothstep(.36,.60,a.g+fray*.5));c=mix(c,rock,smoothstep(.34,.60,a.b+fray*.6));c=mix(c,cov,smoothstep(.55,.70,wn.y)*smoothstep(.35,.55,a.b)*.9*uSnow);c=mix(c,snow,smoothstep(.40,.60,b.r-a.b*.35+fray*.5));
         vec2 pv=abs(fract(vW.xz*.5)-.5);float joint=smoothstep(.465,.485,max(pv.x,pv.y));vec2 pc=floor(vW.xz*.5);c=mix(c,vec3(.50,.47,.42)*(.86+.16*hs(pc))*(.82+.36*n3.r)*(1.-joint*.34),smoothstep(.46,.54,b.b));c=mix(c,vec3(.135,.140,.155)*(.78+.30*n2.r+.26*n3.g),smoothstep(.46,.54,a.a));
         STILL
-        c*=mix(1.,.72,smoothstep(.7,.05,vW.y)*(1.-uSnow*.8));diffuseColor.rgb=c;`.replace('STILL', still === 'ice' ? 'if(vW.y<.06&&vW.y>-.3&&a.g<.4){vec2 q=floor(vW.xz*.35+vec2(floor(vW.z*.35)*.5,0.));c=mix(vec3(.42,.70,.88),vec3(.66,.86,.97),hs(q+up));}' : still === 'lava' ? `if(vW.y<.06&&vW.y>-.3&&a.g<.4){vec2 q=vW.xz*.34,n=floor(q),r=fract(q);float d1=9.,d2=9.;vec2 id=n;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));float d=length(o+.15+.7*vec2(hs(n+o),hs(n+o+9.7))-r);if(d<d1){d2=d1;d1=d;id=n+o;}else d2=min(d2,d);}float e=1.-smoothstep(.02,.16,d2-d1);c=mix(vec3(.055,.045,.055),vec3(.13,.10,.11),hs(id));glo=mix(vec3(1.1,.17,.015),vec3(1.7,.62,.07),e*e)*e*(.8+.25*sin(uT*1.3+hs(id)*6.283));}` : ''))
+        c*=mix(1.,.72,smoothstep(.7,.05,vW.y)*(1.-uSnow*.8));diffuseColor.rgb=c;`.replace('GRASS', F.region ? 'regionCol(grassCol(b.a+(n1.r-.5)*.5,n1.g),smoothstep(.25,.75,texture2D(uM3,mf).rgb+fray*.5),b.a+(n1.r-.5)*.5,n1.g)' : 'grassCol(b.a+(n1.r-.5)*.5,n1.g)').replace('STILL', still === 'ice' ? 'if(vW.y<.06&&vW.y>-.3&&a.g<.4){vec2 q=floor(vW.xz*.35+vec2(floor(vW.z*.35)*.5,0.));c=mix(vec3(.42,.70,.88),vec3(.66,.86,.97),hs(q+up));}' : still === 'lava' ? `if(vW.y<.06&&vW.y>-.3&&a.g<.4){vec2 q=vW.xz*.34,n=floor(q),r=fract(q);float d1=9.,d2=9.;vec2 id=n;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));float d=length(o+.15+.7*vec2(hs(n+o),hs(n+o+9.7))-r);if(d<d1){d2=d1;d1=d;id=n+o;}else d2=min(d2,d);}float e=1.-smoothstep(.02,.16,d2-d1);c=mix(vec3(.055,.045,.055),vec3(.13,.10,.11),hs(id));glo=mix(vec3(1.1,.17,.015),vec3(1.7,.62,.07),e*e)*e*(.8+.25*sin(uT*1.3+hs(id)*6.283));}` : ''))
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glo;');
   };
-  m.customProgramCacheKey = () => 'ground' + still; return m;
+  m.customProgramCacheKey = () => 'ground' + still + !!F.region; return m;
 }
 const ONE = new THREE.Matrix4();
 /** land that lies under a map from a file is never drawn */

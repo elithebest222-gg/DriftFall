@@ -37,7 +37,7 @@ export function terrainSpec(near) {
 }
 
 export function buildIsland(W) {
-  const S = W.structures, P = W.props, F = W.field, R = rng(20260), spots = W.spots, { hts, area, building, at, car, fence, chest, loose, covered } = kit(W, R);   // some places are drawn around another origin: area(x, z)
+  const S = W.structures, P = W.props, F = W.field, R = rng(20260), spots = W.spots, { hts, area, building, at, car, fence, chest, loose, covered, bunker } = kit(W, R);   // some places are drawn around another origin: area(x, z)
   // ============================================================ Meridian City
   const cityL = 1, bx = [2, 14, 26], bj = [-15, -5, 5];
   const put = (c, r, di, dj, w, d, fl, style, type, front, o = {}) => building(bx[c] + di, bj[r] + dj, w, d, cityL, fl, { style, type, front, shopfront: type === 'shop' || type === 'diner', roof: 'flat', roofAccess: fl > 1, ...o });
@@ -108,14 +108,6 @@ export function buildIsland(W) {
   for (const [x, z, i, j, L] of [[56, 108, 10, 27, 1], [-112, -98, -32, -29, 2]]) { at('gascanopy', x, z, HP); at('gaspump', x, z - 1.6, HP); at('gaspump', x, z + 1.6, HP); building(i, j, 3, 3, L, 1, { style: 'brick', type: 'shop', front: 1, shopfront: true, roof: 'flat' }); car(x + 3.4, z + 1, .05); }
   // ============================================================ hidden vaults under the ground
   for (const b of BUNKERS) bunker(b);
-  function bunker({ i, j, L, v }) {
-    // stair shaft with open top, corridor and two rooms one storey below
-    F.rect(0, i * T - 1, j * T - 1, (i + 1) * T + 1, (j + 1) * T + 1, 1); const D = L - 1, y = D * H, cells = [[0, 0], [0, 1], [0, 2], [1, 2], [-1, 2], [0, 3], [1, 3], [-1, 3], [2, 2], [2, 3]], has = (a, b) => cells.some(c => c[0] === a && c[1] === b);
-    for (const [a, b] of cells) { S.world('floor', i + a, D, j + b, { geom: 'floor_conc', hp: 600, mat: 'stone', anchor: true }); if (!(a === 0 && b === 0)) S.world('floor', i + a, L, j + b, { geom: 'floor_conc', hp: 1e9, mat: 'stone', anchor: true, dy: -.28 }); if (a || b > 1) P.add('bunker_lamp', (i + a) * T + 2, y + H - .5, (j + b) * T + 2, a ? HP : 0, { range: 70 }); }
-    for (const [a, b] of cells) for (let e = 0; e < 4; e++) { if (has(a + UX[e], b + UZ[e])) continue; const g = e === 0 ? [i + a, j + b + 1, 0] : e === 1 ? [i + a + 1, j + b, 1] : e === 2 ? [i + a, j + b, 0] : [i + a, j + b, 1]; S.world('wall', g[0], D, g[1], { ax: g[2], flip: e === 0 || e === 1, geom: 'wall_conc_wall', open: 'wall', tint: '#aeb6bd', hp: 1e9, mat: 'stone', anchor: true }); }
-    S.world('ramp', i, D, j, { geom: 'stairs', dir: 2, hw: .97, hp: 600, mat: 'stone', anchor: true });                                                                                                     // climbs toward -Z, out of the hatch
-    const X = a => (i + a) * T + 2, Zz = b => (j + b) * T + 2; spots.push({ x: X(2) + 1.2, y: y + .02, z: Zz(2), kind: 'chest', yaw: -HP, rare: true }, { x: X(-1) - 1.2, y: y + .02, z: Zz(3), kind: 'chest', yaw: HP, rare: true }, { x: X(1), y: y + .02, z: Zz(3) + 1.2, kind: 'ammo', yaw: Math.PI }, { x: X(0), y: y + .02, z: Zz(3), kind: 'floor', yaw: 0 }); P.add('shelf', X(1) - .2, y, Zz(2) - 1.4, 0, {}); P.add('crate', X(-1) + 1, y, Zz(2) - 1.3, .3, {}); for (const [a, b, yw] of [[-.52, 0, HP], [.52, 0, HP]]) P.add('fence_chain', X(a), L * H, Zz(b), yw, { scale: .9, sy: .45 }); at('sign_arrow', X(0) + 3.2, Zz(-1), .5);
-  }
   // ============================================================ bridges
   bridges(W, ROADS);
   // ============================================================ wild growth

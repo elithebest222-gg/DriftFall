@@ -29,8 +29,8 @@ export class Marks {
     const p = g.player, m = aimMark(g), own = this.by.get(p.id), t = g.time; if (own && t - own.at < .45 && own.kind === 'spot') { g.act(p, 'ping', 'danger', own.x, own.y, own.z, 0); return; } if (!m) { audio.ui('ui_error'); return; }
     if (own && own.kind === m.kind && t - own.at > .6) { const at = y => { const q = this.ui.project(own.x, y, own.z, g.cam); return !!q && Math.hypot(q[0] - innerWidth / 2, q[1] - innerHeight / 2) < innerHeight * .05; }; if (at(own.y) || at(own.y + own.up) || (m.ref && m.ref === own.ref)) { g.act(p, 'ping', 'off', 0, 0, 0, 0); return; } } g.act(p, 'ping', m.kind, m.x, m.y, m.z, m.ref);
   }
-  /** a click on the big map. u, v: 0..1 from its corner */
-  onMap(g, u, v) { const s = g.world.map.span, x = (u - .5) * s, z = (v - .5) * s; g.act(g.player, 'ping', 'spot', x, Math.max(0, g.world.heightAt(x, z)), z, 0); }
+  /** a click on the big map, in metres on the island */
+  onMap(g, x, z) { g.act(g.player, 'ping', 'spot', x, Math.max(0, g.world.heightAt(x, z)), z, 0); }
   /** somebody of the team has set or removed a marker */
   set(g, a, kind, x, y, z, ref) {
     if (!a || !(kind in STAY)) return; const me = a === g.player; this.drop(a.id); if (kind === 'off') { if (me) audio.play('mark_off', { fixed: true, vol: .5 }); return; } const o = ref ? openRef(ref, g) : null, name = kind === 'thing' ? o?.it ? itemDef(o.it).name : o?.isBox ? o.kind === 'ammo' ? 'Ammo box' : 'Chest' : 'Item' : kind === 'foe' ? 'Opponent' : kind === 'danger' ? 'Danger' : '';
