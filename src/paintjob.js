@@ -7,6 +7,8 @@ export const OWN = { uOwn0: { value: null }, uOwn1: { value: null }, uOwn2: { va
 export const paint = { icons: {}, tex: {} };
 /** the pictures of own 3D models (custompieces.js): one layer for each material, and how much each of them shines like metal */
 export const PACK = { uPack: { value: null }, uShine: { value: new Float32Array(8) } };
+/** the pictures of own trees, furniture and so on (things.js), one layer each. cut: parts of them can be seen through */
+export const THING = { uThing: { value: null }, cut: false };
 
 const HOME = new URL('../custom/', import.meta.url), FILE = /^[\w .()-]+\.(png|jpg|jpeg|webp)$/i;
 const load = url => new THREE.TextureLoader().loadAsync(url).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; });
