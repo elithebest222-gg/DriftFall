@@ -14,7 +14,9 @@ import { BETTER, MEND_COST, dented } from './acts.js';
 const D = new THREE.Vector3(), P = { x: 0, z: 0 }, MATS = ['wood', 'stone', 'metal'];
 export const PIECES = ['wall', 'floor', 'ramp', 'roof'], PLANS = [...PIECES, 'trap'];
 /** Building speed: seconds between two pieces while the button is held (every new click builds at once), and how long an edit waits for another tile before it closes by itself */
-export const PACE = { slow: [.3, .5], normal: [.07, 0], fast: [.05, 0] };
+export const PACE = { slow: [.3, .5], normal: [.05, 0], fast: [.035, 0] };
+/** places on a piece that the crosshair may be close to */
+const NEAR = { wall: [[0, 1.6, 0], [-1.5, 1.6, 0], [1.5, 1.6, 0], [0, 3, 0], [0, .3, 0]], floor: [[0, 0, 0], [1.4, 0, 1.4], [-1.4, 0, 1.4], [1.4, 0, -1.4], [-1.4, 0, -1.4]], ramp: [[0, 1.6, 0], [0, .5, -1.4], [0, 2.7, 1.4]], roof: [[0, 1.6, 0], [1.4, .5, 1.4], [-1.4, .5, 1.4], [1.4, .5, -1.4], [-1.4, .5, -1.4]] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.pv.at = P; this.gv = new TrapGhost(game.scene); this.mendT = 0; this.slot = null; this.cool = 0; this.ed = null; }
@@ -42,7 +44,7 @@ export class Builder {
   }
   place(s) {
     const a = this.a, m = this.usable(); if (!m) { this.g.ui.toast('Not enough materials: harvest with your pickaxe'); audio.ui('ui_error'); this.cool = .5; return false; }
-    if (!this.g.act(a, 'build', s.kind, s.i, s.L, s.j, s.ax ?? 0, s.dir ?? 0, m)) return false; if (a.inv.mats[this.mat] < BUILD_COST && !a.inv.infinite) this.mat = m; return true;
+    const p = this.g.act(a, 'build', s.kind, s.i, s.L, s.j, s.ax ?? 0, s.dir ?? 0, m); if (!p) return false; this.last = p; this.lastAt = this.g.time; if (a.inv.mats[this.mat] < BUILD_COST && !a.inv.infinite) this.mat = m; return true;
   }
   /** the blueprint of a trap on the wall, floor or ceiling under the crosshair. one click, one trap */
   trapTick(click, down) {
@@ -51,17 +53,27 @@ export class Builder {
   }
   /** repairs the piece under the crosshair. first: the key was just pressed, only then a whole piece becomes a better material */
   mend(first) {
-    const a = this.a, g = this.g, p = this.target(), no = t => { if (first) { audio.ui('ui_error'); g.ui.toast(t); } this.mendT = .3; }, own = p?.isPiece && !p.world && p.owner?.team === a.team, whole = own && !dented(p); if (g.mode.nobuild) return no('No building in this cup'); if (!own) return no('Look at something your team has built to repair it'); if (whole && !first) return;
+    const a = this.a, g = this.g, p = this.target(!a.building), no = t => { if (first) { audio.ui('ui_error'); g.ui.toast(t); } this.mendT = .3; }, own = p?.isPiece && !p.world && p.owner?.team === a.team, whole = own && !dented(p); if (g.mode.nobuild) return no('No building in this cup'); if (!own) return no('Look at something your team has built to repair it'); if (whole && !first) return;
     const mat = whole ? BETTER[p.mat] : p.mat, n = whole ? BUILD_COST : MEND_COST; if (!mat) return no(p.hp < p.max - .5 ? 'This is still being built' : 'This is already the strongest material'); if (!a.inv.infinite && a.inv.mats[mat] < n) return no(`Not enough ${mat} to ${whole ? 'upgrade' : 'repair'} this`); this.mendT = whole ? .6 : .34; g.act(a, 'repair', p.key, whole);
   }
   ray() { const a = this.a, r = this.g.rig, c = r.cam, d = r.dir(D), back = Math.max(0, (a.x - c.position.x) * d.x + (a.eye() - .2 - c.position.y) * d.y + (a.z - c.position.z) * d.z); return [c.position.x + d.x * back, c.position.y + d.y * back, c.position.z + d.z * back, d.x, d.y, d.z]; }
-  /** the piece under the crosshair, or the closest own piece in front when the ray slips through an opening */
-  target() {
+  /**
+   * the piece under the crosshair, or the closest own piece in front when the ray slips through an opening. when it goes past everything: the own piece closest to it,
+   * the one that was just built first, so that a pyramid can be edited while the crosshair is still over its tip. strict: without that last step
+   */
+  target(strict = false) {
     const R = this.ray(), S = this.g.world.structures, h = this.g.world.physics.ray(...R, 7.5, c => c.ref?.isProp && !c.ref.big), p = h?.col?.ref; if (p?.isPiece && p.kind in FULL && (!p.world || this.g.mode.creative)) return p; let best = null, bt = h ? h.t + .3 : 7.5;
-    for (const q of S.pieces.values()) { if (q.world || !(q.kind in FULL) || q.mask === FULL[q.kind] || Math.hypot(q.o.x - this.a.x, q.o.y - this.a.y, q.o.z - this.a.z) > 8) continue; const t = pickTile(q, S, ...R, true); if (t > 0 && t < bt) { bt = t; best = q; } } return best || p;
+    for (const q of S.pieces.values()) { if (q.world || !(q.kind in FULL) || q.mask === FULL[q.kind] || Math.hypot(q.o.x - this.a.x, q.o.y - this.a.y, q.o.z - this.a.z) > 8) continue; const t = pickTile(q, S, ...R, true); if (t > 0 && t < bt) { bt = t; best = q; } } return best || p || (strict ? null : this.beside(R));
+  }
+  beside([x, y, z, dx, dy, dz]) {
+    const S = this.g.world.structures, a = this.a; let best = null, far = .30; for (const q of S.pieces.values()) {
+      if (q.world || !(q.kind in FULL) || q.dead || q.owner?.team !== a.team || Math.hypot(q.o.x - a.x, q.o.y + 1.2 - a.y - 1, q.o.z - a.z) > 6.2) continue; const c = Math.cos(q.o.yaw), n = Math.sin(q.o.yaw); let off = 9;
+      for (const [u, v, w] of NEAR[q.kind]) { const X = q.o.x + u * c + w * n - x, Y = q.o.y + v - y, Z = q.o.z - u * n + w * c - z; off = Math.min(off, Math.acos(Math.min(1, (X * dx + Y * dy + Z * dz) / Math.hypot(X, Y, Z)))); }
+      if (q === this.last && this.g.time - this.lastAt < 1.5) off -= .35; if (off < far) { far = off; best = q; }
+    } return best;
   }
   /** the player-built piece in front: its strength is shown on it, together with the edit key when it may be edited */
-  look() { if (this.ed || !this.a.alive || this.a.downed || this.a.load || this.a.mode !== 'ground') return null; const p = this.target(); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
+  look() { if (this.ed || !this.a.alive || this.a.downed || this.a.load || this.a.mode !== 'ground') return null; const p = this.target(!this.a.building); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
   mayEdit(p) { return !!p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || (this.g.mode.creative && p.kind !== 'ramp')) && (!p.owner || p.owner.team === this.a.team); }
   beginEdit() {
     const g = this.g, a = this.a, p = this.target(); if (g.mode.nobuild) { g.ui.toast('No building in this cup'); return; } if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }
@@ -82,9 +94,9 @@ export class Builder {
   /** the places the crosshair passed since the last frame, so that a quick stroke leaves no tile out */
   trail(n) { const e = this.ed, b = e.last, k = b && P.on ? Math.min(40, Math.ceil(Math.hypot(P.x - b[0], P.z - b[1]) / .2)) : 1, out = []; for (let i = 1; i < k; i++) { const x = b[0] + (P.x - b[0]) * i / k, z = b[1] + (P.z - b[1]) * i / k; out.push([x, z, tileOf(e.p.kind, x, z)]); } out.push([P.x, P.z, n]); e.last = P.on ? [P.x, P.z] : null; return out; }
   /** all tiles are back */
-  wipe() { const e = this.ed; e.mask = FULL[e.p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); this.pv.pulse(); }
+  wipe() { const e = this.ed; e.mask = FULL[e.p.kind]; e.paint = null; e.used = e.reset = true; e.path = null; e.whole = -1; audio.play('edit_tick', { vol: .6, rate: .8 }); }
   editTick(input, dt = 0) {
-    const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P); e.hover = n;
+    const e = this.ed, S = this.g.world.structures, a = this.a, p = e.p, o = p.o; if (p.dead || Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) > 9.5) { this.finishEdit(false); return; } const n = pickTile(p, S, ...this.ray(), false, P, .9); e.hover = n;
     if (input.medge[2] || input.hit('reset')) { this.wipe(); if (save.settings.autoEdit) { this.finishEdit(true); return; } }
     // without a mouse: keep the edit key down and move over the tiles, that is the same as dragging with the button
     let down = input.mouse[0]; if (onPad() && !e.over) { if (!input.down('edit')) { if (!e.swept) e.over = true; } else if (e.swept) down = true; else if (P.on) { e.start ||= [P.x, P.z]; if (this.g.time - e.at > .16 && Math.hypot(P.x - e.start[0], P.z - e.start[1]) > .3) { down = e.swept = true; e.last = e.start; } } }
@@ -103,7 +115,7 @@ export class Builder {
   }
   /** closes the edit. apply = the tiles become the new shape, when they make one */
   finishEdit(apply) {
-    const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.g.act(a, 'editing', false); const p = e.p, fresh = to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind])); this.pv.close(fresh); if (fresh) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
+    const e = this.ed, a = this.a; if (!e) return; const to = apply ? this.edited : null; if (apply && !to) this.wrong(); this.ed = null; a.editing = null; this.g.act(a, 'editing', false); const p = e.p, fresh = to && !p.dead && (to.mask !== p.mask || to.dir !== p.dir || (p.world && !p.edited && to.mask !== FULL[p.kind])); this.pv.close(); if (fresh) this.g.act(a, 'edit', p.key, to.mask, ...(p.kind === 'ramp' ? [to.dir] : [])); else if (!apply) audio.play('ui_open', { vol: .3, rate: .7 });
     if (!this.back && a.building) this.g.act(a, 'mode', false);
   }
   dispose() { this.pv.dispose(); this.gv.dispose(); }

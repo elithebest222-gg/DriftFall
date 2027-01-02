@@ -75,13 +75,18 @@ export function detailMaterial(o = {}) {
   };
   m.customProgramCacheKey = () => 'painted' + snow + (THING.uThing.value ? 1 + THING.cut : ''); return m;
 }
-/** blueprint planks for the piece that is about to be placed */
-export function ghostMaterial(color) {
+/** the blueprint of the piece that is about to be placed: ink with quick white chalk strokes over it. own: a model of one's own, its vertex colours are paint and no outline */
+export function ghostMaterial(color, own = false) {
   return new THREE.ShaderMaterial({
-    transparent: true, vertexColors: true, uniforms: { c: { value: new THREE.Color(color) }, t: U.time },
-    vertexShader: 'varying vec3 n;varying float b,y;void main(){vec4 p=modelMatrix*vec4(position,1.);y=p.y;b=color.r;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader: `uniform vec3 c;uniform float t;varying vec3 n;varying float b,y;
-      void main(){float e=smoothstep(.5,.9,b),l=.75+.25*abs(n.y)+.12*abs(n.x),s=.5+.5*sin(y*5.-t*6.);gl_FragColor=vec4(c*(.55+b*1.5)*l+e*.22,mix(.42+.1*s,.86,e));
+    transparent: true, vertexColors: true, uniforms: { c: { value: new THREE.Color(color) }, k: { value: own ? 0 : 1 } },
+    vertexShader: 'uniform float k;varying vec3 n,m,o;varying float b;void main(){b=color.r*k;o=position;m=normal;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 c;varying vec3 n,m,o;varying float b;
+      float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}
+      float vn(vec2 p){vec2 i=floor(p),f=fract(p);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);} /* corners and not curves: strokes of a hand in a hurry */
+      float stroke(float a,float w){return 1.-smoothstep(w,w+fwidth(a)*1.4,abs(a-.5));}
+      void main(){vec3 A=abs(m);vec2 q=A.y>.55?o.xz:A.x>A.z?o.zy:o.xy;float big=vn(q*.9+4.),e=smoothstep(.5,.9,b),l=.78+.16*abs(n.y)+.14*n.x;
+      float s=max(stroke(vn(q*vec2(2.1,9.3)+big*2.),.034),stroke(vn(q.yx*vec2(2.7,7.1)+17.),.026))*smoothstep(.40,.50,vn(q*2.9+31.)),p=smoothstep(.45,.62,vn(q*vec2(1.6,4.2)+60.));
+      gl_FragColor=vec4(mix(c*(.62+.75*p)*l,vec3(.74,.80,1.),max(s*.82,e*.5)),.86);
       #include <colorspace_fragment>
       }`,
   });

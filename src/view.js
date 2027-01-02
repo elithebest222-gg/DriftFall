@@ -17,7 +17,7 @@ export class Show {
     if (g.team.on) for (const v of g.world.vans || []) { const m = new THREE.Group(), icon = makeItem('i_card', 0, false).root; icon.scale.setScalar(2.6); icon.position.y = 4.1; const r = new THREE.Mesh(ringGeo, glow('#38d6ff')); r.scale.setScalar(2.1); r.position.y = .08; m.add(icon, r); m.position.set(v.x, v.y, v.z); m.visible = false; g.scene.add(m); this.vans.push({ v, m, icon, r }); }
   }
   update(dt) {
-    const g = this.g; this.t += dt; g.control?.weak(dt); g.builder?.pv.tick(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.pads.update(dt); this.ailing(dt); this.emotes(dt); this.sounds(dt);
+    const g = this.g; this.t += dt; g.control?.weak(dt); g.fx.ambient(dt, g.cam.position, g.world); g.fx.update(dt); this.render(dt); this.teamplay(dt); this.pads.update(dt); this.ailing(dt); this.emotes(dt); this.sounds(dt);
   }
   // ---------------------------------------------------------------- picture
   /** watching somebody else: over their shoulder, looking where they look. the camera never goes around them by itself */
