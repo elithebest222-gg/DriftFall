@@ -28,9 +28,14 @@ export async function readPack(file, tell) {
 export function made(an, id) {
   const S = SLOTS.find(s => s.id === id), { root, clip } = asClip(an), R = retarget({ root, clip }, { move: S.air ? 'air' : 'ground', gun: id === 'reload' }), q = { files: { m: { [id]: settle(id, R.m, 'm') }, f: { [id]: settle(id, R.f, 'f') } }, names: {} }, C = { m: q.files.m[id], f: q.files.f[id] }; return { C, no: (sift(q)[0] || '').replace(/^"[^"]*" (is something else|cannot be used): /, '').replace(/\. It is (left out|used for "[^"]*" now)$/, '') };
 }
+/** running, walking and crouching: the directions belong together, or the body jumps into another posture at every turn. so the set with the most of the missing directions goes first, and what fits best by its name decides between sets that have as many */
+function inSets(all, have) {
+  const set = f => short(f.title).replace(/([_ -])(ne|nw|se|sw|[nesw])(?=[_ -]|$)/i, '$1*'); for (const kind of ['jog', 'walk', 'crouch']) { const ids = Object.keys(all).filter(id => id.startsWith(kind + '_') && !have(id)), worth = {}; for (const id of ids) for (const n of new Set(all[id].map(set))) worth[n] = (worth[n] || 0) + 1; for (const id of ids) all[id].sort((a, b) => worth[set(b)] - worth[set(a)] || b.fit - a.fit); }
+  return all;
+}
 /** the best movement of a package for everything that is not there yet. have(id): there is one already. @returns { got: { slot: { C, title } }, had: [slot] } */
 export async function choose(list, have, tell) {
-  const all = sortOut(list, true), got = {}, had = []; let i = 0; for (const id in all) { await tell?.(++i, Object.keys(all).length); if (have(id)) { had.push(id); continue; } for (const f of all[id].slice(0, 4)) try { const { C, no } = made(f.an, id); if (no) continue; got[id] = { C, title: f.title }; break; } catch (e) { console.warn(f.title, e.message); } }
+  const all = inSets(sortOut(list, true), have), got = {}, had = []; let i = 0; for (const id in all) { await tell?.(++i, Object.keys(all).length); if (have(id)) { had.push(id); continue; } for (const f of all[id].slice(0, 4)) try { const { C, no } = made(f.an, id); if (no) continue; got[id] = { C, title: f.title }; break; } catch (e) { console.warn(f.title, e.message); } }
   return { got, had };
 }
 export const short = title => title.split('/').pop();
