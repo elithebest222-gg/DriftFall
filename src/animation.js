@@ -6,6 +6,7 @@ import { anims, geo, points, pivots } from './assets.js';
 import { detailMaterial } from './materials.js';
 import { LOOKS, makePerson } from './models/people.js';
 import { GEAR } from './gear.js';
+import { wrapMat } from './wraps.js';
 import { BODY, BACKBLING, PICKAXES, GLIDERS, WEAPONS, CONSUMABLES, RARITY, skinFor } from './config.js';
 import { clamp, lerp, damp, wrap, smooth } from './util.js';
 
@@ -35,13 +36,13 @@ export function forgetMoves() { for (const k in clipCache) if (k.includes(':' + 
 const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), t6 = new V(), t7 = new V(), t8 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), ONE = new V(1, 1, 1);
 const basis = (x, y, z, out) => out.setFromRotationMatrix(m1.makeBasis(x, y, z));
 
-/** builds a model made of gear meshes: { root, mag, bolt, pump, ... } */
-export function makeItem(model, rarity = 0, shadow = true) {
+/** builds a model made of gear meshes: { root, mag, bolt, pump, ... }. wrap: the pattern around a gun (wraps.js). what shows the rarity and the bolt stay as they are */
+export function makeItem(model, rarity = 0, shadow = true, wrap = null) {
   if (GEAR[model]) return GEAR[model].make(m => makeItem(m, rarity, shadow), shadow);
   const tool = makeTool(model, shadow); if (tool) return tool;
-  const root = new THREE.Group(), parts = { root, points: points[model] || {} }; root.name = model;
+  const root = new THREE.Group(), parts = { root, points: points[model] || {} }, skin = wrap && wrapMat(wrap) || gearMat(); root.name = model;
   for (const p of ['Body', 'Accent', 'Mag', 'Bolt', 'Pump', 'Lid', 'PropL', 'PropR', 'Barrel', 'Lever']) {
-    const g = geo[`${model}_${p}`]; if (!g) continue; const m = new THREE.Mesh(g, p === 'Accent' ? accentMat(rarity) : gearMat()); m.castShadow = shadow; m.receiveShadow = shadow; m.position.copy(pivots[`${model}_${p}`]); root.add(m); parts[p.toLowerCase()] = m; m.userData.home = m.position.clone();
+    const g = geo[`${model}_${p}`]; if (!g) continue; const m = new THREE.Mesh(g, p === 'Accent' ? accentMat(rarity) : p === 'Bolt' ? gearMat() : skin); m.castShadow = shadow; m.receiveShadow = shadow; m.position.copy(pivots[`${model}_${p}`]); root.add(m); parts[p.toLowerCase()] = m; m.userData.home = m.position.clone();
   }
   if (!root.children.length) throw new Error('Missing gear model ' + model); return parts;
 }
@@ -169,11 +170,11 @@ export class Character {
   attachBack(model) { const p = makeItem(model); this.back = p; const b = this.bones.spine_03, inv = b.rq.clone().invert(); p.root.quaternion.copy(inv); p.root.position.set(0, .04, -.115).applyQuaternion(inv); b.add(p.root); }
   /** what = {type:'pickaxe'|'weapon'|'item'|'build'|null, id, rarity} */
   equip(what) {
-    const key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; if (this.fresh && this.armQ) this.easeT = 0; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; } if (this.gun2) { this.gun2.root.removeFromParent(); this.gun2 = null; } this.whirl = 0;
+    const wrap = what?.type === 'weapon' ? what.wrap || this.look?.wrap : null, key = what ? `${what.type}:${what.id}:${what.rarity ?? 0}${wrap && wrap !== 'none' ? ':' + wrap : ''}` : ''; if (key === this.equipKey) return; if (this.linger(what, key)) return; this.equipKey = key; this.posed = true; if (this.fresh && this.armQ) this.easeT = 0; for (const k of ['main', 'off']) this.drop(k); if (this.gun) { this.gun.root.removeFromParent(); this.gun = null; } if (this.gun2) { this.gun2.root.removeFromParent(); this.gun2 = null; } this.whirl = 0;
     this.hold = null; this.one.up = null; this.reload = null; if (!what) return;
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(0, -RH, 0).applyQuaternion(_qh.copy(GRIPS.rhaft ??= gripQuat('r', 'haft')).invert()).add(HAFT), _qh); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
-    else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.each || w.model, what.rarity); this.group.add(this.gun.root); if (w.each) { this.gun2 = makeItem(w.each, what.rarity); this.group.add(this.gun2.root); this.left = false; } this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; this.draw = this.draws(w.hold); if (this.draw) this.play(this.draw, { half: 'up', speed: this.meta(this.draw).dur / DRAW, fade: .05, out: .16 }); }
+    else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.each || w.model, what.rarity, true, wrap); this.group.add(this.gun.root); if (w.each) { this.gun2 = makeItem(w.each, what.rarity, true, wrap); this.group.add(this.gun2.root); this.left = false; } this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; this.draw = this.draws(w.hold); if (this.draw) this.play(this.draw, { half: 'up', speed: this.meta(this.draw).dur / DRAW, fade: .05, out: .16 }); }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item', time: c.time || 0 }; }
     else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()), at = this.fresh && this.pack.clips[N + 'plan'].seat; if (at) this.attach('main', this.items.main, 'hand_r', 'r', at.r.p, at.r.q); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', at ? at.l.p : new V(.08, -.045, 0), at ? at.l.q : lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }

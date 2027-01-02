@@ -14,7 +14,9 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 | other backgrounds for the menu | [`backgrounds.json`](backgrounds.json) | pictures in [`images/`](images) |
 | to choose what is in the shop, the battle pass or a cup, and for how much | [`shop.json`](shop.json) | nothing |
-| to change how rare the DriftFall token is | [`token.json`](token.json) | nothing |
+| to change how rare the DriftFall token and the other things in chests are | [`token.json`](token.json) | nothing |
+| a wrap for the guns | [`wraps.json`](wraps.json) | a picture in `images` |
+| a music track for the lobby | [`music.json`](music.json) | an `.mp3` in `sounds` |
 
 ## The easy way: the Maker
 
@@ -371,15 +373,16 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 - Players keep what they have, also if you take it out of the shop or change its price. If you put something on a level of the pass that somebody has passed already, they get it too.
 - Keep the `id` of a thing once people have bought it. With a new `id` it is a new thing.
 
-### The DriftFall token: `token.json`
+### The DriftFall token and other things in chests: `token.json`
 
-Very rarely a chest has a DriftFall token in it. It makes the whole item shop free for the player who finds it and for the team.
+Now and then a chest has a DriftFall token in it. It makes the whole item shop free for the player who finds it and for the team. Other chests have something to wear in them, for free.
 
 | Field | What you can write |
 | --- | --- |
-| `on` | `false`: there are none |
-| `oneIn` | one in so many chests has a token, 1 to 100,000,000. `137500` is the usual number and very rare. With `2000` players see one now and then, `1` puts one into every chest |
+| `on` | `false`: there are no tokens |
+| `oneIn` | one in so many chests has a token, 1 to 100,000,000. Usually `2000`. A bigger number makes it rarer, `1` puts one into every chest |
 | `days` | for how many days the shop is free, 1 to 60. Usually 14 |
+| `finds` | one in so many chests has a `back` bling, a `pickaxe`, a `music` track, a loading `screen` or a `wrap` in it. `0` = never. `glider`, `emote` and `skin` work too and are off. `"finds": false` = none at all |
 
 A wrong number never breaks anything: the usual one takes its place.
 
@@ -437,3 +440,27 @@ You only need the pieces you want to change, the rest stay as they are. Each mat
 Open `paint.html` (add it to the end of the game's address). Pick what to paint, draw it or load a picture of your own, and press **Use in my game** to try it (only in your browser; reload the game).
 
 To give it to everybody: press **Download**, upload the PNG into this folder and write its name into `paint.json`, for example `"wood": "wood.png"`, or for an icon `"icons": { "weapon:ar": "icon-weapon-ar.png" }`. Only use art you made or are allowed to share.
+
+## Wraps: `wraps.json`
+
+A picture that is laid around every gun. Put it into `images`, 256 x 256 or 512 x 512 is best, and copy the line in [`wraps.json`](wraps.json).
+
+| Field | What you can write |
+| --- | --- |
+| `id`, `name` | a short word without spaces, and the name players see |
+| `image` | the file name in `images`: `.png`, `.jpg` or `.webp` |
+| `rarity` | `common`, `uncommon`, `rare`, `epic` or `legendary` |
+| `size` | `1` is normal, `2` makes the pattern twice as big, `0.5` half as big |
+
+## Music tracks: `music.json`
+
+A song for the lobby. Put the `.mp3` into `sounds` and copy the line in [`music.json`](music.json). The lobby stays quiet until a player has a track and chooses it in the locker. Only use songs that you are allowed to use, because everybody can hear and download them.
+
+| Field | What you can write |
+| --- | --- |
+| `id`, `name`, `text` | a short word without spaces, the name, and a few words about it |
+| `sound` | the file name in `sounds` |
+| `image` | a square picture in `images` as the cover. Without one it gets a record |
+| `rarity` | `common`, `uncommon`, `rare`, `epic` or `legendary` |
+
+Wraps and tracks are in the item shop and in chests by themselves. In `shop.json` their kinds are called `wrap` and `music`, also under `night`.

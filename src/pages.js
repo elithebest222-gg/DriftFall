@@ -3,7 +3,7 @@ import { keyLabel } from './input.js';
 import { COLLECTIONS, COSMETICS, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, SIDES, TEAM_COLORS, priceOf } from './config.js';
 import { costOf, freeShop, save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
 import { howText, levelInfo } from './progress.js';
-import { lasts, tokenRules } from './token.js';
+import { findsIn, lasts, tokenRules } from './token.js';
 import { nightOf, nightsUntil, offers, untilNew, isNew, mixed } from './shop.js';
 import { img, pic, rarityVars, picBig } from './thumbs.js';
 import { ICON, coin, esc, MAKER, PARTNER, questIcon } from './dom.js';
@@ -20,7 +20,7 @@ import { cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.81.0';
+export const VERSION = '4.82.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -109,7 +109,7 @@ const PAGES = {
     const day = mixed(O.day), head = (t, k = '') => `<h2 class="sh"><span>${t}</span><i></i>${k}</h2>`, left = `${ICON.clock}<b id="clock">${untilNew()}</b>`;
     const T = tokenRules(), until = freeShop();
     return `<section class="pane shop"><div class="sc">${until ? `<p class="allfree" role="status">${ICON.token}<span><b>Everything here is free for you</b>Your DriftFall token counts for another ${lasts(until - Date.now())}. What you take is yours for good.</span></p>` : ''}<div class="stand"><div>${head('Featured items', left)}<div class="big4">${O.top.map(x => card(x, 'xl')).join('')}</div></div><div>${head('Daily items')}<div class="day6">${day.slice(0, 6).map(x => card(x)).join('')}</div></div></div>
-      <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${T.on ? ` Very rarely, in one of ${n0(T.oneIn)} chests, there is a DriftFall token: whoever finds it gets the whole shop for free for ${T.days} days, and the team with them.` : ''}${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
+      <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${T.on ? ` Very rarely, in one of ${n0(T.oneIn)} chests, there is a DriftFall token: whoever finds it gets the whole shop for free for ${T.days} days, and the team with them.` : ''}${findsIn() ? ` About one chest in ${n0(findsIn())} has something to wear in it, which is yours for free: a back bling, a pickaxe, a music track, a loading screen or a wrap.` : ''}${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
       ${day.length > 6 ? `${head('More tonight')}<div class="more">${day.slice(6).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}${head('Next at 8 pm')}<div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
   },
   profile: careerPage,

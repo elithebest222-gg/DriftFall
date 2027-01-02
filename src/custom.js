@@ -1,6 +1,6 @@
 // The custom folder: skins, emotes, animations, maps and loading screens that whoever owns the page adds on GitHub, without touching the code (custom/README.md).
 // Everything in the files is checked. What cannot be used is left out and said in plain words, the rest works. Servers and match workers read the same files.
-import { EMOTES, EMOTE_CATS, GLIDERS, LOADINGS, OUTFITS, PICKAXES, RARITY } from './config.js';
+import { EMOTES, EMOTE_CATS, GLIDERS, LOADINGS, MUSIC, OUTFITS, PICKAXES, RARITY, WRAPS } from './config.js';
 import { LOOKS } from './models/people.js';
 import { COLOR, COLORS, PARTS, PLAIN, SKINS, madeLook } from './models/made.js';
 import { setStandard } from './loading.js';
@@ -13,7 +13,7 @@ import { GEAR, GRIPS, KINDS, addGear, buildGear, cleanGear, headOfGear, openMode
 import { setToken } from './token.js';
 
 const NODE = !!globalThis.process?.versions?.node, HOME = new URL('../custom/', import.meta.url), MOST = 200;
-export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json', backs: 'backgrounds.json', token: 'token.json' };
+export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json', backs: 'backgrounds.json', token: 'token.json', wraps: 'wraps.json', music: 'music.json' };
 /** on github.io the address says whose repository this is */
 export const HUB = (() => { const L = globalThis.location, m = /^([\w-]+)\.github\.io$/i.exec(L?.hostname || ''); if (!m) return null; const r = L.pathname.split('/')[1]; return `https://github.com/${m[1]}/${r && !r.includes('.') ? r : m[1] + '.github.io'}`; })();
 /** the length of every emote from the folder, for servers that never see it move: clip -> { dur } */
@@ -67,6 +67,16 @@ export function readScreen(o) {
   const name = words(o.name, 28, 'My Loading Screen'), image = isText(o.image) ? fileAt('images', o.image, IMAGE) : null; if (!image) return { error: `"${name}": ${isText(o.image) ? `image "${words(o.image, 40, '')}" cannot be used` : 'it has no "image"'}. Put a .png, .jpg or .webp into custom/images and write its name` };
   return { screen: { name, rarity: rank(o.rarity), price: 0, how: ['custom'], custom: true, img: new URL(image.split('/').map(encodeURIComponent).join('/'), HOME).href }, image };
 }
+/** a pattern for the guns made of a picture */
+export function readWrap(o) {
+  const name = words(o.name, 24, 'My Wrap'), image = isText(o.image) ? fileAt('images', o.image, IMAGE) : null, k = o.size === undefined ? 1 : +o.size, ok = k >= .2 && k <= 5; if (!image) return { error: `"${name}": ${isText(o.image) ? `image "${words(o.image, 40, '')}" cannot be used` : 'it has no "image"'}. Put a .png, .jpg or .webp into custom/images and write its name` };
+  return { wrap: { name, rarity: rank(o.rarity), price: 0, how: ['custom'], custom: true, size: 2 / (ok ? k : 1), img: address(image).href }, image, bad: ok ? [] : [`"${name}": size is a number from 0.2 to 5. 1 is normal, 2 is twice as big`] };
+}
+/** a song for the lobby */
+export function readTrack(o) {
+  const name = words(o.name, 28, 'My Music'), file = isText(o.sound) ? fileAt('sounds', o.sound, SOUND) : null, image = isText(o.image) ? fileAt('images', o.image, IMAGE) : null; if (!file) return { error: `"${name}": ${isText(o.sound) ? `sound "${words(o.sound, 40, '')}" cannot be used` : 'it has no "sound"'}. Put an .mp3 into custom/sounds and write its name` };
+  return { track: { name, rarity: rank(o.rarity), price: 0, how: ['custom'], custom: true, desc: words(o.text, 90, ''), ...(image ? { cover: address(image).href } : {}) }, file, image, bad: isText(o.image) && !image ? [`"${name}": image "${words(o.image, 40, '')}" cannot be used. Put a .png, .jpg or .webp into custom/images and write its name`] : [] };
+}
 /** the pictures behind the pages of the menu: page -> one that comes with the game, or a file in custom/images. only the lines that say something */
 export function readBackdrops(text, say) {
   const f = FILES.backs, J = text === undefined ? {} : parsed(text, f, say), L = {}; for (const k of PLACES) { const v = J?.[k]; if (!isText(v)) continue; const n = v.trim().toLowerCase(), file = COMES.includes(n) ? n : fileAt('images', v, IMAGE); if (file) L[k] = file; else say(`custom/${f}: the picture "${words(v, 40, '')}" for "${k}" cannot be used. Put a .png, .jpg or .webp into custom/images and write its name, or write one of these: ${list(COMES)}`); } return L;
@@ -117,8 +127,8 @@ export function lineOf(text) {
 
 /** puts what the three files say into the lists of the game. @returns the emotes whose moves and the files that still have to be loaded */
 export function readCustom(T) {
-  problems = []; const say = t => { if (problems.length < 40) problems.push(t); }, todo = { emotes: [], skins: [], files: [], steps: [], maps: [], gear: [] }; hints = []; clearMaps();
-  for (const D of [OUTFITS, LOOKS, EMOTES, LOADINGS, PICKAXES, GLIDERS]) for (const k in D) if (D[k].custom) delete D[k]; for (const k in GEAR) delete GEAR[k]; for (const k in made) delete made[k]; setStandard(null);
+  problems = []; const say = t => { if (problems.length < 40) problems.push(t); }, todo = { emotes: [], skins: [], files: [], steps: [], maps: [], gear: [], music: [] }; hints = []; clearMaps();
+  for (const D of [OUTFITS, LOOKS, EMOTES, LOADINGS, PICKAXES, GLIDERS, WRAPS, MUSIC]) for (const k in D) if (D[k].custom) delete D[k]; for (const k in GEAR) delete GEAR[k]; for (const k in made) delete made[k]; setStandard(null);
   const each = (file, key, read, put) => { const [L, J] = entries(T[file] ?? `{"${key}":[]}`, file, key, say); for (const [id, o] of L) { const r = read(o); if (r.error) { say(`custom/${file}, ${r.error}`); continue; } for (const b of r.bad || []) say(`custom/${file}, ${b}`); put(id, r); } return J; };
   each(FILES.skins, 'skins', readSkin, (id, r) => { OUTFITS[id] = r.outfit; LOOKS[id] = r.look; if (r.file) { todo.skins.push([id, r]); todo.files.push([r.file, () => { delete OUTFITS[id]; delete LOOKS[id]; }, t => { r.tag = t; }]); } });
   toolFiles.clear(); each(FILES.gear, 'gear', readTool, (id, r) => { toolFiles.add(r.file); KIT[r.kind][id] = { ...r.item, model: 'x:' + id }; todo.gear.push([id, r]); todo.files.push([r.file, () => { delete KIT[r.kind][id]; }]); });
@@ -127,6 +137,8 @@ export function readCustom(T) {
   for (const s of todo.steps) todo.files.push([s.file, () => { s.gone = true; }, t => { s.tag = t; if (s.auto && t[1] && t[1] * 1048576 < 400) s.gone = true; }, s.auto]);
   { const M = each(FILES.maps, 'maps', readMap, (id, r) => { todo.maps.push([id, r]); }); if (!todo.maps.some(([, r]) => r.pack === MAP)) todo.maps.push(['my-map', { pack: MAP, modes: [], auto: true }]); if (isText(M.everybody)) todo.everywhere = M.everybody.trim(); }
   for (const [id, r] of todo.maps) if (r.plan) { todo.files.push([r.ground, () => { r.gone = true; }], ...r.need.filter(f => f !== r.ground).map(f => [f, () => { r.plan.things = r.plan.things.filter(t => t.file !== f); }])); if (r.image) todo.files.push([r.image, () => { r.image = null; }]); void id; } todo.files = todo.files.filter(f => f[0]);
+  each(FILES.wraps, 'wraps', readWrap, (id, r) => { WRAPS[id] = r.wrap; todo.files.push([r.image, () => { delete WRAPS[id]; }]); });
+  each(FILES.music, 'music', readTrack, (id, r) => { MUSIC[id] = r.track; todo.music.push([id, r]); todo.files.push([r.file, () => { delete MUSIC[id]; }]); if (r.image) todo.files.push([r.image, () => { delete r.track.cover; }]); });
   const J = each(FILES.screens, 'screens', readScreen, (id, r) => { LOADINGS[id] = r.screen; todo.files.push([r.image, () => { delete LOADINGS[id]; }]); });
   if (isText(J.everybody)) { const v = J.everybody.trim(), id = [v, 'my-' + v.replace(/^my[- ]/, '')].find(k => Object.hasOwn(LOADINGS, k)); if (id) todo.standard = id; else say(`custom/${FILES.screens}: "everybody" names the screen "${words(v, 28, '')}", but there is none with that id switched on`); }
   { const f = FILES.token; setToken(T[f] === undefined ? null : parsed(T[f], f, say), t => say(`custom/${f}: ${t}`)); }
@@ -167,6 +179,7 @@ export async function loadCustom(bare = false) {
   const T = {}, late = []; await Promise.all(Object.values(FILES).map(async f => { try { T[f] = await textOf(f); } catch (e) { late.push(`custom/${f} could not be loaded: ${e.message}`); } })); const todo = readCustom(T); problems.push(...late); const maps = Promise.all([ownTools(bare), ...todo.maps.map(ownFile)]); if (bare || NODE) { await maps; for (const [id, r] of todo.maps) putMap(id, r); if (todo.everywhere) allOver(todo.everywhere); setStandard(todo.standard); restall(); return; }
   await Promise.all(todo.files.map(async ([f, gone, tag, maybe]) => { let ok = false; try { const q = await fetch(address(f), { method: 'HEAD', ...(tag ? { cache: 'no-cache' } : {}) }), mb = +q.headers.get('content-length') / 1048576; ok = q.ok; tag?.([q.headers.get('etag') || q.headers.get('last-modified') || '', mb]); if (ok && mb > 4 && (/^(skins|gear)/.test(f) || /\.(fbx|bvh)$/i.test(f)) && (MODEL.test(f) || MOVES.test(f))) hints.push(`custom/${f} is ${Math.round(mb)} MB, and every player has to load ${f.startsWith('skins') && /\.glb$/i.test(f) ? 'about half of it' : 'it'}. ${f.startsWith('animations') ? 'Save it as .glb, then the game only loads the part it needs' : `Pick it here under ${f.startsWith('skins') ? 'Skin' : f.startsWith('gear') ? 'Pickaxes & gliders' : 'Emote'}, save the small file and use that one instead`}`); } catch { /* offline */ } if (!ok) { gone(); if (!maybe) problems.push(missing(f)); } })); setStandard(todo.standard); await maps; for (const [id, r] of todo.maps) putMap(id, r); if (todo.everywhere) allOver(todo.everywhere); pageTools = pageTools.filter(t => KIT[t.kind][t.id]); steps = todo.steps.filter(s => !s.gone); stepFiles = steps.map(s => s.file); restall();
   for (const [id, r] of todo.gear) if (KIT[r.kind][id] && !KIT[r.kind][id].mine) addGear('x:' + id, PLAINLY[r.kind], async () => { const [{ gearFrom }, buf] = await Promise.all([import('./gearfile.js'), bytes(r.file)]), q = await gearFrom(buf, r.file, r.g, { dir: new URL('./', address(r.file)).href }); if (q.by && !r.g.by) KIT[r.kind][id].desc = q.by; return buildGear(q.M, { ...r.g, at: q.at, grip: q.grip }); }, e => broken(e, r.file));
+  if (todo.music.length) { const { OWN } = await import('./audio.js'); for (const [id, r] of todo.music) OWN['track_' + id] = address(r.file).href; }
   if (todo.emotes.length) { const { OWN } = await import('./audio.js'); for (const [id, r] of todo.emotes) if (EMOTES[id]?.snd === id) OWN[id] = address(r.sound).href; moving = todo.emotes.filter(e => EMOTES[e[0]]); for (const [id, r] of moving) if (r.file) EMOTES[id].clip = 'twist'; } for (const [id, r] of todo.skins) if (LOOKS[id]) fromFile(id, r);
 }
 let moving = [], steps = [], line = Promise.resolve();

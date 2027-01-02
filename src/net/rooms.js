@@ -4,7 +4,7 @@ import { MODES, XP } from '../config.js';
 import { bookCup, bookMatch, bump as count, carried, matchCoins, unlocks } from '../progress.js';
 import { CUPS } from '../cups.js';
 import { nightOf } from '../shop.js';
-import { foundToken, save, persist } from '../save.js';
+import { foundThing, foundToken, save, persist } from '../save.js';
 import { season } from '../seasons.js';
 import { myName } from './board.js';
 import { HostHub } from './host.js';
@@ -72,6 +72,7 @@ export class Rooms {
       case 'end': if (l === this.play) this.app.game?.net?.({ t: 'end', r: { ...m.r, book: this.book(m.rec) } }); break;
       case 'prize': { const book = this.prize(m.rec); if (l === this.play) this.app.game?.net?.({ t: 'prize', book }); L.changed(); break; }
       case 'token': if (l === this.play && this.app.game) { foundToken('p:' + String(this.app.game.id).slice(0, 60)); L.changed(); } break;   // once for every match, and for as many days as this page says
+      case 'find': if (l === this.play && this.app.game) { const f = foundThing('p:' + String(this.app.game.id).slice(0, 60), m.kind, m.r); if (f) this.app.game.net?.({ t: 'find', f, by: m.by, box: m.box }); L.changed(); } break;
       case 'booked': this.book(m.rec); L.changed(); break;
       case 'closed': if (l === this.play) { this.forget(); this.play = null; this.app.game?.net?.(m); if (l === this.field) this.endField(); L.matchId = null; } break;
       case 's': case 'full': case 'cup': if (l === this.play) this.app.game?.net?.(m); break;

@@ -2,7 +2,7 @@
 // Every method below `events` can also be called by the server on behalf of a remote match, so they only take plain values.
 import { Crosshair, shapeOf } from './crosshair.js';
 import * as THREE from '../vendor/three/three.module.js';
-import { BUILD_COST, CONSUMABLES, EMOTES, MATERIALS, QUESTS, RARITY, SIDES, WEAPONS } from './config.js';
+import { BUILD_COST, CONSUMABLES, COSMETICS, EMOTES, MATERIALS, QUESTS, RARITY, SIDES, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { img, rarityVars, ready } from './thumbs.js';
 import { flag, flagOf } from './banners.js';
@@ -48,7 +48,7 @@ export class UI {
 
   // ================================================================ building the HUD
   begin(g) {
-    this.end(); this.g = g; this.marks0 = questMarks(); this.prize = 0; const H = this.hud = h('div'); H.id = 'hud'; const add = (k, c, html) => { const e = this[k] = h('div', c, html); H.append(e); return e; }; this.t = 0;
+    this.end(); this.g = g; this.marks0 = questMarks(); this.prize = 0; this.got = null; const H = this.hud = h('div'); H.id = 'hud'; const add = (k, c, html) => { const e = this[k] = h('div', c, html); H.append(e); return e; }; this.t = 0;
     add('scope', 'scope', '<i></i>').hidden = true; add('sight', 'sight', SIGHT).hidden = true; add('vig', 'vig'); add('vst', 'vig st'); add('vdn', 'vig dn'); add('vfi', 'vig fi'); add('vic', 'vig ic'); add('dirs', 'dirs'); add('plateBox', ''); add('numBox', ''); this.marks = new Marks(this, add('markBox', '')); add('cross', 'cross'); this.aimer = new Crosshair(this.cross); add('hm', 'hm');
     this.compass = h('canvas', 'compass'); H.append(this.compass); this.cctx = this.compass.getContext('2d'); const me = g.player.team; if (g.mode.goal) { add('scoreEl', 'score', `${[me, 1 - me].map((t, i) => `<div class="side${i ? ' b' : ''}" style="border-color:${SIDES[g.mode.ffa ? i : t].color}"><span></span><b>0</b></div>`).join('')}<span class="goal">First to ${g.mode.goal}</span>`); this.sc = this.scoreEl.querySelectorAll('b'); this.scN = this.scoreEl.querySelectorAll('.side span'); this.score(g.score); } else this.scoreEl = null;
     const tr = add('tr', 'tr'); this.mini = h('canvas', 'mini'); tr.append(this.mini); this.mctx = this.mini.getContext('2d'); this.mrow = h('div', 'mrow'); tr.append(this.mrow); if (g.mode.br) { this.mrow.innerHTML = `<span class="st">${ICON.clock}<b></b></span><span title="Players left">${ICON.man}<b></b></span>${g.mode.team > 1 ? `<span title="Teams left">${SQUAD}<b class="tms"></b></span>` : ''}<span title="Your eliminations">${ICON.elim}<b></b></span>${g.mode.lives ? `<span class="rsp" title="Respawns">${ICON.heart}<b></b></span>` : ''}`; this.mr = this.mrow.querySelectorAll('b:not(.tms)'); this.tms = this.mrow.querySelector('.tms'); this.stBox = this.mrow.firstChild; } else this.mrow.remove(); this.cupEl = this.cupDraw = this.arena = null; if (g.mode.cup) cupHud(this, g); else if (g.mode.ranked) arenaHud(this, g); this.clockEl = null; if (g.mode.quick || g.made?.r.time) add('clockEl', g.made ? 'clock made' : 'clock', `${ICON.clock}<b></b>`);
@@ -171,8 +171,12 @@ export class UI {
   quake(x, z, k) { const g = this.g, d = g ? g.near(x, z) : 99; if (d < 40) g.rig.bump(k * (1 - d / 40)); }
   intro(m) { if (m.made) { const t = this.g.player.team; this.banner(m.versus && this.g.side(t).length > 1 ? `${m.name}: you play for ${SIDES[t].name}` : m.name, m.sub, 'info'); return; } if (m.versus) { const t = this.g.player.team, many = this.g.side(t).length > 1; this.banner(many ? `You play for ${SIDES[t].name}` : m.name, m.rounds ? `First to ${m.goal} points` : `First side to ${m.goal} eliminations`, 'info'); return; } if (this.g.studio) { this.banner(m.name, this.g.studio.edit ? `Press ${keyLabel('inv')} for devices, objects and the rules` : goalText(this.g.studio.data), 'info'); return; } this.banner(m.name, m.creative ? `Endless materials. Press ${keyLabel('inv')} for the item menu` : 'Targets ahead, dummies behind, build yard on your right', 'info'); }
   /** a DriftFall token. by: the teammate who opened the chest, '' if it was you. box: the number of the chest */
-  token(by, days, box = -1) {
-    this.prize = days; const g = this.g, b = g?.loot?.boxes[box]; if (b) g.fx?.gold?.(b); if (!this.hud || this.res) return; const q = b && g.app?.cam && this.project(b.x, b.y + .8, b.z, g.app.cam); this.found?.remove(); const e = this.found = tokenShow({ by, days, team: g.mode.team > 1, from: q ? [q[0] / innerWidth, q[1] / innerHeight] : null }); this.hud.prepend(e); this.hud.classList.add('golden');
+  token(by, days, box = -1) { this.prize = days; this.chestShow({ by, days }, box); }
+  /** something to wear, for free. f: { s, id } or { coins } */
+  find(f, by, box = -1) { if (!f || !(f.coins > 0 || Object.hasOwn(COSMETICS[f.s] || {}, f.id))) return; this.got = f; this.chestShow({ by, item: f }, box); }
+  /** the chest glows, and what was in it flies to the middle of the screen */
+  chestShow(o, box) {
+    const g = this.g, b = g?.loot?.boxes[box]; if (b) g.fx?.gold?.(b); if (!this.hud || this.res) return; const q = b && g.app?.cam && this.project(b.x, b.y + .8, b.z, g.app.cam); this.found?.remove(); const e = this.found = tokenShow({ ...o, team: g.mode.team > 1, from: q ? [q[0] / innerWidth, q[1] / innerHeight] : null }); this.hud.prepend(e); this.hud.classList.add('golden');
     audio.play('rank_fill', { fixed: true, vol: .8 }); this.wait(() => audio.play('rank_up', { fixed: true }), AT.rise); this.wait(() => e.classList.add('little'), AT.small); this.wait(() => { e.remove(); if (this.found === e) { this.found = null; this.hud?.classList.remove('golden'); } }, AT.gone);
   }
   banner(t, s = '', kind = 'info') { const e = this.bannerEl; if (!this.hud) return; e.className = 'banner on' + (kind === 'info' ? '' : ' ' + kind); /* .info is a box of the lobby */ e.children[0].textContent = t; e.children[1].textContent = s; clearTimeout(this.bT); this.bT = setTimeout(() => e.classList.remove('on'), 3400); }

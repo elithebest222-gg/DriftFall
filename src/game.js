@@ -23,7 +23,7 @@ import { audio } from './audio.js';
 import { bookCup, bookMatch, carried, matchCoins } from './progress.js';
 import { rankSkill } from './ranks.js';
 import { CUP_LEVEL, Cup } from './cups.js';
-import { save, bump, persist, foundToken } from './save.js';
+import { save, bump, persist, foundThing, foundToken } from './save.js';
 import { luck, tokenRules } from './token.js';
 import { season, seasonStat } from './seasons.js';
 import { LOOKS } from './models/people.js';
@@ -162,8 +162,12 @@ export class Game {
   stat(a, stat, n = 1) { if (!this.auth || !a?.human || this.boosted) return; if (this.server) this.app.bump(a, stat, n); else bump(stat, n); }
   /** the real people of a team who are still in this match, alive or not */
   people(t) { return this.actors.filter(a => a.human && !a.gone && a.team === t); }
-  /** is there a DriftFall token in the chest this player has just opened? one for every team with real people in it, and none where nothing counts */
-  hasToken(a) { if (!a || !this.mode.br || this.boosted || (this.tokens ??= new Set()).has(a.team) || !this.people(a.team).length || !luck()) return false; this.tokens.add(a.team); return true; }
+  /** what is in the chest this player has just opened, besides the loot: 'token', a kind of thing to wear (token.js) or null. one find for every team with real people in it, and none where nothing counts */
+  findIn(a) { if (!a || !this.mode.br || this.boosted || (this.finds ??= new Set()).has(a.team) || !this.people(a.team).length) return null; const k = luck(); if (k) this.finds.add(a.team); return k; }
+  /** it belongs to the whole team, also to those who are out of the match. each one gets a thing they do not have yet. b: the chest it was in, tag: for admins who want to see it several times */
+  onFind(a, b, kind, tag = '') {
+    if (kind === 'token') { this.onToken(a, b); return; } const r = Math.random(), box = b ? b.id : -1; for (const q of this.people(a.team)) { const by = q === a ? '' : a.name; if (this.server) this.app.find(q, kind, r, by, box); else { const f = foundThing(this.id + tag, kind, r); if (f) this.to(q).find(f, by, box); } }
+  }
   /** a found one: the item shop is free for the whole team, also for those who are out of the match. nobody can lose it again. b: the chest it was in */
   onToken(a, b) { const days = tokenRules().days; for (const q of this.people(a.team)) { if (this.server) this.app.token(q); else foundToken(this.id); this.to(q).token(q === a ? '' : a.name, days, b ? b.id : -1); } }
   /** the counters of the season that is on */

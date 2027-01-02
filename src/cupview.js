@@ -11,7 +11,7 @@ import { img, pic, picBig } from './thumbs.js';
 import { ICON, coin, esc, h, put } from './dom.js';
 import { clamp } from './util.js';
 
-const KIND = { pickaxe: 'Pickaxe', back: 'Back bling', glider: 'Glider', outfit: 'Skin', emote: 'Emote', loading: 'Loading screen' };
+const KIND = { pickaxe: 'Pickaxe', back: 'Back bling', glider: 'Glider', outfit: 'Skin', emote: 'Emote', loading: 'Loading screen', wrap: 'Wrap', music: 'Music track' };
 const nameOf = x => COSMETICS[x[0]][x[1]].name, num = n => (Math.round(n * 10) / 10).toString(), plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** the reasons for points in a cup: [text, points, metal of the badge] */
 const reasons = m => [['Elimination', m.point, 0], ...m.steps.map(([n, p]) => n === 1 ? ['Victory', p, 2] : [`Top ${n}`, p, n > 3 && m.steps[0][0] === n && m.steps.length > 2 ? 0 : 1])];

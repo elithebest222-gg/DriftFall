@@ -32,6 +32,7 @@ import { Lobby } from './lobby.js';
 import { onPrefs, openCup, save, persist, saveNow, trimSave } from './save.js';
 import { islandKey, loadSeasons, readSeason, season, seasonProblem } from './seasons.js';
 import { initThumbs, thumb, tickThumbs } from './thumbs.js';
+import { wrapTex } from './wraps.js';
 import { UI } from './ui.js';
 import { Accounts } from './accounts.js';
 import { gift, isAdmin } from './admin.js';
@@ -111,7 +112,7 @@ class App {
   async unpack() { const L = new Set(); for (const a of this.game.actors) for (const s of ['pickaxe', 'glider']) { const m = COSMETICS[s][a.look?.[s]]?.model; if (GEAR[m]) L.add(m); } spareGear(this.game.quality?.lite ? 6 : 12, L); for (const m of L) GEAR[m].load(); }
   /** build shader programs before anything is shown */
   /** prepares everything for the graphics chip while the loading picture is still up. plan and pencil come along, otherwise the first piece or edit of a match would stall for a moment */
-  async warm() { const s = this.stageScene, kit = this.game && !this.lobby ? ['h_plan', 'h_pencil'].map(n => makeItem(n).root) : []; for (const k of kit) { k.visible = false; s.add(k); } try { await this.renderer.compileAsync(s, this.cam); } catch (e) { console.warn('shader warm-up', e); } for (const k of kit) s.remove(k); this.draw(); await frame(); }
+  async warm() { const s = this.stageScene, kit = this.game && !this.lobby ? ['h_plan', 'h_pencil'].map(n => makeItem(n).root) : [], wraps = this.game && !this.lobby ? [...new Set(this.game.actors.map(a => a.look?.wrap))].filter(w => wrapTex(w)) : []; if (wraps.length) kit.push(makeItem(WEAPONS.ar.model, 0, true, wraps[0]).root); for (const w of wraps) this.renderer.initTexture(wrapTex(w)); for (const k of kit) { k.visible = false; s.add(k); } try { await this.renderer.compileAsync(s, this.cam); } catch (e) { console.warn('shader warm-up', e); } for (const k of kit) s.remove(k); this.draw(); await frame(); }
   /** the loading screen between lobby and match: the picture from the locker, what is coming and a tip */
   veil(title, sub = '') {
     this.cover?.remove(); const e = this.cover = document.createElement('div'); e.className = 'loading'; e.style.backgroundImage = loadingBack(save.look.loading); e.innerHTML = '<div class="load-in"><small></small><h2></h2><div class="boot-bar run"><i></i></div><p class="boot-tip"><b>Tip</b><span></span></p></div><h1 class="logo">DRIFT<b>FALL</b></h1>'; e.querySelector('small').textContent = sub; e.querySelector('h2').textContent = title; e.querySelector('span').textContent = tip(); this.uiRoot.append(e);

@@ -3,7 +3,7 @@ import { COSMETICS, priceOf } from './config.js';
 
 export const SHOP_HOUR = 20;
 /** how many of each kind are on sale a night, if custom/shop.json does not say it. that file is the better place to change it: a typing mistake there breaks nothing */
-const DAY = 864e5, PER = { skin: 4, pickaxe: 3, back: 3, glider: 2, emote: 4, screen: 1 }, KINDS = ['outfit', 'pickaxe', 'back', 'glider', 'emote', 'loading'];
+const DAY = 864e5, PER = { skin: 4, pickaxe: 3, back: 3, glider: 2, emote: 4, screen: 1, wrap: 2, music: 1 }, KINDS = ['outfit', 'pickaxe', 'back', 'glider', 'emote', 'loading', 'wrap', 'music'];
 /** everything that can be bought, and what is there every night */
 export let SHOP = [], ALWAYS = [];
 /** every kind of item has its own shuffled deck. nights deal from the top, so everything has its turn before anything comes back. what the owner of the page has added gets a deck of its own next to the things of the game: [[things, how many a night], ...] */

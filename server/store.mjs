@@ -27,6 +27,7 @@ export class Store {
   act(a, name, args) { const shape = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null; if (!shape || !Array.isArray(args) || shape.some((_, i) => typeof args[i] !== 'string' || args[i].length > 40)) return null; const r = P[name](a.profile, ...args.slice(0, shape.length)); if (r) { P.unlocks(a.profile); this.touch(); } return r || null; }
   stats(uid, s) { const a = this.byUid.get(uid); if (!a) return; for (const k in s) P.bump(a.profile, k, s[k]); P.unlocks(a.profile); this.touch(); }
   token(uid, match) { const a = this.byUid.get(uid), t = a && P.bookToken(a.profile, match, tokenRules().days); if (t) this.touch(); return t || 0; }
+  find(uid, match, kind, r) { const a = this.byUid.get(uid), f = a && P.bookFind(a.profile, match, kind, r); if (f) this.touch(); return f || null; }
   /** a finished tournament */
   cup(uid, rec) { const a = this.byUid.get(uid); if (!a) return null; const b = P.bookCup(a.profile, rec); this.touch(); return b; }
   /** a finished match. the id of the match makes a second booking impossible */

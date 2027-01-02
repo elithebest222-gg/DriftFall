@@ -7,10 +7,10 @@ import { restock } from './shop.js';
 
 /** what a thing costs when nobody has written a price, by rarity */
 const PRICE = [200, 300, 500, 800, 1200], CHEAP = [100, 200, 300, 400, 500];
-export const usualPrice = (slot, d) => d.price || (slot === 'loading' ? CHEAP : PRICE)[d.rarity];
+export const usualPrice = (slot, d) => d.price || (['loading', 'wrap', 'music'].includes(slot) ? CHEAP : PRICE)[d.rarity];
 /** the kinds as people write them */
-export const KIND = { outfit: 'skin', pickaxe: 'pickaxe', back: 'back', glider: 'glider', emote: 'emote', loading: 'screen' };
-const SAID = { skin: 'outfit', character: 'outfit', outfit: 'outfit', pickaxe: 'pickaxe', back: 'back', 'back bling': 'back', backbling: 'back', glider: 'glider', emote: 'emote', dance: 'emote', screen: 'loading', loading: 'loading', 'loading screen': 'loading' };
+export const KIND = { outfit: 'skin', pickaxe: 'pickaxe', back: 'back', glider: 'glider', emote: 'emote', loading: 'screen', wrap: 'wrap', music: 'music' };
+const SAID = { skin: 'outfit', character: 'outfit', outfit: 'outfit', pickaxe: 'pickaxe', back: 'back', 'back bling': 'back', backbling: 'back', glider: 'glider', emote: 'emote', dance: 'emote', screen: 'loading', loading: 'loading', 'loading screen': 'loading', wrap: 'wrap', 'gun wrap': 'wrap', music: 'music', 'music track': 'music', track: 'music', song: 'music' };
 /** what happens to a thing of the folder that has no entry: it is in the shop, it can be a prize in the cups, and so many skins are put into the battle pass */
 export const REST = { shop: true, pass: 8, cup: true };
 export const LEVELS = 100, HIGH = 100000, CUP_NAMES = Object.fromEntries(Object.values(MODES).filter(m => m.cup).map(m => [m.event, m.name]));

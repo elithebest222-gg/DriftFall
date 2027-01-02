@@ -51,8 +51,12 @@ class AudioSystem {
   }
   fade(v) { const c = this.ctx; v.g.gain.setTargetAtTime(0, c.currentTime, .09); setTimeout(() => { try { v.s.stop(); v.p.disconnect(); } catch { /* already stopped */ } }, 500); }
   silence() { for (const n in this.loops) this.loop(n, 0); }
+  /** the music steps back while something else plays, for example the song of an emote in the lobby */
+  hush(on) { const m = this.music; if (!m || !!m.low === !!on) return; m.low = on; m.g.gain.setTargetAtTime(on ? 0 : m.v, this.ctx.currentTime, on ? .12 : .5); }
+  /** an own track of the page can be long: it is played while it comes in instead of being unpacked as a whole */
+  stream(u) { const e = new Audio(u), s = this.ctx.createMediaElementSource(e); s.start = () => { e.loop = s.loop; e.play().catch(x => console.warn('music', x.message)); }; s.stop = () => { e.pause(); e.removeAttribute('src'); e.load(); s.disconnect(); }; return s; }
   async playMusic(n, o = {}) {
-    this.want = n; if (!this.ctx) return; const old = this.music; if (old?.n === n) return; this.music = null; if (old) { old.g.gain.setTargetAtTime(0, this.ctx.currentTime, .5); setTimeout(() => { try { old.s.stop(); old.g.disconnect(); } catch { /* already stopped */ } }, 2500); } if (!n) return; const b = await this.load(n); if (!b || this.want !== n || this.music) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = o.loop ?? true; g.gain.value = 0; g.gain.setTargetAtTime(o.vol ?? 1, this.ctx.currentTime, .5); s.connect(g).connect(this.mus); s.start(); this.music = { n, s, g };
+    this.want = n; if (!this.ctx) return; const old = this.music; if (old?.n === n) return; this.music = null; if (old) { old.g.gain.setTargetAtTime(0, this.ctx.currentTime, .5); setTimeout(() => { try { old.s.stop(); old.g.disconnect(); } catch { /* already stopped */ } if (/^track_/.test(old.n) && this.want !== old.n) { delete this.buf[old.n]; delete this.pending[old.n]; } /* a song needs as much memory as all the other sounds together */ }, 2500); } if (!n) return; const far = OWN[n], b = far || await this.load(n); if (!b || this.want !== n || this.music) return; const s = far ? this.stream(far) : this.ctx.createBufferSource(), g = this.ctx.createGain(); if (!far) s.buffer = b; s.loop = o.loop ?? true; g.gain.value = 0; g.gain.setTargetAtTime(o.vol ?? 1, this.ctx.currentTime, .5); s.connect(g).connect(this.mus); s.start(); this.music = { n, s, g, v: o.vol ?? 1 };
   }
 }
 export const audio = new AudioSystem();
