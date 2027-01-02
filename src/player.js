@@ -5,7 +5,7 @@ import { BODY, CARRY, EMOTES, TEAMPLAY, fallDamage } from './config.js';
 import { clamp, damp, dampAngle, lerp, smooth, wrap } from './util.js';
 import { PAD } from './pads.js';
 
-export const SPEED = { walk: 2.1, run: 5.2, sprint: 5.5, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
+export const SPEED = { walk: 2.1, run: 5.2, sprint: 5.5, build: 4.5, crouch: 2.7, aim: 3.3, swim: 4.3, use: 2.6 }, GRAV = 19, JUMP = 7.1, STAND = 1.62, LOW = 1.12, REACH = 1.78;
 let nextId = 1;
 
 export class Actor {
@@ -65,7 +65,7 @@ export class Actor {
     const ph = this.g.world.physics, m = Math.min(1, Math.hypot(c.mx, c.mz)); const em = this.emote && EMOTES[this.emote]; if (em) { this.emoteT -= dt; if (this.emoteT <= 0 || c.jump || c.fire || c.aim || (m > .1 && !em.move)) this.stopEmote(); }
     const K = this.load; if (K) this.g.team.bear(this, dt); const sp = Math.hypot(this.vx, this.vz); let vmax = SPEED.run, k = 16; const fwd = m > .1 ? Math.cos(wrap(Math.atan2(c.mx, c.mz) - this.yaw)) : 0; this.sprinting = false;
     this.crouched = this.grounded && (c.crouch && !this.load || (this.crouched && !ph.canStand(this, STAND))); const it = this.holding, aiming = this.ads && it?.type === 'weapon';
-    if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.load) vmax = this.load.how === 'on' ? CARRY.speed : 0; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { this.sprinting = true; vmax = SPEED.sprint; }
+    if (this.downed) { vmax = TEAMPLAY.crawl * (this.reviver ? .15 : 1); this.crouched = false; } else if (this.task && this.task.kind !== 'box') vmax = .5; else if (this.load) vmax = this.load.how === 'on' ? CARRY.speed : 0; else if (this.emote) vmax = SPEED.walk; else if (this.crouched) vmax = SPEED.crouch; else if (this.use) vmax = SPEED.use; else if (aiming) vmax = SPEED.aim; else if (c.walk) vmax = SPEED.walk; else if (c.sprint && fwd > .5 && m > .1 && !c.fire && this.clock - this.lastShot > .25) { this.sprinting = true; vmax = SPEED.sprint; } if (this.building && vmax > SPEED.build) vmax = SPEED.build; /* with the plans in hand: time for one square after the other */
     if (fwd < -.3) vmax *= .84; if (this.chillT > 0) { vmax *= .6; this.sprinting = false; } const tx = c.mx * vmax, tz = c.mz * vmax, a = this.grounded ? (m > .1 ? k : 14) : this.flung ? .6 : 3.4; this.vx = damp(this.vx, this.grounded || m > .1 ? tx : this.vx, a, dt); this.vz = damp(this.vz, this.grounded || m > .1 ? tz : this.vz, a, dt);
     if (this.load?.how === 'up' && this.load.t < CARRY.near) { const L = this.load, far = (L.d - CARRY.lies * BODY) / CARRY.near; this.vx = Math.sin(L.yaw) * far; this.vz = Math.cos(L.yaw) * far; }   // a step closer, or back
     if (c.jump && !this.downed && !(this.load && this.load.how !== 'on')) this.jumpBuf = .13; this.jumpBuf -= dt; this.coyote = this.grounded ? .1 : this.coyote - dt;
