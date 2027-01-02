@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { CONSUMABLES, EMOTES, MATERIALS, QUESTS, RARITY, SIDES, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity } from './inventory.js';
-import { img, rarityVars } from './thumbs.js';
+import { img, rarityVars, ready } from './thumbs.js';
 import { keyLabel } from './input.js';
 import { discover, save, level } from './save.js';
 import { levelInfo, questProgress } from './progress.js';
@@ -134,7 +134,7 @@ export class UI {
         if (a === p) show = !!em; else if (mate) show = true; else { const want = g.mode.goal || (a.dummy && d < 45) || (a.hitT && g.time - a.hitT < 4) || (em && d < 60); if (want && d < 130) { if (!e || g.time - (e.los || 0) > .18) { const y = a.y + 1.3, L = Math.hypot(a.x - c.x, y - c.y, a.z - c.z) || 1, r = g.world.physics.ray(c.x, c.y, c.z, (a.x - c.x) / L, (y - c.y) / L, (a.z - c.z) / L, L - .5); a.seen = !r; if (e) e.los = g.time; } show = a.seen; } }
       }
       if (!show) { if (e) vis(e, false); continue; } if (!e) { e = h('div', 'plate' + (mate ? ' mate' : a === p ? '' : ' foe'), `<em></em><span></span>${a === p ? '' : '<i class="s"></i><i></i>'}`); if (mate) e.style.setProperty('--m', a.color); else if (g.mode.versus && a !== p) e.style.color = a.color; this.plates.set(a, e); this.plateBox.append(e); e.los = 0; e.style.position = 'absolute'; } const q = this.project(a.x, a.y + (a.downed ? 1.25 : a.crouched ? 1.4 : 1.95), a.z, cam); vis(e, q); if (!q) continue;
-      const dn = a.downed; if (e.dn !== dn) { e.dn = dn; e.classList.toggle('down', dn); } htm(e.firstChild, em ? em.icon : dn ? ICON.down : ''); vis(e.firstChild, em || dn); if (a !== p) { put(e.children[1], mate && d > 30 ? `${a.name} · ${Math.round(d)} m` : a.name); if (mate) cls(e.children[1], 'says', this.app.comms.actorTalks(a)); sty(e.children[2], '--h', a.sh.toFixed(0) + '%'); sty(e.children[3], '--h', a.hp.toFixed(0) + '%'); vis(e.children[2], a.sh > 0 && !dn); } const k = clamp(1.25 - q[2] / 90, .62, 1.05); e.style.transform = `translate(-50%,-100%) translate(${q[0].toFixed(1)}px,${(q[1] + (em ? Math.sin(this.t * 6) * 4 : 0)).toFixed(1)}px) scale(${k.toFixed(2)})`;
+      const dn = a.downed; if (e.dn !== dn) { e.dn = dn; e.classList.toggle('down', dn); } const fig = em && !dn && ready('emote', a.emote); htm(e.firstChild, fig ? `<img alt="" src="${fig}">` : dn ? ICON.down : ''); vis(e.firstChild, fig || dn); cls(e, 'dances', fig); if (a !== p) { put(e.children[1], mate && d > 30 ? `${a.name} · ${Math.round(d)} m` : a.name); if (mate) cls(e.children[1], 'says', this.app.comms.actorTalks(a)); sty(e.children[2], '--h', a.sh.toFixed(0) + '%'); sty(e.children[3], '--h', a.hp.toFixed(0) + '%'); vis(e.children[2], a.sh > 0 && !dn); } const k = clamp(1.25 - q[2] / 90, .62, 1.05); e.style.transform = `translate(-50%,-100%) translate(${q[0].toFixed(1)}px,${(q[1] + (em ? Math.sin(this.t * 6) * 4 : 0)).toFixed(1)}px) scale(${k.toFixed(2)})`;
     } void dt;
   }
   numsUI(g, dt) { for (let i = this.nums.length - 1; i >= 0; i--) { const n = this.nums[i]; n.t += dt; if (n.t > 1.15) { n.e.remove(); this.nums.splice(i, 1); continue; } const q = this.project(n.x, n.y + n.t * .7, n.z, g.cam); vis(n.e, q); if (q) { n.e.style.transform = `translate(-50%,-50%) translate(${(q[0] + n.ox * (1 + n.t)).toFixed(1)}px,${q[1].toFixed(1)}px) scale(${(n.t < .1 ? 1.5 - n.t * 5 : 1).toFixed(2)})`; n.e.style.opacity = clamp((1.15 - n.t) * 3).toFixed(2); } } }

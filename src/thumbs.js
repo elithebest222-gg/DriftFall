@@ -18,6 +18,8 @@ export function initThumbs(renderer) {
 const isBody = kind => kind === 'outfit' || kind === 'body' || kind === 'big';
 /** returns a data URL, or null while the picture is still waiting to be taken */
 export function thumb(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const mine = paint.icons[`${kind}:${id}`]; if (mine) return mine; const k = `${kind}:${id}:${rarity}`; const v = cache.get(k); if (v) return v; if (!cache.has(k)) { cache.set(k, null); queue.push([k, kind, id, rarity]); recall(k, kind, id); } return null; }
+/** a picture only if it is there already: nothing is taken for it in the middle of a match */
+export const ready = (kind, id, rarity = 0) => cache.get(`${kind}:${id}:${rarity}`) || null;
 /** a picture that was taken on an earlier visit */
 const asking = new Set(); async function recall(k, kind, id) { const L = isBody(kind) && LOOKS[id]; if (!L?.seen) return; asking.add(k); const u = await L.seen(kind).catch(() => null); asking.delete(k); const i = queue.findIndex(q => q[0] === k); if (u && i >= 0) { queue.splice(i, 1); hang(k, u); } }
 function hang(k, u) { cache.set(k, u); for (const e of document.querySelectorAll(`img[data-th="${k}"]`)) { e.src = u; e.style.visibility = ''; } }
@@ -26,7 +28,7 @@ export function renew(kind, id) { for (const k of cache.keys()) if (k.startsWith
 /** <img> that fills itself in when ready */
 export function img(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const u = thumb(kind, id, rarity); return `<img alt="" data-th="${kind}:${id}:${rarity}" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`; }
 /** the picture of anything that can be in the locker */
-export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${EMOTES[id].icon}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar);
+export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${img('emote', id)}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar);
 /** the same for a big place */
 export const picBig = (slot, id, rar) => slot === 'outfit' ? img('big', id) : pic(slot, id, rar);
 /** a skin from a 3D file has to be loaded before its picture can be taken */

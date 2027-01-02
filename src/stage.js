@@ -63,7 +63,14 @@ export class Stage {
       this.air = dots(170, i => ({ p: [Math.random() * 16 - 8, Math.random() * 7, Math.random() * 12 - 8], size: i % 14 === 0 ? .3 : .035 + Math.random() * .045, a: i % 14 === 0 ? .13 : .9, v: .25 + Math.random() * .4 }), { move: 'p.y=mod(p.y-t*q.z,7.);p.x+=sin(t*.5+q.y)*.35;' });
     } else if (D) this.show(look, tr);
     else this.hall(L);
-    if (this.glow) { S.add(this.glow, this.air); this.own.push(this.glow, this.air); } this.beam = this.own[this.own.push(new THREE.Mesh(BEAM, glowing('float h=v.y;gl_FragColor=vec4(mix(vec3(.35,.8,1.),vec3(.1,.45,1.),h),(1.-h)*(1.-h)*e*e*(.5+.06*sin(t*1.7)));'))) - 1]; this.beam.position.y = .85; this.beam.scale.set(.66, 1, .66); this.beam.renderOrder = 3; this.ring = this.own[this.own.push(new THREE.Mesh(RING, glowing('float r=length(v-.5)*2.;gl_FragColor=vec4(.3,.78,1.,(smoothstep(1.,.35,r)*.5+smoothstep(.06,.0,abs(r-.5))*.5)*(.9+.1*sin(t*1.7)));'))) - 1]; this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = .018; this.ring.scale.setScalar(.68); S.add(this.beam, this.ring); this.update(0, null, 0);
+    if (this.glow) { S.add(this.glow, this.air); this.own.push(this.glow, this.air); } this.beam = this.own[this.own.push(new THREE.Mesh(BEAM, glowing('float h=v.y;gl_FragColor=vec4(mix(vec3(.35,.8,1.),vec3(.1,.45,1.),h),(1.-h)*(1.-h)*e*e*(.5+.06*sin(t*1.7)));'))) - 1]; this.beam.position.y = .85; this.beam.scale.set(.66, 1, .66); this.beam.renderOrder = 3; this.ring = this.own[this.own.push(new THREE.Mesh(RING, glowing('float r=length(v-.5)*2.;gl_FragColor=vec4(.3,.78,1.,(smoothstep(1.,.35,r)*.5+smoothstep(.06,.0,abs(r-.5))*.5)*(.9+.1*sin(t*1.7)));'))) - 1]; this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = .018; this.ring.scale.setScalar(.68); S.add(this.beam, this.ring); this.room = S.children.filter(m => (m.isMesh || m.isPoints) && m !== this.plinth && m !== this.beam && m !== this.ring); this.update(0, null, 0);
+  }
+  /** a plain blue wall instead of the hall, for pages that are all about one thing. word: written on it in big letters, '' for none. null: the hall again */
+  plain(word, asp) {
+    const k = word === null ? null : `${word}:${asp.toFixed(2)}`; if (k === (this.flat ?? null)) return; this.flat = k; for (const m of this.room) m.visible = k === null; this.scene.background?.dispose(); this.scene.background = null; if (k === null) return;
+    const c = document.createElement('canvas'), W = c.width = 1280, H = c.height = Math.round(W / asp), x = c.getContext('2d'), g = x.createRadialGradient(W * .52, H * .42, 0, W * .52, H * .42, W * .68); g.addColorStop(0, '#2b9bf6'); g.addColorStop(.45, '#1b7fe6'); g.addColorStop(1, '#0f4dbd'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    if (word) { x.font = 'italic 800 200px Mont'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; const w = x.measureText(word.toUpperCase()).width, s = Math.min(1.9, W * 1.04 / w); x.setTransform(s, 0, 0, s, W / 2, Math.max(H * .36, 150 * s + H * .1)); x.fillStyle = '#0b52c8'; x.globalAlpha = .5; x.fillText(word.toUpperCase(), 0, 0); }
+    const t = this.scene.background = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   }
   /** the floor of the hall: dark plates with joints, lit by the wall */
   hall() {
@@ -85,5 +92,5 @@ export class Stage {
     this.t += dt; U.time.value += dt; if (cam) { this.sky.position.copy(cam.position); const px = height / (2 * Math.tan(cam.fov * Math.PI / 360)); if (this.glow) this.glow.material.uniforms.px.value = this.air.material.uniforms.px.value = px; }
     if (this.train) for (const m of this.train) { const a = this.t * .22 - m.off + .9; m.position.set(this.at.x + Math.sin(a) * this.R, .04, this.at.z + Math.cos(a) * this.R); m.rotation.y = a + Math.PI / 2; }
   }
-  dispose() { for (const m of this.own) { m.geometry.dispose(); m.material.dispose(); } this.mat.dispose(); for (const m of this.mats || []) m.dispose(); this.key.shadow.map?.dispose(); this.scene.clear(); }
+  dispose() { this.scene.background?.dispose(); for (const m of this.own) { m.geometry.dispose(); m.material.dispose(); } this.mat.dispose(); for (const m of this.mats || []) m.dispose(); this.key.shadow.map?.dispose(); this.scene.clear(); }
 }
