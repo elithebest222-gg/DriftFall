@@ -39,6 +39,4 @@ export class CameraRig {
   }
   /** orbit around a moving point (bus, eliminated view) */
   orbit(x, y, z, dist, h, dt, ph) { this.t += dt; const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp; let d = dist; if (ph) { const r = ph.ray(x, y + h, z, -dx, -dy, -dz, dist, c => c.ref?.isProp && !c.ref.big); if (r) d = Math.max(.6, r.t - .3); } this.cam.position.set(x - dx * d, y + h - dy * d, z - dz * d); this.fov = damp(this.fov, WIDE, 5, dt); this.snap = true; this.apply(dt, dx, dy, dz); }
-  /** fixed shot: from -> looks at */
-  shot(p, q, fov, dt) { this.t += dt; this.cam.position.set(...p); v.set(...q).sub(this.cam.position).normalize(); this.yaw = Math.atan2(v.x, v.z); this.pitch = Math.asin(clamp(v.y, -1, 1)); this.fov = fov; this.snap = true; this.apply(dt, v.x, v.y, v.z); }
 }

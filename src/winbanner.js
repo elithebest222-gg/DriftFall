@@ -1,0 +1,10 @@
+// The banner of a victory in battle royale: a slanted ribbon with a big #1 on it and a streak of light behind. Drawn here as SVG, so it is sharp on every screen.
+import { h } from './dom.js';
+
+/** text that hangs on the slope of the ribbon: a bigger first letter, a dark edge below */
+const word = (t, x, y, size, fill) => `<g transform="translate(${x} ${y}) skewX(-7)" font-size="${size}"><text y="5" fill="#0a1d5c" stroke="#0a1d5c" stroke-width="5">${t[0]}<tspan font-size="${size * .8}">${t.slice(1)}</tspan></text><text fill="${fill}">${t[0]}<tspan font-size="${size * .8}">${t.slice(1)}</tspan></text></g>`;
+/** small: what stands below it */
+export const winBanner = (small = '') => h('div', 'vic', `<i></i><svg viewBox="0 0 680 230" role="img" aria-label="Number 1, victory"><defs><linearGradient id="vicb" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#0f4fc9"/><stop offset=".5" stop-color="#1f8df2"/><stop offset="1" stop-color="#3cc4ff"/></linearGradient><linearGradient id="vicg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6a8"/><stop offset=".5" stop-color="#ffd23a"/><stop offset="1" stop-color="#f59a12"/></linearGradient></defs>
+  <g font-family="Mont" font-weight="800" paint-order="stroke" stroke-linejoin="round"><path d="M62 92 654 34 566 202 34 214Z" fill="#071a56"/><path d="M58 80 650 22 562 190 30 202Z" fill="url(#vicb)"/><path d="M58 80 650 22 634 52 53 105Z" fill="#fff" opacity=".2"/><path d="M382 48 650 22 562 190 300 196Z" fill="#fff" opacity=".09"/><path d="M58 80 650 22 562 190 30 202Z" fill="none" stroke="#bfeaff" stroke-width="3"/>
+  <g transform="rotate(-5 120 140)">${`<text x="26" y="186" fill="#0a1d5c" stroke="#0a1d5c" stroke-width="12"><tspan font-size="104">#</tspan><tspan font-size="158" dx="-6">1</tspan></text><text x="26" y="180" fill="url(#vicg)" stroke="#8a4b00" stroke-width="3"><tspan font-size="104">#</tspan><tspan font-size="158" dx="-6">1</tspan></text>`}</g>
+  <g transform="rotate(-5 400 120)">${word('DRIFTFALL', 196, 116, 70, '#fff')}${word('VICTORY', 262, 182, 70, '#fff')}</g></g></svg>${small ? `<p>${small}</p>` : ''}`);

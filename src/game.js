@@ -4,7 +4,7 @@
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
 import * as THREE from '../vendor/three/three.module.js';
-import { MODES, WEAPONS, EMOTES, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES, skinNo, wardrobe } from './config.js';
+import { MODES, WEAPONS, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES, skinNo, wardrobe } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -214,8 +214,10 @@ export class Game {
   settleCup(p, r) {
     const C = this.cup; r.cup = C.close(p.team); const last = C.round >= C.of; save.cup = { open: last ? null : C.series(save.acct.id), last: r.cup }; if (last) r.prize = bookCup(save, C.record(p)); persist(); this.app.board?.table(r.cup);
   }
+  /** the seconds between winning and the page with the buttons: the winner still walks, looks around, shoots and emotes */
+  get lap() { return !!this.over?.won && !this.ui?.res && !!this.player?.alive; }
   /** what happens on this screen when the local player's match ends */
-  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) { const W = p.emotes.filter(e => save.emotes.includes(e)); const dance = () => { if (p.alive && !p.downed && !p.emote && !this.act(p, 'emote', pick(W.filter(e => EMOTES[e].loop && EMOTES[e].cat !== 'idle')) || pick(W)) && this.over.t < 6) this.combat.queue(.3, dance); }; this.combat.queue(.5, dance); this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; } else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
+  ended(r) { if (this.over) return; const p = this.player, by = this.byId.get(r.byId); this.over = { ...r, t: 0 }; if (this.role === 'local') this.phase = 'over'; this.builder?.stop(); if (r.won) this.view = p.alive ? p : this.actors.find(a => a.alive && a.team === p.team) || p; else this.view = by?.alive ? by : this.actors.find(a => a.alive && !a.dummy && a !== p) || p; audio.playMusic(r.won ? 'music_victory' : 'music_defeat', { loop: false, vol: r.won ? 1 : .9 }); }
   /** the local player walks away before the end */
   quit() { const p = this.player; if (this.role !== 'local' || !p || p.result || this.mode.creative) return; this.quiet = true; const ui = this.ui; this.ui = NOBODY; this.result(p, false, this.lastPlace); this.ui = ui; }
   respawns(dt) {

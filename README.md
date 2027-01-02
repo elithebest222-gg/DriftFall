@@ -96,7 +96,7 @@ All keys can be changed in **Settings, Keyboard**. Click a field, then press a k
 
 **The light** changes while a battle royale goes on: day at the start, an orange evening, a blue night with lamps in the houses, and a bright morning for the last circle. Near the storm the sky turns violet. It is the same for everybody in a match, and the night is bright enough to see everybody. Blitz, and seasons that are dark anyway, keep their own light.
 
-**When you are out** of a battle royale, the screen says which place you made and who eliminated you, how many eliminations they have and with which weapon, while the camera looks at them. It goes on after six seconds, or at once with Continue, Space or Enter, to the numbers of your match: assists, accuracy, hits, damage to players and to buildings, damage you took, materials gathered and used, distance and more.
+**When you win** a battle royale, a blue ribbon with a golden #1 comes up. For four and a half seconds you still walk, look around, shoot and open the emote wheel yourself (nobody dances for you), then the page with your rewards and the buttons opens. **When you are out**, you watch whoever did it over their shoulder, or a teammate who is still in. The camera looks where they look and never goes around them by itself. In the battle bus it is behind the bus from the first moment.
 
 **Traps** lie in chests, mostly one at a time. T shows where one goes: a wall, a floor or a ceiling of your own team or of the island, without an opening. After a second it is ready. An opponent who comes close hears a click and has less than half a second to get away, then the spikes take 150. Five seconds later it is ready again. It goes when the piece breaks or somebody edits it. Your own team is safe.
 
@@ -461,7 +461,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, pause and inventory, map |
-| `src/endscreen.js`, `reported.js` | The screen after a match; names you reported |
+| `src/endscreen.js`, `winbanner.js`, `reported.js` | The screen after a match; the ribbon with the #1; names you reported |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |
