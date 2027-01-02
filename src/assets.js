@@ -10,6 +10,7 @@ import { buildGear3 } from './models/gear3.js';
 import { buildGuns } from './models/guns.js';
 import { buildSeasonal } from './models/seasonal.js';
 import { buildFarm } from './models/farm.js';
+import { buildWaters } from './models/waters.js';
 
 export const geo = {};      // mesh name -> BufferGeometry (gear, world, furniture, nature)
 export const points = {};   // item name -> { muzzle: Vector3, ... }
@@ -19,7 +20,7 @@ export const tex = {}, anims = {};
 const INDOOR = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|floorlamp|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|fireplace|standclock|teddy|shelf|gondola|pallet|bunker_lamp|ladder_hatch|arena|truss|gate|scoreboard|target|ed_|full_|skirt_|leg_|post_)/;
 const LAMPLIT = /^(floor_|stairs|sofa|armchair|bed|coffeetable|table|chair|cabinet|bookshelf|rug|desk|tv|picture|counter|sink|fridge|oven|dinertable|barstool|menuboard|icecream|bathtub|toilet|washer|nightstand|wardrobe|monstera|standclock|teddy|shelf|gondola)/;
 export function finishModels() {
-  buildNature(geo); buildPieces(geo); buildExtra(geo); buildPlaces(geo); buildSeasonal(geo); buildFarm(geo); buildGear2(geo, pivots, THREE.Vector3); buildGear3(geo, pivots, THREE.Vector3); buildGuns(geo, points, pivots, THREE.Vector3); pivots.i_card_Body = new THREE.Vector3(); pivots.m_trap_Body = new THREE.Vector3(); points.c_gift = { hinge: new THREE.Vector3(0, .58, -.36) }; for (const n in geo) if (!geo[n].boundingBox) { geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); }
+  buildNature(geo); buildPieces(geo); buildExtra(geo); buildPlaces(geo); buildSeasonal(geo); buildFarm(geo); buildWaters(geo); buildGear2(geo, pivots, THREE.Vector3); buildGear3(geo, pivots, THREE.Vector3); buildGuns(geo, points, pivots, THREE.Vector3); pivots.i_card_Body = new THREE.Vector3(); pivots.m_trap_Body = new THREE.Vector3(); points.c_gift = { hinge: new THREE.Vector3(0, .58, -.36) }; for (const n in geo) if (!geo[n].boundingBox) { geo[n].computeBoundingBox(); geo[n].computeBoundingSphere(); }
   // the fourth colour channel also says: kept free of snow (+.25), and lit by lamps at night (+.375), which includes the inner side of house walls
   for (const n in geo) { const wall = /^wall_/.test(n), lit = wall || LAMPLIT.test(n); if (!wall && !INDOOR.test(n)) continue; const g = geo[n].attributes, c = g.color, top = /^floor_/.test(n); for (let i = 0; i < c.count; i++) { if (wall && (g.position.getZ(i) > -.03 || g.normal.getZ(i) > -.5)) continue; const k = (lit && !(top && g.normal.getY(i) > -.5) ? .375 : .25) / 16, a = c.getW(i), f = (a * 16 + .06) % 1; if ((f % .5) < .2) c.setW(i, a + k); } c.needsUpdate = true; }
 }

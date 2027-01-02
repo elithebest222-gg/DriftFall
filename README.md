@@ -100,6 +100,8 @@ All keys can be changed in **Settings, Keyboard**. Click a field, then press a k
 
 **Traps** lie in chests, mostly one at a time. T shows where one goes: a wall, a floor or a ceiling of your own team or of the island, without an opening. After a second it is ready. An opponent who comes close hears a click and has less than half a second to get away, then the spikes take 150. Five seconds later it is ready again. It goes when the piece breaks or somebody edits it. Your own team is safe.
 
+**The map:** M opens it over the whole screen, with the tabs Map and Quests (Tab or a click changes between them). The wheel, or two fingers on a trackpad, zooms where the cross is, dragging moves the map, a click sets a marker, a right click removes it, R shows the whole island again. On the left: storm circle, time and damage, eliminations of your team, players left, coins. Land you have never been to is grey and its places are called ???; walk or glide into a place and it gets its colours and its name, for good, with your account. Quests lists the season's challenges, the daily ones and the milestones with how far you are.
+
 **Markers:** Left Alt or the middle mouse button marks what you look at: a place, an item with its name, or an opponent. Pressed twice quickly it means danger. Your team sees it in the world, on the compass and on the map, with your name and the distance. The same key on your own marker takes it away. On the big map (M) a click sets one and a right click removes it.
 
 **Chat and voice** are for the friends in your party and nobody else, in the menu and in a match. Enter opens the chat. Links, phone numbers and rude words are taken out. For the voice nothing has to be held: Y (or the big button in the Social panel) switches your microphone on, and it only sends while you speak. Press Y again to mute yourself. The browser asks for the microphone the first time, and it is off again on your next visit. The voice goes through the party leader's browser (or your server) to the others, and nothing is recorded. Whoever talks moves the mouth of their character and has a speaker sign beside their name.
@@ -308,6 +310,7 @@ Every night four skins, three pickaxes, three back blings, two gliders, four emo
 | Duos | 50 teams of two | yes |
 | Trios | 33 teams of three | yes |
 | Squads | 25 teams of four | yes |
+| Crosswater Solo, Duos, Trios, Squads | 100 players on the new island with four rivers, farms, a swamp and snowy mountains | yes |
 | Homestead | 15 squads of four on an island of its own with farms and green hills | yes |
 | Reload | 6 squads of four on a small map of its own, back after 15 seconds | yes |
 | Blitz | 5 squads of four, one minute | yes |
@@ -322,6 +325,8 @@ Every night four skins, three pickaxes, three back blings, two gliders, four emo
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
 In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. They can also lift you onto their shoulders by holding R and take you to safety: whoever carries walks slower and cannot shoot, build or sprint, and you go on losing health until somebody revives you. R or E puts you down again. Whoever is knocked, swims or is thrown into the air drops the one they carry. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
+
+**Crosswater** is the new island, as wide as the big one. Three rivers run into a round lake in the middle and a fourth one leaves it to the south; nine road bridges cross them. Nineteen places: the beach town Shellsand Beach with its long pier, the gardens and the football field of Kickoff Green, the bright houses and the lighthouse on Gullcry Cliffs, the cooling towers of Kettle Works, Amber Acres with barns and pumpkins under golden trees, the containers and cranes of Anchor Yard, a watch post with a vault below on Burrow Hill, the shops of Market Mile, the brick town at Lantern Lake, Snowcap Station high up in the snow, Twinbell Village on both sides of the river mouth, the vats of Fizzy Fen in the swamp, the camp in Murmur Woods, the hedges of Hedgewick, Copper Corner, Heart Isle in the lake, and three places in the sea: the platform Rig Nine, the fort on Fang Rock and the yacht The Sea Duchess. Stairs lead out of the water onto the platform and the yacht. AI players leave the places in the sea to people.
 
 **Homestead** is a second whole island, about half as wide as the big one: 60 players in squads, green rolling hills, red barns, ploughed fields and a river with bridges. Eleven places: Corkscrew Hill with a road that winds up to an old house, Rusty Rake Farm, the market town Cobble Cross, the grey houses of Fencerow, the Stonestep Terraces with stairs on all four sides, the works yard on Dusty Flats, the radio mast on Baldtop Lookout, Nettle Bay, Fernwood, Halfway Diner and Gullcliff Light. It has its own bus line and its own storm with six circles, and it always looks the same, whatever season is on.
 
@@ -417,6 +422,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/weapons.js`, `inventory.js`, `loot.js`, `acts.js` | Guns, items, chests, checked player actions |
 | `src/building.js`, `builder.js`, `traps.js` | Pieces, support, preview, editing; traps |
 | `src/input.js`, `trackpad.js` | Keys, layouts, mouse and trackpad |
+| `src/mapscreen.js`, `mapview.js`, `mapimage.js` | The big map with its two tabs; compass, small map and what is drawn on both; the picture of an island from above |
 | `src/pings.js`, `comms.js` | Markers; chat and voice on the screen |
 | `src/teamplay.js`, `storm.js`, `bus.js` | Knock, carry, revive, reboot; storm; bus |
 | `src/ai.js`, `nav.js` | Bots and path finding |
@@ -424,7 +430,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
 | `src/admin.js` | Who is an admin, everything unlocked, powers against bots |
 | `src/net/cloud.js`, `login.json`, `firestore.rules` | Online accounts: logging in and storing, which project, who may read what |
-| `src/world.js`, `terrain.js`, `island.js`, `homestead.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The big island, Homestead, the small map of Reload, the building tools for all of them, and rendering |
+| `src/world.js`, `terrain.js`, `island.js`, `crosswater.js`, `homestead.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The big island, Crosswater, Homestead, the small map of Reload, the building tools for all of them, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js`, `stock.js`, `shopmaker.js` | The nightly item shop; what is sold, in the pass, in a cup or free (`custom/shop.json`); the tab of the Maker for it |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations, maps and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |

@@ -5,19 +5,21 @@ import { Batch, matrixAt } from './batch.js';
 import { Physics } from './physics.js';
 import { Structures } from './building.js';
 import { Props } from './props.js';
-import { HeightField, TerrainMesh, shapeIsland, terrace, makeWater, makeSky, GRASS_GLSL, groundColors, N, STEP } from './terrain.js';
+import { HeightField, TerrainMesh, shapeIsland, terrace, makeWater, makeSky, GRASS_GLSL, REGION_GLSL, groundColors, regionColors, N, STEP } from './terrain.js';
 import { terrainSpec, buildIsland, paintGround, PLACES } from './island.js';
 import * as Small from './reload.js';
 import * as Farm from './homestead.js';
+import * as Cross from './crosswater.js';
 import { buildArena, buildRange, isArena } from './arena.js';
 import { decorate, freeze, iceAt } from './decor.js';
+import { drawThings, groundPainter } from './mapimage.js';
 import { LOOKS, islandKey } from './seasons.js';
 import { detailMaterial, grain, U } from './materials.js';
 import { HALF, TILE, STOREY } from './config.js';
 import { furnish, isOwn, ownMap } from './ownmap.js';
 import { smooth, fbm, clamp, lerp, rng } from './util.js';
 
-const cache = {}, SPAN = { island: 1000, reload: 430, homestead: 690, range: 200, field: 124 }, SINK = 7;   // how far the sea lies below the deck of an arena
+const cache = {}, SPAN = { island: 1000, crosswater: 1000, reload: 430, homestead: 690, range: 200, field: 124 }, SINK = 7;   // how far the sea lies below the deck of an arena
 let solidMat;
 function batchNames() {
   const skip = /^(w_|p_|b_|g_|i_|a_|m_|v_|h_|ghost_|pane_|rails_)/; return [...Object.keys(geo).filter(n => !skip.test(n)), ...['Body', 'Accent', 'Lid'].flatMap(p => ['c_chest_' + p, 'c_ammo_' + p, 'c_gift_' + p]).filter(n => geo[n])].filter((n, i, a) => a.indexOf(n) === i);
@@ -31,9 +33,9 @@ export class World {
     solidMat ??= detailMaterial({ snow: true }); this.physics = new Physics(); const land = !isArena(kind); this.clock = 0;
     if (own) for (const k in cache) if (/^(terrain:|map)custom:/.test(k) && cache[k].own !== own) { cache[k].dispose?.(); delete cache[k]; }
     if (land) { this.field = this.land(kind); this.physics.height = (x, z) => this.field.height(x, z); this.physics.waterY = 0; } else this.physics.height = () => -40;
-    this.heightAt = own ? own.heightAt : land ? this.physics.height : () => 0; if (own) this.physics.mesh = own.mesh; const names = batchNames(); this.batch = new Batch(names, kind === 'island' ? 25000 : kind === 'reload' ? 14000 : kind === 'homestead' ? 20000 : own ? 9000 : kind === 'field' ? 4600 : 3200, solidMat, this.root); this.structures = new Structures(this); this.props = new Props(this); this.M = matrixAt;
+    this.heightAt = own ? own.heightAt : land ? this.physics.height : () => 0; if (own) this.physics.mesh = own.mesh; const names = batchNames(); this.batch = new Batch(names, kind === 'island' || kind === 'crosswater' ? 25000 : kind === 'reload' ? 14000 : kind === 'homestead' ? 20000 : own ? 9000 : kind === 'field' ? 4600 : 3200, solidMat, this.root); this.structures = new Structures(this); this.props = new Props(this); this.M = matrixAt;
     if (!this.headless) { this.sky = makeSky(); this.root.add(this.sky); this.lights(); }
-    if (own) furnish(this, own); else if (kind === 'island') { this.places = PLACES; buildIsland(this); if (K.decor) decorate(this, terrainSpec().lakes); } else if (kind === 'reload') { this.places = Small.PLACES; Small.buildReload(this); } else if (kind === 'homestead') { this.places = Farm.PLACES; Farm.buildHomestead(this); } else if (kind === 'range') buildRange(this); else buildArena(this, kind);
+    if (own) furnish(this, own); else if (kind === 'island') { this.places = PLACES; buildIsland(this); if (K.decor) decorate(this, terrainSpec().lakes); } else if (kind === 'reload') { this.places = Small.PLACES; Small.buildReload(this); } else if (kind === 'homestead') { this.places = Farm.PLACES; Farm.buildHomestead(this); } else if (kind === 'crosswater') { this.places = Cross.PLACES; Cross.buildCrosswater(this); } else if (kind === 'range') buildRange(this); else buildArena(this, kind);
     if (this.headless) { this.map = null; return; }
     if (own?.view) this.root.add(own.view.group);
     if (land) { const key = 'terrain:' + this.key; this.terrain = cache[key] ??= new TerrainMesh(this.field, this.root); if (own) this.terrain.own = own; this.root.add(this.terrain.group); this.water = makeWater(this.field); this.root.add(this.water); this.grass = new Grass(this.field, this.water.userData.heightTex, quality.grass); this.root.add(this.grass.mesh); this.field.maskTex.needsUpdate = this.field.mask2Tex.needsUpdate = true; } else this.sea();
@@ -44,6 +46,7 @@ export class World {
     if (kind === 'island') { const s = terrainSpec(); shapeIsland(F, s); paintGround(F); if (this.look.still) freeze(F, s.lakes, s.rivers); for (const b of s.bunkers) F.holes.add((b.i + HALF / TILE) * 1000 + b.j + HALF / TILE); }
     else if (kind === 'reload') { shapeIsland(F, Small.terrainSpec(), 23); Small.paintReload(F); }
     else if (kind === 'homestead') { shapeIsland(F, Farm.terrainSpec(), 57); Farm.paintHomestead(F); }
+    else if (kind === 'crosswater') { const s = Cross.terrainSpec(); shapeIsland(F, s, 91); Cross.paintCrosswater(F); for (const b of s.bunkers) F.holes.add((b.i + HALF / TILE) * 1000 + b.j + HALF / TILE); }
     else { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * STEP - HALF, z = j * STEP - HALF, r = Math.hypot(x, z), k = j * N + i, hill = smooth(78, 150, r) * (1 - smooth(170, 230, r)); F.h[k] = r > 260 ? -9 : 3.17 + hill * (10 + 22 * fbm(x * .02, z * .02, 3, 4)) - smooth(190, 250, r) * 14; const y = F.h[k]; F.mask[k * 4] = 255 * smooth(.62, .7, fbm(x * .06, z * .06, 3, 5)) * .7; F.mask[k * 4 + 1] = 255 * (1 - smooth(1.4, 2.6, y)); F.mask2[k * 4 + 3] = 255 * fbm(x * .02, z * .02, 3, 9); } F.rect(2, -18, -4, 18, 3, 1, F.mask2); F.rect(2, -12, -30, 12, -22, 1, F.mask2); }
     void terrace; return F;
   }
@@ -81,9 +84,9 @@ export class World {
   /** surface under a point: used for footsteps and impacts */
   surface(x, y, z, ref) { if (ref) return ref.mat || 'stone'; if (!this.field) return 'metal'; const F = this.field; if (this.onStill(x, y, z)) return this.icy ? 'ice' : 'stone'; if (y < .15) return 'water'; if (F.get(3, x, z) > .5 || F.get(2, x, z, F.mask2) > .5) return 'concrete'; if (F.get(0, x, z, F.mask2) > .5) return 'snow'; if (F.get(2, x, z) > .5) return 'concrete'; if (this.icy) return 'snow'; if (F.get(1, x, z) > .5) return 'sand'; return F.get(0, x, z) > .5 ? 'dirt' : 'grass'; }
   drawMap() {
-    const key = 'map' + this.key; if (cache[key]) return cache[key]; const S = this.kind === 'island' || this.kind === 'homestead' ? 640 : 512, rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }, K = this.look, [G0, G1, SA, DI, RO, FI] = K.ground.map(rgb), [W0, W1] = K.water.map(rgb), CO = K.cover && rgb(K.cover[0]), ST = K.still === 'lava' ? [96, 46, 38] : [150, 208, 236], c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), span = this.mapSpan = this.own ? Math.min(1000, this.own.R * 2 + 60) : SPAN[this.kind] || (this.bounds || 30) * 2.2; c.span = span;
-    if (this.field) { const im = g.createImageData(S, S), F = this.field; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i / S - .5) * span, z = (j / S - .5) * span, y = Math.max(-14, F.height(x, z)), k = (j * S + i) * 4; let r, G, b; if (y < 0) { const d = clamp(-y / 9); r = lerp(W0[0], W1[0], d) * .9; G = lerp(W0[1], W1[1], d) * .9; b = lerp(W0[2], W1[2], d) * .95; } else { const sh = clamp(1 + (F.height(x + 3, z + 3) - F.height(x - 3, z - 3)) * .07, .62, 1.3), t = F.get(3, x, z, F.mask2); r = lerp(G0[0], G1[0], t); G = lerp(G0[1], G1[1], t); b = lerp(G0[2], G1[2], t); const mix = (w, a, B, C) => { r += (a - r) * w; G += (B - G) * w; b += (C - b) * w; }; mix(F.get(1, x, z), ...SA); mix(F.get(2, x, z) * .8, ...RO); mix(F.get(0, x, z), ...DI); mix(F.get(1, x, z, F.mask2), ...FI); mix(F.get(2, x, z, F.mask2) * .9, 196, 192, 184); mix(F.get(0, x, z, F.mask2), 244, 249, 255); mix(F.get(3, x, z), 96, 101, 110); if (CO && !(y < .06)) mix(.88 * K.cover[1] * (1 - F.get(3, x, z)), ...CO); if (F.ice && iceAt(F, x, z)) mix(1, ...ST); r *= sh; G *= sh; b *= sh; } im.data[k] = r; im.data[k + 1] = G; im.data[k + 2] = b; im.data[k + 3] = 255; } g.putImageData(im, 0, 0); } else this.plan(g, S, span);
-    const s = S / span; g.lineWidth = 1; for (const a of this.structures.pieces.values()) if (a.kind === 'slope' || (a.kind === 'floor' && a.geom === 'roof_flat')) { g.fillStyle = a.kind === 'slope' ? a.tint : a.top3 || '#e4e7ec'; g.fillRect((a.i * TILE / span + .5) * S, (a.j * TILE / span + .5) * S, 4 * s + .6, 4 * s + .6); } g.fillStyle = K.leaf?.[0] || '#3d8f32'; for (const p of this.props.list) if (['oak', 'elm', 'pine', 'fir', 'maple'].includes(p.n)) { g.beginPath(); g.arc((p.x / span + .5) * S, (p.z / span + .5) * S, 1.5, 0, 7); g.fill(); } if (this.own?.view) this.own.view.drawTop(this.renderer, g, S, span); c.own = this.own; return cache[key] = c;
+    const key = 'map' + this.key; if (cache[key]) return cache[key]; const S = ['island', 'homestead', 'crosswater'].includes(this.kind) ? 640 : 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), span = this.mapSpan = this.own ? Math.min(1000, this.own.R * 2 + 60) : SPAN[this.kind] || (this.bounds || 30) * 2.2; c.span = span;
+    if (this.field) { const im = g.createImageData(S, S), D = im.data, paint = groundPainter(this), o = [0, 0, 0], wet = c.wet = new Uint8Array(S * S); for (let j = 0, k = 0; j < S; j++) for (let i = 0; i < S; i++, k += 4) { const y = paint((i / S - .5) * span, (j / S - .5) * span, o); D[k] = o[0]; D[k + 1] = o[1]; D[k + 2] = o[2]; D[k + 3] = 255; if (y < 0) wet[k >> 2] = 5 + Math.min(250, -y / 9 * 250); } g.putImageData(im, 0, 0); } else this.plan(g, S, span);
+    drawThings(this, g, S, span); if (this.own?.view) this.own.view.drawTop(this.renderer, g, S, span); c.own = this.own; return cache[key] = c;
   }
   /** the map of an arena: its ground, the lines builds snap to, and everything that stands on it */
   plan(g, S, span) {
@@ -106,13 +109,13 @@ class Grass {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * this.R * 2; off[i * 4 + 1] = R() * this.R * 2; off[i * 4 + 2] = R(); off[i * 4 + 3] = R(); } g.setAttribute('aO', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = count;
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.cam = { value: new THREE.Vector3() };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uC: this.cam, uT: U.time, uP: U.player, uE: U.clear, hT: { value: ht }, uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uGr: grain() }, groundColors(F.look));
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec3 uC,uP,uCover;uniform vec4 uE;uniform float uT,uSnow;uniform sampler2D hT,uM,uM2,uGr;varying vec3 vG;${GRASS_GLSL}float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,k+ivec2(1,0),0).r,c=texelFetch(hT,k+ivec2(0,1),0).r,d=texelFetch(hT,k+ivec2(1,1),0).r;return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`)
+      Object.assign(s.uniforms, { uC: this.cam, uT: U.time, uP: U.player, uE: U.clear, hT: { value: ht }, uM: { value: F.maskTex }, uM2: { value: F.mask2Tex }, uGr: grain() }, groundColors(F.look), regionColors(F));
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec3 uC,uP,uCover;uniform vec4 uE;uniform float uT,uSnow;uniform sampler2D hT,uM,uM2,uGr;varying vec3 vG;${GRASS_GLSL}${F.region ? REGION_GLSL : ''}float hh(vec2 q){vec2 u=(q+${HALF.toFixed(1)})/${STEP.toFixed(1)};vec2 i=floor(u),f=u-i;ivec2 k=ivec2(i);float a=texelFetch(hT,k,0).r,b=texelFetch(hT,k+ivec2(1,0),0).r,c=texelFetch(hT,k+ivec2(0,1),0).r,d=texelFetch(hT,k+ivec2(1,1),0).r;return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}`)
         .replace('#include <begin_vertex>', `float RR=${this.R.toFixed(1)};vec2 w=mod(aO.xy-uC.xz,2.*RR)-RR+uC.xz;float d=length(w-uC.xz);vec2 mu=(w+${(HALF + STEP / 2).toFixed(1)})/${(N * STEP).toFixed(1)};vec4 a=texture2D(uM,mu),b=texture2D(uM2,mu);float y=hh(w);
           float k=step(max(max(a.r*1.15,a.g*1.6),max(a.b*1.5,max(a.a*2.,max(b.r*1.6,b.b*2.)))),.42+aO.z*.06)*step(1.9,y)*(1.-smoothstep(RR*.72,RR,d))*(.7+aO.w*.75);float field=step(.5,b.g);k*=mix(1.,1.9,field)*mix(1.,.7,uSnow);if(uE.w>0.&&abs(w.x-uE.x)<uE.w&&abs(w.y-uE.z)<uE.w&&abs(y-uE.y)<2.2)k=0.;
           float an=aO.w*6.283;vec3 transformed=position*k;transformed.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*transformed.xz;float t=position.y*position.y*3.;float gust=sin(uT*1.6+w.x*.18+w.y*.12)*.5+sin(uT*3.7+w.x*.9)*.18;transformed.x+=gust*t*.3*k;transformed.z+=gust*t*.16*k;
           vec2 pd=w-uP.xz;float pl=length(pd);if(abs(y-uP.y)<1.2)transformed.xz+=pd/max(pl,.01)*smoothstep(1.,.2,pl)*t*1.1;transformed+=vec3(w.x,y-.03,w.y);
-          vec4 n1=textureLod(uGr,w*.0093,0.);vG=grassCol(b.a+(n1.r-.5)*.5,n1.g)*(.80+.26*textureLod(uGr,w*.083,1.).r+position.y*(.62+.5*aO.z));vG=mix(vG,uG[5]*(.8+position.y*.9),field);vG=mix(vG,uCover*vec3(.93,.95,.99)*(.86+position.y*.35),uSnow*.85);`);
+          vec4 n1=textureLod(uGr,w*.0093,0.);vG=${F.region ? 'regionCol(grassCol(b.a+(n1.r-.5)*.5,n1.g),smoothstep(.25,.75,texture2D(uM3,mu).rgb),b.a+(n1.r-.5)*.5,n1.g)' : 'grassCol(b.a+(n1.r-.5)*.5,n1.g)'}*(.80+.26*textureLod(uGr,w*.083,1.).r+position.y*(.62+.5*aO.z));vG=mix(vG,uG[5]*(.8+position.y*.9),field);vG=mix(vG,uCover*vec3(.93,.95,.99)*(.86+position.y*.35),uSnow*.85);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;');
     };
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.visible = count > 0;

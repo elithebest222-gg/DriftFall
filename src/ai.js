@@ -67,7 +67,7 @@ export class Bot {
     if (!this.leader && this.farm()) { this.st = 'farm'; return; }
     if (this.heard && now - this.heard.t < 8 && armed && this.skill > .35 && !this.leader) { this.st = 'hunt'; this.setGoal(this.heard.x, this.heard.y, this.heard.z, 'hunt', 6); this.heard = null; return; }
     if (L) { const d = Math.hypot(L.x - a.x, L.z - a.z); if (d > 11 || this.gk !== 'follow' || (!this.goal && now > (this.moveT || 0))) this.follow(L, d); else if (this.arrived) this.goal = null; return; }
-    this.st = 'roam'; if (!this.goal || this.arrived || this.gk !== 'roam') { const P = g.world.places, z = storm?.next; let p = null; for (let k = 0; k < 8 && !p; k++) { const q = P[Math.floor(R() * P.length)]; if (q && (!z || Math.hypot(q.x - z.x, q.z - z.z) < z.r) && Math.hypot(q.x - a.x, q.z - a.z) < 230) { const x = q.x + rr(-.6, .6) * q.r, z = q.z + rr(-.6, .6) * q.r; if (g.world.heightAt(x, z) > .8) p = { x, z }; } } p ??= this.inZone(); this.setGoal(p.x, g.world.heightAt(p.x, p.z), p.z, 'roam', 4); }
+    this.st = 'roam'; if (!this.goal || this.arrived || this.gk !== 'roam') { const P = g.world.places, z = storm?.next; let p = null; for (let k = 0; k < 8 && !p; k++) { const q = P[Math.floor(R() * P.length)]; if (q && !q.sea && (!z || Math.hypot(q.x - z.x, q.z - z.z) < z.r) && Math.hypot(q.x - a.x, q.z - a.z) < 230) { const x = q.x + rr(-.6, .6) * q.r, z = q.z + rr(-.6, .6) * q.r; if (g.world.heightAt(x, z) > .8) p = { x, z }; } } p ??= this.inZone(); this.setGoal(p.x, g.world.heightAt(p.x, p.z), p.z, 'roam', 4); }
   }
   /** a game with zones: go there, and stay. whoever stands in the way is shot on the way in */
   hold(foeD) {

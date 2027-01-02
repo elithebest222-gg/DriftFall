@@ -5,7 +5,7 @@ import { CONSUMABLES, EMOTES, MATERIALS, QUESTS, RARITY, SIDES, WEAPONS } from '
 import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { img, rarityVars } from './thumbs.js';
 import { keyLabel } from './input.js';
-import { save, level } from './save.js';
+import { discover, save, level } from './save.js';
 import { levelInfo, questProgress } from './progress.js';
 import { season } from './seasons.js';
 import { badge } from './badges.js';
@@ -16,7 +16,8 @@ import { audio } from './audio.js';
 import { clamp, fmtTime, wrap } from './util.js';
 import { ICON, PIECE_ICON, cls, esc, h, htm, key, put, relabel, sty, vis } from './dom.js';
 import { Wheel } from './wheel.js';
-import { drawBig, drawCompass, drawMini } from './mapview.js';
+import { drawCompass, drawMini } from './mapview.js';
+import { MapScreen, placeKey } from './mapscreen.js';
 import { goalText } from './islands.js';
 import { inventorySheet, pauseSheet, outScreen, resultScreen } from './sheets.js';
 import { cupHud, cupPoints, cupScreen } from './cupview.js';
@@ -35,6 +36,8 @@ const SQUAD = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill
 const KO_TIME = 3200;
 export class UI {
   constructor(root, app) { this.root = root; this.app = app; this.g = null; this.modal = false; this.sheet = null; this.hud = null; this.lockEl = h('div', 'lock', '<span>Click to play</span>'); this.lockEl.hidden = true; root.append(this.lockEl); this.nums = []; this.plates = new Map(); this.later = new Set(); }
+  /** something covers the whole screen: the match behind it need not be drawn */
+  get still() { return !!this.res?.still || !!this.big?.open; }
   wait(f, ms) { const t = setTimeout(() => { this.later.delete(t); f(); }, ms); this.later.add(t); return t; }
 
   // ================================================================ building the HUD
@@ -47,32 +50,25 @@ export class UI {
     add('matsEl', 'mats', key('mat')); this.mEl = {}; for (const k in MATERIALS) { const e = this.mEl[k] = h('div', '', img('mat', k) + '<span></span>'); this.matsEl.append(e); } add('ammo', 'ammo', '<div class="w"></div><div class="n"><span></span><small></small></div>'); [this.amW, this.amN] = this.ammo.children; [this.amA, this.amB] = this.amN.children;
     add('bottom', 'bottom', '<div class="vitals"><div class="bar sh"><u></u><i></i><b></b></div><div class="bar hp"><u></u><i></i><b></b></div></div>'); this.bs = [...this.bottom.querySelectorAll('.bar')].map(e => [...e.children]); const sl = h('div', 'slots'); this.bottom.append(sl); this.sEl = []; for (let i = -1; i < 5; i++) { const e = h('div', 'slot' + (i < 0 ? ' pick' : ''), `${key(i < 0 ? 'pickaxe' : 'slot' + (i + 1))}<div></div>`); if (i < 0) e.lastChild.innerHTML = img('pickaxe', g.player.look.pickaxe || 'default'); sl.append(e); this.sEl.push(e); }
     add('feedEl', 'feed'); add('teamEl', 'team'); this.tEl = []; add('xpBox', 'xps'); add('xpBar', 'xpbar', '<b><small>LV</small><span></span></b><i></i>'); add('koEl', 'kos'); add('questEl', 'chal', '<b></b><span></span><i></i><small></small>').hidden = true; this.questT = 9; this.questAt = null; add('pickedEl', 'picked'); add('bannerEl', 'banner', '<h3></h3><p></p>'); add('toastEl', 'toast'); add('prompt', 'prompt').hidden = true; add('countEl', 'count').hidden = true; add('pieceEl', 'piece', '<span></span><i></i>').hidden = true; add('useEl', 'use', '<span></span><i></i>').hidden = true; add('spec', 'spec').hidden = true; add('wakeEl', 'wake', '<span>Back in</span><b></b><i></i>').hidden = true; add('fpsEl', 'fps'); add('netEl', 'net').hidden = true;
-    add('downEl', 'down', '<h3>Knocked down</h3><div class="bar"><i></i></div><p></p>').hidden = true; add('editEl', 'edit').hidden = true; add('tagEl', 'ptag', '<div><i></i><b></b></div><span></span>').hidden = true; this.tag = null; add('bhint', 'bhint').hidden = true; add('bigmap', 'bigmap').hidden = true; this.bm = h('canvas'); this.bigmap.append(this.bm, this.mapAt = h('i', 'mapat'), h('p', '', `<kbd>CLICK</kbd> sets a marker, <kbd>RIGHT CLICK</kbd> removes it · ${key('map')} closes the map`));
+    add('downEl', 'down', '<h3>Knocked down</h3><div class="bar"><i></i></div><p></p>').hidden = true; add('editEl', 'edit').hidden = true; add('tagEl', 'ptag', '<div><i></i><b></b></div><span></span>').hidden = true; this.tag = null; add('bhint', 'bhint').hidden = true; this.big = new MapScreen(this, g); H.append(this.bigmap = this.big.el);
     add('hint', 'hint'); const n = save.stats.matches || 0, pad = onPad(), L = (a, t, say = '') => `<div>${a.map(key).join('')}${say ? `<kbd>${say}</kbd>` : ''}<span>${t}</span></div>`, tips = g.mode.practice || g.mode.creative || n < 3; this.hint.innerHTML = tips ? L(['fwd', 'left', 'back', 'right'], 'Move') + L(['sprint'], 'Sprint') + L(['auto'], 'Auto-run') + (pad ? L([], 'Aim, the same again: stop', 'TAP WITH 2 FINGERS') + L(['turn'], 'Turn around') : '') + L(['crouch'], 'Crouch') + (g.mode.nobuild ? '' : L(['wall', 'floor', 'ramp', 'roof'], pad ? 'Build. The same key again places it' : 'Build') + L(['edit'], pad ? 'Hold, move over the tiles, let go: edit' : 'Edit a piece you built') + L(['mat'], 'Change material') + L(['repair'], 'Repair, or upgrade what is whole') + L(['trap'], 'Trap')) + L(['use'], 'Open, pick up, revive') + L(['emote'], 'Hold for emotes') + L(['ping'], 'Marker for your team') + (this.app.comms.friends ? L(['chat'], 'Write to your party') + L(['talk'], save.settings.talkMode === 'open' ? 'Microphone on or off' : 'Hold to talk to your party') : '') + L(['inv'], g.mode.practice || g.mode.creative ? 'Items and weapons' : 'Inventory') : ''; vis(this.hint, tips); this.hintT = g.mode.br ? 24 : 40; this.wh = new Wheel(); H.append(this.wh.el);
     this.root.append(H); this.fps = 60; this.plates.clear(); this.nums = []; this.hurtA = 0; this.wOn = false; this.wT = 0; this.xpT = 0; this.xpNow = save.xp; this.xpLv = level(); this.roster(); this.resize();
   }
   /** one row per teammate; rebuilt when somebody joins or leaves */
   roster() { const g = this.g; if (!this.hud) return; this.teamEl.textContent = ''; this.questEl.style.setProperty('--n', g.actors.filter(a => a.team === g.player.team && a !== g.player).length); this.tEl = g.actors.filter(a => a.team === g.player.team && a !== g.player).map(a => { const e = h('div', 'mate', `<em>${ICON.heart}</em><span>${esc(a.name)}</span><i class="s"></i><i></i><small></small>`); e.style.setProperty('--m', a.color); this.teamEl.append(e); const [ic, , s, hp, st] = e.children; return { a, e, ic, s, hp, st }; }); }
-  end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
-  resize() { if (!this.hud) return; const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.compass, this.mini]) { c.width = Math.round(c.clientWidth * d) || 300; c.height = Math.round(c.clientHeight * d) || 40; } this.bm.width = this.bm.height = 1024; this.cy = null; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); }
+  end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.big = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
+  resize() { if (!this.hud) return; const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.compass, this.mini]) { c.width = Math.round(c.clientWidth * d) || 300; c.height = Math.round(c.clientHeight * d) || 40; } this.big.size(); this.cy = null; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); }
 
   // ================================================================ input that belongs to menus. called before game.update
   keys(g, dt) {
     const i = g.input, p = g.player; if (this.app.comms.keys(i)) return; if (this.res || this.modal || g.over) { if (g.over && !this.res && i.enabled && i.hit('pause')) this.app.leave(); return; }
-    if (i.hit('pause')) { if (!this.bigmap.hidden) vis(this.bigmap, false); else this.pause(); return; } if (i.hit('inv') && p.alive && !p.downed && p.mode === 'ground') { this.inventory(); return; } if (i.hit('map') && g.phase !== 'count') { vis(this.bigmap, this.bigmap.hidden); audio.ui('ui_open'); this.mu = this.mv2 = .5; }
-    if (!this.bigmap.hidden) this.mapTick(g, i);
+    if (i.hit('pause')) { if (this.big.open) this.big.show(false); else this.pause(); return; } if (i.hit('map') && g.phase !== 'count') this.big.toggle(); if (this.big.open) { this.big.keys(i); return; } if (i.hit('inv') && p.alive && !p.downed && p.mode === 'ground') { this.inventory(); return; }
     const W = this.wh; if (i.hit('emote') && this.wOn) { this.wOn = false; W.close(); audio.ui('ui_back'); } else if (i.hit('emote') && p.alive && !p.downed && !p.load && p.mode === 'ground') { this.wOn = true; this.wx = this.wy = this.wAge = 0; this.wStay = false; W.open(); }
     if (this.wOn) {
       this.wAge += dt; this.wx = clamp(this.wx + i.dx, -90, 90); this.wy = clamp(this.wy + i.dy, -90, 90); i.dx = i.dy = 0; W.turn(i.wheel); i.wheel = 0; W.aim(this.wx, this.wy, 22); const click = i.medge[0], away = i.medge[2] || !p.alive || p.downed; if (click) i.medge[0] = i.mouse[0] = false; if (i.medge[2]) i.medge[2] = i.mouse[2] = false;
       /* hold, point and let go. a short press leaves it open, then a click picks: a trackpad does not move while a key is held */
       if (!i.down('emote') && !this.wStay && !click) { if (W.id || this.wAge > .35) { this.wOn = false; } else this.wStay = true; } if (click || away) this.wOn = false; if (!this.wOn) { const id = away ? null : W.id; W.close(); if (id) g.act(p, 'emote', id); }
     }
-  }
-
-  /** while the big map is open the mouse moves a cross over it instead of the camera */
-  mapTick(g, i) {
-    const w = this.bm.clientWidth || 1, v = this.bm.clientHeight || 1; this.mu = clamp(this.mu + i.dx / w); this.mv2 = clamp(this.mv2 + i.dy / v); i.dx = i.dy = 0; const e = this.mapAt.style; e.left = this.bm.offsetLeft + this.mu * w + 'px'; e.top = this.bm.offsetTop + this.mv2 * v + 'px';
-    if (i.medge[0] || i.medge[1] || i.hit('ping')) this.marks.onMap(g, this.mu, this.mv2); else if (i.medge[2] && this.marks.by.has(g.player.id)) g.act(g.player, 'ping', 'off', 0, 0, 0, 0); i.edge.delete('ping'); i.medge = [false, false, false]; i.mouse = [false, false, false];
   }
 
   // ================================================================ per frame
@@ -100,7 +96,7 @@ export class UI {
     // edge tints
     this.hurtA = Math.max(0, this.hurtA - dt * 1.8); const low = live && up && p.hp < 30 ? .28 + Math.sin(this.t * 5) * .1 : 0, st = g.storm && !over && v.mode !== 'bus' && g.storm.outside(v.x, v.z) > 0; sty(this.vig, 'opacity', Math.max(low, this.hurtA).toFixed(2)); sty(this.vst, 'opacity', st ? '1' : '0'); sty(this.vfi, 'opacity', live && p.burnT > 0 ? '1' : '0'); sty(this.vic, 'opacity', live && p.chillT > 0 ? '1' : '0'); for (const d of [...this.dirs.children]) { d.t -= dt; if (d.t <= 0) { d.remove(); continue; } const a = Math.atan2(d.by.x - p.x, d.by.z - p.z); d.style.transform = `rotate(${(-wrap(a - g.rig.yaw) * DEG).toFixed(1)}deg)`; d.style.opacity = Math.min(1, d.t * 1.6); }
     if (this.hmT > 0) { this.hmT -= dt; sty(this.hm, 'opacity', clamp(this.hmT * 6).toFixed(2)); } this.xpUI(dt, over); this.questUI(g, dt, live);
-    const lite = g.quality?.lite; if (!over) { if (!lite || this.f % 2) drawCompass(this, g, lite); if (this.f % (lite ? 4 : 2) === 0) drawMini(this, g, v); if (!this.bigmap.hidden && this.f % 4 === 0) drawBig(this, this.bm, g); } this.platesUI(g, dt, live || !p.alive); this.numsUI(g, dt); this.marks.update(g, !over && this.bigmap.hidden && g.phase !== 'count'); if (this.hintT > 0 && (this.hintT -= bus ? 0 : dt) <= 0) vis(this.hint, false); sty(this.hint, 'opacity', bus || !p.alive || over ? '0' : '1');
+    const lite = g.quality?.lite; if (!over) { if (!lite || this.f % 2) drawCompass(this, g, lite); if (this.f % (lite ? 4 : 2) === 0) drawMini(this, g, v); } if (this.big.open) { this.big.done(i); if (over) this.big.show(false); else this.big.draw(dt, this.f); } this.platesUI(g, dt, live || !p.alive); this.numsUI(g, dt); this.marks.update(g, !over && !this.big.open && g.phase !== 'count'); if (this.hintT > 0 && (this.hintT -= bus ? 0 : dt) <= 0) vis(this.hint, false); sty(this.hint, 'opacity', bus || !p.alive || over ? '0' : '1');
     if (g.role === 'client' && this.f % 20 === 0 && this.app.net.ready) this.offline(g.lag > 1.5 && !over && !g.closed ? 'Waiting for the server' : '');
     vis(this.fpsEl, save.settings.fps); if (save.settings.fps && this.f % 20 === 0) put(this.fpsEl, `${Math.round(this.app.fps || 0)} FPS · ${this.app.drawInfo?.() || ''}${g.role === 'client' ? ` · ${this.app.net.ping} ms` : ''}`);
   }
@@ -172,7 +168,7 @@ export class UI {
   pts(total, rank, what, n, k) { cupPoints(this, total, rank, what, n, k); }
   /** tournament: the table or the prize has arrived */
   cupTable() { this.cupDraw?.(); }
-  place(name) { this.banner(name, 'Discovered', 'info'); }
+  place(name) { const g = this.g, fresh = g?.mode.br && !g.world.own && discover(placeKey(g.world, name)); this.banner(name, fresh ? 'Discovered' : '', 'info'); }
   xp(kind, n, label) { if (!this.hud) return; n = +n || 0; this.xpNow += n; this.xpT = 3.2; let e = [...this.xpBox.children].find(q => q.k === kind); if (e) { e.n += n; clearTimeout(e.tm); this.xpBox.append(e); } else { e = h('div'); e.k = kind; e.n = n; this.xpBox.append(e); if (this.xpBox.children.length > 4) this.xpBox.firstChild.remove(); } e.innerHTML = `<b>+${e.n} XP</b> ${esc(label)}`; e.tm = this.wait(() => e.remove(), 2600); if (n >= 40) audio.play('xp', { fixed: true, vol: .45, gap: .12 }); }
   /** a line about the connection that stays until it is fixed */
   offline(t) { if (!this.hud) return; vis(this.netEl, t); put(this.netEl, t); }
@@ -197,7 +193,7 @@ export class UI {
   inventory() { inventorySheet(this); }
   /** the local player's match ended: r is the settled result with everything that was earned */
   result(r) {
-    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); vis(this.bigmap, false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : 1700);
+    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); this.big.show(false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : 1700);
   }
 }
 void rarityVars;
