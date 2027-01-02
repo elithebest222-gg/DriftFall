@@ -18,9 +18,10 @@ const PLAIN = /(^|\/)((AssaultRifle_FrontClip|Pistol_GripClip|SniperRifle_BoltAc
 const ALSO = [
   [/^Crouch_Consumable\w*_Pose_CM[MF]$/, 'crouch'], [/^Hoverboard_Jump_Land_CMM$/, 'land'], [/^GrapplingHook_Travel_Up$/, 'mantle'], [/^ConsumableLarge_Swim_S_Core$/, 'swimidle'], [/^Spear_Combo_Attack1_CMM$/, 'throw'], [/^Search_End$/, 'pickup'], [/^Search_Loop$/, 'chestopen'], [/^Search_Loop$/, 'reboot'], [/^DoorOpen$/, 'cardpick'], [/^DoorOpen$/, 'door'],
   [/^Patrol_Pistol_HitReact_A$/, 'hit', 0, .55], [/^Patrol_PumpkinLauncher_HitReact_A$/, 'hithead', 0, .55], [/^M_Jog_Melee_TwoHanded_E_ScaledForTurnInPlace$/, 'step'], [/^M_Jog_NoWep_N_Core$/, 'arms_jog'], [/^Walk_N_NoWeapon$/, 'arms_walk'], [/^Crouch_NoWeapon_N_Core$/, 'arms_crouch'], [/^DualPistol_Reload_CMM$/, 'reload_dual'],
+  [/^AssaultRifle_Relaxed_Intro$/, 'stand_ar', .99, 1], [/^Melee_WideGrip_Equip_CMM$/, 'stand_pick', .98, 1], [/^Crouch_PistolRelaxed_N_Core$/, 'arms_pistol'],
   [/^(AR|AssaultRifle)_Equip(_CMM)?$/, 'equip'], [/^PumpShotgun_Equip\w*$/, 'equip_shotgun'], [/^Pistol_GripClip_Equip_CMM$/, 'equip_pistol'], [/^RPG_Equip$/, 'equip_launcher'], [/^DualPistol_Equip_CMM$/, 'equip_dual'],
   [/^FireCarry_Jog_N_CMM_Core$/, 'carry'], [/^FireCarry_Jog_N_DBNO_CMM$/, 'carried'], [/^FiremansCarry_Pickup_CMM$/, 'carry_up'], [/^FiremansCarry_Pickup_DBNO_CMM$/, 'carried_up'], [/^FiremansCarry_Drop_CMM$/, 'carry_down'], [/^FiremansCarry_Drop_DBNO_CMM$/, 'carried_down'],
-], ONLY = /^(equip|door|arms_|carr)/;
+], ONLY = /^(equip|door|arms_|carr|stand_)/;
 /** the part of a movement that is used for a slot. @returns [from, to] or nothing */
 export const partOf = (name, id) => ALSO.find(a => a[1] === id && a[2] !== undefined && a[0].test(name))?.slice(2);
 /** which of many files is the best one for which movement. L: [{ title }], pack: they come out of a package, only what anybody can do is wanted, held like a rifle. @returns { slot: [the best one, the next best, ...] } */
