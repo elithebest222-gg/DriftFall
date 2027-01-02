@@ -3,7 +3,7 @@
 import { Vector3 } from '../../vendor/three/three.module.js';
 import { Game } from '../game.js';
 import { ACTS } from '../acts.js';
-import { AMMO, EMOTES, MATERIALS, TRAPS, WEAPONS } from '../config.js';
+import { AMMO, BODY, CARRY, EMOTES, MATERIALS, TRAPS, WEAPONS } from '../config.js';
 import { carry, flashOf, kickOf } from '../weapons.js';
 import { audio } from '../audio.js';
 import { Bus } from '../bus.js';
@@ -11,7 +11,7 @@ import { Storm } from '../storm.js';
 import { readSeason } from '../seasons.js';
 import { cleanCup } from '../cups.js';
 import { persist, save } from '../save.js';
-import { cleanLook, cleanResult, FX_CALLS, FLAG, KEY, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
+import { cleanLook, cleanResult, FX_CALLS, FLAG, KEY, LOADS, MODE, MODE_AT, TASKS, UI_CALLS, openItem, packRef, q3, q4, unpack } from './wire.js';
 import { clamp, lerp, rng, wrap } from '../util.js';
 
 const AM = Object.keys(AMMO), MT = Object.keys(MATERIALS), now = () => performance.now() / 1000, sameItem = (a, b) => a && b && a.type === b.type && a.id === b.id && (a.rarity || 0) === (b.rarity || 0);
@@ -73,7 +73,7 @@ export class NetGame extends Game {
   /** the server's view of this player after it processed input number ack */
   settle(ack, m) {
     const p = this.player; while (this.log.length && this.log[0].seq < ack) this.log.shift(); const e = this.log[0]?.seq === ack ? this.log[0] : null, [x, y, z, vx, vy, vz, mi, hp, sh, tk, cold, fire, fly] = m, mode = MODE[mi]; if (hp + sh < p.hp + p.sh - .5 && !p.downed) p.lastHurt = this.time; p.hp = hp; p.sh = sh; p.chillT = cold; for (const q of this.log) if (q !== e) p.chillT = Math.max(0, p.chillT - q.dt); p.burnT = fire ? .5 : 0;
-    if (this.lateInv) this.takeInv(this.lateInv, ack); if (this.guess.size) this.review(ack); if (p.task && !tk && p.task.seq + 8 <= ack) this.team.stop(p); if (!p.alive) { p.x = x; p.y = y; p.z = z; return; } if (!e && this.log.length) return; if (mode === 'bus' && p.mode === 'bus') return;
+    if (this.lateInv) this.takeInv(this.lateInv, ack); if (this.guess.size) this.review(ack); if (p.task && !tk && p.task.seq + 8 <= ack) this.team.stop(p); if (!p.alive) { p.x = x; p.y = y; p.z = z; return; } if (p.load && !p.load.sure && (p.load.late = (p.load.late || 0) + 1) > 50) this.team.letGo(p); /* the server does not know about it */ if (p.borne) { this.log.length = 0; return; } if (!e && this.log.length) return; if (mode === 'bus' && p.mode === 'bus') return;
     const was = e || p; if (mode !== was.mode) { this.setMode(p, mode); for (const q of this.log) q.mode = mode; }
     const thrown = fly & ~(e ? e.fly : 0); if (thrown && !p.grounded || thrown & 2) { p.soft ||= !!(thrown & 1); p.flung ||= !!(thrown & 2); }
     const dx = x - was.x, dy = y - was.y, dz = z - was.z, d = Math.hypot(dx, dy, dz), dv = Math.hypot(vx - was.vx, vy - was.vy, vz - was.vz); if (d < .04 && dv < .6) return; const far = d > 3 || !e; this.stat_[far ? 'snapsBack' : 'fixes']++;
@@ -86,23 +86,29 @@ export class NetGame extends Game {
 
   // ---------------------------------------------------------------- everybody else
   replay(a, dt) {
-    a.clock += dt; if (a.mode === 'bus') return; const B = a.buf, t = this.time - this.delay; if (a.task) a.task.t = Math.min(a.task.dur, a.task.t + dt); if (!B.length) { a.hidden = true; return; } while (B.length > 1 && B[1].t <= t) B.shift(); const p = B[0], q = B[1]; let f = p;
+    a.clock += dt; if (a.mode === 'bus') return; const B = a.buf, t = this.time - this.delay; if (a.task) a.task.t = Math.min(a.task.dur, a.task.t + dt); if (a.load) a.load.t += dt; if (!B.length) { a.hidden = true; return; } while (B.length > 1 && B[1].t <= t) B.shift(); const p = B[0], q = B[1]; let f = p;
     if (q && t >= p.t && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 9) { const u = clamp((t - p.t) / (q.t - p.t)); a.x = lerp(p.x, q.x, u); a.y = lerp(p.y, q.y, u); a.z = lerp(p.z, q.z, u); a.yaw = p.yaw + wrap(q.yaw - p.yaw) * u; a.pitch = lerp(p.pitch, q.pitch, u); a.vx = lerp(p.vx, q.vx, u); a.vy = lerp(p.vy, q.vy, u); a.vz = lerp(p.vz, q.vz, u); if (u > .5) f = q; }
     else { const e = clamp(t - p.t, 0, .25), k = t - p.t > .5 ? 0 : 1; a.x = p.x + p.vx * e; a.z = p.z + p.vz * e; a.y = p.y + (p.flags & FLAG.grounded ? 0 : p.vy * e); a.yaw = p.yaw; a.pitch = p.pitch; a.vx = p.vx * k; a.vy = p.vy; a.vz = p.vz * k; }
     a.hidden = a.alive && t - B[B.length - 1].t > 2; if (!a.alive) a.deadT += dt; this.setFlags(a, f.flags); a.sync(dt);
   }
   setFlags(a, f) {
-    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.burnT = f & F.burn ? .3 : 0; a.chillT = f & F.chill ? .3 : 0; if (!!(f & F.climb) !== !!a.climb) a.watchClimb(!a.climb); a.h = a.downed ? .8 : a.crouched ? 1.12 : a.sliding ? .95 : 1.62;
+    const F = FLAG, m = MODE[f >> MODE_AT & 7]; if (m !== a.mode) this.setMode(a, m); a.grounded = !!(f & F.grounded); a.airT = a.grounded ? 0 : 1; a.crouched = !!(f & F.crouched); a.sprinting = !!(f & F.sprinting); a.ads = !!(f & F.ads); a.aimPose = !!(f & F.aim); a.use = f & F.drink ? DRINK : f & F.wrap ? WRAP : null; a.burnT = f & F.burn ? .3 : 0; a.chillT = f & F.chill ? .3 : 0; if (!!(f & F.climb) !== !!a.climb) a.watchClimb(!a.climb); a.h = a.downed ? .8 : a.crouched ? 1.12 : 1.62;
   }
   record(r, t) { const a = this.byId.get(r[0]); if (!a || !a.remote) return; if (a.mode === 'bus') { this.setMode(a, MODE[r[9] >> MODE_AT & 7]); } a.hp = r[10]; a.sh = r[11]; const B = a.buf; B.push({ t, x: r[1] / 100, y: r[2] / 100, z: r[3] / 100, yaw: r[4] / 1000, pitch: r[5] / 100, vx: r[6] / 20, vy: r[7] / 20, vz: r[8] / 20, flags: r[9] }); if (B.length > 24) B.splice(0, B.length - 24); if (B.length > 1 && t - B[B.length - 2].t > 1.2) B.splice(0, B.length - 1); }
   /** the parts of a body that change rarely. full: joining a running match, so nothing that led here was seen */
-  slow(a, [alive, downed, hold, emote, kills, task, rev, gone, away, back], full) {
+  slow(a, [alive, downed, hold, emote, kills, task, rev, gone, away, back, load], full) {
     a.kills = kills; a.backAt = back || 0; a.gone = !!gone; a.away = !!away; a.reviver = rev ? this.byId.get(rev) : null; if (!alive && a.alive) { if (a === this.player) this.team.stop(a); a.buf.length > 3 && a.buf.splice(0, a.buf.length - 3); a.die(); if (full) a.deadT = 9; }
     if (!!downed !== a.downed && a.alive) { a.downed = !!downed; if (a.downed) { if (a.local) { this.team.stop(a); a.cancel(); a.building = false; a.crouched = false; this.builder?.stop(); a.lastHurt = this.time; } a.char.setGlider(null); a.char.equip(null); } else if (a.local) a.refit(); }
-    if (a.local) return;
+    this.loads(a, load); if (a.local) return;
     if (a.hands !== hold) { a.hands = hold; const v = a.inv, c = a.char; a.building = hold === 'b'; v.slots[0] = null; v.sel = -1; if (hold === '-') c.equip(null); else if (hold === 'b' || hold === 'p') a.refit(); else { const [t, id, r] = hold.split(':'), it = openItem(t === 'w' ? ['w', id, +r, 1] : [t, id, 1]); if (it) { v.slots[0] = it; v.sel = 0; } a.refit(); } }
     const E = EMOTES[emote]; if ((a.emote || 0) !== emote) { a.emote = emote || null; a.char.s.emote = E && !E.move ? emote : null; } if (E && a.char.one.up?.name !== E.clip) a.char.play(E.clip, { loop: !!E.loop, fade: .18, half: E.move ? 'up' : undefined });
     if (task) { if (!a.task || a.task.kind !== TASKS[task[0]] || a.task.code !== task[1]) a.task = { kind: TASKS[task[0]], code: task[1], ref: this.find(task[1]) || a, t: 0, dur: task[2], x: a.x, z: a.z, at: this.time }; } else a.task = null;
+  }
+  /** who carries whom. the player's own steps are ahead of the server: it only starts or ends what they do not know yet */
+  loads(a, m) {
+    const T = this.team, L = a.load, v = m && this.byId.get(m[1]), how = m && LOADS[m[0]]; if (!v || !how || !v.alive) { if (L && (!a.local || L.sure)) T.letGo(a); return; }
+    if (a.local) { if (L) { L.sure = true; if (how === 'down' && L.how === 'on') { L.how = how; L.t = 0; L.yaw = m[2]; } } else if (!(this.time - a.putAt < 1.5)) { T.pair(a, v, how, m[2] || a.yaw, CARRY.lies * BODY); a.load.sure = true; a.refit(); } return; }
+    if (L?.v === v) { if (L.how !== how) { L.how = how; L.t = 0; L.yaw = m[2]; } } else { T.letGo(a); if (v.borne) T.letGo(v.borne); T.pair(a, v, how, m[2] || a.yaw); }
   }
   find(code) { const n = +String(code).slice(1); switch (code?.[0]) { case 'b': return this.loot.boxes[n]; case 'a': return this.byId.get(n); case 'v': return this.world.vans[n]; default: return null; } }
 

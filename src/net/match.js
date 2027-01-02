@@ -6,7 +6,7 @@ import { Game } from '../game.js';
 import { Actor } from '../player.js';
 import { ACTS } from '../acts.js';
 import { audio } from '../audio.js';
-import { MODE, MODE_AT, FLAG, KEY, TASKS, packInv, packItem, packRef, openRef, q2, q3 } from './wire.js';
+import { MODE, MODE_AT, FLAG, KEY, LOADS, TASKS, packInv, packItem, packRef, openRef, q2, q3 } from './wire.js';
 import { EMOTES } from '../config.js';
 import { readSeason } from '../seasons.js';
 import { standings } from '../cups.js';
@@ -14,7 +14,7 @@ import { clamp } from '../util.js';
 export { loadModels };
 
 export const TICK = 1 / 30, REWIND = .32, GRACE = 60, BREAK = 25;   // BREAK: seconds between two matches of a tournament
-const SENDS = new Set(['select', 'drop', 'swap', 'emote', 'stopuse', 'mode', 'build', 'editing', 'edit', 'give', 'repair', 'trap', 'ping', 'door', 'doors']), num = v => typeof v === 'number' && Number.isFinite(v), HISTORY = 16;
+const SENDS = new Set(['select', 'drop', 'swap', 'emote', 'stopuse', 'mode', 'build', 'editing', 'edit', 'give', 'repair', 'trap', 'ping', 'door', 'doors', 'carry']), num = v => typeof v === 'number' && Number.isFinite(v), HISTORY = 16;
 
 export class Match {
   /** o: {id, mode, seed, season, difficulty, people:[{uid, name, team, look, emotes, night}], cup: a tournament that has already begun, see cups.js}. out: {send(uid, text), post(message)} */
@@ -45,7 +45,7 @@ export class Match {
   trap(t) { return [t.id, t.p.key, t.side, t.by?.id || 0, q2(Math.max(0, t.cool))]; }
   card(c) { return [c.id, c.who.id, q2(c.x), q2(c.y), q2(c.z), q2(c.t)]; }
   /** what changes rarely: health state, what is in the hands, emote, interaction */
-  slowOf(a) { const it = a.inv.current(), t = a.task; return [a.alive ? 1 : 0, a.downed ? 1 : 0, a.dummy || a.downed || a.emote || a.mode === 'glide' || a.mode === 'dive' || !a.alive ? '-' : a.building ? 'b' : it ? `${it.type[0]}:${it.id}:${it.rarity || 0}` : 'p', a.emote || 0, a.kills, t ? [TASKS.indexOf(t.kind), packRef(t.ref), t.dur] : 0, a.reviver?.id || 0, a.gone ? 1 : 0, a.away ? 1 : 0, !a.alive && a.backAt ? q2(a.backAt) : 0]; }
+  slowOf(a) { const it = a.inv.current(), t = a.task; return [a.alive ? 1 : 0, a.downed ? 1 : 0, a.dummy || a.downed || a.load || a.emote || a.mode === 'glide' || a.mode === 'dive' || !a.alive ? '-' : a.building ? 'b' : it ? `${it.type[0]}:${it.id}:${it.rarity || 0}` : 'p', a.emote || 0, a.kills, t ? [TASKS.indexOf(t.kind), packRef(t.ref), t.dur] : 0, a.reviver?.id || 0, a.gone ? 1 : 0, a.away ? 1 : 0, !a.alive && a.backAt ? q2(a.backAt) : 0, a.load ? [LOADS.indexOf(a.load.how), a.load.v.id, a.load.how === 'on' ? 0 : q3(a.load.yaw)] : 0]; }
   flags(a) { const f = FLAG, u = a.use?.pose; return (a.alive ? f.alive : 0) | (a.downed ? f.downed : 0) | (a.grounded ? f.grounded : 0) | (a.crouched ? f.crouched : 0) | (a.sprinting ? f.sprinting : 0) | (a.ads ? f.ads : 0) | (a.clock - a.lastShot < .7 || a.ctl.fire ? f.aim : 0) | (a.building ? f.building : 0) | (u === 'drink' ? f.drink : u === 'wrap' ? f.wrap : 0) | (a.burnT > 0 ? f.burn : 0) | (a.chillT > 0 ? f.chill : 0) | (a.climb ? f.climb : 0) | MODE.indexOf(a.mode) << MODE_AT; }
   /** what a client needs to build the scene, before it reports ready */
   init(a, resume) { const g = this.g; return { t: 'match', island: g.studio?.data, id: g.id, mode: g.mode.id, map: g.world.own?.print, seed: g.seed, season: g.season?.raw || null, difficulty: g.difficulty, you: a.id, resume: !!resume, emotes: a.emotes, cup: g.cup ? [g.cup.round, g.cup.of, ...g.cup.now(a.team)] : 0, actors: g.actors.map(b => [b.id, b.name, b.team, b.human ? 1 : b.dummy ? 2 : 0, b.look]) }; }

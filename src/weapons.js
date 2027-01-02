@@ -29,7 +29,7 @@ export class Combat {
   /** nearest thing along a ray: world collider, terrain or actor */
   trace(ox, oy, oz, dx, dy, dz, max, who, skip) {
     const h = this.g.world.physics.ray(ox, oy, oz, dx, dy, dz, max, skip); let t = h ? h.t : max, act = null, head = false; const back = who?.rewind;   // online shots are checked against what the shooter saw
-    for (const a of this.g.actors) { if (a === who || !a.alive || a.mode === 'bus' || !a.char.group.parent) continue; const q = (a.x - ox) * dx + (a.y + 1 - oy) * dy + (a.z - oz) * dz; if (q < -4 || q > t + 4) continue; const r = rayActor(back ? a.past(back) : a, ox, oy, oz, dx, dy, dz, t); if (r && r.t < t) { t = r.t; act = a; head = r.head; } }
+    for (const a of this.g.actors) { if (a === who || !a.alive || a.borne || a.mode === 'bus' || !a.char.group.parent) continue; const q = (a.x - ox) * dx + (a.y + 1 - oy) * dy + (a.z - oz) * dz; if (q < -4 || q > t + 4) continue; const r = rayActor(back ? a.past(back) : a, ox, oy, oz, dx, dy, dz, t); if (r && r.t < t) { t = r.t; act = a; head = r.head; } }
     if (!h && !act) return null; return { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, act, head, nx: act ? -dx : h.nx, ny: act ? -dy : h.ny, nz: act ? -dz : h.nz, col: act ? null : h.col, terrain: !act && h.terrain };
   }
   /** where the actor's crosshair line starts and points */
@@ -43,7 +43,7 @@ export class Combat {
 
   update(a, dt) {
     const c = a.ctl, g = this.g; a.cool -= dt; a.bloom = damp(a.bloom, 0, 5.5, dt); a.equipT = Math.max(0, a.equipT - dt); const it = a.inv.current(), w = it?.type === 'weapon' ? WEAPONS[it.id] : null, was = a.charge || 0, wind = a.wind || 0; a.charge = 0; a.wind = Math.max(0, wind - dt / 1.1); a.char.whirl = a.wind;   /* a charge is lost and a minigun slows down unless something below goes on with it */
-    if (!a.alive || a.downed || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide' || (a.task && a.task.kind !== 'box')) { a.ads = false; a.swingHit = null; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
+    if (!a.alive || a.downed || a.load || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide' || (a.task && a.task.kind !== 'box')) { a.ads = false; a.swingHit = null; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
     if (a.building || a.emote || a.climb) { a.ads = false; return; } a.ads = !!w && c.aim && !a.reloadT && a.equipT < .1 && a.mode === 'ground';
     if (a.use) { this.useTick(a, dt); return; }
     if (!it) { if (c.fire && a.cool <= 0 && a.mode !== 'swim') { a.cool = .56; a.char.play('chop', { half: 'up', speed: a.char.meta('chop').dur / .54, fade: .07 }); a.swingHit = .23; a.sound('swing' + (1 + Math.random() * 3 | 0), .17); } return; }
