@@ -1,11 +1,12 @@
 // What a picked file is, no matter what it is called: the beginning of it tells. And which file of a whole folder is a ground, a building or a picture that belongs to one.
 import { isPack } from './ownmap.js';
 import { headOfSquare } from './squares.js';
+import { openZip } from './zip.js';
 
 const HEAD = 65536, MOST = 4000, PICTURE = /\.(png|jpe?g|webp|gif|bmp|tga)$/i, MODEL = /\.(glb|gltf|fbx|obj)$/i, NUMBERS = /\.(txt|csv|tsv|asc)$/i, HELP = /\.(mtl|bin)$/i, PACK = /\.dfmap$/i, KNOWN = [PICTURE, MODEL, NUMBERS, HELP, PACK], known = n => KNOWN.some(r => r.test(n));
 const JUNK = /(^|\/)(\.|__MACOSX\/|Thumbs\.db$|desktop\.ini$)/i, PAPER = /\.(md|html?|json|pdf|url|lnk|js|css|rtf|docx?)$/i, GROUND = /(^|[^a-z])(ground|terrain|landscape|island|world|maps?|level|heights?|heightmap)([^a-z]|$)/i, DULL = /^(model|mesh|scene|object|untitled|source|export)$/i;
 const WHY = {
-  blend: 'it is a Blender file. Open it in Blender and save it with File, Export, glTF 2.0 (.glb)', zip: 'it is a packed folder. Unpack it first, then choose the folder',
+  blend: 'it is a Blender file. Open it in Blender and save it with File, Export, glTF 2.0 (.glb)', zip: 'it is a packed folder that cannot be opened here. Unpack it first, then choose the folder',
   game: 'it comes straight out of another game. It belongs to the people who made that game and cannot be used here. Take models that you made or are allowed to share, as .glb, .fbx or .obj',
   none: 'it is no 3D model, no picture and no ground in numbers. Only the program it comes from can read it: save it there as .glb, .fbx or .obj',
 };
@@ -19,6 +20,10 @@ export async function kindOf(f) {
   if (/^\s*\{/.test(t)) { if (f.size > 2e8) return null; try { return JSON.parse(b.length < f.size ? await f.text() : t).asset?.version ? 'gltf' : 'paper'; } catch { return 'paper'; } }
   if (/^\s*;\s*FBX|FBXHeaderExtension\s*:/.test(t)) return 'fbx'; if (/^\s*newmtl\s/m.test(t)) return 'mtl'; if (/^\s*v\s+[-+\d.]\S*\s+[-+\d.]\S*\s+[-+\d.]/m.test(t)) return 'obj';
   const L = t.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#') && !/^size\b/i.test(s)); return L.length && L.slice(0, 20).every(s => /^[-+\d.eE\s,;]+$/.test(s)) && L[0].split(/[\s,;]+/).filter(Boolean).length > 1 ? 'txt' : 'paper';
+}
+/** packed folders (.zip) among the picked files are opened. @returns { list: all files, bad: [{ name, why }] } */
+export async function unzipped(list, tell) {
+  const out = [], bad = []; for (const f of list) { if (!/\.zip$|^[^.]+$/i.test(f.name) || await kindOf(f) !== 'zip') { out.push(f); continue; } try { out.push(...await openZip(f, tell, MOST)); } catch (e) { bad.push({ name: f.name, why: e.message }); } } return { list: out, bad };
 }
 /** a file under a name that says what it is */
 async function look(f, folder) {
