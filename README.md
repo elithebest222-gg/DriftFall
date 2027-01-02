@@ -363,6 +363,8 @@ A **banner** is a sign on a colour. There are 28 signs and 14 colours, all of th
 
 When you are **out of a match**, the screen shows your place, what the match did for your challenges, and the coins and XP it brought. The match goes on behind it. The buttons on the right: Ready up (the next match), Report player, Spectate, Item shop & locker, and Return to lobby. Nobody reads reports: on your own device the reported name is replaced by “Player”, and in your party you do not hear them or read their chat.
 
+Behind the lobby is a meadow with cliffs and a pink sky, behind the other pages a blue picture. The round bases of you and your friends stand in it, and the one under the mouse lights up. Both are PNG files, and every page can have your own instead: [custom/README.md](custom/README.md#backgrounds-of-the-menu-backgroundsjson).
+
 The lobby has no music. The buttons have their own sounds instead: Play, tabs, cards, arrows, switches, putting something on, buying and closing (`ui_*` in `tools/build_sounds.py`). The picture behind the loading bar is a **loading screen**. The game brings none of its own: all of them come out of `custom/loading-screens.json`, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
 
 ## Two ways to play online
@@ -459,7 +461,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/ranks.js`, `badges.js`, `rankshow.js` | The ranked ladder; its badges and the one for tournament points; the scene after a ranked match |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
-| `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
+| `src/lobby.js`, `pages.js`, `stage.js`, `backdrop.js`, `settings.js` | Menu: actions, page layouts, the light and the rooms of the seasons, the pictures behind the pages (`assets/ui/back-*.png`, drawn by `tools/paint_backgrounds.cjs`, or your own from `custom/backgrounds.json`), settings |
 | `src/ui.js`, `sheets.js`, `mapview.js` | HUD, pause and inventory, map |
 | `src/endscreen.js`, `winbanner.js`, `reported.js` | The screen after a match; the ribbon with the #1; names you reported |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |

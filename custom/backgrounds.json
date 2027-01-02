@@ -1,0 +1,14 @@
+{
+  "help": [
+    "YOUR OWN BACKGROUNDS for the menu. Put a picture (.png, .jpg or .webp, best 1920 x 1080) into the folder custom/images: open the folder, press Add file, Upload files.",
+    "Write its exact name behind the page that should show it, like  \"lobby\": \"my-background.png\"  and press the green Commit button. After a minute or two everybody sees it.",
+    "Two pictures come with the game: \"meadow\" and \"blue\". Leave a line empty to keep what the game shows there by itself."
+  ],
+
+  "lobby": "",
+  "locker": "",
+  "pass": "",
+  "shop": "",
+  "compete": "",
+  "career": ""
+}
