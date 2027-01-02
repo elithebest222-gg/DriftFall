@@ -80,7 +80,7 @@ class App {
   }
   /** the menu has its own small scene */
   get stageScene() { return this.lobby?.scene || this.scene; }
-  draw() { if (this.covered || this.ui?.still) return; /* something fills the whole screen */ const s = this.stageScene; this.renderer.info.reset(); if (this.quality.bloom && this.composer) { this.pass.scene = s; this.composer.render(); } else this.renderer.render(s, this.cam); }
+  draw() { if (this.covered || this.ui?.still || !this.game && this.lobby?.plain) return; /* something fills the whole screen */ const s = this.stageScene; this.renderer.info.reset(); if (this.quality.bloom && this.composer) { this.pass.scene = s; this.composer.render(); } else this.renderer.render(s, this.cam); }
   drawInfo() { const i = this.renderer.info.render; return `${i.calls} calls · ${(i.triangles / 1e6).toFixed(2)} M tris · ${this.level}`; }
 
   // ---------------------------------------------------------------- what a match needs from the page
@@ -142,7 +142,7 @@ class App {
     this.input.clear(); this.input.enabled = true; this.unveil(); this.busy = false; this.settle = 3; this.last = performance.now();
   }
   async leave() {
-    if (this.busy) return; this.game?.leaving?.(); this.busy = true; this.comms.close(false); const cup = !!this.game?.mode.cup; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Lobby', 'Back to the'); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.board.leave(); this.lobby = new Lobby(this); if (cup) this.lobby.go('compete'); await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
+    if (this.busy) return; this.game?.leaving?.(); this.busy = true; this.comms.close(false); const cup = !!this.game?.mode.cup; this.input.enabled = false; this.input.clear(); this.input.unlock(); this.veil('Lobby', 'Back to the'); await frame(); try { this.ui.end(); this.game?.dispose(); this.game = null; this.board.leave(); this.lobby = new Lobby(this); if (cup) { this.lobby.go('compete'); this.lobby.act('cupmore'); } await this.warm(); } catch (e) { this.fail(e); return; } this.unveil(); this.busy = false; this.accounts.sync(); this.settle = 3; this.last = performance.now();
   }
   tick(dt) { if (this.busy) return; this.comms.faces(); if (this.game) { this.ui.keys(this.game, dt); if (this.game) { this.game.update(dt); this.input.end(); tickThumbs(1); } } else if (this.lobby && !this.lobby.still) this.lobby.update(dt); }
   loop(t) { if (this.dead) return; requestAnimationFrame(q => this.loop(q)); const cap = save.settings.fpsCap; if (cap && t - this.last < 1000 / cap - 2) return; const dt = Math.max(0, Math.min(.1, (t - this.last) / 1000)); this.last = t; if (this.manual) return; try { this.input.tick?.(dt); this.tick(dt); if (!this.busy) { this.adapt(dt); if (!this.lobby?.still) this.draw(); } } catch (e) { this.fail(e); } }

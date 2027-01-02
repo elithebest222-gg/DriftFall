@@ -3,8 +3,8 @@ import { keyLabel } from './input.js';
 import { COLLECTIONS, COSMETICS, COSMETIC_LABEL, DIFFICULTY, EMOTES, EMOTE_CATS, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, SIDES, TEAM_COLORS, priceOf, skinFor, skinNo, wardrobe } from './config.js';
 import { save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
 import { howText, levelInfo } from './progress.js';
-import { nightOf, nightsUntil, offers, untilNew } from './shop.js';
-import { img, pic, rarityVars } from './thumbs.js';
+import { nightOf, nightsUntil, offers, untilNew, isNew, mixed } from './shop.js';
+import { img, pic, rarityVars, picBig } from './thumbs.js';
 import { ICON, coin, esc, MAKER, PARTNER, questIcon } from './dom.js';
 import { badge } from './badges.js';
 import { LAST, PAY, ROMAN, STEP, TIERS, TOP, rankAt } from './ranks.js';
@@ -17,7 +17,7 @@ import { MAPS, ownModes } from './ownmap.js';
 import { READY } from './readygames.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.67.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
+export const VERSION = '4.68.0', WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']], GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' };
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -48,7 +48,7 @@ export function ranksHTML() {
 }
 
 // ---------------------------------------------------------------- shop
-const card = (x, cls = '') => { const own = owns(x.s, x.id); return `<button class="offer ${cls}${own ? ' own' : ''}" style="${rarityVars(x.d.rarity)}" data-look="${x.s}:${x.id}"><span class="rar">${RARITY[x.d.rarity].name}</span>${pic(x.s, x.id, x.d.rarity)}<span class="inf"><b>${x.d.name}</b><small>${ONE[x.s]}</small><span class="pr">${own ? `${ICON.check}Owned` : money(priceOf(x.s, x.id))}</span></span></button>`; };
+const card = (x, cls = '') => { const own = owns(x.s, x.id); return `<button class="offer ${cls}${own ? ' own' : ''}" style="${rarityVars(x.d.rarity)}" data-look="${x.s}:${x.id}" aria-label="${x.d.name}, ${ONE[x.s]}, ${RARITY[x.d.rarity].name}, ${own ? 'owned' : `${priceOf(x.s, x.id)} coins`}">${!own && isNew(x.s, x.id) ? '<em class="new">New!</em>' : ''}<span class="art">${(cls === 'xl' ? picBig : pic)(x.s, x.id, x.d.rarity)}</span><span class="inf"><b>${x.d.name}</b><small>${ONE[x.s]}</small></span><span class="pr">${own ? `Owned${ICON.check}` : money(priceOf(x.s, x.id))}</span></button>`; };
 
 // ---------------------------------------------------------------- the frame around every page
 export function frame(L) {
@@ -122,8 +122,10 @@ const PAGES = {
   shop(L) {
     if (L.look1) { const { s, id } = L.look1, d = COSMETICS[s][id], cost = priceOf(s, id), own = owns(s, id), short = cost - save.coins, wait = nightsUntil(s, id); return `<button class="btn slim back" data-a="unlook">${ICON.left}Shop</button><div class="info"><span class="rar" style="--c:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span><h2>${d.name}</h2><b>${ONE[s]}${d.set ? ` · ${COLLECTIONS[d.set]}` : ''}</b>${d.desc ? `<p>${d.desc}</p>` : ''}${own ? `<span class="st claimed">${ICON.check}In your locker</span><button class="btn" data-a="tolocker">${ICON.bag}Locker</button>` : wait ? `<p class="how">${ICON.lock}${howText(s, id)}</p>` : `<button class="btn go" data-a="buy" ${short > 0 ? 'disabled' : ''}>${money(cost)}<span>Buy</span></button>${short > 0 ? `<p>${n0(short)} coins to go. Eliminations, wins and quests pay coins.</p><button class="btn" data-tab="quests">${ICON.bolt}Earn coins</button>` : ''}`}</div>`; }
     const night = nightOf(), O = offers(night), N = offers(night + 1), soon = [...N.top, ...N.day].slice(0, 8);
-    return `<section class="pane shop"><div class="hd">${title('Item shop')}<small class="tm">${ICON.spin}New items every night at 8 pm: <span id="clock">${untilNew()}</span></small><small class="tm">Coins are only ever earned by playing</small>${L.app.admin ? `<a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</div>
-      <div class="sc"><div class="stand"><div><h3 class="sub">Featured</h3><div class="big4">${O.top.map((x, i) => card(x, i < 2 ? 'xl' : '')).join('')}</div></div><div><h3 class="sub">Tonight</h3><div class="day8">${O.day.slice(0, 8).map(x => card(x)).join('')}</div></div></div>${O.day.length > 8 ? `<h3 class="sub">More tonight</h3><div class="more">${O.day.slice(8).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}<h3 class="sub">Next at 8 pm</h3><div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
+    const day = mixed(O.day), head = (t, k = '') => `<h2 class="sh"><span>${t}</span><i></i>${k}</h2>`, left = `${ICON.clock}<b id="clock">${untilNew()}</b>`;
+    return `<section class="pane shop"><div class="sc"><div class="stand"><div>${head('Featured items', left)}<div class="big4">${O.top.map(x => card(x, 'xl')).join('')}</div></div><div>${head('Daily items')}<div class="day6">${day.slice(0, 6).map(x => card(x)).join('')}</div></div></div>
+      <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
+      ${day.length > 6 ? `${head('More tonight')}<div class="more">${day.slice(6).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}${head('Next at 8 pm')}<div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
   },
   profile(L) {
     const s = save.stats, q = levelInfo(save.xp), m = Math.max(1, s.matches || 0), S = [['Matches', s.matches], ['Wins', s.wins], ['Eliminations', s.elims], ['Per match', ((s.elims || 0) / m).toFixed(1)], ['Headshots', s.headshots], ['Revives', s.revives], ['Reboots', s.reboots], ['Chests', s.chests], ['Pieces built', s.builds], ['Tournaments', s.cups], ['Cups won', s.cupwins], ['On foot', `${((s.distance || 0) / 1000).toFixed(1)} km`]], things = GEAR.flatMap(s => listOf(s).map(k => owns(s, k))), own = things.filter(Boolean).length;

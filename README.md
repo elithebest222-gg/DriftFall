@@ -148,6 +148,8 @@ The tab **Compete** (the trophy) has ten cups that are open every day. Whoever i
 | Squads | 25 teams | | top 12 +10, top 6 +15, top 3 +25 |
 | Reload | 6 squads | small map, respawns after 15 seconds | top 3 +30 |
 
+The cups stand in a row of posters, in the colours of each cup, with the prize of the day on them. The arrows, the arrow keys or a click turn the row, **Tomorrow** shows what is on tomorrow's posters, and **Event details** (or a click on the poster in the middle) opens one cup: the prize, the rules, the points, the leaderboard, and the button Play.
+
 In every cup an **elimination is worth 10 points** (for the whole team) and a **victory 100**. In the Sniper, Shotgun, Gold and No Build Cup everybody starts with 50 shield. A cup is **three matches with the same players and the same AI players**, and the points of all matches are added up.
 
 - The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
@@ -300,7 +302,7 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 ## Item shop
 
-Every night four skins, three pickaxes, three back blings, two gliders, four emotes and a loading screen are on sale. The four big ones on the left are the skins. Everything in the folder `custom` is sold by itself: common 200 coins, uncommon 300, rare 500, epic 800, legendary 1,200, loading screens 100 to 500. Coins are only earned by playing. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. The numbers, the prices and what is there every night are in [`custom/shop.json`](custom/shop.json); a mistake there never breaks the game. `SHOP_HOUR` in `src/shop.js` changes the hour.
+Every night four skins, three pickaxes, three back blings, two gliders, four emotes and a loading screen are on sale. The four big cards on the left are the **featured** skins, the small ones on the right the **daily** items, one of every kind first, and the rest is further down. **New!** is on everything that was not on sale for a week, and behind "Next at 8 pm" is what comes tomorrow. Everything in the folder `custom` is sold by itself: common 200 coins, uncommon 300, rare 500, epic 800, legendary 1,200, loading screens 100 to 500. Coins are only earned by playing. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. The numbers, the prices and what is there every night are in [`custom/shop.json`](custom/shop.json); a mistake there never breaks the game. `SHOP_HOUR` in `src/shop.js` changes the hour.
 
 ## Modes
 
