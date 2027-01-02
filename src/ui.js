@@ -6,6 +6,7 @@ import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { img, rarityVars, ready } from './thumbs.js';
 import { flag, flagOf } from './banners.js';
 import { keyLabel } from './input.js';
+import { winBanner } from './winbanner.js';
 import { discover, save, level } from './save.js';
 import { levelInfo, questProgress } from './progress.js';
 import { season } from './seasons.js';
@@ -58,13 +59,17 @@ export class UI {
   }
   /** one row per teammate; rebuilt when somebody joins or leaves */
   roster() { const g = this.g; if (!this.hud) return; this.teamEl.textContent = ''; this.questEl.style.setProperty('--n', g.actors.filter(a => a.team === g.player.team && a !== g.player).length); this.tEl = g.actors.filter(a => a.team === g.player.team && a !== g.player).map(a => { const e = h('div', 'mate', `<em>${ICON.heart}</em><span>${flag(flagOf(a.look, a.name))}${esc(a.name)}</span><i class="s"></i><i></i><small></small>`); e.style.setProperty('--m', a.color); this.teamEl.append(e); const [ic, , s, hp, st] = e.children; return { a, e, ic, s, hp, st }; }); }
-  end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.big = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
+  end() { this.closeSheet(false); this.hud?.remove(); this.ribbon?.remove(); this.ribbon = null; this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.big = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
   resize() { if (!this.hud) return; const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.compass, this.mini]) { c.width = Math.round(c.clientWidth * d) || 300; c.height = Math.round(c.clientHeight * d) || 40; } this.big.size(); this.cy = null; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); }
 
   // ================================================================ input that belongs to menus. called before game.update
   keys(g, dt) {
-    const i = g.input, p = g.player; if (this.app.comms.keys(i)) return; if (this.res || this.modal || g.over) { if (g.over && !this.res && i.enabled && i.hit('pause')) this.app.leave(); return; }
+    const i = g.input, p = g.player; if (this.app.comms.keys(i)) return; if (this.res || this.modal || g.over) { if (g.over && !this.res && i.enabled && i.hit('pause')) { this.app.leave(); return; } if (!g.lap || this.modal) return; this.emoteKey(i, p, g, dt); return; }
     if (i.hit('pause')) { if (this.big.open) this.big.show(false); else this.pause(); return; } if (i.hit('map') && g.phase !== 'count') this.big.toggle(); if (this.big.open) { this.big.keys(i); return; } if (i.hit('inv') && p.alive && !p.downed && p.mode === 'ground') { this.inventory(); return; }
+    this.emoteKey(i, p, g, dt);
+  }
+  /** the key for the emote wheel, and the wheel while it is open */
+  emoteKey(i, p, g, dt) {
     const W = this.wh; if (i.hit('emote') && this.wOn) { this.wOn = false; W.close(); audio.ui('ui_back'); } else if (i.hit('emote') && p.alive && !p.downed && !p.load && p.mode === 'ground') { this.wOn = true; this.wx = this.wy = this.wAge = 0; this.wStay = false; W.open(); }
     if (this.wOn) {
       this.wAge += dt; this.wx = clamp(this.wx + i.dx, -90, 90); this.wy = clamp(this.wy + i.dy, -90, 90); i.dx = i.dy = 0; W.turn(i.wheel); i.wheel = 0; W.aim(this.wx, this.wy, 22); const click = i.medge[0], away = i.medge[2] || !p.alive || p.downed; if (click) i.medge[0] = i.mouse[0] = false; if (i.medge[2]) i.medge[2] = i.mouse[2] = false;
@@ -195,7 +200,7 @@ export class UI {
   inventory() { inventorySheet(this); }
   /** the local player's match ended: r is the settled result with everything that was earned */
   result(r) {
-    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); this.big.show(false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br && g.mode.cup) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : g.mode.br ? r.book?.rank ? 1500 : 500 : 1700);
+    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); this.big.show(false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won && g.mode.br) { this.bannerEl.classList.remove('on'); this.ribbon?.remove(); this.root.append(this.ribbon = winBanner(g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing')); this.wait(() => this.hud?.classList.add('ended'), 900); } /* the ribbon stays above the page with the rewards */ else if (r.won) this.banner(g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.wOn) { this.wOn = false; this.wh.close(); } if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br && g.mode.cup) outScreen(this, r, page); else this.wait(page, r.won ? 4500 : g.mode.br ? r.book?.rank ? 1500 : 500 : 1700);
   }
 }
 void rarityVars;
