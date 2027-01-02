@@ -131,8 +131,20 @@ export const EMOTES = {
 };
 /** the pictures behind the loading bar all come out of custom/loading-screens.json. without any there is only the evening sky */
 export const LOADINGS = { plain: { name: 'Evening Sky', rarity: 0, price: 0 } };
-export const COSMETICS = { outfit: OUTFITS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES, loading: LOADINGS };
-export const COSMETIC_LABEL = { outfit: 'Characters', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes', loading: 'Loading Screens' };
+/** patterns for the guns, drawn in wraps.js. size: how often it repeats in a metre, flow: how fast it moves. own ones come out of custom/wraps.json */
+const wr = (name, rarity, size, flow) => ({ name, rarity, price: [0, 200, 300, 500, 700][rarity], size, ...(flow ? { flow } : {}) });
+export const WRAPS = {
+  none: { name: 'No Wrap', rarity: 0, price: 0 }, camo: wr('Backcountry', 1, 2.2), candy: wr('Candy Stripe', 1, 2.4), dots: wr('Gumballs', 1, 2.6), check: wr('Pit Stop', 2, 2.4), tiger: wr('Big Cat', 2, 2.2), comb: wr('Honeycomb', 2, 2.6),
+  board: wr('Circuit', 2, 2), tide: wr('High Tide', 3, 2.6), scale: wr('Wyrmscale', 3, 2.8), space: wr('Deep Space', 3, 1.8, [.012, .006]), molten: wr('Lava Flow', 4, 2, [.03, .012]), gold: wr('Golden Facets', 4, 2.4), slick: wr('Oil Slick', 4, 1.5, [.05, .03]),
+};
+/** songs for the lobby (assets/audio/track_*.mp3). it is silent there until somebody has one and chooses it. own ones come out of custom/music.json */
+const mu = (name, rarity, desc) => ({ name, rarity, price: [0, 200, 300, 500, 700][rarity], desc });
+export const MUSIC = {
+  none: { name: 'No Music', rarity: 0, price: 0, desc: 'The lobby stays quiet.' }, rain: mu('Rainy Window', 1, 'Slow and soft, for a quiet evening.'), coast: mu('Coastline', 1, 'An easy beat for a sunny day.'), route: mu('Bus Route', 2, 'Funk with horns and a busy bass.'), score: mu('High Score', 2, 'An old arcade machine with a new beat.'),
+  mile: mu('Neon Mile', 3, 'A synth drive through the night.'), circle: mu('Last Circle', 3, 'Deep bass for when it gets close.'), summit: mu('Summit', 4, 'An orchestra climbs a mountain.'), lift: mu('Ready for Launch', 4, 'The song of the trailer.'),
+};
+export const COSMETICS = { outfit: OUTFITS, back: BACKBLING, pickaxe: PICKAXES, glider: GLIDERS, emote: EMOTES, loading: LOADINGS, wrap: WRAPS, music: MUSIC };
+export const COSMETIC_LABEL = { outfit: 'Characters', back: 'Back Bling', pickaxe: 'Pickaxes', glider: 'Gliders', emote: 'Emotes', loading: 'Loading Screens', wrap: 'Wraps', music: 'Music' };
 
 /** what a thing costs in the shop, or null when it is earned another way */
 export const priceOf = (slot, id) => { const c = COSMETICS[slot][id]; return c.how ? c.how[0] === 'shop' ? c.how[1] : null : c.price; };

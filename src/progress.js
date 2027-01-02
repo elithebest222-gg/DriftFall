@@ -6,13 +6,14 @@ import { rankMatch } from './ranks.js';
 import { CUP_PAY, cupMode, cupNext, prizeOf } from './cups.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
 import { nightsUntil, onSale } from './shop.js';
+import { FIND, inChests } from './token.js';
 
 export const VERSION = 7;
 /** how many sets of the locker can be kept */
 export const PRESETS = 12;
 export const freshProfile = () => ({
-  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default', 'crowbar'], glider: ['canopy', 'trooper'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'] },
-  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain', banner: PLAIN_FLAG }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], free: 0, event: {}, rank: { p: 0, top: 0, n: 0 }, presets: [], ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
+  v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default', 'crowbar'], glider: ['canopy', 'trooper'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'], wrap: ['none'], music: ['none'] },
+  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain', wrap: 'none', music: 'none', banner: PLAIN_FLAG }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], free: 0, event: {}, rank: { p: 0, top: 0, n: 0 }, presets: [], ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
 // ---------------------------------------------------------------- levels
@@ -41,6 +42,12 @@ export function grant(p, slot, id) { if (!COSMETICS[slot]?.[id] || owns(p, slot,
 export const freeShop = (p, now = Date.now()) => p.free > now ? p.free : 0, costOf = (p, slot, id) => freeShop(p) ? 0 : priceOf(slot, id);
 /** a DriftFall token has been found. once for every match: another one on top of it makes the time longer. @returns until when everything is free now, or 0 */
 export function bookToken(p, match, days, now = Date.now()) { const id = 'token:' + match; if (p.seen.includes(id) || !(days > 0 && days <= 60)) return 0; p.seen.push(id); bump(p, 'tokens'); return p.free = Math.max(now, p.free) + Math.round(days * 864e5); }
+/** something out of a chest (token.js). once for every match. everybody gets a thing they do not have yet, out of what the item shop sells: of this kind, or of another one if they have them all, and coins if there is nothing left. r: a number from 0 to 1 that picks it. @returns { s, id } or { coins }, or null */
+export const FIND_COINS = 200;
+export function bookFind(p, match, kind, r) {
+  const key = 'find:' + match; if (p.seen.includes(key) || !Object.hasOwn(FIND, kind) || typeof r !== 'number' || !(r >= 0 && r <= 1)) return null; p.seen.push(key); bump(p, 'finds'); const first = FIND[kind], open = s => Object.keys(COSMETICS[s]).filter(id => priceOf(s, id) > 0 && !owns(p, s, id)), s = [first, ...['back', 'pickaxe', 'music', 'wrap', 'loading'].filter(x => x !== first)].find(x => open(x).length);
+  if (!s) { transact(p, key + ':coins', 'find', FIND_COINS, 'Found in a chest'); return { coins: FIND_COINS }; } const L = open(s), id = L[Math.min(L.length - 1, Math.floor(r * L.length))]; grant(p, s, id); return { s, id };
+}
 export function buy(p, slot, id) { const c = COSMETICS[slot]?.[id], cost = c && priceOf(slot, id); if (!c || cost === null || !cost || owns(p, slot, id) || !onSale(slot, id)) return false; if (!freeShop(p) && !transact(p, `buy:${slot}:${id}`, 'purchase', -cost, c.name)) return false; return grant(p, slot, id); }
 /** things that unlock by themselves: returns the newly unlocked [slot, id] pairs */
 export function unlocks(p) { const out = [], l = levelInfo(p.xp).level; for (const slot in COSMETICS) for (const id in COSMETICS[slot]) { const h = COSMETICS[slot][id].how; if (!h || owns(p, slot, id)) continue; if ((h[0] === 'free') || (h[0] === 'level' && l >= h[1]) || (h[0] === 'stat' && (p.stats[h[1]] || 0) >= h[2])) if (grant(p, slot, id)) out.push([slot, id]); } for (const { item } of PASS.slice(0, p.passClaimed)) if (item && grant(p, ...item)) out.push(item); /* the owner of the page can put new things on levels that have been claimed long ago */ return out; }
@@ -49,7 +56,7 @@ const nights = n => n === 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} 
 /** every way to get a thing, for the locker and the shop */
 export function howText(slot, id) {
   const c = COSMETICS[slot][id], h = c.how, k = passAt(slot, id), n = nightsUntil(slot, id), cup = cupNext(slot, id), won = cup && (Array.isArray(c.cup) || cup[1] === 0), out = []; if (h?.[0] === 'free') return 'Everybody has it'; if (h?.[0] === 'level') return `Reach level ${h[1]}`; if (h?.[0] === 'stat') return h[3]; if (h?.[0] === 'season') out.push(seasonText(slot, id));
-  if (k) out.push(`Battle pass level ${k}`); if (n !== null) out.push(`Item shop ${c.always ? 'every night' : nights(n)}, ${priceOf(slot, id)} coins`); if (cup && (won || !out.length)) out.push(`${out.length ? 'win' : 'Win'} the ${MODES[cupMode(cup[0])].name} ${cup[1] === 0 ? 'today' : cup[1] === 1 ? 'tomorrow' : `in ${cup[1]} days`}`); return out.join(', or: ') || 'Nobody can get this right now';
+  if (k) out.push(`Battle pass level ${k}`); if (n !== null) out.push(`Item shop ${c.always ? 'every night' : nights(n)}, ${priceOf(slot, id)} coins`); if (cup && (won || !out.length)) out.push(`${out.length ? 'win' : 'Win'} the ${MODES[cupMode(cup[0])].name} ${cup[1] === 0 ? 'today' : cup[1] === 1 ? 'tomorrow' : `in ${cup[1]} days`}`); if (inChests(slot) && priceOf(slot, id) > 0) out.push('find it in a chest'); return out.join(', or: ') || 'Nobody can get this right now';
 }
 
 // ---------------------------------------------------------------- counters, challenges and rewards

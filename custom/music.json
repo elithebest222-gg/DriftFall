@@ -1,0 +1,11 @@
+{
+  "help": [
+    "YOUR OWN MUSIC TRACKS for the lobby. Put an .mp3 into custom/sounds, copy the line below, write the file name into \"sound\" and change  \"on\": false  to  \"on\": true . Then press the green Commit button.",
+    "\"image\": a square picture from custom/images as the cover. Without one it gets a record.   \"rarity\": common, uncommon, rare, epic or legendary.   \"text\": a few words about it.",
+    "The lobby stays quiet until a player has a track and chooses it in the locker. Tracks are in the item shop by themselves, and now and then in a chest. Only use songs that you are allowed to use."
+  ],
+
+  "music": [
+    { "on": false, "id": "my-song", "name": "My Song", "sound": "my-song.mp3", "image": "my-cover.png", "rarity": "rare", "text": "" }
+  ]
+}

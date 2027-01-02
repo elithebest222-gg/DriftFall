@@ -1,0 +1,11 @@
+{
+  "help": [
+    "YOUR OWN WRAPS: a picture that is laid around every gun. Put a .png, .jpg or .webp into custom/images, copy the line below, write the file name into \"image\" and change  \"on\": false  to  \"on\": true . Then press the green Commit button.",
+    "\"rarity\": common, uncommon, rare, epic or legendary.   \"size\": 1 is normal, 2 makes the pattern twice as big, 0.5 half as big.",
+    "Small pictures are best, 256 x 256 or 512 x 512. Wraps are in the item shop by themselves, and now and then in a chest."
+  ],
+
+  "wraps": [
+    { "on": false, "id": "my-wrap", "name": "My Wrap", "image": "my-wrap.png", "rarity": "rare", "size": 1 }
+  ]
+}

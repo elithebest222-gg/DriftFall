@@ -8,7 +8,7 @@ import { nightOf, offers } from './shop.js';
 import { CUP_NAMES, HIGH, KIND, LEVELS, REST, slug, usualPrice } from './stock.js';
 import { initThumbs, pic, tickThumbs } from './thumbs.js';
 
-const TAB = { outfit: 'Skins', pickaxe: 'Pickaxes', glider: 'Gliders', back: 'Back bling', emote: 'Emotes', loading: 'Loading screens' }, NIGHT = { outfit: 4, pickaxe: 3, back: 3, glider: 2, emote: 4, loading: 1 }, SEE = { outfit: 'skin', emote: 'emote', loading: 'screen', pickaxe: 'gear', glider: 'gear' }, wait = ms => new Promise(r => setTimeout(r, ms));
+const TAB = { outfit: 'Skins', pickaxe: 'Pickaxes', glider: 'Gliders', back: 'Back bling', emote: 'Emotes', loading: 'Loading screens', wrap: 'Wraps', music: 'Music' }, NIGHT = { outfit: 4, pickaxe: 3, back: 3, glider: 2, emote: 4, loading: 1, wrap: 2, music: 1 }, SEE = { outfit: 'skin', emote: 'emote', loading: 'screen', pickaxe: 'gear', glider: 'gear' }, wait = ms => new Promise(r => setTimeout(r, ms));
 /** what the page gives: { renderer, say, redraw, esc, send, current: the text of the file on GitHub } */
 export function shopTab(P) {
   const { esc, say } = P; let J = null, wrong = '', kind = 'outfit', T = { rest: { ...REST }, per: {}, rows: new Map() }, off = [], lost = [], on = false, shooting = false, find = '';
@@ -20,7 +20,7 @@ export function shopTab(P) {
   }
   /** one entry the way people write it */
   const entry = (k, r) => { const [s, id] = k.split(':'); return { on: true, id: id.replace(/^my-/, ''), kind: KIND[s], ...(r.free ? { free: true } : {}), ...(r.shop !== undefined ? { shop: r.shop } : {}), ...(r.always ? { always: true } : {}), ...(r.pass !== undefined ? { pass: r.pass || false } : {}), ...(r.cup !== undefined ? { cup: Array.isArray(r.cup) && r.cup.length === 1 ? r.cup[0] : r.cup } : {}) }; };
-  const whole = () => { const { help, night, rest, items, ...more } = J || {}; void night; void rest; void items; return { ...(help ? { help } : {}), night: Object.fromEntries(Object.keys(NIGHT).map(s => [KIND[s], T.per[s] ?? NIGHT[s]])), rest: { shop: T.rest.shop, cup: T.rest.cup, pass: T.rest.pass }, ...more, items: [...[...T.rows].filter(x => Object.keys(x[1]).length).map(([k, r]) => entry(k, r)), ...lost, ...off] }; };
+  const whole = () => { const { help, night, rest, items, ...more } = J || {}; void night; void rest; void items; return { ...(help ? { help } : {}), night: Object.fromEntries(Object.keys(NIGHT).filter(s => T.per[s] !== undefined || (s !== 'wrap' && s !== 'music')).map(s => [KIND[s], T.per[s] ?? NIGHT[s]])), rest: { shop: T.rest.shop, cup: T.rest.cup, pass: T.rest.pass }, ...more, items: [...[...T.rows].filter(x => Object.keys(x[1]).length).map(([k, r]) => entry(k, r)), ...lost, ...off] }; };
   /** one thing in one line, so that a person can find and change it by hand as well */
   const line = o => `{ ${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ')} }`;
   const text = () => { const W = whole(); return `{\n${Object.entries(W).map(([k, v]) => `  ${JSON.stringify(k)}: ${Array.isArray(v) ? v.length ? `[\n${v.map(x => '    ' + (x && typeof x === 'object' && !Array.isArray(x) ? line(x) : JSON.stringify(x))).join(',\n')}\n  ]` : '[]' : v && typeof v === 'object' ? line(v) : JSON.stringify(v)}`).join(',\n\n')}\n}\n`; };

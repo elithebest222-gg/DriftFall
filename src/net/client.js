@@ -116,7 +116,7 @@ export class NetGame extends Game {
   // ---------------------------------------------------------------- messages
   net(m) {
     if (m.t === 's') { if (!this.synced) return; this.clock(m.T); this.stat_.snaps++; this.lastSnap = now(); if (m.e) for (const e of m.e) this.event(e); if (m.a) for (const r of m.a) this.record(r, m.T); if (m.i) { while (this.log.length && this.log[0].seq < m.n) this.log.shift(); this.takeInv(m.i, m.n); } this.settle(m.n, m.m); }
-    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(cleanResult(m.r)); } else if (m.t === 'cup') this.cupOver(m); else if (m.t === 'prize') { this.prize = m.book || null; this.ui.cupTable?.(); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
+    else if (m.t === 'full') this.full(m); else if (m.t === 'end') { if (!this.over) this.ui.result(cleanResult(m.r)); } else if (m.t === 'find') this.ui.find?.(m.f, String(m.by || '').slice(0, 24), m.box); else if (m.t === 'cup') this.cupOver(m); else if (m.t === 'prize') { this.prize = m.book || null; this.ui.cupTable?.(); } else if (m.t === 'closed') { this.closed = true; if (!this.over && !this.app.busy) { this.ui.toast?.('The match has ended'); this.app.leave?.(); } }
   }
   /** the table of a tournament after one of its matches. next: seconds until the following one */
   /** points and place in the cup, as the match says */

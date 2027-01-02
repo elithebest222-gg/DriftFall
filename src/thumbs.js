@@ -7,6 +7,8 @@ import { LOOKS } from './models/people.js';
 import { GEAR, spareGear } from './gear.js';
 import { spareSkins } from './custom.js';
 import { loadingStyle } from './loading.js';
+import { cover } from './songs.js';
+import { wrapFile } from './wraps.js';
 
 /** shapes that somebody else makes: kind of picture -> id -> 3D object */
 export const models = {};
@@ -28,12 +30,12 @@ export function renew(kind, id) { for (const k of cache.keys()) if (k.startsWith
 /** <img> that fills itself in when ready */
 export function img(kind, id, rarity = 0) { if (isBody(kind)) id = skinFor(id); const u = thumb(kind, id, rarity); return `<img alt="" data-th="${kind}:${id}:${rarity}" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`; }
 /** the picture of anything that can be in the locker */
-export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${img('emote', id)}</span>` : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar);
+export const pic = (slot, id, rar) => slot === 'outfit' ? img('body', id) : slot === 'emote' ? `<span class="em">${img('emote', id)}</span>` : slot === 'music' ? cover(id) : slot === 'loading' ? `<span class="lsp" style="${loadingStyle(id)}"></span>` : img(slot, id, rar);
 /** the same for a big place */
 export const picBig = (slot, id, rar) => slot === 'outfit' ? img('big', id) : pic(slot, id, rar);
 /** a skin from a 3D file has to be loaded before its picture can be taken */
 const waits = id => !!EMOTES[id]?.custom && EMOTES[id].clip !== id;   /* the moves of an own emote are still on their way */
-const from = (kind, id) => isBody(kind) ? LOOKS[id] : GEAR[(kind === 'pickaxe' ? PICKAXES : kind === 'glider' ? GLIDERS : {})[id]?.model], slow = ([, kind, id]) => kind === 'emote' ? waits(id) : /^(new|loading)$/.test(from(kind, id)?.state || '');
+const from = (kind, id) => kind === 'wrap' ? wrapFile(id) : isBody(kind) ? LOOKS[id] : GEAR[(kind === 'pickaxe' ? PICKAXES : kind === 'glider' ? GLIDERS : {})[id]?.model], slow = ([, kind, id]) => kind === 'emote' ? waits(id) : /^(new|loading)$/.test(from(kind, id)?.state || '');
 /** can somebody see its place, or do they only have to scroll a little? the small round places of the lobby do not count: no skin file is loaded for those alone */
 const near = k => { for (const e of document.querySelectorAll(`img[data-th="${k}"]`)) if (!e.closest('.punch')) for (const r of e.getClientRects()) if (r.bottom > -150 && r.top < innerHeight + 150) return true; return false; };
 /** takes the next n pictures. what is on the screen right now goes first. @returns how many could be taken right now */
@@ -55,9 +57,9 @@ function snap(f, big) {
   const { rt, buf, cv, cx } = big ? fine : mine, S = cv.width, t0 = R.getRenderTarget(), col = R.getClearColor(new THREE.Color()), al = R.getClearAlpha(); R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, S, S, buf); R.setRenderTarget(t0); R.setClearColor(col, al); R.shadowMap.autoUpdate = true; const im = cx.createImageData(S, S), p = f ? f(buf) : buf; for (let y = 0; y < S; y++) im.data.set(p.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4); cx.putImageData(im, 0, 0); return big ? cv.toDataURL('image/webp', .9) : cv.toDataURL(); }
 function shoot(kind, id, rarity) {
   if (kind === 'emote') return figure(id);
-  let root, ch = null, item = null; const pv = new THREE.Group(); if (isBody(kind)) { ch = new Character({ outfit: id, back: 'none' }); for (let i = 0; i < 12; i++) ch.update(.05); root = ch.group; } else if (models[kind]) root = models[kind](id); else { const model = kind === 'weapon' ? WEAPONS[id].model : kind === 'item' ? CONSUMABLES[id].model : kind === 'ammo' ? AMMO[id].model : kind === 'mat' ? MATERIALS[id].model : kind === 'trap' ? TRAPS[id].model : kind === 'pickaxe' ? PICKAXES[id].model : kind === 'back' ? BACKBLING[id].model : GLIDERS[id].model; if (!model) return blank(); item = makeItem(model, rarity, false); root = item.root; }
+  let root, ch = null, item = null; const pv = new THREE.Group(); if (isBody(kind)) { ch = new Character({ outfit: id, back: 'none' }); for (let i = 0; i < 12; i++) ch.update(.05); root = ch.group; } else if (models[kind]) root = models[kind](id); else { const model = kind === 'wrap' ? id !== 'none' && WEAPONS.ar.model : kind === 'weapon' ? WEAPONS[id].model : kind === 'item' ? CONSUMABLES[id].model : kind === 'ammo' ? AMMO[id].model : kind === 'mat' ? MATERIALS[id].model : kind === 'trap' ? TRAPS[id].model : kind === 'pickaxe' ? PICKAXES[id].model : kind === 'back' ? BACKBLING[id].model : GLIDERS[id].model; if (!model) return blank(); item = makeItem(model, rarity, false, kind === 'wrap' ? id : null); root = item.root; }
   pv.add(root); scene.add(pv); if (ch) { /* a big picture begins a little above the head, however tall somebody is */ if (kind === 'big') ch.group.updateMatrixWorld(true); const [y, d] = kind === 'body' ? [.93, 5] : kind === 'big' ? [Math.max(1, (ch.bones.Head ? P3.setFromMatrixPosition(ch.bones.Head.matrixWorld).y : 1.55) - .33), 3.2] : [1.36, 2.25]; pv.rotation.y = -.32; cam.position.set(0, y + .06, d); cam.lookAt(0, y, 0); }
-  else { if (kind === 'weapon') pv.rotation.set(0, Math.PI / 2, .5, 'ZYX'); else if (kind === 'pickaxe') pv.rotation.set(0, -Math.PI / 2, -.7, 'ZYX'); else if (kind === 'back') pv.rotation.set(.1, Math.PI + .5, 0); else if (kind === 'glider') pv.rotation.set(.62, .55, 0); else pv.rotation.set(.28, -.6, 0); pv.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pv, true), c = b.getCenter(new THREE.Vector3()), e = b.getSize(new THREE.Vector3()), r = Math.max(e.x, e.y) * .55; cam.position.set(c.x, c.y, c.z + r / Math.tan(cam.fov * Math.PI / 360) + e.z / 2); cam.lookAt(c); }
+  else { if (kind === 'weapon' || kind === 'wrap') pv.rotation.set(0, Math.PI / 2, .5, 'ZYX'); else if (kind === 'pickaxe') pv.rotation.set(0, -Math.PI / 2, -.7, 'ZYX'); else if (kind === 'back') pv.rotation.set(.1, Math.PI + .5, 0); else if (kind === 'glider') pv.rotation.set(.62, .55, 0); else pv.rotation.set(.28, -.6, 0); pv.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pv, true), c = b.getCenter(new THREE.Vector3()), e = b.getSize(new THREE.Vector3()), r = Math.max(e.x, e.y) * (kind === 'wrap' ? .34 : .55); cam.position.set(c.x, c.y, c.z + r / Math.tan(cam.fov * Math.PI / 360) + e.z / 2); cam.lookAt(c); }
   const u = snap(null, kind === 'big'); scene.remove(pv); if (ch) { ch.dispose(); /* a big wardrobe is looked at, not carried around */ spareSkins(new Set(), 6); } if (item?.gone) { item.gone(); spareGear(8); } return u;
 }
 function blank() { cx.clearRect(0, 0, S, S); cx.strokeStyle = '#ffffffa0'; cx.lineWidth = 12; cx.beginPath(); cx.arc(S / 2, S / 2, 52, 0, 7); cx.moveTo(76, 76); cx.lineTo(148, 148); cx.stroke(); return cv.toDataURL(); }

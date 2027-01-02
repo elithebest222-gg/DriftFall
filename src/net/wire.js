@@ -14,7 +14,7 @@ export const LOADS = ['up', 'on', 'down'];
 export const TASKS = [null, 'box', 'card', 'revive', 'reboot'];
 export const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000, q4 = v => Math.round(v * 1e4) / 1e4;
 
-const PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy' }, int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
+const PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy', wrap: 'none' }, int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 /** a look or name written by somebody else's machine: only things that exist, only harmless characters */
 export const cleanLook = l => { const o = Object.fromEntries(Object.entries(PLAIN).map(([s, d]) => [s, typeof l?.[s] === 'string' && Object.hasOwn(COSMETICS[s], l[s]) ? l[s] : d])); if (readFlag(l?.banner)) o.banner = l.banner; return o; };
 /** names that nobody should have to read, written shifted by 13 letters. the first are found anywhere in a name, the others only as a word of their own */

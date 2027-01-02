@@ -26,7 +26,7 @@ export class Match {
       bump: (a, k, n) => { const s = this.stats[a.uid] ??= {}; s[k] = (s[k] || 0) + n; }, book: (a, rec, coins) => { a.booking = { rec, coins }; return null; },
       shot: (a, it, ends) => { let far = 0; for (let i = 0; i < ends.length; i++) if (i % 4 < 3) ends[i] = q2(ends[i]); void far; relay.add(['s', a.id, it.id, it.rarity || 0, ends], a, 330); },
       projectile: s => { this.nextShot++; relay.add(['j', s.kind, s.a.id, s.id || (s.w ? s.a.inv.current()?.id || 'launcher' : s.what), q2(s.p.x), q2(s.p.y), q2(s.p.z), q2(s.v.x), q2(s.v.y), q2(s.v.z), s.life, s.to?.id || 0], s.p, 330); },
-      token: a => this.out.post({ t: 'token', uid: a.uid }),
+      token: a => this.out.post({ t: 'token', uid: a.uid }), find: (a, kind, r, by, box) => this.out.post({ t: 'find', uid: a.uid, kind, r, by, box }),
       targetDown: i => relay.state(['tg', i]), boxOpened: b => relay.state(['bo', b.id]), itemNew: e => relay.state(['in', ...M.item(e)]), itemRest: e => relay.state(['ir', e.id, q2(e.x), q2(e.y), q2(e.z)]), itemGone: e => relay.state(['ig', e.id]),
       pieceNew: p => relay.state(['b', ...M.piece(p)]), pieceEdit: p => relay.state(['e', p.key, p.mask, p.dir]), pieceHp: p => relay.hp.set(p, true), pieceGate: p => relay.state(['dr', p.key, p.gate.to, !p.gate.to && p.gate.no ? 1 : 0]), pieceMend: p => relay.state(['m', p.key, Math.round(p.hp), p.mat]),
       trapNew: t => relay.state(['tn', ...M.trap(t)]), trapFire: t => relay.state(['tf', t.id]), trapGone: t => relay.state(['tx', t.id]),

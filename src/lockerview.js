@@ -8,8 +8,8 @@ import { STYLE } from './animation.js';
 import { screenOf, screens } from './loading.js';
 import { SIGNS, TINTS, flag, flagName, readFlag } from './banners.js';
 
-export const WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen', banner: 'Banner' };
-const GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image', banner: 'pin' }, MANY = { outfit: 'skins', back: 'back blings', pickaxe: 'pickaxes', glider: 'gliders', emote: 'emotes', loading: 'loading screens' };
+export const WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'wrap', 'loading', 'music'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen', wrap: 'Wrap', music: 'Music track', banner: 'Banner' };
+const GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image', wrap: 'wrap', music: 'note', banner: 'pin' }, MANY = { outfit: 'skins', back: 'back blings', pickaxe: 'pickaxes', glider: 'gliders', emote: 'emotes', loading: 'loading screens', wrap: 'wraps', music: 'music tracks' };
 /** what can be made on maker.html and put into the custom folder. the button is there for admins only: it is made for the people who run the game */
 const MAKE = { outfit: 'skin', emote: 'emote', loading: 'screen', pickaxe: 'gear', glider: 'gear' };
 /** everything there is of one kind (the plain figure and the plain loading screen only while there are no others), and the one that is on */
@@ -25,7 +25,7 @@ const tile = (s, id, cls = '', more = '') => { const d = COSMETICS[s][id]; retur
 export function lockerPage(L) {
   if (L.choosing) return choosePage(L);
   const e = i => { const id = save.emotes[i], m = ` data-nr="${i}"`; return EMOTES[id] ? tile('emote', id, '', m) : `<button class="lt k-emote none" data-slot="emote"${m} aria-label="Add an emote">${ICON.plus}</button>`; };
-  return `<section class="pane lk"><div class="lrow big">${GEAR.slice(0, 4).map(s => tile(s, inUse(s))).join('')}</div><div class="lrow">${Array.from({ length: WHEEL }, (_, i) => e(i)).join('')}</div><div class="lrow">${tile('loading', inUse('loading'), 'wide')}<button class="lt k-banner" data-slot="banner" data-tip="banner:${save.look.banner}" aria-label="Change banner: ${flagName(save.look.banner)}">${flag(save.look.banner)}</button></div><button class="btn slim" data-a="reset">${ICON.spin}Reset outfit</button></section>
+  return `<section class="pane lk"><div class="lrow big">${GEAR.slice(0, 4).map(s => tile(s, inUse(s))).join('')}</div><div class="lrow">${Array.from({ length: WHEEL }, (_, i) => e(i)).join('')}</div><div class="lrow">${tile('wrap', inUse('wrap'))}${tile('loading', inUse('loading'), 'wide')}${tile('music', inUse('music'))}<button class="lt k-banner" data-slot="banner" data-tip="banner:${save.look.banner}" aria-label="Change banner: ${flagName(save.look.banner)}">${flag(save.look.banner)}</button></div><button class="btn slim" data-a="reset">${ICON.spin}Reset outfit</button></section>
     <aside class="lp2"><h3>Presets</h3><button class="btn" data-a="presets" data-go="load">Load</button><button class="btn" data-a="presets" data-go="save">Save</button><button class="btn" data-a="shuffle">Shuffle</button></aside><div class="lname">${nameTag('outfit', inUse('outfit'))}</div>`;
 }
 
@@ -45,7 +45,7 @@ function choosePage(L) {
       <div class="tools"><label class="find">${ICON.find}<input type="text" id="find" placeholder="Search ${MANY[s]}" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(L.find)}"></label><select id="sort" aria-label="Order">${[['own', 'Unlocked first'], ['rare', 'Rarest first'], ['name', 'By name']].map(([k, t]) => `<option value="${k}"${L.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="tick${L.set === 'fav' ? ' on' : ''}" data-set="${L.set === 'fav' ? 'all' : 'fav'}" aria-label="Only favourites" title="Only favourites">${ICON.star}</button></div>
       ${sets ? `<div class="chips lite">${[['all', 'All'], ...Object.entries(sets)].map(([k, t]) => `<button class="chip${L.set === k ? ' on' : ''}" data-set="${k}">${t}</button>`).join('')}</div>` : ''}<div class="sc"><div class="grid">${gridOf(L)}</div></div>
       <div class="pkb">${link}${test}${off ? '<button class="btn dark" data-a="unemote">Take off</button>' : ''}<button class="btn dark" data-a="lockless">Back</button><button class="btn sv" data-a="equip" ${own ? '' : 'disabled'}>Save and exit</button></div></section>
-    <aside class="sel" style="${rarityVars(d.rarity)}"><p class="sk"><b>${RARITY[d.rarity].name}</b> | ${ONE[s]}</p><h3>${d.name}<button class="fv${fav(s, id) ? ' on' : ''}" data-fav="${s}:${id}" aria-label="Favourite" title="Favourite">${ICON.star}</button></h3><div>${d.desc ? `<p>${d.desc}</p>` : ''}<small>${[d.set ? COLLECTIONS[d.set] : s === 'emote' ? `${EMOTE_CATS[d.cat]}${d.move ? ', keep walking' : ''}` : '', `${n} of ${all.length} ${MANY[s]} are yours`].filter(Boolean).join(' · ')}</small>${own ? '' : `<p class="how">${ICON.lock}${howText(s, id)}</p>`}</div></aside>`;
+    <aside class="sel" style="${rarityVars(d.rarity)}"><p class="sk"><b>${RARITY[d.rarity].name}</b> | ${ONE[s]}</p><h3>${d.name}<button class="fv${fav(s, id) ? ' on' : ''}" data-fav="${s}:${id}" aria-label="Favourite" title="Favourite">${ICON.star}</button></h3><div>${s === 'music' ? pic(s, id) : ''}${d.desc ? `<p>${d.desc}</p>` : ''}<small>${[d.set ? COLLECTIONS[d.set] : s === 'emote' ? `${EMOTE_CATS[d.cat]}${d.move ? ', keep walking' : ''}` : '', `${n} of ${all.length} ${MANY[s]} are yours`].filter(Boolean).join(' · ')}</small>${own ? '' : `<p class="how">${ICON.lock}${howText(s, id)}</p>`}</div></aside>`;
 }
 /** the tiles to choose from: also redrawn alone while typing in the search field */
 export function gridOf(L) {
@@ -63,7 +63,7 @@ export function putOn(L) {
 const some = l => l[Math.floor(Math.random() * l.length)];
 /** something else of everything that is in the locker */
 export function shuffle() {
-  if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s of GEAR) { const l = listOf(s).filter(k => owns(s, k)); if (!l.length) continue; if (s !== 'emote') { const other = l.filter(k => k !== inUse(s)); save.look[s] = some(other.length ? other : l); } else save.emotes = l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, WHEEL).map(x => x[1]); }
+  if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s of GEAR) { if (s === 'music') continue; /* nobody wants to be surprised by a song */ const l = listOf(s).filter(k => owns(s, k)); if (!l.length) continue; if (s !== 'emote') { const other = l.filter(k => k !== inUse(s)); save.look[s] = some(other.length ? other : l); } else save.emotes = l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, WHEEL).map(x => x[1]); }
 }
 /** wears a saved set. what is not in the locker any more stays as it is now */
 export function wearPreset(i) { const P = save.presets[i]; if (!P) return false; if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s in save.look) if (COSMETICS[s]?.[P.look[s]] && owns(s, P.look[s])) save.look[s] = P.look[s]; if (readFlag(P.look.banner)) save.look.banner = P.look.banner; const e = P.emotes.filter(k => EMOTES[k] && owns('emote', k)); if (e.length) save.emotes = e.slice(0, WHEEL); return true; }
