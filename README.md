@@ -343,7 +343,7 @@ In Duos, Trios and Squads a hit that would eliminate you knocks you down first. 
 
 The numbers are in `src/config.js` (`reload`) and `src/storm.js`, the map is in `src/reload.js`.
 
-**Blitz** is a whole match in one minute, on one place of the small map. Nobody looks for weapons and there is no bus: all squads come down on parachutes around the ring, each player with a rifle or SMG, a shotgun, small shields, a shockwave, wood and 50 shield. The clock at the top counts down until the ring is closed. One life; an elimination gives 50 health back. It pays 40 % of the coins and XP of a long match. The Blitz Cup plays it alone, three times in a row.
+**Blitz** is a whole match in one minute, on one place of the small map. Nobody looks for weapons and there is no bus: all squads come down on parachutes, each on its own side of the ring and every player with an own place to land, about 50 metres from the next squad, each player with a rifle or SMG, a shotgun, small shields, a shockwave, wood and 50 shield. The clock at the top counts down until the ring is closed. One life; an elimination gives 50 health back. It pays 40 % of the coins and XP of a long match. The Blitz Cup plays it alone, three times in a row.
 
 ## Slow computers and Chromebooks
 
