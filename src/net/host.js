@@ -16,7 +16,7 @@ class Guests {
   act() { return null; } stats() {} book() { return null; }
 }
 export class HostHub extends Hub {
-  constructor(mesh, o = {}) { super({ store: new Guests(), seats: SEATS, limit: 2, wait: 12, thread, ...o }); this.mesh = mesh; this.owner = null; this.wires = new Set(); mesh.onwire = w => this.plug(w); }
+  constructor(mesh, o = {}) { super({ store: new Guests(), seats: SEATS, limit: 2, wait: 12, others: () => null, thread, ...o }); this.mesh = mesh; this.owner = null; this.wires = new Set(); mesh.onwire = w => this.plug(w); }
   plug(w) { if (this.stopping || this.wires.size >= 40) { w.kill(); return; } this.wires.add(w); const c = this.accept(w); w.onmessage = c.message; w.onclose = () => { this.wires.delete(w); c.closed(); }; }
   arrive(sock, m) { const p = super.arrive(sock, m); if (sock.local) this.owner = p; if (m.ticket && !p.match) this.ticket(p, m.ticket); else if (typeof m.join === 'string' && !p.party) this.party(p, { op: 'join', code: m.join }); return p; }
   heard(p, m, s) { if (m.t === 'back') { p.out = false; if (p.party) this.tell(p.party); } else super.heard(p, m, s); }
@@ -38,15 +38,15 @@ export class HostHub extends Hub {
   }
   /** this page gathers the players: others ask here for a place */
   keep(Q, sign) {
-    Q.sign = sign; Q.hold = false; Q.until = Date.now() + this.wait * 1000; if (this.count(Q) > 1) this.warm(); sign.on('error', () => {}); this.news(Q);
+    const o = this.others(); Q.sign = sign; Q.hold = false; Q.until = Date.now() + this.wait * (o > 0 ? 1.6 : o === 0 ? .5 : 1) * 1000; /* other people have the game open: give them more time to come, so that fewer places go to AI players. nobody else is there: nothing to wait for */ if (this.count(Q) > 1) this.warm(); sign.on('error', () => {}); this.news(Q);
     sign.on('connection', c => { const w = new Wire(c); c.on('open', () => { w.onmessage = s => { let m; try { m = JSON.parse(s); } catch { return; } if (m?.t !== 'room') return; const ok = this.queues.get(Q.key) === Q && this.room(Q, m); w.send(JSON.stringify(ok ? { t: 'host', host: this.mesh.code } : { t: 'full' })); setTimeout(() => w.kill(), 2000); }; }); });
   }
   room(Q, { n, id }) { let held = 0; for (const B of Q.book.values()) held += B.n; if (!Number.isInteger(n) || n < 1 || n > (MODES[Q.mode].br ? 4 : 1) || typeof id !== 'string' || id.length > 20 || Q.book.has(id) || this.count(Q) + held + n > Math.min(this.seats, MODES[Q.mode].players) || Date.now() - Q.born > LATE) return false; Q.book.set(id, { n, until: Date.now() + 9000, list: [] }); Q.until = Math.max(Q.until, Date.now() + 5000); this.warm(); return true; }
   /** somebody arrives to take the place they asked for */
-  ticket(p, t) { for (const Q of this.queues.values()) { const B = Q.book.get(t?.id); if (!B) continue; B.difficulty ??= t.difficulty; B.list.push(p); if (B.list.length >= B.n) this.seat(Q, t.id); else p.send({ t: 'queue', queue: { mode: Q.mode, n: this.count(Q), left: 0, max: MODES[Q.mode].players } }); return; } p.note('That match has already started. Press Play again'); p.send({ t: 'queue', queue: null }); }
-  seat(Q, id) { const B = Q.book.get(id), list = B.list.filter(p => p.sock?.open && !p.queue && !p.match); Q.book.delete(id); if (list.length) this.line(Q.mode, list, B.difficulty); }
+  ticket(p, t) { for (const Q of this.queues.values()) { const B = Q.book.get(t?.id); if (!B) continue; B.lone ??= t.lone === true; B.list.push(p); if (B.list.length >= B.n) this.seat(Q, t.id); else p.send({ t: 'queue', queue: { mode: Q.mode, n: this.count(Q), left: 0, max: MODES[Q.mode].players } }); return; } p.note('That match has already started. Press Play again'); p.send({ t: 'queue', queue: null }); }
+  seat(Q, id) { const B = Q.book.get(id), list = B.list.filter(p => p.sock?.open && !p.queue && !p.match); Q.book.delete(id); if (list.length) this.line(Q.mode, list, B.lone); }
   /** the whole group goes to the match of somebody else */
-  move(Q, code, id) { const G = Q.groups[0]; this.shut(Q); for (const p of G.list) { p.queue = null; p.out = true; p.send({ t: 'move', code, mode: Q.mode, ticket: { id, difficulty: G.difficulty } }); } if (G.list[0].party) this.tell(G.list[0].party); }
+  move(Q, code, id) { const G = Q.groups[0]; this.shut(Q); for (const p of G.list) { p.queue = null; p.out = true; p.send({ t: 'move', code, mode: Q.mode, ticket: { id, lone: G.lone } }); } if (G.list[0].party) this.tell(G.list[0].party); }
   tick() {
     const now = Date.now(); for (const Q of this.queues.values()) { for (const [id, B] of [...Q.book]) if (now > B.until) this.seat(Q, id); if (Q.book.size && Q.until - now < 1000) Q.until = now + 1000; if (!this.count(Q) && !Q.book.size) this.shut(Q); } super.tick();
     for (const w of [...this.wires]) if (now - (w.heard || now) > 20000) w.kill();

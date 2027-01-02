@@ -21,7 +21,7 @@ export class Rooms {
   async start() {
     this.stop(true); const run = this.run = {}, L = this.L, mesh = this.mesh = new Mesh(); L.state = 'connecting'; L.error = ''; L.changed();
     try { await mesh.start(); } catch (e) { mesh.stop(); if (this.run !== run) return; console.warn('online play', e.message); L.state = 'error'; L.error = 'Online play is not reachable. Offline play works'; L.say(L.error); return; } if (this.run !== run) { mesh.stop(); return; }
-    this.hub = new HostHub(mesh, { season: () => season()?.raw || null }); this.own(); let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* nothing to go back to */ } if (k && Date.now() - k.at < 55000) this.comeBack(k);
+    this.hub = new HostHub(mesh, { season: () => season()?.raw || null, others: () => L.crowd ? L.crowd - 1 : null }); this.own(); let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* nothing to go back to */ } if (k && Date.now() - k.at < 55000) this.comeBack(k);
   }
   /** leaving: the page is closing or being reloaded, so the way back into a match is kept */
   stop(leaving) { this.run = null; if (leaving) clearInterval(this.keeper); else this.forget(); for (const l of [this.home, this.field]) if (l) { l.done = true; l.close(); } this.home = this.field = this.play = null; this.hub?.stop(); this.hub = null; const m = this.mesh; this.mesh = null; if (m) setTimeout(() => m.stop(), 400); }
@@ -92,7 +92,7 @@ export class Rooms {
   // ---------------------------------------------------------------- somebody else's match
   async toField({ code, mode, ticket }) {
     const L = this.L, go = this.going = {}, run = this.run; L.queue = { mode, n: L.queue?.n || 1, left: 0 }; L.changed(); let w; try { w = await this.mesh.reach(String(code)); } catch { w = null; } if (this.run !== run || this.going !== go) { w?.kill(); return; } this.going = null;
-    if (!w) { L.queue = null; this.home.send({ t: 'back' }); L.say('That player could not be reached. Starting with bots'); if (!this.home.code) this.home.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: true }); return; } this.field = this.attach(this.remote(code, w)); this.hello(this.field, { ticket });
+    if (!w) { L.queue = null; this.home.send({ t: 'back' }); L.say('That player could not be reached. Starting with bots'); if (!this.home.code) this.home.send({ t: 'queue', mode, fill: save.settings.fill, bots: true }); return; } this.field = this.attach(this.remote(code, w)); this.hello(this.field, { ticket });
   }
   endField() { const f = this.field; this.field = null; if (!f) return; f.done = true; f.hear = m => { if (m.t === 'booked' || m.t === 'stats') this.hear(f, m, true); }; setTimeout(() => f.close(), 1800); this.home?.send({ t: 'back' }); }
   /** the way back into a running match, also after the page was reloaded */

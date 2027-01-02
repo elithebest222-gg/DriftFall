@@ -177,7 +177,7 @@ In every cup an **elimination is worth 10 points** (for the whole team) and a **
 - Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
 - Every cup goes through all the prizes in turn. `custom/shop.json` can tie a thing to one cup, or keep it out of the cups.
 - Second and third place pay 100 coins, the best third 50. Winning the same cup again on the same day pays 150, and 500 if you already have the prize.
-- Leaving a match or closing the page counts as the place you had at that moment. AI players are always Medium in a cup.
+- Leaving a match or closing the page counts as the place you had at that moment. AI players are the same for everybody.
 
 The rules are in `src/cups.js`, the cups themselves in `src/config.js` (the lines that start with `cup(`). A new line there is a new cup, with a poster, a queue and a leaderboard of its own.
 
@@ -189,12 +189,12 @@ How it works depends on where the game runs:
 
 | | Who keeps the list | What that means |
 |---|---|---|
-| GitHub Pages | the browsers of the players, together | Everybody has a copy. While somebody has the page Compete open or plays a cup, their browser swaps news with the others. Results of somebody who was never online at the same time as anybody else cannot reach the others |
+| GitHub Pages | the browsers of the players, together | Everybody has a copy. Everybody who has the game open swaps news with the others. Results of somebody who was never online at the same time as anybody else cannot reach the others |
 | GitHub Pages with [`login.json`](ACCOUNTS.md) | also Firebase, for players who are logged in | Their results are there for everybody, also when nobody else is online |
 | Your own server | the server | It counts the points itself, so nobody can make them up |
 
 - The name is the player's name in the game: Settings, Account. Whoever has not chosen one is called something like Drifter 4552. Rude names are replaced.
-- **Settings, Account, Show me on the leaderboard** switches it off. Then nothing is sent, and only the player sees the own points.
+- **Settings, Account, Show me on the leaderboard** switches it off. Then no name and no points are sent, and only the player sees them. The number of players online still counts them, as a number without a name.
 - Without a server nobody can check what another browser says. Impossible numbers are refused, but somebody who knows how can still cheat on the list. That is why prizes never depend on it: they go to the winner of the own three matches.
 - The browsers are connected directly, like in a match, so they can see each other's internet address.
 
@@ -382,7 +382,9 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 The tabs are at the top: Play, Battle pass, Reward road (only while a season is on), Quests, Compete, Locker, Item shop, Career. The three lines in the corner open the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
-The **lobby** is a blue room with a round stand for everybody in the party. On the left are your level, the next ten steps of the battle pass and three challenges, on the right the mode with **Change** and **Play**. The switch between Normal and Arena is on the page behind Change, next to Battle Royale. That page shows all modes as cards, and the one you point at as a large picture on top (`src/discover.js`); its tabs lead to the games made by players. The switch **Fill** decides whether other people can join your match: with **Don't fill** it is only your party and AI players.
+The **lobby** is a blue room with a round stand for everybody in the party. On the left are your level, the next ten steps of the battle pass and three challenges, on the right the mode with **Change** and **Play**. The switch between Normal and Arena is on the page behind Change, next to Battle Royale. That page shows all modes as cards, and the one you point at as a large picture on top (`src/discover.js`); its tabs lead to the games made by players. In modes with teams the switch **Fill** decides who comes into yours: with **Don't fill** it is only your party. The other teams are filled either way.
+
+At the bottom, right below the logos, stands **how many players are online**: the real people who have the game open at this moment, in the menu or in a match, without AI players. The browsers count it themselves: each one stays connected to one well-known meeting place, and the browser that keeps it counts the others. No names are sent for it. While the number is not known it says so, and with Go online switched off there is none.
 
 The **Locker** shows your character in the middle and everything that is on as tiles on the left: skin, back bling, pickaxe and glider, the eight places of the emote wheel, the loading screen and the **banner**. A click on a tile opens the page where you choose: pick something, look at it on the character, and press **Save and exit**. An emote goes into the place you clicked, and if it was on the wheel already, the two trade places. Under **Presets** you can **Save** what you have on (up to twelve sets), **Load** it again later, or press **Shuffle** for a surprise out of your own things. The sets belong to your profile, so they come along with an account.
 
@@ -412,7 +414,8 @@ What to know about the first way:
 - The browsers find each other through [PeerJS](https://peerjs.com), a free public service this project does not control. After that they talk directly (WebRTC). If that service is down, the game says so and stays playable offline. To use your own broker, add `<meta name="driftfall-broker" content="wss://your.host/peerjs">` to `index.html`.
 - As in a video call, the computers in a match can see each other's internet address.
 - Some school, company and mobile networks block direct connections. Those players cannot join and see a message.
-- The leaderboard of the tournaments uses the same direct connections, see [above](#the-leaderboard).
+- The leaderboard of the tournaments and the number of players online use the same direct connections, see [above](#the-leaderboard). One browser keeps both for up to 50 others at a time; whoever comes on top of that looks in about once a minute and is counted as well.
+- **AI players only fill up.** Play always looks for real people first. When somebody else has the game open the search takes about 20 seconds, so that more of them can come, and when nobody does, 6. The places that are left go to AI players. How good those are is the same for everybody and nothing to choose (`BOT_LEVEL` in `src/config.js`); in Arena they grow with the division.
 - The hosting player should have a reasonably fast computer and keep the tab open and in front.
 
 ## Put the server on the internet

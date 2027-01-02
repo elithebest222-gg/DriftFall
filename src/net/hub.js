@@ -1,8 +1,7 @@
 // Everything around the matches: who is here, parties, matchmaking, starting and ending matches.
 // The Node server (server/index.mjs) and a browser that hosts for its friends (host.js) run this same file.
 import { clean, modeOf } from '../islands.js';
-import { MODES } from '../config.js';
-import { SKILL } from '../ai.js';
+import { BOT_LEVEL, MODES } from '../config.js';
 import { rankSkill } from '../ranks.js';
 import { CUP_LEVEL } from '../cups.js';
 import { nightOf } from '../shop.js';
@@ -95,10 +94,10 @@ export class Hub {
   /** one queue per mode. the first group starts the clock; when it runs out the match starts and bots take the empty places */
   enqueue(p, m) {
     const M = Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null; if (!M?.online || p.match || p.queue) return; const P = p.party, list = P ? P.list : [p]; if (P && P.list[0] !== p) { p.note('The party leader starts the match'); return; } if (M.friends && list.length < 2) { p.note(`${M.name}: nobody else is in your party yet`); return; }
-    if (list.some(q => q.match || q.out)) { p.note('Someone in the party is still in a match'); return; } if (this.matches.size >= this.limit) { p.note('All matches are full right now. Try again in a minute'); return; } this.line(m.mode, [...list], m.difficulty, m.bots === true || (!M.br && list.length > 1) ? p.uid : '', M.studio ? clean(m.island) : null);   // friends who want to play against each other get a match of their own
+    if (list.some(q => q.match || q.out)) { p.note('Someone in the party is still in a match'); return; } if (this.matches.size >= this.limit) { p.note('All matches are full right now. Try again in a minute'); return; } this.line(m.mode, [...list], m.fill === false, m.bots === true || (!M.br && list.length > 1) ? p.uid : '', M.studio ? clean(m.island) : null);   // friends who want to play against each other get a match of their own
   }
-  /** puts a group into the queue of a mode. alone: a queue of their own that nobody else can join, so bots fill the match */
-  line(mode, list, difficulty, alone = '', island = null) { let Q = this.queues.get(mode + alone); if (!Q) Q = this.open(mode, alone); const G = { list, island, difficulty: Object.hasOwn(SKILL, difficulty) ? difficulty : 'medium' }; Q.groups.push(G); for (const q of list) q.queue = Q; this.news(Q); return G; }
+  /** puts a group into the queue of a mode. lone: nobody else comes into their team. alone: a queue of their own that nobody else can join, so bots fill the match */
+  line(mode, list, lone = false, alone = '', island = null) { let Q = this.queues.get(mode + alone); if (!Q) Q = this.open(mode, alone); const M = MODES[mode], G = { list, island, lone: lone === true && !!M.br && M.team > 1 && !M.ranked && !M.cup }; Q.groups.push(G); for (const q of list) q.queue = Q; this.news(Q); return G; }
   open(mode, alone = '') { const Q = { key: mode + alone, mode, alone: !!alone, groups: [], until: Date.now() + (alone ? 1 : this.wait) * 1000 }; this.queues.set(Q.key, Q); return Q; }
   shut(Q) { if (this.queues.get(Q.key) === Q) this.queues.delete(Q.key); }
   unqueue(p) { const Q = p.queue; if (!Q) return; const i = Q.groups.findIndex(G => G.list.includes(p)); if (i >= 0) for (const q of Q.groups.splice(i, 1)[0].list) { q.queue = null; q.send({ t: 'queue', queue: null }); } if (!Q.groups.length) this.shut(Q); else this.news(Q); }
@@ -106,15 +105,15 @@ export class Hub {
   news(Q) { const n = this.count(Q), left = Math.max(0, Math.ceil((Q.until - Date.now()) / 1000)), s = { t: 'queue', queue: { mode: Q.mode, n, left: Q.hold ? 0 : left, max: rulesOf(Q).players } }; for (const G of Q.groups) for (const p of G.list) p.send(s); return [n, left]; }
   tick() { for (const Q of [...this.queues.values()]) { const [n, left] = this.news(Q); if (Q.hold || !n) continue; if (left <= 0 || n >= Math.min(this.seats, rulesOf(Q).players)) { this.shut(Q); this.launch(Q); } } }
   launch(Q) {
-    const m = rulesOf(Q, this.count(Q)), teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone)) rest.push(G); else n += G.list.length; }
-    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, look: { ...p.acc.profile.look }, emotes: p.acc.profile.owned ? carried(p.acc.profile) : [...p.acc.profile.emotes], night: p.night, hide: p.hide }); }); if (!people.length) return;
+    const m = rulesOf(Q, this.count(Q)), teams = Array.from({ length: m.versus ? 2 : Math.ceil(m.players / m.team) }, () => []), groups = [...Q.groups].sort((a, b) => b.list.length - a.list.length), rest = [], most = Q.alone ? Infinity : Math.min(this.seats, m.players); let n = 0; for (const G of groups) { if (n + G.list.length > most || !this.place(m, teams, G.list, Q.alone, G.lone)) rest.push(G); else n += G.list.length; }
+    if (rest.length) { const R = this.open(Q.mode); R.groups = rest; for (const G of rest) for (const p of G.list) p.queue = R; } const people = []; teams.forEach((t, i) => { for (const p of t) people.push({ uid: p.uid, name: p.name, team: i, lone: !!t.lone, look: { ...p.acc.profile.look }, emotes: p.acc.profile.owned ? carried(p.acc.profile) : [...p.acc.profile.emotes], night: p.night, hide: p.hide }); }); if (!people.length) return;
     const id = hex(8), thread = this.spare || this.fresh(), M = { id, mode: Q.mode, thread, people: new Set(people.map(p => p.uid)), left: new Set(), up: false }; this.spare = null; this.matches.set(id, M); for (const G of groups) if (!rest.includes(G)) for (const p of G.list) { p.queue = null; p.match = M; }
-    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : m.cup ? CUP_LEVEL : groups[0].difficulty, people, board: !!this.board, island: groups[0].island } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
+    thread.match = M; thread.post({ t: 'begin', o: { id, mode: Q.mode, seed: Math.floor(Math.random() * 1e9), season: this.season(), difficulty: m.ranked ? rankSkill(people.reduce((a, q) => a + (this.online.get(q.uid)?.rank || 0), 0) / people.length) : m.cup ? CUP_LEVEL : BOT_LEVEL, people, board: !!this.board, island: groups[0].island } }); this.log(`match ${id} ${Q.mode}: ${people.length} players`); this.launched(M);
   }
-  /** finds teams for a group. a party that is too big for one team becomes several, so friends always share the match */
-  place(m, teams, list, alone) {
+  /** finds teams for a group. a party that is too big for one team becomes several, so friends always share the match. lone: a team that nobody else may join */
+  place(m, teams, list, alone, lone = false) {
     if (m.versus) { for (const p of list) (alone ? teams[p.side] : teams[teams[1].length < teams[0].length ? 1 : 0]).push(p); return true; } const did = [];
-    for (let i = 0; i < list.length; i += m.team) { const L = list.slice(i, i + m.team), T = teams.filter(t => t.length && t.length + L.length <= m.team).sort((a, b) => b.length - a.length)[0] || teams.find(t => !t.length); if (!T) { for (const [t, n] of did) t.splice(-n); return false; } T.push(...L); did.push([T, L.length]); } return true;
+    for (let i = 0; i < list.length; i += m.team) { const L = list.slice(i, i + m.team), T = !lone && teams.filter(t => t.length && !t.lone && t.length + L.length <= m.team).sort((a, b) => b.length - a.length)[0] || teams.find(t => !t.length); if (!T) { for (const [t, n] of did) { t.splice(-n); t.lone = false; } return false; } T.push(...L); T.lone = lone; did.push([T, L.length]); } return true;
   }
   /** a match has begun */
   launched() {}

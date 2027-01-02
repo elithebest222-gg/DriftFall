@@ -1,6 +1,6 @@
 // What every page of the menu looks like. Each function gets the lobby and returns HTML; lobby.js owns the scene behind it and what the buttons do.
 import { keyLabel } from './input.js';
-import { COLLECTIONS, COSMETICS, DIFFICULTY, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, SIDES, TEAM_COLORS, priceOf } from './config.js';
+import { COLLECTIONS, COSMETICS, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, SIDES, TEAM_COLORS, priceOf } from './config.js';
 import { costOf, freeShop, save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
 import { howText, levelInfo } from './progress.js';
 import { lasts, tokenRules } from './token.js';
@@ -16,11 +16,11 @@ import { flag, flagOf } from './banners.js';
 import { careerPage } from './careerview.js';
 import { discoverPage } from './discover.js';
 import { passPage, roadPage } from './passview.js';
-import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
+import { cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.80.0';
+export const VERSION = '4.81.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -58,12 +58,14 @@ const price = (s, id) => freeShop() ? `<s>${n0(priceOf(s, id))}</s><b class="gra
 const card = (x, cls = '') => { const own = owns(x.s, x.id); return `<button class="offer ${cls}${own ? ' own' : ''}" style="${rarityVars(x.d.rarity)}" data-look="${x.s}:${x.id}" aria-label="${x.d.name}, ${ONE[x.s]}, ${RARITY[x.d.rarity].name}, ${own ? 'owned' : freeShop() ? 'free' : `${priceOf(x.s, x.id)} coins`}">${!own && isNew(x.s, x.id) ? '<em class="new">New!</em>' : ''}<span class="art">${(cls === 'xl' ? picBig : pic)(x.s, x.id, x.d.rarity)}</span><span class="inf"><b>${x.d.name}</b><small>${ONE[x.s]}</small></span><span class="pr">${own ? `Owned${ICON.check}` : price(x.s, x.id)}</span></button>`; };
 
 // ---------------------------------------------------------------- the frame around every page
+/** the number of real people who have the game open, counted by the browsers themselves (net/board.js) or by the game server */
+export const crowdState = N => N.crowd ? 'on' : N.state === 'connecting' || N.ready ? 'wait' : 'off', crowdText = N => N.crowd ? `${n0(N.crowd)} player${N.crowd === 1 ? '' : 's'} online` : N.ready || N.state === 'connecting' ? 'Counting players' : 'You are offline';
 export function frame(L) {
   const N = L.app.net, badge = { pass: passReady(), quests: readyQuests() + readySeason()[0], road: readySeason()[1], shop: freeShop() ? 'Free' : 0 }, F = (a, b, c = '') => `<span>${a} <b class="${c}">${b}</b></span>`;
   return `<header class="top"><button class="soc" data-a="party" aria-label="Social: party, voice and chat" title="Social">${ICON.pals}<b>${L.mates.length + 1}</b></button><nav class="rail" aria-label="Menu">${TABS.filter(t => L.season || t[0] !== 'road').map(([k, n]) => `<button class="tab${L.tab === k ? ' on' : ''}" data-tab="${k}" aria-label="${n}"><span>${n}</span>${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('')}</nav>
     <div class="purse"><button class="cash" data-tab="quests" title="Earn coins">${coin}${n0(save.coins)}</button><button class="gear" data-a="menu" aria-label="Menu">${ICON.menu}</button></div></header>
     ${L[L.tab + 'Page']?.() ?? PAGES[L.tab](L)}
-    <footer class="foot"><div>${N.rooms ? (N.rooms.guests ? F('Hosting', `${N.rooms.guests} player${N.rooms.guests > 1 ? 's' : ''}`, 'y') : '') : N.ready ? F('Online', N.players) : ''}${F('Party', `${L.mates.length + 1} / 4`)}${N.ready ? F('Ping', N.ping, N.ping > 120 ? 'y' : '') : ''}${F('Connection', N.ready ? 'yes' : N.state === 'connecting' ? 'trying' : 'offline', N.ready ? '' : 'y')}${F('AI', MODES[save.mode]?.ranked ? 'by division' : DIFFICULTY[MODES[save.mode]?.cup ? CUP_LEVEL : save.settings.difficulty], 'y')}${F('Version', VERSION)}</div><span><button data-a="dance"><kbd>B</kbd>Emote</button><button data-a="party">Party</button></span></footer>
+    <footer class="foot"><div><span class="pop" data-k="${crowdState(N)}" title="How many people have the game open right now"><i></i><b>${crowdText(N)}</b></span>${N.rooms?.guests ? F('Hosting', `${N.rooms.guests} player${N.rooms.guests > 1 ? 's' : ''}`, 'y') : ''}${F('Party', `${L.mates.length + 1} / 4`)}${N.ready ? F('Ping', N.ping, N.ping > 120 ? 'y' : '') : ''}${F('Connection', N.ready ? 'yes' : N.state === 'connecting' ? 'trying' : 'offline', N.ready ? '' : 'y')}${F('Version', VERSION)}</div><span><button data-a="dance"><kbd>B</kbd>Emote</button><button data-a="party">Party</button></span></footer>
     ${N.notice ? `<p class="notice" role="status">${esc(N.notice)}</p>` : ''}`;
 }
 
@@ -86,7 +88,7 @@ const PAGES = {
       ${[0, 1, 2].map(i => L.mates.length > i ? '' : `<button class="free" data-at="f${i}" data-a="party" aria-label="Invite a friend">${ICON.plus}</button>`).join('')}
       <button class="region ${N.state}" data-a="network">${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button>
       <div class="base">${MAKER}${PARTNER}<button class="film" data-a="trailer">${ICON.play}Trailer</button></div>
-      <section class="launch"><h2>${m.ranked ? `<small>Arena</small> ${MODES[m.base].name}` : m.name}</h2><div class="opt">${m.ranked ? rankTag() : m.cup ? `<span>${openCup(on) ? `Match ${openCup(on).round + 1} of ${m.cup}` : `Win ${prizeName(cupOf(on))}`}</span>` : withOthers(L) && (m.br || !many) ? `<button class="fill" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Don't fill: only your party and AI players">${save.settings.fill ? 'Fill' : "Don't fill"}</button>` : `<span>${best && m.br ? `Best #${best.place}` : sub}</span>`}</div>
+      <section class="launch"><h2>${m.ranked ? `<small>Arena</small> ${MODES[m.base].name}` : m.name}</h2><div class="opt">${m.ranked ? rankTag() : m.cup ? `<span>${openCup(on) ? `Match ${openCup(on).round + 1} of ${m.cup}` : `Win ${prizeName(cupOf(on))}`}</span>` : m.br && m.team > 1 ? `<button class="fill" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Don't fill: nobody else comes into your team">${save.settings.fill ? 'Fill' : "Don't fill"}</button>` : `<span>${best && m.br ? `Best #${best.place}` : sub}</span>`}</div>
         <button class="mode" data-tab="modes" title="${lead ? 'Choose a mode' : 'Chosen by the leader'}">${lead ? 'Change' : 'Modes'}</button>
         ${N.queue ? `<button class="play wait" data-a="cancel"><b>${N.queue.left > 0 ? `Starting in ${N.queue.left}` : 'Finding players'}</b><small>${N.queue.n} player${N.queue.n === 1 ? '' : 's'} so far. Click to cancel</small></button>` : `<button class="play" data-a="play"><b>Play!</b></button>`}</section>`;
   },

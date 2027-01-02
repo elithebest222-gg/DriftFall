@@ -1,6 +1,6 @@
 // Everything a tournament shows: the page with the posters, the rules, the table of the players and the points badge during a match. The rules themselves are in cups.js.
-import { COSMETICS, DIFFICULTY, MODES, RARITY } from './config.js';
-import { CUPS, CUP_LEVEL, CUP_PAY, cupMode, cupOf, prizeOf, standings } from './cups.js';
+import { COSMETICS, MODES, RARITY } from './config.js';
+import { CUPS, CUP_PAY, cupMode, cupOf, prizeOf, standings } from './cups.js';
 import { cupWon } from './progress.js';
 import { medal } from './badges.js';
 import { nightOf, untilNew } from './shop.js';
@@ -70,7 +70,7 @@ export function cupInfo(sel) {
   const k = sel.replace('+', ''), later = sel.endsWith('+'), m = MODES[cupMode(k)], night = nightOf() + (later ? 1 : 0), x = prizeOf(k, night), d = COSMETICS[x[0]][x[1]], n = Math.ceil(m.players / m.team), good = Math.floor(n / 3), pay = c => `${coin}${c}`;
   return [m.name, `<p class="dim">${m.sub}.${m.guns || m.gold || m.nobuild ? ` Everybody starts with ${m.shield} shield.` : ''}</p><div class="cinfo"><figure style="--c:${RARITY[d.rarity].color};--d:${RARITY[d.rarity].dark}">${pic(...x, d.rarity)}<figcaption><b>${d.name}</b>${KIND[x[0]]}</figcaption></figure><div><h3>How you get points</h3>${rowsOf(m, 'big')}<p>${m.cup} matches with the same ${m.team > 1 ? 'teams' : 'players'}. The points of all matches are added up${m.team > 1 ? ', and your whole team collects together' : ''}. Whoever leads the table at the end has won.</p>
     <h3>Prizes</h3><ul class="pzl"><li><b>#1</b><span>${d.name}${owns(...x) ? `, or ${pay(CUP_PAY.twice)} because you have it` : ''}</span></li><li><b>#2, #3</b><span>${pay(CUP_PAY.medal)}</span></li>${good > 3 ? `<li><b>up to #${good}</b><span>${pay(CUP_PAY.good)}</span></li>` : ''}</ul></div></div>
-    <p>Every cup gives away one thing a day: a skin, a pickaxe, a glider or something else out of the item shop. The day changes at 8 pm, and then there are new prizes. You can play a cup as often as you like. After winning it, another victory on the same day pays ${CUP_PAY.again} coins.</p><p>Leaving a match counts as the place you had at that moment. AI players are ${DIFFICULTY[CUP_LEVEL].toLowerCase()} for everybody. These points only exist in tournaments, not in Battle Royale or Reload.</p><p>The leaderboard shows the real people who play the cups today with their best result, AI players are not on it. The prize goes to whoever leads the table of their own three matches.</p>`];
+    <p>Every cup gives away one thing a day: a skin, a pickaxe, a glider or something else out of the item shop. The day changes at 8 pm, and then there are new prizes. You can play a cup as often as you like. After winning it, another victory on the same day pays ${CUP_PAY.again} coins.</p><p>Leaving a match counts as the place you had at that moment. AI players take the places that are left and are the same for everybody. These points only exist in tournaments, not in Battle Royale or Reload.</p><p>The leaderboard shows the real people who play the cups today with their best result, AI players are not on it. The prize goes to whoever leads the table of their own three matches.</p>`];
 }
 
 // ---------------------------------------------------------------- the table

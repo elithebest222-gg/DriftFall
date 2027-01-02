@@ -163,6 +163,9 @@ export const MILESTONES = [
   { id: 'm_elim25', text: 'Eliminate 25 opponents', stat: 'elims', goal: 25, coins: 150 }, { id: 'm_elim100', text: 'Eliminate 100 opponents', stat: 'elims', goal: 100, coins: 400 }, { id: 'm_win1', text: 'Win your first match', stat: 'wins', goal: 1, coins: 200 }, { id: 'm_win10', text: 'Win 10 matches', stat: 'wins', goal: 10, coins: 800 },
   { id: 'm_chest100', text: 'Open 100 chests', stat: 'chests', goal: 100, coins: 300 }, { id: 'm_play10', text: 'Play 10 matches', stat: 'matches', goal: 10, coins: 150 }, { id: 'm_play50', text: 'Play 50 matches', stat: 'matches', goal: 50, coins: 500 }, { id: 'm_rev10', text: 'Revive 10 teammates', stat: 'revives', goal: 10, coins: 250 },
 ];
+/** how good the AI players are. the same for everybody and nothing to choose: they only fill the places that no real player takes */
+export const BOT_LEVEL = 'medium';
+/** the names of all levels, for whoever makes an island of their own */
 export const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 export const TEAM_COLORS = ['#38d6ff', '#ffc93c', '#7dff6b', '#ff8bd8'];
 /** the two sides of a versus match */
