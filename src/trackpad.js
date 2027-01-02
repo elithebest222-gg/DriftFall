@@ -24,7 +24,7 @@ export class Trackpad {
   finger(dx, dy, dt) { const v = Math.hypot(dx, dy) / Math.max(4, dt * 1000); this.v = v > this.v ? v : damp(this.v, v, 14, dt); const k = save.settings.padSens * lerp(.8, 1.65, smooth(.25, 2.2, this.v)); if (dx || dy) this.busy = .3; return [dx * k, dy * k]; }
   /** one tap with two fingers aims, the next one stops. holding the button works as with a mouse */
   aim(i, p, free) {
-    const now = this.g.time, w = p.holding?.type === 'weapon'; if (!free || !w || p.inv.sel !== this.sel || p.sliding || i.hit('sprint') || p.mode !== 'ground') this.aiming = false; this.sel = p.inv.sel;
+    const now = this.g.time, w = p.holding?.type === 'weapon'; if (!free || !w || p.inv.sel !== this.sel || i.hit('sprint') || p.mode !== 'ground') this.aiming = false; this.sel = p.inv.sel;
     if (i.medge[2] && free && w) { this.aiming = !this.aiming; this.at = now; } if (!i.mouse[2] && this.held) this.aiming = false; this.held = i.mouse[2] && this.aiming && now - this.at > .35; return this.aiming;
   }
   /** is this somebody to shoot at? */

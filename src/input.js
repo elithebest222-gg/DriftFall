@@ -4,7 +4,7 @@ import { onPad } from './trackpad.js';
 
 /** action: [standard key, name, second key] */
 export const BINDS = {
-  fwd: ['KeyW', 'Move forward', 'ArrowUp'], back: ['KeyS', 'Move back', 'ArrowDown'], left: ['KeyA', 'Move left', 'ArrowLeft'], right: ['KeyD', 'Move right', 'ArrowRight'], jump: ['Space', 'Jump / mantle / glider'], sprint: ['ShiftLeft', 'Sprint'], crouch: ['ControlLeft', 'Crouch / slide'], auto: ['Equal', 'Auto-run'], walk: ['Backquote', 'Walk quietly'],
+  fwd: ['KeyW', 'Move forward', 'ArrowUp'], back: ['KeyS', 'Move back', 'ArrowDown'], left: ['KeyA', 'Move left', 'ArrowLeft'], right: ['KeyD', 'Move right', 'ArrowRight'], jump: ['Space', 'Jump / mantle / glider'], sprint: ['ShiftLeft', 'Sprint'], crouch: ['ControlLeft', 'Crouch'], auto: ['Equal', 'Auto-run'], walk: ['Backquote', 'Walk quietly'],
   reload: ['KeyR', 'Reload / rotate piece'], use: ['KeyE', 'Interact'], pickaxe: ['KeyF', 'Pickaxe'], slot1: ['Digit1', 'Slot 1'], slot2: ['Digit2', 'Slot 2'], slot3: ['Digit3', 'Slot 3'], slot4: ['Digit4', 'Slot 4'], slot5: ['Digit5', 'Slot 5'], drop: ['KeyU', 'Drop item'],
   build: ['KeyQ', 'Build mode'], wall: ['KeyZ', 'Wall'], floor: ['KeyX', 'Floor'], ramp: ['KeyC', 'Ramp'], roof: ['KeyV', 'Roof'], trap: ['KeyT', 'Trap'], repair: ['KeyH', 'Repair / upgrade'], edit: ['KeyG', 'Edit piece'], reset: ['Semicolon', 'Reset an edited piece'], mat: ['KeyP', 'Change material'],
   inv: ['Tab', 'Inventory', 'KeyI'], map: ['KeyM', 'Map'], emote: ['KeyB', 'Emote'], ping: ['AltLeft', 'Marker'], talk: ['KeyY', 'Microphone / push to talk'], chat: ['Enter', 'Chat'],
