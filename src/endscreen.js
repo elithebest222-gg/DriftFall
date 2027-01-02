@@ -44,7 +44,7 @@ export function resultScreen(ui, r) {
 }
 /** the numbers in the lower middle count up; a new level and what it unlocked are named below them */
 function count(ui, el, b) {
-  const N = { ...split(b), coins: b.coins }, E = [...el.querySelectorAll('[data-n]')], t0 = performance.now(), up = levelInfo(b.after).level > levelInfo(b.before).level, more = [up && `Level ${levelInfo(b.after).level} reached`, b.unlocked.length && `Unlocked: ${b.unlocked.map(([s, id]) => esc(COSMETICS[s][id].name)).join(', ')}`].filter(Boolean);
+  const N = { ...split(b), coins: b.coins }, E = [...el.querySelectorAll('[data-n]')], t0 = performance.now(), up = levelInfo(b.after).level > levelInfo(b.before).level, more = [up && `Level ${levelInfo(b.after).level} reached`, b.unlocked.length && `Unlocked: ${b.unlocked.map(([s, id]) => esc(COSMETICS[s][id].name)).join(', ')}`, ui.prize && `DriftFall token: the item shop is free for ${ui.prize} days`].filter(Boolean);
   const f = t => { if (ui.res !== el) return; const u = clamp((t - t0) / 1200), e = 1 - (1 - u) ** 3; for (const q of E) q.textContent = n0(N[q.dataset.n] * e); if (u < 1) { requestAnimationFrame(f); return; } if (more.length) { const q = el.querySelector('.unl'); q.innerHTML = more.join('<br>'); q.hidden = false; } if (up) audio.play('sting_level', { fixed: true, vol: .8 }); else if (b.coins) audio.play('coins', { fixed: true, vol: .6 }); }; requestAnimationFrame(f);
 }
 /** report a player. there is nobody behind this page who reads reports, and it says so. what it does: see reported.js */

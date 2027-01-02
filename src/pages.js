@@ -1,8 +1,9 @@
 // What every page of the menu looks like. Each function gets the lobby and returns HTML; lobby.js owns the scene behind it and what the buttons do.
 import { keyLabel } from './input.js';
 import { COLLECTIONS, COSMETICS, DIFFICULTY, FRIENDS, MILESTONES, MODES, PASS, QUESTS, RARITY, SIDES, TEAM_COLORS, priceOf } from './config.js';
-import { save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
+import { costOf, freeShop, save, owns, online, openCup, questProgress, readyQuests, readySeason, passReady, road } from './save.js';
 import { howText, levelInfo } from './progress.js';
+import { lasts, tokenRules } from './token.js';
 import { nightOf, nightsUntil, offers, untilNew, isNew, mixed } from './shop.js';
 import { img, pic, rarityVars, picBig } from './thumbs.js';
 import { ICON, coin, esc, MAKER, PARTNER, questIcon } from './dom.js';
@@ -19,7 +20,7 @@ import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.75.0';
+export const VERSION = '4.76.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -52,11 +53,13 @@ export function ranksHTML() {
 }
 
 // ---------------------------------------------------------------- shop
-const card = (x, cls = '') => { const own = owns(x.s, x.id); return `<button class="offer ${cls}${own ? ' own' : ''}" style="${rarityVars(x.d.rarity)}" data-look="${x.s}:${x.id}" aria-label="${x.d.name}, ${ONE[x.s]}, ${RARITY[x.d.rarity].name}, ${own ? 'owned' : `${priceOf(x.s, x.id)} coins`}">${!own && isNew(x.s, x.id) ? '<em class="new">New!</em>' : ''}<span class="art">${(cls === 'xl' ? picBig : pic)(x.s, x.id, x.d.rarity)}</span><span class="inf"><b>${x.d.name}</b><small>${ONE[x.s]}</small></span><span class="pr">${own ? `Owned${ICON.check}` : money(priceOf(x.s, x.id))}</span></button>`; };
+/** what stands on a thing: the coins, or that it is free because of a DriftFall token */
+const price = (s, id) => freeShop() ? `<s>${n0(priceOf(s, id))}</s><b class="gratis">Free</b>` : money(priceOf(s, id));
+const card = (x, cls = '') => { const own = owns(x.s, x.id); return `<button class="offer ${cls}${own ? ' own' : ''}" style="${rarityVars(x.d.rarity)}" data-look="${x.s}:${x.id}" aria-label="${x.d.name}, ${ONE[x.s]}, ${RARITY[x.d.rarity].name}, ${own ? 'owned' : freeShop() ? 'free' : `${priceOf(x.s, x.id)} coins`}">${!own && isNew(x.s, x.id) ? '<em class="new">New!</em>' : ''}<span class="art">${(cls === 'xl' ? picBig : pic)(x.s, x.id, x.d.rarity)}</span><span class="inf"><b>${x.d.name}</b><small>${ONE[x.s]}</small></span><span class="pr">${own ? `Owned${ICON.check}` : price(x.s, x.id)}</span></button>`; };
 
 // ---------------------------------------------------------------- the frame around every page
 export function frame(L) {
-  const N = L.app.net, badge = { pass: passReady(), quests: readyQuests() + readySeason()[0], road: readySeason()[1] }, F = (a, b, c = '') => `<span>${a} <b class="${c}">${b}</b></span>`;
+  const N = L.app.net, badge = { pass: passReady(), quests: readyQuests() + readySeason()[0], road: readySeason()[1], shop: freeShop() ? 'Free' : 0 }, F = (a, b, c = '') => `<span>${a} <b class="${c}">${b}</b></span>`;
   return `<header class="top"><button class="soc" data-a="party" aria-label="Social: party, voice and chat" title="Social">${ICON.pals}<b>${L.mates.length + 1}</b></button><nav class="rail" aria-label="Menu">${TABS.filter(t => L.season || t[0] !== 'road').map(([k, n]) => `<button class="tab${L.tab === k ? ' on' : ''}" data-tab="${k}" aria-label="${n}"><span>${n}</span>${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('')}</nav>
     <div class="purse"><button class="cash" data-tab="quests" title="Earn coins">${coin}${n0(save.coins)}</button><button class="gear" data-a="menu" aria-label="Menu">${ICON.menu}</button></div></header>
     ${L[L.tab + 'Page']?.() ?? PAGES[L.tab](L)}
@@ -99,11 +102,12 @@ const PAGES = {
 
   // -------------------------------------------------------------- shop
   shop(L) {
-    if (L.look1) { const { s, id } = L.look1, d = COSMETICS[s][id], cost = priceOf(s, id), own = owns(s, id), short = cost - save.coins, wait = nightsUntil(s, id); return `<button class="btn slim back" data-a="unlook">${ICON.left}Shop</button><div class="info"><span class="rar" style="--c:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span><h2>${d.name}</h2><b>${ONE[s]}${d.set ? ` · ${COLLECTIONS[d.set]}` : ''}</b>${d.desc ? `<p>${d.desc}</p>` : ''}${own ? `<span class="st claimed">${ICON.check}In your locker</span><button class="btn" data-a="tolocker">${ICON.bag}Locker</button>` : wait ? `<p class="how">${ICON.lock}${howText(s, id)}</p>` : `<button class="btn go" data-a="buy" ${short > 0 ? 'disabled' : ''}>${money(cost)}<span>Buy</span></button>${short > 0 ? `<p>${n0(short)} coins to go. Eliminations, wins and quests pay coins.</p><button class="btn" data-tab="quests">${ICON.bolt}Earn coins</button>` : ''}`}</div>`; }
+    if (L.look1) { const { s, id } = L.look1, d = COSMETICS[s][id], cost = costOf(s, id), own = owns(s, id), short = cost - save.coins, wait = nightsUntil(s, id); return `<button class="btn slim back" data-a="unlook">${ICON.left}Shop</button><div class="info"><span class="rar" style="--c:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}</span><h2>${d.name}</h2><b>${ONE[s]}${d.set ? ` · ${COLLECTIONS[d.set]}` : ''}</b>${d.desc ? `<p>${d.desc}</p>` : ''}${own ? `<span class="st claimed">${ICON.check}In your locker</span><button class="btn" data-a="tolocker">${ICON.bag}Locker</button>` : wait ? `<p class="how">${ICON.lock}${howText(s, id)}</p>` : `<button class="btn go" data-a="buy" ${short > 0 ? 'disabled' : ''}>${cost ? `${money(cost)}<span>Buy</span>` : `${price(s, id)}<span>Get it</span>`}</button>${short > 0 ? `<p>${n0(short)} coins to go. Eliminations, wins and quests pay coins.</p><button class="btn" data-tab="quests">${ICON.bolt}Earn coins</button>` : ''}`}</div>`; }
     const night = nightOf(), O = offers(night), N = offers(night + 1), soon = [...N.top, ...N.day].slice(0, 8);
     const day = mixed(O.day), head = (t, k = '') => `<h2 class="sh"><span>${t}</span><i></i>${k}</h2>`, left = `${ICON.clock}<b id="clock">${untilNew()}</b>`;
-    return `<section class="pane shop"><div class="sc"><div class="stand"><div>${head('Featured items', left)}<div class="big4">${O.top.map(x => card(x, 'xl')).join('')}</div></div><div>${head('Daily items')}<div class="day6">${day.slice(0, 6).map(x => card(x)).join('')}</div></div></div>
-      <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
+    const T = tokenRules(), until = freeShop();
+    return `<section class="pane shop"><div class="sc">${until ? `<p class="allfree" role="status">${ICON.token}<span><b>Everything here is free for you</b>Your DriftFall token counts for another ${lasts(until - Date.now())}. What you take is yours for good.</span></p>` : ''}<div class="stand"><div>${head('Featured items', left)}<div class="big4">${O.top.map(x => card(x, 'xl')).join('')}</div></div><div>${head('Daily items')}<div class="day6">${day.slice(0, 6).map(x => card(x)).join('')}</div></div></div>
+      <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${T.on ? ` Very rarely, in one of ${n0(T.oneIn)} chests, there is a DriftFall token: whoever finds it gets the whole shop for free for ${T.days} days, and the team with them.` : ''}${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
       ${day.length > 6 ? `${head('More tonight')}<div class="more">${day.slice(6).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}${head('Next at 8 pm')}<div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
   },
   profile: careerPage,

@@ -1,6 +1,7 @@
 // The player's profile and settings on this device. Rules live in progress.js; this file adds storage, one place per account (accounts.js) and the online switch.
 import * as P from './progress.js';
 import { MILESTONES } from './config.js';
+import { tokenRules } from './token.js';
 import { cleanCup, cleanSeries } from './cups.js';
 
 const KEY = 'driftfall.save.1', NOW = 'driftfall.now', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
@@ -47,6 +48,10 @@ let remote = null; export const setRemote = f => { remote = f; };
 export async function act(name, ...a) { if (offline && remote) return remote(name, a); const r = P[name](save, ...a); if (r) { P.unlocks(save); persist(); } return r; }
 /** a place this profile has been to, for the big map. true the first time */
 export function discover(k) { if (save.found.includes(k)) return false; for (const s of new Set([save, offline || save])) if (Array.isArray(s.found) && !s.found.includes(k)) s.found.push(k); persist(); return true; }
+/** a DriftFall token found in a match of this device. a game server books it itself and sends the new profile */
+export function foundToken(match) { if (offline) return 0; const t = P.bookToken(save, match, tokenRules().days); if (t) persist(); return t; }
+/** until when everything in the shop is free, and what something costs now */
+export const freeShop = () => P.freeShop(save), costOf = (slot, id) => P.costOf(save, slot, id);
 export const bump = (k, n) => { if (offline) return; P.bump(save, k, n); persist(); };
 
 // ---------------------------------------------------------------- one place per account. the one in use is part of the save above, the others wait in their own

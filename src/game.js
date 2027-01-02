@@ -23,7 +23,8 @@ import { audio } from './audio.js';
 import { bookCup, bookMatch, carried, matchCoins } from './progress.js';
 import { rankSkill } from './ranks.js';
 import { CUP_LEVEL, Cup } from './cups.js';
-import { save, bump, persist } from './save.js';
+import { save, bump, persist, foundToken } from './save.js';
+import { luck, tokenRules } from './token.js';
 import { season, seasonStat } from './seasons.js';
 import { LOOKS } from './models/people.js';
 import { GEAR as MODELS } from './gear.js';
@@ -159,6 +160,12 @@ export class Game {
   // ================================================================ rewards. only the authority hands them out, never the player's own machine in an online match
   /** add to a persistent counter used by challenges */
   stat(a, stat, n = 1) { if (!this.auth || !a?.human || this.boosted) return; if (this.server) this.app.bump(a, stat, n); else bump(stat, n); }
+  /** the real people of a team who are still in this match, alive or not */
+  people(t) { return this.actors.filter(a => a.human && !a.gone && a.team === t); }
+  /** is there a DriftFall token in the chest this player has just opened? one for every team with real people in it, and none where nothing counts */
+  hasToken(a) { if (!a || !this.mode.br || this.boosted || (this.tokens ??= new Set()).has(a.team) || !this.people(a.team).length || !luck()) return false; this.tokens.add(a.team); return true; }
+  /** a found one: the item shop is free for the whole team, also for those who are out of the match. nobody can lose it again. b: the chest it was in */
+  onToken(a, b) { const days = tokenRules().days; for (const q of this.people(a.team)) { if (this.server) this.app.token(q); else foundToken(this.id); this.to(q).token(q === a ? '' : a.name, days, b ? b.id : -1); } }
   /** the counters of the season that is on */
   seasonal(a, kind, n = 1) { const s = seasonStat(this.season, kind); if (s) this.stat(a, s, n); }
   tally(a, k, n = 1) { if (a?.tally) a.tally[k] = (a.tally[k] || 0) + n; }

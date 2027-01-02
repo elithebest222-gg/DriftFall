@@ -304,6 +304,15 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 Every night four skins, three pickaxes, three back blings, two gliders, four emotes and a loading screen are on sale. The four big cards on the left are the **featured** skins, the small ones on the right the **daily** items, one of every kind first, and the rest is further down. **New!** is on everything that was not on sale for a week, and behind "Next at 8 pm" is what comes tomorrow. Everything in the folder `custom` is sold by itself: common 200 coins, uncommon 300, rare 500, epic 800, legendary 1,200, loading screens 100 to 500. Coins are only earned by playing. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. The numbers, the prices and what is there every night are in [`custom/shop.json`](custom/shop.json); a mistake there never breaks the game. `SHOP_HOUR` in `src/shop.js` changes the hour.
 
+### The DriftFall token
+
+Hardly ever, a chest has a **DriftFall token** in it. Then the chest glows in gold, a golden tile flies out of it and bursts into the sign of the token, and the item shop is open: **everything in it is free for 14 days**, and what you take stays yours for good. There is nothing to pick up. **The whole team gets it**, also teammates who are out of the match already, and also when an AI teammate opens the chest. Nobody can lose it again, and a token of another match makes the time longer.
+
+- The chance is **1 in 137,500 for every chest** you or your team opens, in all battle royale modes. That is very rare: who opens ten chests in every match sees one in about 13,750 matches. Ammo boxes and the chests of AI teams have none.
+- The owner of the page changes that in [`custom/token.json`](custom/token.json): `"oneIn": 2000` means one in 2,000 chests, `"days"` is how long the shop is free, `"on": false` switches it off. The shop always says what the chance is.
+- Whoever runs the match decides at the moment the chest opens, so nobody can look it up before. With a game server the server also keeps the time; without one every page books it itself, once for every match.
+- Admins find **Find a DriftFall token** in the admin window of a match against bots, to see what it looks like.
+
 ## Modes
 
 | Mode | Players | Online |
@@ -449,6 +458,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/world.js`, `terrain.js`, `island.js`, `crosswater.js`, `homestead.js`, `reload.js`, `kit.js`, `props.js`, `batch.js` | The big island, Crosswater, Homestead, the small map of Reload, the building tools for all of them, and rendering |
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js`, `stock.js`, `shopmaker.js` | The nightly item shop; what is sold, in the pass, in a cup or free (`custom/shop.json`); the tab of the Maker for it |
+| `src/token.js`, `tokenshow.js` | The DriftFall token: how rare it is and for how many days the shop is free (`custom/token.json`), and the animation when a chest has one |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations, maps and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |
 | `maker.html`, `src/maker.js`, `mapmaker.js`, `squares.js`, `mapwrite.js`, `keep.js` | The page that puts them together with the mouse |
 | `src/ownmap.js`, `mapfile.js`, `ownview.js`, `trimesh.js` | Maps of whoever owns the page: reading `.glb`, `.obj` and text files, the plan and the finished `.dfmap` file, where loot, vans, bus and storm go, drawing it, and walking and shooting on any 3D model |

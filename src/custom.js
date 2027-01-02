@@ -10,9 +10,10 @@ import { LAND } from './squares.js';
 import { BUILDING, GROUND, LARGE, MAPS, PLAY, SAME, SMALL, addMap, cleanPlan, clearMaps, everywhere, fileIn, headOf } from './ownmap.js';
 import { LOOKS as SKIES } from './seasons.js';
 import { GEAR, GRIPS, KINDS, addGear, buildGear, cleanGear, headOfGear, openModel } from './gear.js';
+import { setToken } from './token.js';
 
 const NODE = !!globalThis.process?.versions?.node, HOME = new URL('../custom/', import.meta.url), MOST = 200;
-export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json', backs: 'backgrounds.json' };
+export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json', backs: 'backgrounds.json', token: 'token.json' };
 /** on github.io the address says whose repository this is */
 export const HUB = (() => { const L = globalThis.location, m = /^([\w-]+)\.github\.io$/i.exec(L?.hostname || ''); if (!m) return null; const r = L.pathname.split('/')[1]; return `https://github.com/${m[1]}/${r && !r.includes('.') ? r : m[1] + '.github.io'}`; })();
 /** the length of every emote from the folder, for servers that never see it move: clip -> { dur } */
@@ -128,6 +129,7 @@ export function readCustom(T) {
   for (const [id, r] of todo.maps) if (r.plan) { todo.files.push([r.ground, () => { r.gone = true; }], ...r.need.filter(f => f !== r.ground).map(f => [f, () => { r.plan.things = r.plan.things.filter(t => t.file !== f); }])); if (r.image) todo.files.push([r.image, () => { r.image = null; }]); void id; } todo.files = todo.files.filter(f => f[0]);
   const J = each(FILES.screens, 'screens', readScreen, (id, r) => { LOADINGS[id] = r.screen; todo.files.push([r.image, () => { delete LOADINGS[id]; }]); });
   if (isText(J.everybody)) { const v = J.everybody.trim(), id = [v, 'my-' + v.replace(/^my[- ]/, '')].find(k => Object.hasOwn(LOADINGS, k)); if (id) todo.standard = id; else say(`custom/${FILES.screens}: "everybody" names the screen "${words(v, 28, '')}", but there is none with that id switched on`); }
+  { const f = FILES.token; setToken(T[f] === undefined ? null : parsed(T[f], f, say), t => say(`custom/${f}: ${t}`)); }
   { const B = readBackdrops(T[FILES.backs], say), use = {}; for (const k in B) { use[k] = COMES.includes(B[k]) ? B[k] : address(B[k]).href; if (use[k] !== B[k]) todo.files.push([B[k], () => { delete use[k]; setBackdrops(use); }]); } setBackdrops(use); }
   restall(T[FILES.shop] ?? null); return todo;
 }
