@@ -50,7 +50,7 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 |---|---|---|---|
 | W A S D or arrow keys | Move | Left mouse | Shoot, place, swing |
 | Mouse | Look | Right mouse | Aim |
-| Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload |
+| Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload; hold it next to a knocked teammate to carry them, press it again to put them down |
 | Shift | Sprint (you sprint by default; Settings can turn that off, then you hold this key) | E | Pick up, open or close a door; hold it to open a chest, revive, collect a card or use a van |
 | Ctrl | Crouch | F | Pickaxe |
 | = | Auto-run, on and off | 1-5 | Item slots |
@@ -318,7 +318,7 @@ Every night four skins, three pickaxes, three back blings, two gliders, four emo
 
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
-In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
+In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. They can also lift you onto their shoulders by holding R and take you to safety: whoever carries walks slower and cannot shoot, build or sprint, and you go on losing health until somebody revives you. R or E puts you down again. Whoever is knocked, swims or is thrown into the air drops the one they carry. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
 
 **Homestead** is a second whole island, about half as wide as the big one: 60 players in squads, green rolling hills, red barns, ploughed fields and a river with bridges. Eleven places: Corkscrew Hill with a road that winds up to an old house, Rusty Rake Farm, the market town Cobble Cross, the grey houses of Fencerow, the Stonestep Terraces with stairs on all four sides, the works yard on Dusty Flats, the radio mast on Baldtop Lookout, Nettle Bay, Fernwood, Halfway Diner and Gullcliff Light. It has its own bus line and its own storm with six circles, and it always looks the same, whatever season is on.
 
@@ -415,7 +415,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/building.js`, `builder.js`, `traps.js` | Pieces, support, preview, editing; traps |
 | `src/input.js`, `trackpad.js` | Keys, layouts, mouse and trackpad |
 | `src/pings.js`, `comms.js` | Markers; chat and voice on the screen |
-| `src/teamplay.js`, `storm.js`, `bus.js` | Knock, revive, reboot; storm; bus |
+| `src/teamplay.js`, `storm.js`, `bus.js` | Knock, carry, revive, reboot; storm; bus |
 | `src/ai.js`, `nav.js` | Bots and path finding |
 | `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |

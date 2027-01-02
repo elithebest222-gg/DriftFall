@@ -1,13 +1,13 @@
 // Every deliberate action a player can take apart from moving and shooting. Offline they run directly; online the client predicts
 // some of them and the server runs the same functions again, so each one checks its input as if it came from a stranger.
 import { editOn } from './editset.js';
-import { BUILD_COST, CONSUMABLES, EMOTES, MATERIALS, TRAPS, WEAPONS } from './config.js';
+import { BUILD_COST, CARRY, CONSUMABLES, EMOTES, MATERIALS, TRAPS, WEAPONS } from './config.js';
 import { FULL, LAST } from './shapes.js';
 import { audio } from './audio.js';
 import { useItem, weaponItem } from './loot.js';
 import { refuse, sideOf } from './traps.js';
 
-const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, fit = a => a.alive && !a.downed, away = (p, a) => Math.hypot(p.o.x - a.x, p.o.y - a.y, p.o.z - a.z);
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, fit = a => a.alive && !a.downed && !a.load, away = (p, a) => Math.hypot(p.o.x - a.x, p.o.y - a.y, p.o.z - a.z);
 /** the markers a player can set for the team and how many seconds they stay. off: take the own one away */
 export const MARKS = { spot: 120, danger: 25, foe: 9, thing: 45, off: 0 };
 /** what comes after a material when a piece is upgraded, and how much a repair gives back */
@@ -34,9 +34,11 @@ export const ACTS = {
   },
   /** opens or shuts a door by hand. when that is not possible, the server tells everybody again how the door is */
   door(g, a, key, open) {
-    const S = g.world.structures, p = S.pieces.get(String(key)), q = p?.gate; if (!q || p.dead) return false; if (!fit(a) || a.mode !== 'ground' || Math.hypot(q.cx - a.x, q.cz - a.z) > 3.2 || Math.abs(p.o.y - a.y) > 2 || !S.door(p, a, open === true)) { q.told = null; return false; }
-    a.char.play('build', { half: 'up', speed: 2.6, fade: .05, door: true }); return true;
+    const S = g.world.structures, p = S.pieces.get(String(key)), q = p?.gate; if (!q || p.dead) return false; if (!a.alive || a.downed || a.mode !== 'ground' || Math.hypot(q.cx - a.x, q.cz - a.z) > 3.2 || Math.abs(p.o.y - a.y) > 2 || !S.door(p, a, open === true)) { q.told = null; return false; }
+    if (!a.load) a.char.play('build', { half: 'up', speed: 2.6, fade: .05, door: true }); return true;
   },
+  /** id: the knocked teammate to lift onto the shoulders. 0: put them down */
+  carry(g, a, id) { const T = g.team; if (!g.live) return false; if (id === 0) { const L = a.load; if (!L || L.how === 'down' || L.how === 'up' && L.t < CARRY.lift - .25 || !a.grounded) return false; T.put(a); return true; } const v = g.byId.get(id); if (!T.canLift(a, v)) return false; T.lift(a, v); return true; },
   /** the setting "Auto open doors" of a player */
   doors(g, a, on) { a.autoDoor = on === true; return true; },
   /** up: a whole piece is rebuilt in the next better material. otherwise a damaged one gets a quarter of its strength back */

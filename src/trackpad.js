@@ -37,7 +37,7 @@ export class Trackpad {
     }
     if (!best) { this.last = null; return null; } const a = best.a; if (a !== this.last || g.time - (this.seenAt ?? -9) > .12) { const f = g.world.physics; this.last = a; this.seenAt = g.time; this.clear = f.clear(p.x, p.eye(), p.z, a.x, a.eye() - .1, a.z) || f.clear(p.x, p.eye(), p.z, a.x, a.y + .6, a.z); } return this.clear ? best : null;
   }
-  gun() { const p = this.g.player, it = p.holding; return it?.type === 'weapon' && p.mode === 'ground' && !p.downed && !p.building ? WEAPONS[it.id] : null; }
+  gun() { const p = this.g.player, it = p.holding; return it?.type === 'weapon' && p.mode === 'ground' && !p.downed && !p.load && !p.building ? WEAPONS[it.id] : null; }
   /** the help for the crosshair: it is slower beside an opponent, goes along with somebody who runs, and settles on them when the aiming begins. it never finds anybody by itself. @returns { slow, yaw, pitch } */
   help(dt) {
     const N = { slow: 1, yaw: 0, pitch: 0 }, g = this.g, c = g.rig, m = this.mark; this.mark = null; this.busy = Math.max(0, this.busy - dt); if (!save.settings.aimHelp || !this.gun() || g.builder?.ed) return N; const t = this.find(); if (!t) return N; const k = 1 - clamp(t.d / ZONE); this.mark = { a: t.a, yaw: t.yaw, pitch: t.pitch }; if (!k) return N; N.slow = lerp(1, .5, k);

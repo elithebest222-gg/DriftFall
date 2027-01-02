@@ -18,7 +18,7 @@ export const PACE = { slow: [.3, .5], normal: [.07, 0], fast: [.05, 0] };
 const bitsOf = path => path.reduce((m, n) => m | 1 << n, 0);
 export class Builder {
   constructor(game, actor) { this.g = game; this.a = actor; this.kind = 'wall'; this.turn = 0; this.mat = 'wood'; this.pv = new BuildPreview(game.scene); this.pv.at = P; this.gv = new TrapGhost(game.scene); this.mendT = 0; this.slot = null; this.cool = 0; this.ed = null; }
-  start(kind) { const a = this.a; if (!a.alive || a.downed || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) { this.turn = 0; this.cool = 0; } this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
+  start(kind) { const a = this.a; if (!a.alive || a.downed || a.load || a.mode !== 'ground') return; if (this.g.mode.nobuild) { this.g.ui.toast?.('No building in this cup'); return; } if (this.ed) this.finishEdit(false); if (kind) { if (this.kind !== kind) { this.turn = 0; this.cool = 0; } this.kind = kind; } if (!a.building) this.g.act(a, 'mode', true); }
   stop() { if (this.ed) this.finishEdit(false); if (this.a.building) this.g.act(this.a, 'mode', false); this.pv.hide(); this.gv.hide(); this.slot = null; }
   nextMat() { this.mat = MATS[(MATS.indexOf(this.mat) + 1) % 3]; audio.ui('ui_hover'); }
   /** use whatever material is left when the chosen one runs out */
@@ -26,7 +26,7 @@ export class Builder {
   aimFrom() { const a = this.a, p = a.floor.ref?.ref; return { x: a.x, y: a.y, z: a.z, onTerrain: !a.floor.ref, on: p?.isPiece ? p : null, by: a, air: !a.grounded, run: a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw) > 2 }; }
   get pace() { return PACE[save.settings.buildSpeed] || PACE.normal; }
   update(dt, input) {
-    const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; this.mendT -= dt; this.gv.hide(); if (!a.alive || a.downed || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
+    const a = this.a, g = this.g, S = g.world.structures; this.cool -= dt; this.mendT -= dt; this.gv.hide(); if (!a.alive || a.downed || a.load || a.mode !== 'ground') { if (a.building || this.ed) this.stop(); this.pv.hide(); return; }
     if (this.ed) { // pressing any build or weapon key cancels the edit, edit confirms it
       if (input.hit('edit')) { this.finishEdit(true); return; } if (input.hit('build')) { this.finishEdit(false); return; } const k = PLANS.find(p => input.hit(p)); if (k) { this.start(k); return; } this.editTick(input, dt); return;
     }
@@ -61,7 +61,7 @@ export class Builder {
     for (const q of S.pieces.values()) { if (q.world || !(q.kind in FULL) || q.mask === FULL[q.kind] || Math.hypot(q.o.x - this.a.x, q.o.y - this.a.y, q.o.z - this.a.z) > 8) continue; const t = pickTile(q, S, ...R, true); if (t > 0 && t < bt) { bt = t; best = q; } } return best || p;
   }
   /** the player-built piece in front: its strength is shown on it, together with the edit key when it may be edited */
-  look() { if (this.ed || !this.a.alive || this.a.downed || this.a.mode !== 'ground') return null; const p = this.target(); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
+  look() { if (this.ed || !this.a.alive || this.a.downed || this.a.load || this.a.mode !== 'ground') return null; const p = this.target(); return p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || this.g.mode.creative) ? p : null; }
   mayEdit(p) { return !!p?.isPiece && p.kind in FULL && !p.dead && p.max < 1e8 && (!p.world || (this.g.mode.creative && p.kind !== 'ramp')) && (!p.owner || p.owner.team === this.a.team); }
   beginEdit() {
     const g = this.g, a = this.a, p = this.target(); if (g.mode.nobuild) { g.ui.toast('No building in this cup'); return; } if (!p?.isPiece || !(p.kind in FULL) || p.max > 1e8) { g.ui.toast('Look at a wall, floor, ramp or pyramid to edit it'); return; } if (!this.mayEdit(p)) { g.ui.toast(p.world ? 'Only player-built pieces can be edited' : 'That piece belongs to an opponent'); return; }

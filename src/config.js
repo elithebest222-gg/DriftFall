@@ -206,8 +206,8 @@ cup('trios', 'trios', 'Trios', [[16, 10], [8, 15], [4, 25]]);
 cup('squads', 'squads', 'Squads', [[12, 10], [6, 15], [3, 25]]);
 cup('reload', 'reload', 'Reload', [[3, 30]]);
 /** knocked and rebooted: every number in one place */
-/** carrying a knocked teammate. lift, drop: seconds, speed: metres per second. lies: how far in front somebody lies who is lifted, looking back, and laid: where they end up, in sizes of a person */
-export const CARRY = { lift: 1, drop: .75, speed: 4.3, lies: 1.02, laid: { yaw: Math.PI / 2, x: .1, z: .85 } };
+/** carrying a knocked teammate. lift, drop: seconds, near: seconds to step up to whoever is lifted, speed: metres per second. lies: how far in front somebody lies who is lifted, looking back, and laid: where they end up, in sizes of a person */
+export const CARRY = { lift: 1, drop: .75, near: .32, speed: 4.3, lies: 1.02, laid: { yaw: Math.PI / 2, x: .1, z: .85 } };
 export const TEAMPLAY = { bleed: 2, crawl: 1.35, revive: 5, reviveHp: 30, reach: 2.2, cardLife: 150, reboot: 6, vanCool: 90 };
 /** landing speed (m/s) to damage. 17.5 m/s is a drop of about 8 m, 29 m/s (22 m) is always fatal */
 export const fallDamage = v => v <= 17.5 ? 0 : Math.round((v - 17.5) * 8.7);

@@ -20,7 +20,7 @@ export class CameraRig {
   dir(out) { const c = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
   /** follow an actor. o: {ads 0/1, zoom, scope, sight, building, glide, sprint, physics} */
   follow(a, dt, o) {
-    this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.low = damp(this.low, a.downed ? 1.9 : a.crouched ? 1 : 0, a.downed ? 9 : 16, dt); this.crouch = damp(this.crouch, this.low, a.downed ? 9 : 16, dt); /* starts and ends softly */
+    this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.low = damp(this.low, a.downed && !a.borne ? 1.9 : a.crouched ? 1 : 0, a.downed ? 9 : 16, dt); this.crouch = damp(this.crouch, this.low, a.downed ? 9 : 16, dt); /* starts and ends softly */
     // recoil spring: part of the kick stays in the aim, the rest settles back
     const ky = this.vy * Math.min(1, dt * 22), kx = this.vx * Math.min(1, dt * 22); this.vy -= ky; this.vx -= kx; this.pitch = clamp(this.pitch + ky, -1.45, 1.42); this.yaw = wrap(this.yaw + kx);
     const want = o.glide ? 6.2 + (o.fall || 0) * 1.4 : BACK * (S.camDist ?? 1), tight = o.sight ? .6 : 2.2; this.dist = damp(this.dist, want, 6, dt); const dist = lerp(this.dist, tight, this.ads), side = lerp(o.glide ? 0 : SIDE, o.sight ? .2 : .52, this.ads), h = lerp(EYE, .96, this.crouch) * (BODY / .9) + (o.glide ? .5 : 0);
