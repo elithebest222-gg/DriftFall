@@ -39,8 +39,8 @@ export function resultScreen(ui, r) {
   el.onclick = e => { const x = e.target.closest('[data-x]')?.dataset.x; if (x) act(x); };
   /* online the numbers of the quests come a moment after the result */
   const fill = () => { if (ui.res !== el) return; list(); ui.wait(list, 900); ui.wait(list, 2500); if (b) count(ui, el, b); }; if (!b?.rank) { fill(); return; }
-  // ranked: first the scene with the badge, then this page
-  el.classList.add('later'); ui.scene = rankShow(el, b.rank, { by: r.won ? '' : r.by, play: (n, rate) => audio.play(n, { fixed: true, rate }), cover: v => { ui.app.covered = v; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }); ui.scene.done.then(() => { ui.scene = null; el.classList.remove('later'); fill(); });
+  // Arena: first the scene with the badge, then this page
+  el.classList.add('later'); const rib = ui.ribbon; if (rib) rib.hidden = true; /* it would cover the badge */ ui.scene = rankShow(el, b.rank, { by: r.won ? '' : r.by, play: (n, rate) => audio.play(n, { fixed: true, rate }), cover: v => { ui.app.covered = v; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }); ui.scene.done.then(() => { ui.scene = null; if (rib) rib.hidden = false; el.classList.remove('later'); fill(); });
 }
 /** the numbers in the lower middle count up; a new level and what it unlocked are named below them */
 function count(ui, el, b) {

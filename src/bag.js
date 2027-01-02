@@ -1,6 +1,6 @@
 // The inventory page: everything somebody carries in three rows, what the chosen thing can do, and putting down all or a part of it.
 import { toolsSheet } from './studioui.js';
-import { AMMO, CONSUMABLES, MATERIALS, MAT_MAX, PICKAXES, RARITY, TRAPS, WEAPONS } from './config.js';
+import { AMMO, CONSUMABLES, MATERIALS, PICKAXES, RARITY, TRAPS, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity, weaponStats } from './inventory.js';
 import { audio } from './audio.js';
 import { img, rarityVars } from './thumbs.js';
@@ -23,7 +23,7 @@ export function bagPage(ui) {
     const it = thing(at), d = it && itemDef(it); if (at === -1) { const k = PICKAXES[p.look.pickaxe || 'default'] || PICKAXES.default; return card(rarityVars(0), k.name, 'Pickaxe', '', img('pickaxe', p.look.pickaxe || 'default'), '<p>Gets wood, stone and metal out of everything, and breaks what is in the way. It always stays with you.</p>', 0); }
     if (!it) return '<div class="empty">This slot is empty</div>'; const slot = typeof at === 'number', r = itemRarity(it), n = slot ? inv.count(at) : it.n; let text = '';
     if (it.type === 'weapon') text = `${d.text ? `<p>${esc(d.text)}</p>` : ''}<dl>${facts(it).map(([a, v, k]) => `<div><dt>${a}</dt><dd>${v}</dd><i style="--k:${Math.max(.03, Math.min(1, k)).toFixed(3)}"></i></div>`).join('')}</dl>`;
-    else if (it.type === 'ammo') text = `<p>For: ${esc(kinds(it.id))}</p><p>You can carry ${AMMO[it.id].max}.</p>`; else if (it.type === 'mat') text = `<p>Every piece you build costs 10. A wall of it holds ${d.hp} damage.</p><p>You can carry ${MAT_MAX}.</p>`; else if (it.type === 'trap') text = `<p>${esc(d.kind)}. ${d.dmg} damage.</p><p>You can carry ${TRAPS[it.id].max}.</p>`;
+    else if (it.type === 'ammo') text = `<p>For: ${esc(kinds(it.id))}</p><p>You can carry ${AMMO[it.id].max}.</p>`; else if (it.type === 'mat') text = `<p>Every piece you build costs 10. A wall of it holds ${d.hp} damage.</p><p>You can carry ${inv.max}.</p>`; else if (it.type === 'trap') text = `<p>${esc(d.kind)}. ${d.dmg} damage.</p><p>You can carry ${TRAPS[it.id].max}.</p>`;
     else text = `<p>${esc(d.kind)}</p>${d.time ? `<p>Takes ${d.time} seconds.</p>` : ''}<p>${d.stack} fit in one slot.</p>`;
     return card(slot || it.type === 'trap' ? rarityVars(r) : `--c:${itemColor(it)};--d:#0b1f4d`, d.name, it.type === 'weapon' ? d.kind : it.type === 'ammo' ? 'Ammo' : it.type === 'mat' ? 'Material' : it.type === 'trap' ? 'Trap' : 'Item', slot || it.type === 'trap' ? RARITY[r].name : '', img(it.type, it.id, r), text, n);
   };

@@ -1,6 +1,6 @@
 # Accounts
 
-Players can make an account with a name and a password. It keeps coins, level, items, rank, challenges and the look of the character.
+Players can make an account with a name and a password. It keeps coins, level, items, Arena points, challenges and the look of the character.
 
 | | Straight away | After the setup below |
 |---|---|---|
@@ -66,7 +66,7 @@ An admin account owns every skin and item, champions included, also those that a
 - more coins and levels
 - powers in matches against bots: nothing can hurt you, every weapon with endless ammo and materials, frozen bots, a storm that waits
 
-The powers do not exist in ranked, in tournaments or in matches with other people, and a match with a power gives no XP, coins or quests. An admin cannot see or change other players' accounts.
+The powers do not exist in Arena, in tournaments or in matches with other people, and a match with a power gives no XP, coins or quests. An admin cannot see or change other players' accounts.
 
 The list `ADMINS` in `src/admin.js` says who is one. It holds fingerprints instead of names, because this file is public. (Somebody who already guesses a name can check it against the list, but being an admin still takes that account's password.) To add somebody, put their fingerprint into the list:
 

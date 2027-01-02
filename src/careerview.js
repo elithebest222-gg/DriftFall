@@ -4,7 +4,7 @@ import { LANES, levelInfo } from './progress.js';
 import { season } from './seasons.js';
 import { flag, flagName } from './banners.js';
 import { badge } from './badges.js';
-import { STEP, rankAt } from './ranks.js';
+import { rankAt } from './ranks.js';
 import { ICON, coin, esc } from './dom.js';
 import { clamp } from './util.js';
 
@@ -21,7 +21,7 @@ export function careerPage(L) {
       ${block(S ? esc(S.name) : 'Season 1', `<dl>${line('Battle pass', `${save.passClaimed} collected`)}${line('Match XP boost', `${Math.round(((S?.xpBoost || 1) - 1) * 100)}%`)}</dl><button class="btn slim" data-a="ledger">${coin}Coin history</button>`)}</div>
     <div class="cr1"><nav>${[{ id: 'all', name: 'All' }, ...LANES.filter(l => l.id !== 'all')].map(l => `<button class="${at === l.id ? 'on' : ''}" data-lane="${l.id}" aria-pressed="${at === l.id}">${l.name}</button>`).join('')}</nav>
       <div class="big1">${big.map(([t, n]) => `<div><b>${n0(n)}</b><span>${t}</span></div>`).join('')}</div>${rows.map(([t, n]) => `<p class="ro"><span>${t}</span><b>${n}</b></p>`).join('')}${at === 'all' ? '' : `<small class="since">${at === 'ltm' ? 'Reload, Blitz, cups, versus and games by players. ' : ''}Counted per mode since version 4.70. Older matches are only in All.</small>`}
-      <button class="rk1" data-a="ranks" title="All ranks">${badge(r.k)}<span><small>Ranked</small><b>${r.name}</b>${bar(r.top ? 1 : r.into / STEP)}</span><em>Best: ${rankAt(save.rank.top).name}<br>${n0(save.rank.n)} ranked match${save.rank.n === 1 ? '' : 'es'}</em></button></div></section>`;
+      <button class="rk1" data-a="ranks" title="All divisions">${badge(r.k)}<span><small>Arena</small><b>${r.name}</b>${bar(r.part)}</span><em>Best: ${rankAt(save.rank.top).name}<br>${n0(save.rank.n)} Arena match${save.rank.n === 1 ? '' : 'es'}</em></button></div></section>`;
 }
 /** where the coins came from and went */
 export const ledgerHTML = () => `<table class="ledger">${save.ledger.slice(-60).reverse().map(e => `<tr><td>${esc(e.note || e.type)}</td><td>${new Date(e.t || Date.now()).toLocaleDateString()}</td><td class="${e.amount < 0 ? 'neg' : ''}">${e.amount > 0 ? '+' : ''}${e.amount}</td><td>${n0(e.balance)}</td></tr>`).join('')}</table>`;

@@ -9,7 +9,8 @@ export const itemColor = it => it.type === 'ammo' ? AMMO[it.id].color : it.type 
 export const weaponStats = it => { const w = WEAPONS[it.id], r = RARITY[it.rarity || 0]; return { dmg: w.dmg * r.mul, reload: w.reload / (1 + (r.mul - 1) * .8) }; };
 
 export class Inventory {
-  constructor(infinite = false) { this.infinite = infinite; this.rev = 0; this.clear(); }
+  /** max: how much of each material fits in */
+  constructor(infinite = false, max = MAT_MAX) { this.infinite = infinite; this.max = max; this.rev = 0; this.clear(); }
   /** the revision tells the network layer that something changed */
   touch() { this.rev++; }
   clear() { this.slots = [null, null, null, null, null]; this.sel = -1; this.ammo = { light: 0, medium: 0, heavy: 0, shells: 0, rockets: 0 }; this.mats = { wood: 0, stone: 0, metal: 0 }; this.traps = 0; this.last = 0; this.touch(); }
@@ -19,7 +20,7 @@ export class Inventory {
   free() { return this.slots.indexOf(null); }
   /** adds as much as fits. returns {taken, swapped}: the number of units taken and an item that had to be put down */
   add(it, swap) {
-    this.touch(); if (it.type === 'ammo') { const n = Math.min(it.n, AMMO[it.id].max - this.ammo[it.id]); this.ammo[it.id] += n; return { taken: n }; } if (it.type === 'mat') { const n = Math.min(it.n, MAT_MAX - this.mats[it.id]); this.mats[it.id] += n; return { taken: n }; } if (it.type === 'trap') { const n = Math.min(it.n, TRAPS[it.id].max - this.traps); this.traps += n; return { taken: n }; }
+    this.touch(); if (it.type === 'ammo') { const n = Math.min(it.n, AMMO[it.id].max - this.ammo[it.id]); this.ammo[it.id] += n; return { taken: n }; } if (it.type === 'mat') { const n = Math.min(it.n, this.max - this.mats[it.id]); this.mats[it.id] += n; return { taken: n }; } if (it.type === 'trap') { const n = Math.min(it.n, TRAPS[it.id].max - this.traps); this.traps += n; return { taken: n }; }
     if (it.type === 'item') { const c = CONSUMABLES[it.id]; let left = it.n; for (const s of this.slots) if (s?.type === 'item' && s.id === it.id && s.n < c.stack) { const n = Math.min(left, c.stack - s.n); s.n += n; left -= n; } if (left) { const f = this.free(); if (f >= 0) { this.slots[f] = { ...it, n: left }; left = 0; } } if (left < it.n) return { taken: it.n - left }; }
     else { const f = this.free(); if (f >= 0) { this.slots[f] = { ...it }; return { taken: 1, slot: f }; } }
     if (!swap || this.sel < 0) return { taken: 0 }; const old = this.slots[this.sel]; this.slots[this.sel] = { ...it }; return { taken: it.n || 1, swapped: old, slot: this.sel };

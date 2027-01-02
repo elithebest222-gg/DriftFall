@@ -170,7 +170,7 @@ export const SIDES = [{ name: 'Blue', color: '#2f7dff', soft: '#7db4ff' }, { nam
 
 /** br: battle royale. lives: whoever is out comes back after `respawn` seconds as long as somebody of the squad stands, until storm circle number `lives` is marked;
  *  quick: a match of one minute. everybody hangs on a parachute `drop` metres above the same place and is armed already (storm.js has the circles), pay: share of the usual XP and coins, because it is over so soon.
- *  siphon: health and shield for an elimination, harvest: how much faster materials come in, wait: seconds before the bus leaves. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
+ *  siphon: health and shield for an elimination, cap: how much of each material fits in the bag, harvest: how much faster materials come in, wait: seconds before the bus leaves. versus: two sides, red and blue. rounds: a side that is down loses a point, otherwise every elimination is one.
  *  online: strangers meet in it. friends: online only together with a party, alone it runs in this browser */
 export const MODES = {
   solo: { name: 'Solo', sub: '100 players, last one standing', map: 'island', team: 1, players: 100, br: true, online: true },
@@ -185,14 +185,14 @@ export const MODES = {
   reload: { name: 'Reload', sub: 'Small map, back in 15 seconds', map: 'reload', team: 4, players: 24, br: true, online: true, respawn: 15, lives: 4, wait: 4, siphon: 50, harvest: 1.6 },
   blitz: { name: 'Blitz', sub: 'One minute, everybody armed', map: 'reload', team: 4, players: 20, br: true, online: true, quick: true, drop: 34, siphon: 50, harvest: 2, pay: .4 },
   redblue: { name: 'Red vs Blue', sub: '4v4, two bases over the sea, first to 30', map: 'field', team: 4, players: 8, versus: true, goal: 30, infinite: true, respawn: 3, online: true },
-  arena: { name: '1v1 Arena', sub: 'Steel deck over the sea, first to 5', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
+  arena: { name: '1v1', sub: 'Steel deck over the sea, first to 5', map: 'arena', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   boxfight: { name: 'Box Fight', sub: 'A yard full of boxes, first to 5', map: 'box', team: 1, players: 2, versus: true, rounds: true, goal: 5, infinite: true, respawn: 2, online: true },
   practice: { name: 'Practice Range', sub: 'Targets, dummies, every weapon, respawns', map: 'range', team: 4, players: 4, infinite: true, respawn: 2, practice: true, online: true, friends: true },
   studio: { name: 'Island Studio', sub: 'An island a player made', map: 'studio', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, studio: true, online: true, friends: true },
   creative: { name: 'Creative', sub: 'The whole island, no storm, endless materials', map: 'island', team: 4, players: 4, infinite: true, respawn: 1.5, creative: true, online: true, friends: true },
 };
-/** ranked battle royale: the same matches, but each one moves the rank (ranks.js), and they have a queue and best results of their own */
-for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODES[k], name: 'Ranked ' + MODES[k].name, base: k, ranked: true };
+/** Arena: the same battle royale matches, but each one moves the Arena points (ranks.js), an elimination heals, 500 of each material is the most, and they have a queue and best results of their own */
+for (const k of ['solo', 'duos', 'trios', 'squads']) MODES['r_' + k] = { ...MODES[k], name: 'Arena ' + MODES[k].name, base: k, ranked: true, siphon: 50, cap: 500 };
 /**
  * Tournaments (cups.js): `cup` matches with the same players. An elimination is worth `point`, and `steps` says what the place is worth: [still that many teams left, points]; a victory is always 100.
  * event: its name in a profile, base: the mode it is made from. Some have rules of their own: guns / rare: the only weapons (rare: the legendary ones), gold: every weapon is legendary,

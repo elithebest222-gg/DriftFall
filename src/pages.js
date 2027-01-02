@@ -8,7 +8,7 @@ import { nightOf, nightsUntil, offers, untilNew, isNew, mixed } from './shop.js'
 import { img, pic, rarityVars, picBig } from './thumbs.js';
 import { ICON, coin, esc, MAKER, PARTNER, questIcon } from './dom.js';
 import { badge } from './badges.js';
-import { LAST, PAY, ROMAN, STEP, TIERS, TOP, rankAt } from './ranks.js';
+import { DIVISIONS, LEAGUES, PAY, ROMAN, goals, rankAt } from './ranks.js';
 import { clamp } from './util.js';
 import { cupPage } from './cupview.js';
 import { GEAR, ONE, listOf, lockerPage } from './lockerview.js';
@@ -20,7 +20,7 @@ import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.78.0';
+export const VERSION = '4.79.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -39,17 +39,17 @@ const bar = (k, t = '') => `<div class="prog"><i style="width:${(clamp(k) * 100)
 export const pictureOf = m => { const M = MODES[m], own = M?.own && MAPS[M.own]?.image; return own || new URL(`../assets/ui/${M?.own ? M.kind : baseOf(m)}.webp`, import.meta.url).href; };
 const hex = (n, t = 'Level') => `<span class="hex"><i><small>${t}</small><b>${n}</b></i></span>`, title = (a, b = '') => `<h2 class="ttl">${a}${b && ` <em>${b}</em>`}</h2>`, box = (cls, html) => `<section class="box ${cls}">${html}</section>`;
 
-// ---------------------------------------------------------------- ranked
-const into = r => r.top ? `${n0(r.into)} points` : `${r.into} / ${STEP}`;
-/** Normal or Ranked: the two ways to play battle royale */
-export const queues = (mode = save.mode, lock = '') => { const on = !!MODES[mode]?.ranked || (!MODES['r_' + mode] && save.settings.ranked); return `<div class="seg" role="group" aria-label="Normal or ranked"><button class="${on ? '' : 'on'}" data-ranked="0"${lock} aria-pressed="${!on}">Normal</button><button class="${on ? 'on' : ''}" data-ranked="1"${lock} aria-pressed="${on}">${ICON.cup}Ranked</button></div>`; };
-const rankTag = () => { const r = rankAt(save.rank.p); return `<button class="rk" data-a="ranks" title="All ranks">${badge(r.k)}<span><b>${r.name}</b>${bar(r.top ? 1 : r.into / STEP)}<small>${into(r)}</small></span></button>`; };
-/** every rank with its badge, lowest on the left, and how the points work */
+// ---------------------------------------------------------------- arena
+const into = r => r.top ? `${n0(r.points)} points` : `${n0(r.points)} / ${n0(r.from + r.size)}`;
+/** Normal or Arena: the two ways to play battle royale */
+export const queues = (mode = save.mode, lock = '') => { const on = !!MODES[mode]?.ranked || (!MODES['r_' + mode] && save.settings.ranked); return `<div class="seg" role="group" aria-label="Normal or Arena"><button class="${on ? '' : 'on'}" data-ranked="0"${lock} aria-pressed="${!on}">Normal</button><button class="${on ? 'on' : ''}" data-ranked="1"${lock} aria-pressed="${on}">${ICON.cup}Arena</button></div>`; };
+const rankTag = () => { const r = rankAt(save.rank.p); return `<button class="rk" data-a="ranks" title="All divisions">${badge(r.k)}<span><b>${r.name}</b>${bar(r.part)}<small>${into(r)}</small></span></button>`; };
+/** every league with its divisions, and how the points work */
 export function ranksHTML() {
-  const me = rankAt(save.rank.p), cell = k => { const r = rankAt(k * STEP); return `<div class="rc${k === me.k ? ' on' : ''}${k > me.k ? ' far' : ''}" ${k === me.k ? 'aria-current="true"' : ''}>${badge(k)}<small>${r.top ? 'Top' : ROMAN[r.div - 1]}</small></div>`; };
-  return `<div class="ranks"><div class="rme">${badge(me.k)}<div><b>${me.name}</b><small>${into(me)}${me.top ? '' : ` to ${rankAt((me.k + 1) * STEP).name}`}</small>${bar(me.top ? 1 : me.into / STEP)}</div><dl><div><dt>Best</dt><dd>${rankAt(save.rank.top).name}</dd></div><div><dt>Ranked matches</dt><dd>${n0(save.rank.n)}</dd></div></dl></div>
-    <div class="rgrid">${TIERS.map((t, i) => `<div class="rt"><b>${t}</b>${(i * 3 === LAST ? [LAST] : [i * 3 + 2, i * 3 + 1, i * 3]).map(cell).join('')}</div>`).join('')}</div>
-    <ul><li>Victory <b>+${PAY.win}</b></li><li>Upper half <b>up to +${PAY.place}</b></li><li>Each elimination <b>+${PAY.elim}</b><small>up to ${PAY.most}</small></li><li>Entry, by rank <b>${PAY.fee[0]} to -${PAY.fee.at(-1)}</b></li></ul><p>One rank for Solo, Duos, Trios and Squads. ${STEP} points lift you one step, and AI players get better with your rank. Leaving early counts as the place you had.</p></div>`;
+  const me = rankAt(save.rank.p), cell = (d, k) => { const r = rankAt(d[1]); return `<div class="rc${k === me.k ? ' on' : ''}${k > me.k ? ' far' : ''}" ${k === me.k ? 'aria-current="true"' : ''}>${badge(k)}<b>Division ${ROMAN[r.div - 1]}</b><small>${n0(d[1])}${r.top ? '+' : ''}</small><em>${PAY.fare[k] ? `Bus fare ${PAY.fare[k]}` : 'No bus fare'}</em></div>`; }, M = ['solo', 'duos', 'trios', 'squads'].map(k => MODES[k]), G = M.map(goals);
+  return `<div class="ranks"><div class="rme">${badge(me.k)}<div><b>${me.name}</b><small>${n0(me.points)} points${me.top ? '' : `, ${rankAt(me.from + me.size).name} from ${n0(me.from + me.size)}`}</small>${bar(me.part)}</div><dl><div><dt>Best</dt><dd>${rankAt(save.rank.top).name}</dd></div><div><dt>Arena matches</dt><dd>${n0(save.rank.n)}</dd></div></dl></div>
+    <div class="rgrid">${LEAGUES.map((t, i) => `<section class="l${i}"><h3>${t}</h3><div>${DIVISIONS.map((d, k) => d[0] === i ? cell(d, k) : '').join('')}</div></section>`).join('')}</div>
+    <table class="rpay"><tr><th></th>${M.map(m => `<th>${m.name}</th>`).join('')}<th>Points</th></tr><tr><td>Each elimination</td>${M.map(m => `<td>+${PAY.elim[m.team]}</td>`).join('')}<td></td></tr>${G[0].map((g, i) => `<tr><td>${g[0] === 1 ? 'Victory' : 'Reaching the'}</td>${G.map(L => `<td>${L[i][0] === 1 ? '#1' : `Top ${L[i][0]}`}</td>`).join('')}<td><b>+${g[1]}</b></td></tr>`).join('')}</table><p>All points add up. The bus fare is taken from every match, and nobody falls out of a league once it is reached. One score for Solo, Duos, Trios and Squads, and AI players get better with your division. Leaving early counts as the place you had.</p></div>`;
 }
 
 // ---------------------------------------------------------------- shop
@@ -63,7 +63,7 @@ export function frame(L) {
   return `<header class="top"><button class="soc" data-a="party" aria-label="Social: party, voice and chat" title="Social">${ICON.pals}<b>${L.mates.length + 1}</b></button><nav class="rail" aria-label="Menu">${TABS.filter(t => L.season || t[0] !== 'road').map(([k, n]) => `<button class="tab${L.tab === k ? ' on' : ''}" data-tab="${k}" aria-label="${n}"><span>${n}</span>${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('')}</nav>
     <div class="purse"><button class="cash" data-tab="quests" title="Earn coins">${coin}${n0(save.coins)}</button><button class="gear" data-a="menu" aria-label="Menu">${ICON.menu}</button></div></header>
     ${L[L.tab + 'Page']?.() ?? PAGES[L.tab](L)}
-    <footer class="foot"><div>${N.rooms ? (N.rooms.guests ? F('Hosting', `${N.rooms.guests} player${N.rooms.guests > 1 ? 's' : ''}`, 'y') : '') : N.ready ? F('Online', N.players) : ''}${F('Party', `${L.mates.length + 1} / 4`)}${N.ready ? F('Ping', N.ping, N.ping > 120 ? 'y' : '') : ''}${F('Connection', N.ready ? 'yes' : N.state === 'connecting' ? 'trying' : 'offline', N.ready ? '' : 'y')}${F('AI', MODES[save.mode]?.ranked ? 'by rank' : DIFFICULTY[MODES[save.mode]?.cup ? CUP_LEVEL : save.settings.difficulty], 'y')}${F('Version', VERSION)}</div><span><button data-a="dance"><kbd>B</kbd>Emote</button><button data-a="party">Party</button></span></footer>
+    <footer class="foot"><div>${N.rooms ? (N.rooms.guests ? F('Hosting', `${N.rooms.guests} player${N.rooms.guests > 1 ? 's' : ''}`, 'y') : '') : N.ready ? F('Online', N.players) : ''}${F('Party', `${L.mates.length + 1} / 4`)}${N.ready ? F('Ping', N.ping, N.ping > 120 ? 'y' : '') : ''}${F('Connection', N.ready ? 'yes' : N.state === 'connecting' ? 'trying' : 'offline', N.ready ? '' : 'y')}${F('AI', MODES[save.mode]?.ranked ? 'by division' : DIFFICULTY[MODES[save.mode]?.cup ? CUP_LEVEL : save.settings.difficulty], 'y')}${F('Version', VERSION)}</div><span><button data-a="dance"><kbd>B</kbd>Emote</button><button data-a="party">Party</button></span></footer>
     ${N.notice ? `<p class="notice" role="status">${esc(N.notice)}</p>` : ''}`;
 }
 
@@ -86,7 +86,7 @@ const PAGES = {
       ${[0, 1, 2].map(i => L.mates.length > i ? '' : `<button class="free" data-at="f${i}" data-a="party" aria-label="Invite a friend">${ICON.plus}</button>`).join('')}
       <button class="region ${N.state}" data-a="network">${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button>
       <div class="base">${MAKER}${PARTNER}<button class="film" data-a="trailer">${ICON.play}Trailer</button></div>
-      <section class="launch"><h2>${m.ranked ? MODES[m.base].name : m.name}</h2><div class="opt">${m.ranked ? rankTag() : m.cup ? `<span>${openCup(on) ? `Match ${openCup(on).round + 1} of ${m.cup}` : `Win ${prizeName(cupOf(on))}`}</span>` : withOthers(L) && (m.br || !many) ? `<button class="fill" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Don't fill: only your party and AI players">${save.settings.fill ? 'Fill' : "Don't fill"}</button>` : `<span>${best && m.br ? `Best #${best.place}` : sub}</span>`}</div>
+      <section class="launch"><h2>${m.ranked ? `<small>Arena</small> ${MODES[m.base].name}` : m.name}</h2><div class="opt">${m.ranked ? rankTag() : m.cup ? `<span>${openCup(on) ? `Match ${openCup(on).round + 1} of ${m.cup}` : `Win ${prizeName(cupOf(on))}`}</span>` : withOthers(L) && (m.br || !many) ? `<button class="fill" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Don't fill: only your party and AI players">${save.settings.fill ? 'Fill' : "Don't fill"}</button>` : `<span>${best && m.br ? `Best #${best.place}` : sub}</span>`}</div>
         <button class="mode" data-tab="modes" title="${lead ? 'Choose a mode' : 'Chosen by the leader'}">${lead ? 'Change' : 'Modes'}</button>
         ${N.queue ? `<button class="play wait" data-a="cancel"><b>${N.queue.left > 0 ? `Starting in ${N.queue.left}` : 'Finding players'}</b><small>${N.queue.n} player${N.queue.n === 1 ? '' : 's'} so far. Click to cancel</small></button>` : `<button class="play" data-a="play"><b>Play!</b></button>`}</section>`;
   },

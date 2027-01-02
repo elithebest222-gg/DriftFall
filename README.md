@@ -12,7 +12,7 @@ A third-person battle royale with building, in a painted cartoon look: rolling h
 
 Nothing else is needed. The file `.nojekyll` tells Pages to serve everything as it is.
 
-**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks **any** mode and presses **Play**. A party has room for four. In 1v1 Arena, Box Fight and Red vs Blue the party drawer shows a Blue and a Red button for everybody: friends on different sides play against each other, friends on the same side play together, and bots fill the empty places. **Friends list:** log in, press **Party**, then the **Friends** tab. Type a player's account name and press **Add**; they press **Accept**. You then see who is online, and **Join** or **Invite** brings you into one party without a code. It needs the Firebase setup with the current rules: see [ACCOUNTS.md](ACCOUNTS.md#friends).
+**Play with friends:** everybody opens the same page. One person presses **Party**, then **Create a party**, and reads out the code; the others press **Party** and type it in. The leader picks **any** mode and presses **Play**. A party has room for four. In 1v1, Box Fight and Red vs Blue the party drawer shows a Blue and a Red button for everybody: friends on different sides play against each other, friends on the same side play together, and bots fill the empty places. **Friends list:** log in, press **Party**, then the **Friends** tab. Type a player's account name and press **Add**; they press **Accept**. You then see who is online, and **Join** or **Invite** brings you into one party without a code. It needs the Firebase setup with the current rules: see [ACCOUNTS.md](ACCOUNTS.md#friends).
 
 Without a party, people who press Play for the same mode at about the same time land in the same match, and bots take the empty places. Switch **Fill** off to play with your party and bots only.
 
@@ -116,30 +116,40 @@ The **emote wheel** opens with B, in the lobby and in a match: hold the key, poi
 
 The **Social panel** (the two people at the top right, the **Party** button, or the pause menu in an online match) has everything for it: party chat or team chat, microphone, headphones (hear nobody), who is in the party and who is talking, mute and volume for every friend, the written chat, party codes, and the voice settings: open microphone or hold a key, how loud you have to speak, which microphone, and **Hear yourself** to test it.
 
-**Inventory** (Tab): everything you carry in three rows, **Equipment**, **Ammo** and **Resources**, and on the left what the chosen thing can do. Drag something to another slot to change places, drag it out of the boxes to put it down. **X** puts down all of it, **Z** asks how many: that works for ammo, materials, traps and stacks, so you can share with your team. What you have put down stays there until you walk away from it. 999 of every ammo and material is the most you can carry. Auto-run goes on while the page is open.
+**Inventory** (Tab): everything you carry in three rows, **Equipment**, **Ammo** and **Resources**, and on the left what the chosen thing can do. Drag something to another slot to change places, drag it out of the boxes to put it down. **X** puts down all of it, **Z** asks how many: that works for ammo, materials, traps and stacks, so you can share with your team. What you have put down stays there until you walk away from it. 999 of every ammo and material is the most you can carry (500 of each material in Arena). Auto-run goes on while the page is open.
 
 The item bar shows all the rounds there are for a gun, in it and in your bag, with the sign of its ammo. The big number on the left is what is in the gun now, and after it what is left in the bag.
 
-## Ranked
+## Arena
 
-The switch **Normal / Ranked** stands under the mode in the menu and on the page Game Modes. It works for Solo, Duos, Trios and Squads; Versus and Training have no ranks. All four share one rank: Bronze, Silver, Gold, Platinum, Diamond, Elite and Champion with the steps I to III, and Mythic above them. A click on your rank shows the whole ladder.
+The switch **Normal / Arena** stands under the mode in the menu and on the page Game Modes. It works for Solo, Duos, Trios and Squads, and all four count for the same points. There are three leagues with ten divisions. A click on your division shows all of them.
 
-| Points | |
-|---|---|
-| Victory | +50 |
-| Finishing in the better half | up to +40 |
-| Each elimination, ten at most | +6 |
-| Entry, from Bronze to Mythic | 0, -6, -12, -18, -25, -32, -40, -45 |
+| Division | From | Bus fare |
+|---|---|---|
+| Open League I, II, III, IV | 0, 500, 1,000, 1,500 | none |
+| Contender League I, II, III | 2,000, 3,000, 5,000 | 20, 30, 40 |
+| Champion League I, II, III | 7,500, 10,000, 14,000 | 50, 60, 70 |
 
-- 100 points are one step, up or down. Nobody falls below Bronze I or out of Mythic, where the points go on without an end.
-- Reaching a tier for the first time pays coins, once.
-- When you are out (or have won), the screen shows it before the results: the badge sits in a ring, the percent count up, and at 100 the ring cracks and the next rank comes out. Losing points runs it down the same way. A click, Space, Enter or Escape skips it.
-- AI players get better with your rank instead of the setting under Game Modes. In a party the average rank counts.
+| Points | Solo | Duos | Trios | Squads |
+|---|---|---|---|---|
+| Each elimination | +20 | +10 | +7 | +5 |
+| +60 for reaching the | top 25 | top 13 | top 8 | top 6 |
+| +30 more for the | top 15 | top 8 | top 5 | top 4 |
+| +30 more for the | top 5 | top 3 | top 2 | top 2 |
+| +60 more for | the victory | the victory | the victory | the victory |
+
+- An elimination gives back 50 health or shield, and 500 of each material is the most you can carry.
+- The badge under the map shows your points and your division during the match, and next to it stands what gave or cost points: the bus fare when you leave the bus, eliminations, places.
+- You can go down inside a league, but nobody falls out of a league once it is reached. Champion League III goes on without an end.
+- Reaching a division for the first time pays coins, once.
+- When you are out (or have won), the screen shows it before the results: the badge sits in a ring, the points count, and when the ring is full it cracks and the next division comes out. Losing points runs it down the same way. A click, Space, Enter or Escape skips it.
+- AI players get better with your division instead of the setting under Game Modes. In a party the average of the points counts.
 - Leaving early or closing the page counts as the place you had at that moment.
-- Ranked and normal players wait in different queues. In a party the leader chooses, and everybody sees it on the button.
-- On a match server the rank is kept there. Without one every browser keeps its own, like coins and XP, so it is as honest as the person at the keyboard.
+- Arena and normal players wait in different queues. In a party the leader chooses, and everybody sees it on the button.
+- On a match server the points are kept there. Without one every browser keeps its own, like coins and XP, so it is as honest as the person at the keyboard.
+- Points from the old ranks are still there and count as Arena points.
 
-The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`.
+The numbers are in `src/ranks.js`, the badges are drawn in `src/badges.js`, the points during a match in `src/arenahud.js`.
 
 ## Tournaments
 
@@ -162,7 +172,7 @@ The cups stand in a row of posters, in the colours of each cup, with the prize o
 
 In every cup an **elimination is worth 10 points** (for the whole team) and a **victory 100**. In the Sniper, Shotgun, Gold and No Build Cup everybody starts with 50 shield. A cup is **three matches with the same players and the same AI players**, and the points of all matches are added up.
 
-- The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale, Reload or Ranked.
+- The badge with the pickaxes under the map counts the points during a match, says what they were for, and shows the place in the cup. It is there **only in tournaments**, not in Battle Royale or Reload; Arena has its own.
 - After every match comes the table with all players of the lobby. Real people and AI players are marked. A click on a row shows matches, victories, averages, and how many points came from eliminations and from placement. The button **Last cup** on the page Compete opens the last one again.
 - Playing alone, the cup waits for you: go back to the lobby and play match 2 later. With other people the next match starts after 25 seconds, or as soon as everybody has pressed Ready. If somebody leaves the cup, an AI player takes the place.
 - Every cup goes through all the prizes in turn. `custom/shop.json` can tie a thing to one cup, or keep it out of the cups.
@@ -190,7 +200,7 @@ How it works depends on where the game runs:
 
 ## Accounts
 
-The lobby has a button **Save your progress**: a name and a password, and coins, level, items, rank, challenges and settings belong to that account. Of the settings, everything that is about the player comes along to every computer: keys, mouse and scroll binds, mouse speed, building, camera, sounds, voice and chat. What is about the computer stays on it: picture quality, resolution, full screen, trackpad or mouse, which microphone, and the connection. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
+The lobby has a button **Save your progress**: a name and a password, and coins, level, items, Arena points, challenges and settings belong to that account. Of the settings, everything that is about the player comes along to every computer: keys, mouse and scroll binds, mouse speed, building, camera, sounds, voice and chat. What is about the computer stays on it: picture quality, resolution, full screen, trackpad or mouse, which microphone, and the connection. What a guest has reached so far goes into the first account they make. Logging out brings the guest back, and several people can use one computer.
 
 - **Without any setup** accounts are kept in the browser they were made in. A save code (Account, **Save code**) carries the progress to another computer.
 - **On every computer:** the page needs a free place to store them. [ACCOUNTS.md](ACCOUNTS.md) explains the setup in six steps; at the end you enter the values of your Firebase project in `login.json`. The ones in this repository belong to the page of this repository. Whoever copies the game replaces them with their own, or empties them.
@@ -226,7 +236,7 @@ Some of the others work in their own way, too:
 | Frontier | A lever rifle, loaded one by one, so you can shoot in between |
 | Timberline, Echo | A hunting rifle without a scope, and a sniper rifle with five quick shots |
 
-They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. In 1v1 Arena, Box Fight and Red vs Blue everybody starts with the same set; in 1v1 and in the two halls of Red vs Blue ten spare weapons lie on the ground, and a taken one is back after two seconds. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
+They are rare finds in chests and on the floor. The Practice Range has every weapon on a rack, and Tab in Practice and Creative opens a list with all of them. In 1v1, Box Fight and Red vs Blue everybody starts with the same set; in 1v1 and in the two halls of Red vs Blue ten spare weapons lie on the ground, and a taken one is back after two seconds. Damage, names and rarity are in `src/config.js`, how often each one turns up in `src/loot.js`.
 
 ## Seasons: switch them on and off
 
@@ -337,7 +347,7 @@ Hardly ever, a chest has a **DriftFall token** in it. Then the chest glows in go
 | Blitz | 5 squads of four, one minute | yes |
 | Solo Cup, Duos Cup, Reload Cup | tournaments over three matches, see above | yes |
 | Red vs Blue | four against four between two bases over the sea, with halls, decks, covered ways along both sides, launch pads and wooden ledges. First side to 30 eliminations, everybody comes back after three seconds | yes |
-| 1v1 Arena | one against one, with a party of three or four two against two, first to five points. A steel deck over the sea with two white ramps that meet in the middle; a fence holds both sides until the round begins | yes |
+| 1v1 | one against one, with a party of three or four two against two, first to five points. A steel deck over the sea with two white ramps that meet in the middle; a fence holds both sides until the round begins | yes |
 | Box Fight | the same rules in a golden room full of wooden boxes. They are ordinary builds: everybody can edit and break them, and they are all back in the next round | yes |
 | Practice Range, Creative | training and free building | with your party |
 
@@ -372,7 +382,7 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 The tabs are at the top: Play, Battle pass, Reward road (only while a season is on), Quests, Compete, Locker, Item shop, Career. The three lines in the corner open the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
 
-The **lobby** is a blue room with a round stand for everybody in the party. On the left are your level, the next ten steps of the battle pass and three challenges, on the right the mode with **Change** and **Play**. The switch between normal and ranked is on the page behind Change, next to Battle Royale. That page shows all modes as cards, and the one you point at as a large picture on top (`src/discover.js`); its tabs lead to the games made by players. The switch **Fill** decides whether other people can join your match: with **Don't fill** it is only your party and AI players.
+The **lobby** is a blue room with a round stand for everybody in the party. On the left are your level, the next ten steps of the battle pass and three challenges, on the right the mode with **Change** and **Play**. The switch between Normal and Arena is on the page behind Change, next to Battle Royale. That page shows all modes as cards, and the one you point at as a large picture on top (`src/discover.js`); its tabs lead to the games made by players. The switch **Fill** decides whether other people can join your match: with **Don't fill** it is only your party and AI players.
 
 The **Locker** shows your character in the middle and everything that is on as tiles on the left: skin, back bling, pickaxe and glider, the eight places of the emote wheel, the loading screen and the **banner**. A click on a tile opens the page where you choose: pick something, look at it on the character, and press **Save and exit**. An emote goes into the place you clicked, and if it was on the wheel already, the two trade places. Under **Presets** you can **Save** what you have on (up to twelve sets), **Load** it again later, or press **Shuffle** for a surprise out of your own things. The sets belong to your profile, so they come along with an account.
 
@@ -478,7 +488,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/sift.js` | Looks at every movement of a `.dfmoves` file on its own: is it there, is it whole, is it what its name says |
 | `test.html`, `src/test.js`, `testset.js`, `tracks.js`, `moves.js` | The movements of the game (`moves.js`), the page to try your own files instead of them, reading a whole folder of movement files (`tracks.js`), keeping them in the browser |
 | `src/loading.js`, `pads.js` | Loading screens; launch pads |
-| `src/ranks.js`, `badges.js`, `rankshow.js` | The ranked ladder; its badges and the one for tournament points; the scene after a ranked match |
+| `src/ranks.js`, `badges.js`, `arenahud.js`, `rankshow.js` | Arena: leagues, divisions and points; their badges and the one for tournament points; the points during a match; the scene after it |
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `backdrop.js`, `settings.js` | Menu: actions, page layouts, the light and the rooms of the seasons, the pictures behind the pages (`assets/ui/back-*.png`, drawn by `tools/paint_backgrounds.cjs`, or your own from `custom/backgrounds.json`), settings |
@@ -501,7 +511,7 @@ npm test
 | Part | What it does |
 |---|---|
 | `npm run test:physics` | Collisions, the season file, the shop, the ranks and the tournaments, in Node |
-| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, ranked matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, who wears which skin, skins from 3D files of ten different programs, the test version with its movements, loot, team play, air, every season, bots |
+| `npm run test:play` | Plays the real game in headless Chromium: menu, movement, guns, legendary weapons, building and where pieces go, every edit shape, Arena matches, a whole cup and the rules of the others, Blitz, launch pads, shockwaves and climbing, the custom folder, who wears which skin, skins from 3D files of ten different programs, the test version with its movements, loot, team play, air, every season, bots |
 | `npm run test:accounts` | Online accounts with two devices and two tabs: lost answers, no connection, new passwords, an unfinished setup. A small stand-in plays Firebase; the first lines of the file say how to use Google's own emulator instead |
 | `npm run test:online` | Server and clients with simulated delay, the real server over sockets, two real browsers on the server, then two and three browsers without one, also the leaderboard when its keeper leaves (`tests/broker.mjs` stands in for the public service) |
 
