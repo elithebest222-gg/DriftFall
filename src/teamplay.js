@@ -91,7 +91,7 @@ export class Teamplay {
   }
   /** what the prompt shows for the thing in focus */
   describe(a, f) {
-    const kind = this.kind(f); if (kind === 'door') return ['Door', f.gate.to ? 'Press to close' : 'Press to open', '#7fd4ff']; if (kind === 'box') return f.kind === 'ammo' ? ['Ammo box', 'Hold to open', '#8fd36a'] : [this.g.world.look.decor?.chest === 'gift' ? 'Gift chest' : 'Chest', 'Hold to open', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f', 'Hold to carry']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
+    const kind = this.kind(f); if (kind === 'door') return [f.gate.to ? 'Close' : 'Open', '', '#7fd4ff']; if (kind === 'box') return ['Search', '', '#ffc21f']; if (kind === 'revive') return [f.name, 'Hold to revive', '#5dff8f', 'Hold to carry']; if (kind === 'card') return [`${f.who.name}'s reboot card`, 'Hold to collect', '#4fd8ff']; if (kind === 'reboot') return ['Reboot van', `Hold to bring back ${this.held(a).map(m => m.name).join(', ')}`, '#4fd8ff']; void itemDef; return null;
   }
   progress(a) { return a.task ? clamp(a.task.t / a.task.dur) : 0; }
   dispose() { this.cards.clear(); }

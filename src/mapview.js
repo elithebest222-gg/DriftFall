@@ -1,5 +1,6 @@
 // Compass strip, minimap and the big map, all drawn on 2D canvases.
 import { clamp } from './util.js';
+import { save } from './save.js';
 const DEG = 180 / Math.PI;
 /** north is -Z, up on every map */
 export function drawCompass(ui, g, lite) {
@@ -7,15 +8,15 @@ export function drawCompass(ui, g, lite) {
     for (let d = Math.ceil((hd - 65) / 5) * 5; d <= hd + 65; d += 5) { const x = W / 2 + (d - hd) * s, q = ((d % 360) + 360) % 360, a = clamp((65 - Math.abs(d - hd)) / 22); c.globalAlpha = a; const big = q % 45 === 0, md = q % 15 === 0; c.fillStyle = c.strokeStyle = big && q % 90 === 0 ? '#ffc42e' : '#fff'; if (!lite) { c.shadowColor = '#000a'; c.shadowBlur = H * .08; } if (big) { c.font = `800 ${H * .56}px Mont`; c.fillText(N[q / 45], x, H * .56); } else if (md) { c.font = `600 ${H * .36}px Mont`; c.fillText(q, x, H * .5); } c.beginPath(); c.moveTo(x, H * .7); c.lineTo(x, H * (big ? .95 : md ? .88 : .8)); c.stroke(); } c.globalAlpha = 1; for (const [deg, col] of at) { const off = ((deg - hd) % 360 + 540) % 360 - 180, x = W / 2 + Math.max(-63, Math.min(63, off)) * s, r = H * .2; c.fillStyle = col; c.strokeStyle = '#12263a'; c.beginPath(); c.moveTo(x, H * .82 - r); c.lineTo(x + r, H * .82); c.lineTo(x, H * .82 + r); c.lineTo(x - r, H * .82); c.closePath(); c.fill(); c.stroke(); }
     c.fillStyle = '#ffc42e'; c.beginPath(); c.moveTo(W / 2 - H * .12, H); c.lineTo(W / 2 + H * .12, H); c.lineTo(W / 2, H * .8); c.fill();
   }
-export function drawMini(ui, g, v) { const S = ui.mini.width, span = g.world.map.span, isl = g.mode.br || g.mode.creative || span > 250, view = g.phase === 'count' || v.mode === 'bus' ? span : v.mode === 'dive' || v.mode === 'glide' ? 340 : isl ? 190 : span * (g.world.kind === 'range' ? .6 : 1); ui.mv = ui.mv ? ui.mv + (view - ui.mv) * .12 : view; const lim = Math.max(0, (span - ui.mv) / 2), x = clamp(v.x, -lim, lim), z = clamp(v.z, -lim, lim); drawMap(ui, ui.mctx, S, g, x, z, ui.mv, v, false); if (ui.mv < 400 && isl) names(ui.mctx, S, g, x, z, ui.mv); }
+export function drawMini(ui, g, v) { const S = ui.mini.width, span = g.world.map.span, isl = g.mode.br || g.mode.creative || span > 250, view = g.phase === 'count' || v.mode === 'bus' ? span : v.mode === 'dive' || v.mode === 'glide' ? 340 : isl ? 190 : span * (g.world.kind === 'range' ? .6 : 1); ui.mv = ui.mv ? ui.mv + (view - ui.mv) * .12 : view; const lim = Math.max(0, (span - ui.mv) / 2), x = clamp(v.x, -lim, lim), z = clamp(v.z, -lim, lim); const fog = ui.big?.corner; fog?.step(save.found.length); drawMap(ui, ui.mctx, S, g, x, z, ui.mv, v, false, fog && { pic: fog.c }); if (ui.mv < 400 && isl) names(ui.mctx, S, g, x, z, ui.mv, fog ? q => ui.big.knows(q) : null); }
 /** the names of the places on the small map, always whole and never wider than the map */
-function names(c, S, g, cx, cz, view) {
+function names(c, S, g, cx, cz, view, knows) {
   const k = S / view; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = '#0b1638d0'; c.fillStyle = '#fff'; for (const q of g.world.places || []) {
-    const x = (q.x - cx) * k + S / 2, y = (q.z - cz) * k + S / 2; if (x < -S * .02 || x > S * 1.02 || y < S * .02 || y > S * .98) continue; let W = LINES.get(q.name); if (!W) { const w = q.name.toUpperCase().split(' '); W = q.name.length > 11 && w.length > 1 ? [w.slice(0, -1).join(' '), w.at(-1)] : [w.join(' ')]; LINES.set(q.name, W); }
+    const x = (q.x - cx) * k + S / 2, y = (q.z - cz) * k + S / 2; if (x < -S * .02 || x > S * 1.02 || y < S * .02 || y > S * .98) continue; let W = knows && !knows(q) ? SECRET : LINES.get(q.name); if (!W) { const w = q.name.toUpperCase().split(' '); W = q.name.length > 11 && w.length > 1 ? [w.slice(0, -1).join(' '), w.at(-1)] : [w.join(' ')]; LINES.set(q.name, W); }
     const s = S * .082; c.font = `800 ${s}px Mont`; c.lineWidth = s * .28; const half = Math.min(S * .46, Math.max(...W.map(t => c.measureText(t).width)) / 2 + s * .2), X = clamp(x, half + S * .02, S - half - S * .02), Y = clamp(y, S * .06 * W.length, S - S * .06 * W.length); W.forEach((t, i) => { const at = Y + (i - (W.length - 1) / 2) * s * 1.02; c.strokeText(t, X, at, S * .94); c.fillText(t, X, at, S * .94); });
   } c.textBaseline = 'alphabetic';
 }
-const LINES = new Map();
+const LINES = new Map(), SECRET = ['???'];
 /** draws the part around (cx, cz) that is view metres high on a canvas S high. o, for the big map: W its width, pic the picture, sea the colour around it, name(place), zoom */
 export function drawMap(ui, c, S, g, cx, cz, view, v, big, o) {
     const m = o?.pic || g.world.map, span = g.world.map.span, W = o?.W || S, k = S / view, X = x => (x - cx) * k + W / 2, Y = z => (z - cz) * k + S / 2; c.fillStyle = o?.sea || '#1c62ad'; c.fillRect(0, 0, W, S); c.imageSmoothingEnabled = true; c.drawImage(m, X(-span / 2), Y(-span / 2), span * k, span * k); const s = g.storm;

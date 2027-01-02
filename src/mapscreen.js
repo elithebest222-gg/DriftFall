@@ -1,6 +1,6 @@
 // The big map on M: it fills the screen and has two tabs, Map and Quests.
 // Map: the wheel zooms where the cross is, dragging moves the map, a click sets a marker. Land nobody of this profile has been to is grey until it is discovered.
-import { Atlas } from './mapimage.js';
+import { Atlas, MiniVeil } from './mapimage.js';
 import { drawMap } from './mapview.js';
 import { MILESTONES, QUESTS } from './config.js';
 import { questProgress, save } from './save.js';
@@ -18,7 +18,7 @@ export const placeKey = (W, name) => `${W.kind}:${name}`.slice(0, 39);
 export class MapScreen {
   constructor(ui, g) {
     this.ui = ui; this.g = g; this.open = false; this.tab = 'map'; const E = this.el = h('div', 'bigmap', `<canvas></canvas><section class="mq" hidden></section><aside></aside><i class="mapat"></i><header><b data-t="map">Map</b><b data-t="quests">Quests</b><span>${key('inv')}</span></header><footer></footer>`); E.hidden = true; [this.cv, this.list, this.side, this.cross, this.head, this.foot] = E.children; this.tabs = [...this.head.querySelectorAll('b')];
-    this.fog = !!(g.mode.br && g.world.field && g.world.places?.length && !g.world.own); this.reset(true); this.x = this.y = .5; this.hold = null;
+    this.fog = !!(g.mode.br && g.world.field && g.world.places?.length && !g.world.own); this.reset(true); this.x = this.y = .5; this.hold = null; this.corner = this.fog ? new MiniVeil(g.world, p => this.knows(p)) : null;
   }
   get span() { return this.g.world.map.span; }
   /** back to the whole island */

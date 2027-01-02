@@ -33,18 +33,30 @@ function cellsOf(W, span) {
   const P = W.places, C = new Uint8Array(M * M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const x = (i / (M - 1) - .5) * span, z = (j / (M - 1) - .5) * span; let b = 255, d = 1e9; const u = x + (noise2(x * .022, z * .022, 5) - .5) * 64, v = z + (noise2(x * .022 + 40, z * .022, 9) - .5) * 64; P.forEach((p, k) => { const q = Math.hypot(p.x - u, p.z - v) - p.r * .7; if (q < d) { d = q; b = k; } }); C[j * M + i] = d > 120 && W.heightAt(x, z) < -3 ? 255 : b; }
   return C;
 }
-const T = 128;
-/** the sharp picture of the big map. step(ms) paints on, tiles near the wanted spot first */
-export class Atlas {
-  constructor(W, known) {
-    this.W = W; this.span = W.map.span; this.S = this.span > 400 ? 1536 : 1024; this.known = known; const c = this.c = document.createElement('canvas'); c.width = c.height = this.S; this.g = c.getContext('2d'); this.cells = known ? cellsOf(W, this.span) : null; this.seen = new Float32Array(256); this.learn();
-    const s = document.createElement('canvas'), n = s.width = s.height = W.map.width, q = s.getContext('2d', { willReadFrequently: true }); q.drawImage(W.map, 0, 0); if (known) { const im = q.getImageData(0, 0, n, n), D = im.data, wet = W.map.wet, o = [0, 0, 0]; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) { const a = this.light(i / n * (M - 1), j / n * (M - 1)); if (a < 1) { o[0] = D[k]; o[1] = D[k + 1]; o[2] = D[k + 2]; dusk(o, wet[k >> 2]); for (let e = 0; e < 3; e++) D[k + e] += (o[e] - D[k + e]) * (1 - a); } } q.putImageData(im, 0, 0); } this.g.imageSmoothingQuality = 'high'; this.g.drawImage(s, 0, 0, this.S, this.S);
-    const e = q.getImageData(0, 0, 1, 1).data; this.sea = `rgb(${e[0]},${e[1]},${e[2]})`; this.fine = !!W.field && !W.own; this.todo = []; if (this.fine) for (let j = 0; j < this.S; j += T) for (let i = 0; i < this.S; i += T) this.todo.push([i, j]); this.row = 0; this.now = null;
-  }
+const T = 128, CELLS = new WeakMap();
+/** which land a player has discovered, and the small picture of the island with everything else in grey */
+class Veil {
+  constructor(W, known) { this.W = W; this.span = W.map.span; this.known = known; if (known && !CELLS.has(W)) CELLS.set(W, cellsOf(W, this.span)); this.cells = known ? CELLS.get(W) : null; this.seen = new Float32Array(256); this.learn(); }
   /** what has been discovered by now. places that are new are painted again */
   learn() { if (!this.known) return; const L = this.W.places; let fresh = false; L.forEach((p, k) => { const v = this.known(p) ? 1 : 0; if (this.seen[k] !== v) { this.seen[k] = v; fresh = true; } }); return fresh; }
   /** 0: unknown land, 1: discovered. i, j on the grid of the places */
   light(i, j) { const a = i | 0, b = j | 0, u = i - a, v = j - b, C = this.cells, E = this.seen, q = b * M + a, r = a < M - 1 ? 1 : 0, d = b < M - 1 ? M : 0, t = (E[C[q]] * (1 - u) + E[C[q + r]] * u) * (1 - v) + (E[C[q + d]] * (1 - u) + E[C[q + d + r]] * u) * v; return t <= .3 ? 0 : t >= .7 ? 1 : (t - .3) / .4; }
+  /** greys the rows from j0 to j1 of the small picture on q */
+  grey(q, n, j0, j1) { const im = q.getImageData(0, j0, n, j1 - j0), D = im.data, wet = this.W.map.wet, o = [0, 0, 0]; for (let j = j0, k = 0; j < j1; j++) for (let i = 0; i < n; i++, k += 4) { const a = this.light(i / n * (M - 1), j / n * (M - 1)); if (a < 1) { o[0] = D[k]; o[1] = D[k + 1]; o[2] = D[k + 2]; dusk(o, wet[j * n + i]); for (let e = 0; e < 3; e++) D[k + e] += (o[e] - D[k + e]) * (1 - a); } } q.putImageData(im, 0, j0); }
+}
+/** the picture of the corner map. a place that is new gets its colours a few rows at a time, so that nothing stutters in the middle of a match */
+export class MiniVeil extends Veil {
+  constructor(W, known) { super(W, known); const make = () => { const c = document.createElement('canvas'); c.width = c.height = W.map.width; return c; }, n = this.n = W.map.width; this.q = make().getContext('2d', { willReadFrequently: true }); this.c = make(); this.out = this.c.getContext('2d'); /* worked on in q, shown from c: a picture that is read back all the time is slow to draw */ this.q.drawImage(W.map, 0, 0); this.grey(this.q, n, 0, n); this.out.drawImage(this.q.canvas, 0, 0); this.row = n; }
+  /** once per picture. count: how many places the player knows */
+  step(count) { if (count !== this.count) { this.count = count; if (this.learn()) this.row = 0; } if (this.row >= this.n) return; const a = this.row, b = this.row = Math.min(this.n, a + 24), h = b - a; this.q.drawImage(this.W.map, 0, a, this.n, h, 0, a, this.n, h); this.grey(this.q, this.n, a, b); this.out.drawImage(this.q.canvas, 0, a, this.n, h, 0, a, this.n, h); }
+}
+/** the sharp picture of the big map. step(ms) paints on, tiles near the wanted spot first */
+export class Atlas extends Veil {
+  constructor(W, known) {
+    super(W, known); this.S = this.span > 400 ? 1536 : 1024; const c = this.c = document.createElement('canvas'); c.width = c.height = this.S; this.g = c.getContext('2d');
+    const s = document.createElement('canvas'), n = s.width = s.height = W.map.width, q = s.getContext('2d', { willReadFrequently: true }); q.drawImage(W.map, 0, 0); if (known) this.grey(q, n, 0, n); this.g.imageSmoothingQuality = 'high'; this.g.drawImage(s, 0, 0, this.S, this.S);
+    const e = q.getImageData(0, 0, 1, 1).data; this.sea = `rgb(${e[0]},${e[1]},${e[2]})`; this.fine = !!W.field && !W.own; this.todo = []; if (this.fine) for (let j = 0; j < this.S; j += T) for (let i = 0; i < this.S; i += T) this.todo.push([i, j]); this.row = 0; this.now = null;
+  }
   get done() { return !this.now && !this.todo.length; }
   step(ms, x = 0, z = 0) {
     if (this.done) return; const end = performance.now() + ms, { S, span } = this; if (!this.things) { const c = document.createElement('canvas'); c.width = c.height = S; this.things = c.getContext('2d', { willReadFrequently: true }); drawThings(this.W, this.things, S, span, true); this.paint = groundPainter(this.W); return; }
