@@ -8,6 +8,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | an emote | [`emotes.json`](emotes.json) | animations in [`emotes/`](emotes), songs in [`sounds/`](sounds) |
 | a pickaxe or a glider | nothing, if you upload `my-gear.dfgear` from the Maker. Otherwise [`gear.json`](gear.json) | the finished file or 3D models in [`gear/`](gear) |
 | other movements: running, jumping, swinging ... | [`animations.json`](animations.json) | animations in [`animations/`](animations) |
+| other trees, rocks, furniture, cars and so on | nothing, upload `my-assets.dfassets` from the Maker | the finished file in [`assets/`](assets) |
 | a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
 | game modes for everybody | nothing, if you upload `my-games.dfgames` from the game | the file in [`games/`](games) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
@@ -240,6 +241,19 @@ These are only there if you have a file for them, the game gets along without:
 3. Upload it into [`custom/games`](games), over the file with the same name.
 
 A minute or two later they are under **Ready games** for everybody. The file always holds all games of your list, so upload a new one after every change. No admin? **Share** → **Save as a file** saves one game. Rename it to `my-games.dfgames` and upload it, that works too.
+
+### Trees and things: `my-assets.dfassets`
+
+The trees, bushes, flowers, rocks, fences, street lamps, signs, cars, furniture, crates and decorations on every map can look like your own 3D models.
+
+1. Open the Maker, tab **Trees & things**, and choose a **.zip**, a folder or single files: `.glb`, `.gltf`, `.fbx`, `.obj` (with its `.mtl` and pictures next to it) or raw model files without an ending.
+2. The Maker looks at the names and the shapes and puts every model where it fits: `PineTree_02` becomes a pine, `Couch` a sofa. It turns and sizes them like the thing they replace and makes three light versions, so that an island full of them stays quick on a Chromebook.
+3. Click a thing to choose another model for it, turn it, change its size, lift it, or paint its parts. Models without colours get the colours of the thing they replace.
+4. **Use them in my game** keeps them in your own browser. **Save the file for GitHub** makes `my-assets.dfassets`: upload it into `custom/assets`, and everybody sees them.
+
+- **Only the look changes.** Where things stand, what you bump into, how much they take and what they give stays the same for everybody, so players with and without your models can play together.
+- **Raw model files out of another game stay in your browser.** They are not in the file for GitHub, and the game does not take them from the page.
+- Up to 40 pictures are used. With more than 12 of them each one is a bit smaller.
 
 ### Maps: `my-map.dfmap` or `maps.json`
 

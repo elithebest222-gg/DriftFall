@@ -5,11 +5,11 @@ const enc = new TextEncoder(), dec = new TextDecoder(), PACK = 'DFGEAR01', ONE =
 export const KINDS = ['pickaxe', 'glider'], GRIPS = ['bar', 'stick', 'pole'], MOST = 60;
 
 // ---------------------------------------------------------------- the file: eight letters, the length of the text, the text, everything else
-function box(magic, make) {
+export function box(magic, make) {
   const parts = []; let at = 0; const put = b => { b = u8(b); const o = [at, b.length]; parts.push([at, b]); at += b.length + 3 & ~3; return o; }, head = enc.encode(JSON.stringify(make(put))), start = 12 + head.length + 3 & ~3, out = new Uint8Array(start + at);
   out.set(enc.encode(magic)); new DataView(out.buffer).setUint32(8, head.length, true); out.set(head, 12); for (const [o, b] of parts) out.set(b, start + o); return out;
 }
-function open(b, magic) {
+export function open(b, magic) {
   const u = u8(b); if (u.length < 12 || dec.decode(u.subarray(0, 8)) !== magic) throw new Error('it is not a finished file of the Maker. Save it again there'); const n = new DataView(u.buffer, u.byteOffset).getUint32(8, true), start = 12 + n + 3 & ~3; if (n > 4e6) throw new Error('it is damaged. Save it again in the Maker'); if (u.length < 12 + n) return { need: start };
   let J; try { J = JSON.parse(dec.decode(u.subarray(12, 12 + n))); } catch { throw new Error('it is damaged. Save it again in the Maker'); } return { J, start, part: o => { if (!Array.isArray(o) || !(o[0] >= 0) || !(o[1] >= 0) || start + o[0] + o[1] > u.length) throw new Error('it is cut off. Upload it again'); return u.slice(start + o[0], start + o[0] + o[1]); } };
 }
@@ -32,15 +32,15 @@ const lin = v => v ** 2.2, gam = v => Math.max(0, Math.min(1, v)) ** (1 / 2.2);
 /** numbers between the smallest and the largest value of each axis, in two bytes each */
 function squeeze(L, size) { const lo = Array(size).fill(1e9), hi = Array(size).fill(-1e9); for (const a of L) for (let i = 0; i < a.length; i++) { const k = i % size; if (a[i] < lo[k]) lo[k] = a[i]; if (a[i] > hi[k]) hi[k] = a[i]; } const w = lo.map((v, k) => Math.max(1e-9, hi[k] - v)); return { lo, w, L: L.map(a => Uint16Array.from(a, (v, i) => Math.round((v - lo[i % size]) / w[i % size] * 65535))) }; }
 const swell = (b, lo, w) => { const q = new Uint16Array(b.buffer, b.byteOffset, b.byteLength >> 1), n = lo.length; return Float32Array.from(q, (v, i) => lo[i % n] + v / 65535 * w[i % n]); };
-/** M = { pos, nor, uv, col, near: [corners of each surface], far, mats: [{ map, glow, glowMap, double, cut }], pics: [{ type, bytes }], frames: [pos], dur } -> bytes */
+/** M = { pos, nor, uv, col, tone: painted over (things.js), near: [corners of each surface], far, mid, mats: [{ map, glow, glowMap, double, cut }], pics: [{ type, bytes }], frames: [pos], dur } -> bytes */
 export const packModel = M => box(ONE, put => {
   const n = M.pos.length / 3, P = squeeze([M.pos, ...M.frames || []], 3), U = M.uv && squeeze([M.uv], 2), I = l => put(n > 65535 ? Uint32Array.from(l) : Uint16Array.from(l));
-  return { n, box: [P.lo, P.w], pos: put(P.L[0]), frames: P.L.slice(1).map(put), dur: M.dur || 0, nor: put(Int8Array.from(M.nor, v => Math.round(Math.max(-1, Math.min(1, v)) * 127))), ...(U ? { uvs: [U.lo, U.w], uv: put(U.L[0]) } : {}), ...(M.col ? { col: put(Uint8Array.from(M.col, v => Math.round(gam(v) * 255))) } : {}), near: M.near.map(I), far: M.far.map(I), mats: M.mats, pics: M.pics.map(p => [p.type, put(p.bytes)]) };
+  return { n, box: [P.lo, P.w], pos: put(P.L[0]), frames: P.L.slice(1).map(put), dur: M.dur || 0, nor: put(Int8Array.from(M.nor, v => Math.round(Math.max(-1, Math.min(1, v)) * 127))), ...(U ? { uvs: [U.lo, U.w], uv: put(U.L[0]) } : {}), ...(M.col ? { col: put(Uint8Array.from(M.col, v => Math.round(gam(v) * 255))) } : {}), near: M.near.map(I), far: M.far.map(I), ...(M.mid ? { mid: M.mid.map(I) } : {}), ...(M.tone ? { tone: put(M.tone) } : {}), mats: M.mats, pics: M.pics.map(p => [p.type, put(p.bytes)]) };
 });
 export function openModel(b) {
   const { J, need, part } = open(b, ONE); if (need || !J.n) throw new Error('it is damaged. Save it again in the Maker'); const I = o => { const q = part(o); return J.n > 65535 ? new Uint32Array(q.buffer, 0, q.length >> 2) : new Uint16Array(q.buffer, 0, q.length >> 1); }, pos = o => swell(part(o), ...J.box);
-  const M = { pos: pos(J.pos), frames: (J.frames || []).map(pos), dur: J.dur || 0, nor: Float32Array.from(new Int8Array(part(J.nor).buffer), v => v / 127), uv: J.uv ? swell(part(J.uv), ...J.uvs) : null, col: J.col ? Float32Array.from(part(J.col), v => lin(v / 255)) : null, near: J.near.map(I), far: J.far.map(I), mats: J.mats, pics: J.pics.map(([type, o]) => ({ type, bytes: part(o) })) };
-  if (M.pos.length !== J.n * 3 || M.frames.some(f => f.length !== M.pos.length) || [...M.near, ...M.far].some(l => l.some(i => i >= J.n)) || M.near.length !== M.mats.length || M.far.length !== M.mats.length) throw new Error('it is damaged. Save it again in the Maker'); return M;
+  const M = { pos: pos(J.pos), frames: (J.frames || []).map(pos), dur: J.dur || 0, nor: Float32Array.from(new Int8Array(part(J.nor).buffer), v => v / 127), uv: J.uv ? swell(part(J.uv), ...J.uvs) : null, col: J.col ? Float32Array.from(part(J.col), v => lin(v / 255)) : null, near: J.near.map(I), far: J.far.map(I), ...(J.mid ? { mid: J.mid.map(I) } : {}), ...(J.tone ? { tone: part(J.tone) } : {}), mats: J.mats, pics: J.pics.map(([type, o]) => ({ type, bytes: part(o) })) };
+  if (M.pos.length !== J.n * 3 || M.frames.some(f => f.length !== M.pos.length) || [...M.near, ...M.far, ...M.mid || []].some(l => l.some(i => i >= J.n)) || (M.tone && M.tone.length !== J.n * 4) || (M.mid && M.mid.length !== M.mats.length) || M.near.length !== M.mats.length || M.far.length !== M.mats.length) throw new Error('it is damaged. Save it again in the Maker'); return M;
 }
 
 // ---------------------------------------------------------------- in the game

@@ -8,7 +8,7 @@ export const LIMITS = { pickaxe: { near: 3000, far: 600 }, glider: { near: 7000,
 const V = THREE.Vector3, Q = THREE.Quaternion, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rest = () => new Promise(r => setTimeout(r));
 
 /** a picture of the file, not larger than needed */
-async function small(tex, px, cut) {
+export async function small(tex, px, cut) {
   const im = tex.image; if (!im) return null; const w0 = im.width || im.videoWidth, h0 = im.height; if (!(w0 > 0 && h0 > 0)) return null; const k = Math.min(1, px / Math.max(w0, h0)), c = document.createElement('canvas'), w = c.width = Math.max(1, Math.round(w0 * k)), h = c.height = Math.max(1, Math.round(h0 * k)), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; if (tex.flipY) { x.translate(0, h); x.scale(1, -1); }
   if (im.data) { const t = document.createElement('canvas'); t.width = w0; t.height = h0; t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.data.buffer || im.data, im.data.byteOffset || 0, w0 * h0 * 4), w0, h0), 0, 0); x.drawImage(t, 0, 0, w, h); } else x.drawImage(im, 0, 0, w, h);
   // see-through parts that nothing makes use of only cost colour: a browser throws the colour under them away
