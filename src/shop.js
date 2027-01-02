@@ -24,6 +24,10 @@ export function offers(night = nightOf()) {
   const k = {}; for (const s of KINDS) k[s] = [...ALWAYS.filter(x => x.s === s), ...deal(s, night)].sort((a, b) => !!b.d.always - !!a.d.always || b.d.rarity - a.d.rarity); const top = k.outfit.slice(0, 4); for (const s of KINDS.slice(1)) if (top.length < 4 && k[s][0]) top.push(k[s][0]); return { top, day: KINDS.flatMap(s => k[s]).filter(x => !top.includes(x)) };
 }
 const inShop = (s, id) => SHOP.find(x => x.s === s && x.id === id) || null, has = (night, x) => !!x.d.always || deal(x.s, night).some(y => y.id === x.id);
+/** has it not been in the shop for a week? */
+export const isNew = (s, id, night = nightOf()) => { const x = inShop(s, id); return !!x && !x.d.always && ![1, 2, 3, 4, 5, 6, 7].some(k => has(night - k, x)); };
+/** one of every kind first, then the next ones: so that the first few of a list are not all the same */
+export const mixed = L => { const n = {}; return L.map(x => [n[x.s] = (n[x.s] || 0) + 1, x]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
 /** nights until an item is for sale: 0 is tonight. null when the shop never has it */
 export function nightsUntil(s, id, night = nightOf()) { const x = inShop(s, id); if (!x) return null; const most = Math.max(...DECK[s].map(d => d[0].length)); for (let i = 0; i <= most; i++) if (has(night + i, x)) return i; return null; }
 /** for the server, which cannot know the player's time zone: on sale anywhere in the world right now? */
