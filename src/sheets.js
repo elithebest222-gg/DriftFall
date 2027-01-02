@@ -4,6 +4,7 @@ import { AMMO, CONSUMABLES, MATERIALS, RARITY, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity, weaponStats } from './inventory.js';
 import { audio } from './audio.js';
 import { img, rarityVars } from './thumbs.js';
+import { flag, flagOf } from './banners.js';
 import { settingsForm } from './settings.js';
 import { adminSheet } from './admin.js';
 import { esc, h } from './dom.js';
@@ -34,7 +35,7 @@ export function inventorySheet(ui) {
 /** out of a tournament match: the place, and who did it with what, while the camera looks at them. then(): the table. it comes by itself after a few seconds */
 export function outScreen(ui, r, then, secs = 6) {
   const i = ui.app.input, o = r.out, id = o?.what && Object.keys(WEAPONS).find(k => WEAPONS[k].name === o.what), name = o?.name || (o?.why ? '' : r.by), why = o?.why === 'was their own worst enemy' ? 'That was your own doing' : o?.why ? 'You ' + o.why.replace(/^was /, 'were ') : 'The island won this one', rar = id ? WEAPONS[id].only ?? o.rar ?? 0 : null, t0 = performance.now();
-  i.clear(); i.enabled = false; i.unlock(); ui.hud.classList.add('ended'); const el = ui.fell = h('div', 'fell'); el.innerHTML = `<h2>You placed <b>#${r.place}</b></h2><section>${name ? `<div><small>Eliminated by</small><strong>${esc(name)}${o?.name ? `<span title="Eliminations">${AIM}${o.kills}</span>` : ''}</strong></div>${o?.what ? `<figure${id ? ` style="${rarityVars(rar)}"` : ''}>${id ? `<i>${img('weapon', id, rar)}</i>` : ''}<figcaption><small>With</small><b>${esc(o.what)}</b>${id ? `<em>${RARITY[rar].name}</em>` : ''}</figcaption></figure>` : ''}` : `<div><strong>${esc(why)}</strong></div>`}</section><button class="btn">Continue <span></span></button>`; ui.root.append(el);
+  i.clear(); i.enabled = false; i.unlock(); ui.hud.classList.add('ended'); const el = ui.fell = h('div', 'fell'); el.innerHTML = `<h2>You placed <b>#${r.place}</b></h2><section>${name ? `<div><small>Eliminated by</small><strong>${flag(flagOf(ui.g?.actors.find(a => a.name === name)?.look, name))}${esc(name)}${o?.name ? `<span title="Eliminations">${AIM}${o.kills}</span>` : ''}</strong></div>${o?.what ? `<figure${id ? ` style="${rarityVars(rar)}"` : ''}>${id ? `<i>${img('weapon', id, rar)}</i>` : ''}<figcaption><small>With</small><b>${esc(o.what)}</b>${id ? `<em>${RARITY[rar].name}</em>` : ''}</figcaption></figure>` : ''}` : `<div><strong>${esc(why)}</strong></div>`}</section><button class="btn">Continue <span></span></button>`; ui.root.append(el);
   const go = () => { if (ui.fell !== el) return; el.shut(); audio.ui('ui_click'); then(); }, key = e => { if (!e.repeat && /^(Space|Enter|NumpadEnter|Escape)$/.test(e.code) && performance.now() - t0 > 900) { e.preventDefault(); e.stopPropagation(); go(); } }, count = n => { if (ui.fell !== el) return; if (n < 1) { go(); return; } el.querySelector('button span').textContent = `(${n})`; ui.wait(() => count(n - 1), 1000); };
   el.shut = () => { ui.fell = null; el.remove(); removeEventListener('keydown', key, true); }; addEventListener('keydown', key, true); el.querySelector('button').onclick = go; count(secs);   /* keys count only after a moment: whoever was just fighting still has them down */
 }

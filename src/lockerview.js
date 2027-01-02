@@ -6,33 +6,42 @@ import { img, pic, rarityVars } from './thumbs.js';
 import { ICON, esc, h } from './dom.js';
 import { STYLE } from './animation.js';
 import { screenOf, screens } from './loading.js';
+import { SIGNS, TINTS, flag, flagName, readFlag } from './banners.js';
 
-export const WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen' };
-const GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image' }, MANY = { outfit: 'skins', back: 'back blings', pickaxe: 'pickaxes', glider: 'gliders', emote: 'emotes', loading: 'loading screens' };
+export const WHEEL = 8, GEAR = ['outfit', 'back', 'pickaxe', 'glider', 'emote', 'loading'], ONE = { outfit: 'Skin', back: 'Back bling', pickaxe: 'Pickaxe', glider: 'Glider', emote: 'Emote', loading: 'Loading screen', banner: 'Banner' };
+const GICON = { outfit: 'body', back: 'bag', pickaxe: 'axe', glider: 'glide', emote: 'smile', loading: 'image', banner: 'pin' }, MANY = { outfit: 'skins', back: 'back blings', pickaxe: 'pickaxes', glider: 'gliders', emote: 'emotes', loading: 'loading screens' };
 /** what can be made on maker.html and put into the custom folder. the button is there for admins only: it is made for the people who run the game */
 const MAKE = { outfit: 'skin', emote: 'emote', loading: 'screen', pickaxe: 'gear', glider: 'gear' };
 /** everything there is of one kind (the plain figure and the plain loading screen only while there are no others), and the one that is on */
-export const listOf = s => s === 'outfit' ? wardrobe() : s === 'loading' ? screens() : Object.keys(COSMETICS[s]);
+export const listOf = s => s === 'banner' ? Object.keys(SIGNS) : s === 'outfit' ? wardrobe() : s === 'loading' ? screens() : Object.keys(COSMETICS[s]);
 export const inUse = s => s === 'outfit' ? skinFor(save.look[s]) : s === 'loading' ? screenOf(save.look[s]) : save.look[s];
 const fav = (s, id) => save.fav.includes(s + ':' + id), look = id => COSMETICS[id[0]][id[1]];
 
 /** the small text with the kind and the rarity, and the name under it */
-export const nameTag = (s, id) => { const d = COSMETICS[s]?.[id]; return d ? `<span>${ONE[s]} <i style="${rarityVars(d.rarity)}">${RARITY[d.rarity].name}</i></span><b>${d.name}</b>` : ''; };
+export const nameTag = (s, id) => { if (s === 'banner') return `<span>${ONE.banner}</span><b>${flagName(id)}</b>`; const d = COSMETICS[s]?.[id]; return d ? `<span>${ONE[s]} <i style="${rarityVars(d.rarity)}">${RARITY[d.rarity].name}</i></span><b>${d.name}</b>` : ''; };
 const tile = (s, id, cls = '', more = '') => { const d = COSMETICS[s][id]; return `<button class="lt k-${s} ${cls}" style="${rarityVars(d.rarity)}" data-slot="${s}" data-tip="${s}:${id}"${more} aria-label="Change ${ONE[s].toLowerCase()}: ${d.name}">${s === 'outfit' ? img('outfit', id) : pic(s, id, d.rarity)}</button>`; };
 
 /** the page "Locker" */
 export function lockerPage(L) {
   if (L.choosing) return choosePage(L);
   const e = i => { const id = save.emotes[i], m = ` data-nr="${i}"`; return EMOTES[id] ? tile('emote', id, '', m) : `<button class="lt k-emote none" data-slot="emote"${m} aria-label="Add an emote">${ICON.plus}</button>`; };
-  return `<section class="pane lk"><div class="lrow big">${GEAR.slice(0, 4).map(s => tile(s, inUse(s))).join('')}</div><div class="lrow">${Array.from({ length: WHEEL }, (_, i) => e(i)).join('')}</div><div class="lrow">${tile('loading', inUse('loading'), 'wide')}</div><button class="btn slim" data-a="reset">${ICON.spin}Reset outfit</button></section>
+  return `<section class="pane lk"><div class="lrow big">${GEAR.slice(0, 4).map(s => tile(s, inUse(s))).join('')}</div><div class="lrow">${Array.from({ length: WHEEL }, (_, i) => e(i)).join('')}</div><div class="lrow">${tile('loading', inUse('loading'), 'wide')}<button class="lt k-banner" data-slot="banner" data-tip="banner:${save.look.banner}" aria-label="Change banner: ${flagName(save.look.banner)}">${flag(save.look.banner)}</button></div><button class="btn slim" data-a="reset">${ICON.spin}Reset outfit</button></section>
     <aside class="lp2"><h3>Presets</h3><button class="btn" data-a="presets" data-go="load">Load</button><button class="btn" data-a="presets" data-go="save">Save</button><button class="btn" data-a="shuffle">Shuffle</button></aside><div class="lname">${nameTag('outfit', inUse('outfit'))}</div>`;
 }
 
 /** one kind of thing to choose from: the list on the left, the character with it on, and what it is on the right */
+const kinds = s => `<div class="pkk">${[...GEAR, 'banner'].map(k => `<button class="${s === k ? 'on' : ''}" data-slot="${k}" aria-label="${ONE[k]}" title="${ONE[k]}">${ICON[GICON[k]]}</button>`).join('')}</div>`;
+/** the banner: a sign and a colour */
+function bannerPage(L) {
+  const id = L.pick?.slot === 'banner' ? L.pick.id : save.look.banner, [s, t] = readFlag(id) || ['drop', 0];
+  return `<section class="pane pk"><div class="pkh"><h2>Selecting</h2><span>Banner${ICON[GICON.banner]}</span></div>${kinds('banner')}<div class="tints">${TINTS.map(([n, a, b], i) => `<button class="${i === t ? 'on' : ''}" data-pick="banner:${s}-${i}" style="--a:${a};--b:${b}" aria-label="${n}" title="${n}"></button>`).join('')}</div>
+      <div class="sc"><div class="grid">${Object.keys(SIGNS).map(k => `<button class="item k-banner${readFlag(save.look.banner)?.[0] === k ? ' on' : ''}${k === s ? ' cur' : ''}" data-pick="banner:${k}-${t}" aria-label="${SIGNS[k][0]}">${flag(`${k}-${t}`)}<b>${SIGNS[k][0]}</b></button>`).join('')}</div></div><div class="pkb"><button class="btn dark" data-a="lockless">Back</button><button class="btn sv" data-a="equip">Save and exit</button></div></section>
+    <aside class="sel flagsel"><p class="sk"><b>Banner</b></p><h3>${flagName(id)}</h3><div>${flag(id)}<p>Everybody sees it next to your name: in the lobby, in the party list, in your squad and when they watch you.</p></div></aside>`;
+}
 function choosePage(L) {
-  const s = L.slot, D = COSMETICS[s], id = L.pick?.slot === s ? L.pick.id : s === 'emote' ? save.emotes[L.nr] || save.emotes[0] : inUse(s), own = owns(s, id), all = listOf(s), n = all.filter(k => owns(s, k)).length, mine = s !== 'outfit' && s !== 'loading' && Object.values(D).some(d => d.custom), sets = s === 'emote' ? { ...EMOTE_CATS } : mine ? {} : null, d = D[id]; if (sets) { delete sets.custom; if (mine) sets.custom = 'Custom'; }
+  if (L.slot === 'banner') return bannerPage(L); const s = L.slot, D = COSMETICS[s], id = L.pick?.slot === s ? L.pick.id : s === 'emote' ? save.emotes[L.nr] || save.emotes[0] : inUse(s), own = owns(s, id), all = listOf(s), n = all.filter(k => owns(s, k)).length, mine = s !== 'outfit' && s !== 'loading' && Object.values(D).some(d => d.custom), sets = s === 'emote' ? { ...EMOTE_CATS } : mine ? {} : null, d = D[id]; if (sets) { delete sets.custom; if (mine) sets.custom = 'Custom'; }
   const link = MAKE[s] && L.app.admin ? `<a class="btn slim" href="maker.html#${MAKE[s]}" target="_blank" rel="noopener">${ICON.plus}Make your own</a>` : '', test = s === 'outfit' && L.app.admin ? '<a class="btn slim" href="test.html">Test movements</a>' : '', off = s === 'emote' && save.emotes[L.nr] && save.emotes.length > 1;
-  return `<section class="pane pk"><div class="pkh"><h2>Selecting</h2><span>${ONE[s]}${s === 'emote' ? ` ${Math.min(L.nr, save.emotes.length) + 1}` : ''}${ICON[GICON[s]]}</span></div><div class="pkk">${GEAR.map(k => `<button class="${s === k ? 'on' : ''}" data-slot="${k}" aria-label="${ONE[k]}" title="${ONE[k]}">${ICON[GICON[k]]}</button>`).join('')}</div>
+  return `<section class="pane pk"><div class="pkh"><h2>Selecting</h2><span>${ONE[s]}${s === 'emote' ? ` ${Math.min(L.nr, save.emotes.length) + 1}` : ''}${ICON[GICON[s]]}</span></div>${kinds(s)}
       <div class="tools"><label class="find">${ICON.find}<input type="text" id="find" placeholder="Search ${MANY[s]}" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(L.find)}"></label><select id="sort" aria-label="Order">${[['own', 'Unlocked first'], ['rare', 'Rarest first'], ['name', 'By name']].map(([k, t]) => `<option value="${k}"${L.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="tick${L.set === 'fav' ? ' on' : ''}" data-set="${L.set === 'fav' ? 'all' : 'fav'}" aria-label="Only favourites" title="Only favourites">${ICON.star}</button></div>
       ${sets ? `<div class="chips lite">${[['all', 'All'], ...Object.entries(sets)].map(([k, t]) => `<button class="chip${L.set === k ? ' on' : ''}" data-set="${k}">${t}</button>`).join('')}</div>` : ''}<div class="sc"><div class="grid">${gridOf(L)}</div></div>
       <div class="pkb">${link}${test}${off ? '<button class="btn dark" data-a="unemote">Take off</button>' : ''}<button class="btn dark" data-a="lockless">Back</button><button class="btn sv" data-a="equip" ${own ? '' : 'disabled'}>Save and exit</button></div></section>
@@ -46,7 +55,7 @@ export function gridOf(L) {
 
 /** puts on what is being looked at: an emote goes into the place of the wheel that was opened, and trades places if it was on it already */
 export function putOn(L) {
-  const { slot, id } = L.pick || {}; if (!slot || !owns(slot, id)) return false; if (slot !== 'emote') { if (slot === 'outfit' && STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } save.look[slot] = id; return true; }
+  const { slot, id } = L.pick || {}; if (slot === 'banner') { if (readFlag(id)) save.look.banner = id; return true; } if (!slot || !owns(slot, id)) return false; if (slot !== 'emote') { if (slot === 'outfit' && STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } save.look[slot] = id; return true; }
   const E = save.emotes, at = Math.min(L.nr, E.length, WHEEL - 1), i = E.indexOf(id); if (i === at) return true; if (i < 0) E[at] = id; else if (at < E.length) [E[i], E[at]] = [E[at], E[i]]; return true;
 }
 
@@ -57,7 +66,7 @@ export function shuffle() {
   if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s of GEAR) { const l = listOf(s).filter(k => owns(s, k)); if (!l.length) continue; if (s !== 'emote') { const other = l.filter(k => k !== inUse(s)); save.look[s] = some(other.length ? other : l); } else save.emotes = l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, WHEEL).map(x => x[1]); }
 }
 /** wears a saved set. what is not in the locker any more stays as it is now */
-export function wearPreset(i) { const P = save.presets[i]; if (!P) return false; if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s in save.look) if (COSMETICS[s]?.[P.look[s]] && owns(s, P.look[s])) save.look[s] = P.look[s]; const e = P.emotes.filter(k => EMOTES[k] && owns('emote', k)); if (e.length) save.emotes = e.slice(0, WHEEL); return true; }
+export function wearPreset(i) { const P = save.presets[i]; if (!P) return false; if (STYLE.skin) { STYLE.skin = null; STYLE.off?.(); } for (const s in save.look) if (COSMETICS[s]?.[P.look[s]] && owns(s, P.look[s])) save.look[s] = P.look[s]; if (readFlag(P.look.banner)) save.look.banner = P.look.banner; const e = P.emotes.filter(k => EMOTES[k] && owns('emote', k)); if (e.length) save.emotes = e.slice(0, WHEEL); return true; }
 /** keeps what is on right now, at a new place or instead of an older set */
 export function keepPreset(i = save.presets.length) { if (i >= PRESETS) return false; save.presets[i] = { look: { ...save.look }, emotes: [...save.emotes] }; return true; }
 /** the window for loading and saving. done(): something was chosen */

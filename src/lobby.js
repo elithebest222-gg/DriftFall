@@ -11,6 +11,7 @@ import { pic, tickThumbs } from './thumbs.js';
 import { baseOf, frame, kindOf, ranksHTML, withOthers, withRank } from './pages.js';
 import { gridOf, inUse, keepPreset, nameTag, presetSheet, putOn, shuffle, wearPreset } from './lockerview.js';
 import { pickTier, slideTo } from './passview.js';
+import { ledgerHTML } from './careerview.js';
 import { nightOf, untilNew } from './shop.js';
 import { settingsForm } from './settings.js';
 import { CHROMEBOOK, padSheet } from './trackpad.js';
@@ -26,7 +27,7 @@ import { damp, clamp, wrap } from './util.js';
 
 const ORDER = [[-1.12, -1.25], [.98, -1.4], [1.82, -.95]], TOP = .104, V = new THREE.Vector3(), PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy', loading: 'plain' };
 // where the hero stands on each page: x = place across the screen, d = distance of the camera, y = height it looks at
-const VIEW = { play: { x: .5, d: 4.9, y: .88 }, pass: { x: .52, d: 2.95, y: 1.2 }, road: { x: .52, d: 2.95, y: 1.2 }, quests: { x: .72, d: 6, y: 1.02 }, locker: { x: .6, d: 3.45, y: .97 }, pick: { x: .72, d: 4.1, y: .94 }, gaze: { x: .5, d: 3.8, y: .96 }, profile: { x: .72, d: 6, y: 1.02 }, shop: { x: .47, d: 5.6, y: 1.04 }, modes: { x: .5, d: 6.4, y: 1.04 }, compete: { x: .5, d: 6.4, y: 1.04 } }, ALONE = new Set(['modes', 'compete']);
+const VIEW = { play: { x: .5, d: 4.9, y: .88 }, pass: { x: .52, d: 2.95, y: 1.2 }, road: { x: .52, d: 2.95, y: 1.2 }, quests: { x: .72, d: 6, y: 1.02 }, locker: { x: .6, d: 3.45, y: .97 }, pick: { x: .72, d: 4.1, y: .94 }, gaze: { x: .5, d: 3.8, y: .96 }, profile: { x: .72, d: 6, y: 1.02 }, shop: { x: .47, d: 5.6, y: 1.04 }, modes: { x: .5, d: 6.4, y: 1.04 }, compete: { x: .5, d: 6.4, y: 1.04 } }, ALONE = new Set(['modes', 'compete', 'profile']);
 
 export class Lobby {
   constructor(app) {
@@ -49,7 +50,7 @@ export class Lobby {
   lookKey() { return JSON.stringify(save.look); }
   redress() { const p = this.look1 ? { slot: this.look1.s, id: this.look1.id } : this.pick; this.dress(p?.slot, p?.id); }
   /** pages without the stage: nothing has to be drawn behind them */
-  get plain() { return this.tab === 'shop' && !this.look1 || this.tab === 'compete'; }
+  get plain() { return this.tab === 'shop' && !this.look1 || this.tab === 'compete' || this.tab === 'profile'; }
   /** a loading screen that is being looked at covers the whole stage */
   poster(id) { this.el.style.backgroundImage = id ? loadingBack(id) : ''; this.el.classList.toggle('poster', !!id); }
   /** dress the hero, optionally with something that is only being looked at */
@@ -91,7 +92,7 @@ export class Lobby {
   click(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset, say = n => audio.ui(n || 'ui_pick'); if (d.tab) { say('ui_tab'); this.close(); this.go(d.tab); }
     else if (d.slot) { say('ui_tab'); this.choose1(d.slot, d.nr); }
-    else if (d.set) { say('ui_tab'); this.set = d.set; this.drawn = ''; this.draw(); } else if (d.diff) { say(); save.settings.difficulty = d.diff; persist(); this.draw(); } else if (d.q) { say('ui_tab'); this.qtab = d.q; this.drawn = ''; this.draw(); }
+    else if (d.set) { say('ui_tab'); this.set = d.set; this.drawn = ''; this.draw(); } else if (d.diff) { say(); save.settings.difficulty = d.diff; persist(); this.draw(); } else if (d.lane) { say('ui_tab'); this.lane = d.lane; this.draw(); } else if (d.q) { say('ui_tab'); this.qtab = d.q; this.drawn = ''; this.draw(); }
     else if (d.ranked) { say(); save.settings.ranked = d.ranked === '1'; this.choose(save.mode); this.draw(); } else if (d.m) { say(); this.choose(d.m); this.go('play'); } else if (d.step) { say('ui_step'); const l = kindOf(save.mode)[1]; this.choose(l[(l.indexOf(baseOf(save.mode)) + +d.step + l.length) % l.length]); this.draw(); }
     else if (d.cup) { if (this.cup === d.cup && !this.cupx) this.act('cupmore'); else { say(); this.cup = d.cup; this.draw(); } } else if (d.cups) { say('ui_step'); this.cupDir = +d.cups; this.cup = cupStep(this.cup, +d.cups); this.draw(); } else if (d.wb) { say(); this.wall = d.wb === 'all'; boardDraw(this); } else if (d.pick) { say(); const [slot, id] = d.pick.split(':'); this.pick = { slot, id }; this.dress(slot, id); this.draw(); }
     else if (d.tier) { say(); this.tier(+d.tier); } else if (d.page) { say('ui_step'); slideTo(this, +d.page * Math.max(1, (this.fits || 9) - 2), this.steps.length); this.draw(); } else if (d.look) { say(); const [s, id] = d.look.split(':'); this.tab = 'shop'; this.look1 = { s, id }; this.dress(s, id); this.draw(); }
@@ -118,9 +119,9 @@ export class Lobby {
     else if (a === 'full') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => N.say('This page may not use the full screen')); this.close(); } else if (a === 'fill') { save.settings.fill = !save.settings.fill; persist(); this.draw(); }
     else if (a === 'online') this.text('How online play works', N.rooms || !N.url ? '<p>There is no game server behind this page. One player\'s browser runs the match and the others connect to it directly, with bots filling the empty places.</p><p>A free public service (PeerJS) introduces the browsers to each other. Direct connections mean that the computers in a match can see each other\'s internet address, as in a video call.</p><p>The leaderboard of the tournaments works the same way: while you look at it or play a cup, your browser swaps names and points with the other players. You can take yourself off it under Settings, Account.</p><p>If the player who hosts closes the page, the match ends. Some school and company networks block direct connections; everything can still be played offline.</p><p>Coins, levels and items belong to your account, or stay in this browser if you have none.</p>' : '<p>You are connected to a game server. It runs every match and keeps your profile, so nobody can change damage, coins or experience on their own computer.</p>');
     else if (a === 'cupmore' || a === 'cupless') { this.cupx = a === 'cupmore'; this.draw(); } else if (a === 'cupinfo') this.text(...cupInfo(this.cup), 'wide cupi'); else if (a === 'cuptable') cupSheet(this); else if (a === 'myname') this.settings('account'); else if (a === 'listme') { save.settings.listed = true; persist(); this.app.board.relist(); this.draw(); } else if (a === 'cupnew') { save.cup.open = null; persist(); this.draw(); }
-    else if (a === 'trailer') this.film();
+    else if (a === 'trailer') this.film(); else if (a === 'ledger') this.text('Coin history', ledgerHTML(), 'wide');
     else if (a === 'credits') this.text('Credits', '<p>DRIFTFALL is an original game. Its characters, island, weapons and interface were made for it.</p><p>Built with three.js and PeerJS (MIT). Font: Montserrat (SIL Open Font License). Every other source is listed in the file CREDITS.md that comes with the game.</p>');
-    else if (a === 'reset') { save.look = { ...PLAIN }; this.pick = null; this.changed(); this.fit(); this.draw(); } else if (a === 'equip') { if (this.pick && putOn(this)) { this.changed(); audio.play('cloth', { fixed: true }); } this.act('lockless'); }
+    else if (a === 'reset') { save.look = { ...PLAIN, banner: save.look.banner }; this.pick = null; this.changed(); this.fit(); this.draw(); } else if (a === 'equip') { if (this.pick && putOn(this)) { this.changed(); audio.play('cloth', { fixed: true }); } this.act('lockless'); }
     else if (a === 'lockless') { this.choosing = false; this.pick = null; this.fit(); this.drawn = ''; this.draw(); } else if (a === 'gaze' || a === 'ungaze') { this.gaze = a === 'gaze'; this.drawn = ''; this.draw(); }
     else if (a === 'shuffle') { shuffle(); this.pick = null; this.changed(); this.fit(); this.draw(); } else if (a === 'presets') this.modal(presetSheet(b?.dataset.go || 'load', (what, i) => { if (what === 'close') { audio.ui('ui_back'); this.close(); return; } if (what === 'drop') { audio.ui('ui_off'); this.changed(); return; } if (!(what === 'load' ? wearPreset(i) : keepPreset(i))) return; audio.ui('ui_equip'); this.close(); this.changed(); this.fit(); this.draw(); if (what === 'save') this.app.net.say(`Saved as preset ${i + 1}`); }));
     else if (a === 'unemote') { if (save.emotes.length > 1) save.emotes.splice(this.nr, 1); this.changed(); this.act('lockless'); }

@@ -1,5 +1,6 @@
 // The vocabulary shared by the server and the client of an online match: which calls may be relayed, how things are written down.
 import { WEAPONS, CONSUMABLES, AMMO, MATERIALS, TRAPS, COSMETICS } from '../config.js';
+import { readFlag } from '../banners.js';
 
 export const MODE = ['ground', 'swim', 'dive', 'glide', 'bus'];
 /** screen calls the server may trigger on a client. anything else is ignored on both ends */
@@ -15,7 +16,7 @@ export const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000)
 
 const PLAIN = { outfit: 'ranger', back: 'none', pickaxe: 'default', glider: 'canopy' }, int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 /** a look or name written by somebody else's machine: only things that exist, only harmless characters */
-export const cleanLook = l => Object.fromEntries(Object.entries(PLAIN).map(([s, d]) => [s, typeof l?.[s] === 'string' && Object.hasOwn(COSMETICS[s], l[s]) ? l[s] : d]));
+export const cleanLook = l => { const o = Object.fromEntries(Object.entries(PLAIN).map(([s, d]) => [s, typeof l?.[s] === 'string' && Object.hasOwn(COSMETICS[s], l[s]) ? l[s] : d])); if (readFlag(l?.banner)) o.banner = l.banner; return o; };
 /** names that nobody should have to read, written shifted by 13 letters. the first are found anywhere in a name, the others only as a word of their own */
 const RUDE = 'shpx fuvg ovgpu phag avttre avttn snttbg juber fyhg cravf intvan chffl qvyqb cbea uvgyre anmv encvfg nffubyr ergneq pbpxfhpx oybjwbo wvmm cnrqb crqbcuvy', WORDS = 'nff nefr qvpx pbpx snt phz frk frkl gvg gvgf encr xxx nany ubr jnax jnaxre obbo obbof uragnv xlf', plain = t => t.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97)).split(' '), rude = plain(RUDE), words = new Set(plain(WORDS)), LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b' };
 export function isRude(n) { const low = String(n).normalize('NFKD').toLowerCase().replace(/[^a-z0-9 _.\-]/g, ''), leet = low.replace(/[a-z0-9]+/g, w => /[a-z]/.test(w) ? w.replace(/[0134578]/g, c => LEET[c]) : w); return [low, leet].some(s => { const all = s.replace(/[^a-z]/g, ''); return rude.some(w => all.includes(w)) || s.split(/[^a-z]+/).some(w => words.has(w)) || words.has(all); }); }

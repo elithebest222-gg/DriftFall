@@ -1,6 +1,7 @@
 // Profile rules shared by the browser and the server: experience, levels, coins with an audited ledger, challenges and unlocks.
 // Every function works on a plain profile object, so the same code runs against local storage and against the server's database.
 import { COINS, COSMETICS, MILESTONES, MODES, PASS, QUESTS, priceOf, skinFor, starter } from './config.js';
+import { PLAIN_FLAG, readFlag } from './banners.js';
 import { rankMatch } from './ranks.js';
 import { CUP_PAY, cupMode, cupNext, prizeOf } from './cups.js';
 import { season, seasonStat, sourceOf } from './seasons.js';
@@ -11,7 +12,7 @@ export const VERSION = 7;
 export const PRESETS = 12;
 export const freshProfile = () => ({
   v: VERSION, name: 'You', pid: '', coins: 600, xp: 0, passClaimed: 0, owned: { outfit: ['ranger'], back: ['none', 'pack'], pickaxe: ['default', 'crowbar'], glider: ['canopy', 'trooper'], emote: ['hello', 'twist', 'jacks', 'curtain'], loading: ['plain'] },
-  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain' }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, presets: [], ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
+  look: { outfit: 'ranger', back: 'pack', pickaxe: 'default', glider: 'canopy', loading: 'plain', banner: PLAIN_FLAG }, emotes: ['twist', 'hello', 'jacks', 'curtain'], fav: [], stats: {}, questBase: {}, done: {}, best: {}, found: [], event: {}, rank: { p: 0, top: 0, n: 0 }, presets: [], ledger: [{ id: 'open', t: 0, type: 'opening', amount: 600, balance: 600, note: 'Welcome gift' }], seen: [],
 });
 
 // ---------------------------------------------------------------- levels
@@ -67,12 +68,17 @@ export function claimRoad(p) { const S = season(), w = road(p), r = S?.track[w.c
 
 /** what a finished match pays: [[type, amount, note]] */
 export const matchCoins = (m, kills, won, place) => m.practice || m.creative ? [] : [['eliminations', Math.min(COINS.max, kills * (m.goal ? COINS.round : COINS.elim)), `${kills} elimination${kills === 1 ? '' : 's'}`], ['victory', won ? m.goal ? COINS.duel : COINS.win : 0, 'Victory'], ['placement', m.br && !won ? COINS.place[Math.min(4, Math.floor((place - 1) / 2))] || 0 : 0, `Finished #${place}`]].map(([k, n, t]) => [k, Math.round(n * (m.pay || 1)), t]);
+/** the career page counts per kind of match. top: the two places that count besides the win */
+export const LANES = [{ id: 'solo', name: 'Solo', top: [10, 25] }, { id: 'duo', name: 'Duo', top: [5, 12] }, { id: 'trio', name: 'Trio', top: [4, 8] }, { id: 'squad', name: 'Squad', top: [3, 6] }, { id: 'ltm', name: 'LTM' }];
+export const laneOf = m => LANES[m?.br && !m.quick && !m.lives && !m.cup && m.team <= 4 ? m.team - 1 : 4];
+function laneMatch(p, m) { const l = laneOf(Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null), b = k => bump(p, `${l.id}.${k}`); b('n'); if (m.won) b('w'); if (m.kills > 0) bump(p, l.id + '.k', Math.min(99, Math.floor(m.kills))); if (l.top && m.place <= l.top[0]) b('a'); if (l.top && m.place <= l.top[1]) b('b'); }
+
 /**
  * Books a finished match once. m: {id, mode, br, place, won, kills, teams, xp: [[kind, count, amount]], stats, season: its id}
  * Returns what the reward screen shows, or null when this match was booked before.
  */
 export function bookMatch(p, m, coins) {
-  const id = 'match:' + m.id; if (p.seen.includes(id)) return null; p.seen.push(id); const before = p.xp, xp = Math.round(m.xp.reduce((a, e) => a + e[2], 0)); addXp(p, xp); bump(p, 'matches'); if (m.won) bump(p, 'wins'); if (MODES[m.mode]?.quick) { bump(p, 'blitz'); if (m.won) bump(p, 'blitzwins'); } const S = m.season && season()?.id === m.season ? season() : null; if (S) bump(p, seasonStat(S, 'play'));
+  const id = 'match:' + m.id; if (p.seen.includes(id)) return null; p.seen.push(id); const before = p.xp, xp = Math.round(m.xp.reduce((a, e) => a + e[2], 0)); addXp(p, xp); bump(p, 'matches'); if (m.won) bump(p, 'wins'); laneMatch(p, m); if (MODES[m.mode]?.quick) { bump(p, 'blitz'); if (m.won) bump(p, 'blitzwins'); } const S = m.season && season()?.id === m.season ? season() : null; if (S) bump(p, seasonStat(S, 'play'));
   const M = Object.hasOwn(MODES, m.mode) ? MODES[m.mode] : null, rank = M?.ranked ? rankMatch(p, M, m.won ? 1 : Math.max(2, m.place), m.kills) : null; if (rank) { bump(p, 'ranked'); coins = [...coins, ...rank.coins]; }
   if (m.br && m.place <= 10) { bump(p, 'top10'); if (S) bump(p, seasonStat(S, 'top')); } for (const e of coins) if (e[1] > 0) transact(p, `${id}:${e[0]}`, e[0], Math.round(e[1]), e[2]); const b = p.best[m.mode]; if (!b || m.place < b.place || (m.place === b.place && m.kills > b.kills)) p.best[m.mode] = { place: m.place, kills: m.kills };
   return { xp, before, after: p.xp, coins: coins.reduce((a, e) => a + Math.max(0, Math.round(e[1])), 0), lines: m.xp, coinLines: coins.filter(e => e[1] > 0), unlocked: unlocks(p), rank: rank && { from: rank.from, to: rank.to, lines: rank.lines } };
@@ -117,13 +123,13 @@ export function migrate(s) {
   const d = freshProfile(); if (!s || typeof s !== 'object') return d; const old = !(s.v >= 2); for (const k in d) { if (s[k] === undefined || typeof s[k] !== typeof d[k] || Array.isArray(s[k]) !== Array.isArray(d[k])) continue; d[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; } d.v = VERSION; if (!/^[\w-]{6,40}$/.test(d.pid)) d.pid = ''; if (s.winter?.stars && !d.event.winterfest) d.event.winterfest = { stars: s.winter.stars | 0, claimed: s.winter.claimed | 0 };
   if (old) { const l = Math.floor((s.xp || 0) / 1000) + 1, f = (s.xp || 0) % 1000 / 1000; d.xp = Math.round(levelXp(l) + f * levelCost(l)); d.ledger = [{ id: 'open', t: Date.now(), type: 'opening', amount: d.coins | 0, balance: d.coins | 0, note: 'Balance from the previous version' }]; }
   if (!(s.v >= VERSION)) { d.seen = d.seen.filter(x => typeof x === 'string'); audit(d); payBack(d); delete d.look.hair; } if (!(s.v >= 7)) keepOld(d); for (const slot in d.owned) if (!COSMETICS[slot]) delete d.owned[slot];
-  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => typeof id === 'string' && (Object.hasOwn(COSMETICS[slot], id) || kept(slot, id))).slice(0, 1000); } for (const slot in d.look) if (!(slot in freshProfile().look)) delete d.look[slot]; else if (!owns(d, slot, d.look[slot]) && !kept(slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; if (!kept('outfit', d.look.outfit)) d.look.outfit = worn(d); d.emotes = d.emotes.filter(id => owns(d, 'emote', id) || kept('emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = freshProfile().emotes; d.presets = sets(d.presets); d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
+  for (const slot in COSMETICS) { d.owned[slot] = [...new Set([...(freshProfile().owned[slot] || []), ...(d.owned[slot] || [])])].filter(id => typeof id === 'string' && (Object.hasOwn(COSMETICS[slot], id) || kept(slot, id))).slice(0, 1000); } for (const slot in d.look) if (!(slot in freshProfile().look)) delete d.look[slot]; else if (slot === 'banner') d.look.banner = readFlag(d.look.banner) ? d.look.banner : PLAIN_FLAG; else if (!owns(d, slot, d.look[slot]) && !kept(slot, d.look[slot])) d.look[slot] = freshProfile().look[slot]; if (!kept('outfit', d.look.outfit)) d.look.outfit = worn(d); d.emotes = d.emotes.filter(id => owns(d, 'emote', id) || kept('emote', id)).slice(0, 8); if (!d.emotes.length) d.emotes = freshProfile().emotes; d.presets = sets(d.presets); d.coins = Math.max(0, d.coins | 0); d.xp = Math.max(0, d.xp | 0); { const r = d.rank, i = v => Math.max(0, Math.min(1e6, Math.floor(v) || 0)); d.rank = { p: i(r.p), top: Math.max(i(r.p), i(r.top)), n: i(r.n) }; } audit(d); return d;
 }
 
 /** the character somebody has on: one of their own, or the one everybody has */
 const worn = p => { const id = skinFor(p.look.outfit); return owns(p, 'outfit', id) ? id : starter(); };
 /** the custom files have been read: whatever is not in them any more is taken off */
-export function trim(p) { const f = freshProfile(); for (const slot in f.look) if (!COSMETICS[slot][p.look[slot]] || slot !== 'outfit' && !owns(p, slot, p.look[slot])) p.look[slot] = f.look[slot]; p.look.outfit = worn(p); p.emotes = p.emotes.filter(id => COSMETICS.emote[id] && owns(p, 'emote', id)); if (!p.emotes.length) p.emotes = f.emotes; return p; }
+export function trim(p) { const f = freshProfile(); for (const slot in f.look) if (slot === 'banner') p.look.banner = readFlag(p.look.banner) ? p.look.banner : PLAIN_FLAG; else if (!COSMETICS[slot][p.look[slot]] || slot !== 'outfit' && !owns(p, slot, p.look[slot])) p.look[slot] = f.look[slot]; p.look.outfit = worn(p); p.emotes = p.emotes.filter(id => COSMETICS.emote[id] && owns(p, 'emote', id)); if (!p.emotes.length) p.emotes = f.emotes; return p; }
 
 /**
  * Joins what was played on two devices since they last agreed. base: what both started from (null = a new profile), mine: this device, theirs: the online copy.

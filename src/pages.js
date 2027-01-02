@@ -11,13 +11,15 @@ import { LAST, PAY, ROMAN, STEP, TIERS, TOP, rankAt } from './ranks.js';
 import { clamp } from './util.js';
 import { cupPage } from './cupview.js';
 import { GEAR, ONE, listOf, lockerPage } from './lockerview.js';
+import { flag, flagOf } from './banners.js';
+import { careerPage } from './careerview.js';
 import { passPage, roadPage } from './passview.js';
 import { CUP_LEVEL, cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { READY } from './readygames.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.69.0';
+export const VERSION = '4.70.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -70,12 +72,12 @@ const PAGES = {
   play(L) {
     const N = L.app.net, q = levelInfo(save.xp), P = N.party, lead = !P || P.leader === N.uid, on = !lead && Object.hasOwn(MODES, P.mode) ? P.mode : save.mode, m = MODES[on] || MODES.solo, [group, list] = kindOf(on), kind = m.cup ? 'Tournament' : group, lock = lead ? '' : ' disabled', best = save.best[on], sub = m.quick ? 'One minute' : m.lives ? `Back in ${m.respawn} seconds` : m.br ? m.team > 1 ? `Teams of ${m.team}` : 'Free for all' : m.sub.split(',')[0], now = save.passClaimed, from = Math.max(0, Math.min(now, PASS.length - 10)), goals = missions(L), many = N.ready && P?.members.length > 1, colour = (i, side) => many && m.versus ? SIDES[side ? 1 : 0].color : TEAM_COLORS[i], mine = P?.members.find(x => x.me)?.side;
     const state = N.queue ? ['go', 'finding players'] : P?.members.length > 1 && !lead ? ['', 'waiting for the leader'] : ['go', P?.members.length > 1 ? 'party leader' : 'ready'];
-    const tag = (at, name, col, st, crown) => `<div class="namep" data-at="${at}"><i style="--t:${col}">${crown ? ICON.crown : ''}${ICON.shield}</i><b>${esc(name)}<u class="spk">${SAYS}</u></b><small class="${st[0]}">${st[1]}</small></div>`, next = PASS[now], S = L.season;
+    const tag = (at, name, col, st, crown, fl) => `<div class="namep" data-at="${at}"><i style="--t:${col}">${crown ? ICON.crown : ''}${flag(fl)}</i><b>${esc(name)}<u class="spk">${SAYS}</u></b><small class="${st[0]}">${st[1]}</small></div>`, next = PASS[now], S = L.season;
     return `<aside class="lp"><h2>${S ? S.name : 'Driftfall'}</h2><button class="me" data-tab="profile" aria-label="Profile"><span class="lv">Level ${q.level}</span>${bar(q.into / q.need)}<small>${n0(q.into)} / ${n0(q.need)} XP</small><span class="av">${next?.item ? pic(...next.item, COSMETICS[next.item[0]][next.item[1]].rarity) : next ? coin : ICON.check}</span></button>
         ${S ? `<button class="seas" data-tab="road"><h3>Reward road</h3><small>${star}${road().stars} stars</small></button>` : ''}<button class="punch" data-tab="pass"><h3>Battle pass</h3><small>${passReady() ? `${passReady()} to collect` : `${now} of ${PASS.length}`}</small><span>${PASS.slice(from, from + 10).map((r, k) => `<i class="${from + k < now ? 'got' : from + k < now + passReady() ? 'can' : ''}">${from + k < now ? ICON.check : r.item ? `${r.item[0] === 'outfit' ? `<s>${ICON.user}</s>` : ''}${pic(...r.item, COSMETICS[r.item[0]][r.item[1]].rarity)}` : `<u>${r.coins}</u>`}</i>`).join('')}</span></button>
         <button class="mis" data-tab="quests"><h3>XP missions</h3><small>${goals.kind}</small>${goals.list.map(x => `<span><b>${x.q.text}</b>${bar(x.n / x.q.goal)}<em>${n0(Math.min(x.n, x.q.goal))} / ${n0(x.q.goal)}</em></span>`).join('')}</button></aside>
       ${acctChip(L)}
-      ${tag('hero', nick(L), colour(0, mine), state, lead)}${L.mates.map((c, i) => tag(i, c.friend.name, colour(i + 1, c.friend.side), N.ready ? ['go', c.friend.lead ? 'party leader' : 'in the party'] : ['go', 'AI teammate'], c.friend.lead)).join('')}
+      ${tag('hero', nick(L), colour(0, mine), state, lead, save.look.banner)}${L.mates.map((c, i) => tag(i, c.friend.name, colour(i + 1, c.friend.side), N.ready ? ['go', c.friend.lead ? 'party leader' : 'in the party'] : ['go', 'AI teammate'], c.friend.lead, flagOf(c.friend.look, c.friend.name))).join('')}
       ${[0, 1, 2].map(i => L.mates.length > i ? '' : `<button class="free" data-at="f${i}" data-a="party" aria-label="Invite a friend">${ICON.plus}</button>`).join('')}
       <button class="region ${N.state}" data-a="network">${N.ready ? N.rooms ? 'Online: direct' : 'Online: server' : N.state === 'connecting' ? 'Connecting' : 'Offline'}</button>
       <div class="base">${MAKER}${PARTNER}<button class="film" data-a="trailer">${ICON.play}Trailer</button></div>
@@ -106,8 +108,5 @@ const PAGES = {
       <p class="fair">Everything here only changes how you look and gives no advantage. New items come every night at 8 pm. Coins are only ever earned by playing.${L.app.admin ? ` <a class="btn slim" href="maker.html#shop" target="_blank" rel="noopener">${ICON.gear}Change the shop</a>` : ''}</p>
       ${day.length > 6 ? `${head('More tonight')}<div class="more">${day.slice(6).map(x => card(x, x.s === 'loading' ? 'wide' : '')).join('')}</div>` : ''}${head('Next at 8 pm')}<div class="more">${soon.map(x => `<div class="offer soon" style="${rarityVars(x.d.rarity)}">${pic(x.s, x.id, x.d.rarity)}<span class="inf"><small>${ONE[x.s]}</small></span></div>`).join('')}</div></div></section>`;
   },
-  profile(L) {
-    const s = save.stats, q = levelInfo(save.xp), m = Math.max(1, s.matches || 0), S = [['Matches', s.matches], ['Wins', s.wins], ['Eliminations', s.elims], ['Per match', ((s.elims || 0) / m).toFixed(1)], ['Headshots', s.headshots], ['Revives', s.revives], ['Reboots', s.reboots], ['Chests', s.chests], ['Pieces built', s.builds], ['Tournaments', s.cups], ['Cups won', s.cupwins], ['On foot', `${((s.distance || 0) / 1000).toFixed(1)} km`]], things = GEAR.flatMap(s => listOf(s).map(k => owns(s, k))), own = things.filter(Boolean).length;
-    return box('pane list prof', `<div class="hd">${title(esc(save.name === 'You' ? 'Profile' : save.name))}<span class="two"><button class="btn slim go" data-a="account">${ICON.lock}${L.app.accounts.me ? 'Account' : 'Save in an account'}</button><button class="btn slim" data-tab="play">${ICON.left}Back</button></span></div>${hex(q.level)}<div class="xpi"><b>${n0(q.into)} of ${n0(q.need)} XP</b><small>${n0(save.xp)} XP in total, ${own} of ${things.length} things in the locker. ${online() ? 'Stored on the server' : L.app.accounts.me ? esc(L.app.accounts.status[0]) : 'Stored in this browser'}.</small>${bar(q.into / q.need)}</div><div class="sc"><div class="rkp">${rankTag()}<small>Best rank ${rankAt(save.rank.top).name}, ${n0(save.rank.n)} ranked match${save.rank.n === 1 ? '' : 'es'}</small></div><dl class="stats">${S.map(([a, b]) => `<div><dt>${a}</dt><dd>${typeof b === 'string' ? b : n0(b)}</dd></div>`).join('')}</dl><h3 class="sub">Coins: ${n0(save.coins)}</h3><table class="ledger">${save.ledger.slice(-40).reverse().map(e => `<tr><td>${esc(e.note || e.type)}</td><td>${new Date(e.t || Date.now()).toLocaleDateString()}</td><td class="${e.amount < 0 ? 'neg' : ''}">${e.amount > 0 ? '+' : ''}${e.amount}</td><td>${n0(e.balance)}</td></tr>`).join('')}</table></div>`);
-  },
+  profile: careerPage,
 };
