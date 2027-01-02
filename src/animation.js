@@ -60,8 +60,9 @@ const RH = .07, LH = -.13, PALM = .08, grip = (hand, up, spike, o) => { const y 
 /** SWING: how long a swing takes. HEWS: clips in which the pickaxe is moved. HAND: how long one swing needs to take over from another. SETTLE: how long the arms take from one thing in the hands to the next */
 const SWING = .54, HEWS = /^(t:)?(chop|pick_equip)/, HAND = .1, SETTLE = .2;
 const ARMS = ['l', 'r'].flatMap(s => ['clavicle_', 'upperarm_', 'lowerarm_', 'hand_'].map(b => b + s)), _off = new THREE.Quaternion(), _h0 = { l: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, r: { p: new THREE.Vector3(), q: new THREE.Quaternion() } };
-const TOOL = {
-  ready: grip([-.15, -.2, .28], [-.42, .88, .2], [.15, -.1, 1]), run: grip([-.1, -.2, .29], [-.74, .62, .24], [.2, -.1, 1]),
+/** HIGH: carrying it, the right hand is closer to the head than in a swing */
+const HIGH = .28, TOOL = {
+  ready: grip([-.36, -.17, .12], [-.86, .38, -.34], [-.3, -.1, 1]), run: grip([-.33, -.2, .14], [-.78, .56, -.28], [-.3, -.1, 1]),
   // at: how much of the swing has passed. the hit counts at .43. ease: over 1 it speeds up, under 1 it slows down. turn, bend: the back
   chop: [grip([-.24, .08, .18], [-.42, .72, -.5], [0, .64, .77], { at: 0 }), grip([-.24, .13, .12], [-.4, .62, -.68], [0, .74, .67], { at: .2, ease: .7 }), grip([-.16, -.05, .38], [-.3, .16, .94], [.25, -.95, .25], { at: .43, ease: 1.7 }), grip([.08, -.26, .36], [.78, -.42, .46], [.05, -.8, -.6], { at: .64, ease: .75 }), grip([.06, .02, .26], [.56, .66, -.5], [0, .64, .77], { at: 1 })],
   chop_2: [grip([.06, .02, .26], [.56, .66, -.5], [0, .64, .77], { at: 0 }), grip([.05, .08, .2], [.52, .56, -.64], [0, .74, .67], { at: .2, ease: .7 }), grip([-.08, -.05, .4], [.22, .16, .96], [-.25, -.95, .2], { at: .43, ease: 1.7 }), grip([-.26, -.27, .24], [-.78, -.42, .46], [-.05, -.8, -.6], { at: .64, ease: .75 }), grip([-.24, .08, .18], [-.42, .72, -.5], [0, .64, .77], { at: 1 })],
@@ -72,7 +73,7 @@ const TOOL = {
 };
 
 /** how many seconds the movements of a file take for what the game does with them, and how strongly. ours are made for the speed the game plays them at. DRAW: taking out a gun */
-const TAKES = { throw: [.65], pickup: [.42], chestopen: [.5], cardpick: [.8], hit: [.4, .9], hithead: [.45, .65], roll: [.85], door: [.5] }, DRAW = .45;
+const TAKES = { throw: [.65], pickup: [.42], chestopen: [.5], cardpick: [.8], hit: [.4, .9], hithead: [.45, .65], door: [.5] }, DRAW = .45;
 /** the measured ground speed of a clip, corrected so that the planted foot stays where it is (tests/play.cjs move checks it). only forward running needs it: it fades to the side */
 export const GAIT = { run: .81, sprint: .955 };
 export class Character {
@@ -168,7 +169,7 @@ export class Character {
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
     else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.each || w.model, what.rarity); this.group.add(this.gun.root); if (w.each) { this.gun2 = makeItem(w.each, what.rarity); this.group.add(this.gun2.root); this.left = false; } this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; this.draw = this.draws(w.hold); if (this.draw) this.play(this.draw, { half: 'up', speed: this.meta(this.draw).dur / DRAW, fade: .05, out: .16 }); }
     else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item', time: c.time || 0 }; }
-    else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
+    else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()), at = this.fresh && this.pack.clips[N + 'plan'].seat; if (at) this.attach('main', this.items.main, 'hand_r', 'r', at.r.p, at.r.q); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', at ? at.l.p : new V(.08, -.045, 0), at ? at.l.q : lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }
   setGlider(id) { this.posed = true; if (this.glider) { this.glider.gone?.(); this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); this.glider.far?.(this.lod || 0); } }
   /** the gun that fires: of two they take turns */
@@ -201,7 +202,7 @@ export class Character {
   update(dt) {
     const s = this.s, B = this.bones, M = this.pack.clips; dt = Math.min(dt, .1); this.t += dt; this.posed = true; if (this.next && ((this.next.t -= dt) <= 0 || s.aim || !this.fresh)) this.now();
     this.talk = s.talk || this.talk > .01 ? damp(this.talk, s.talk || 0, s.talk > this.talk ? 40 : 22, dt) : 0; if (!this.shape && (this.talk || this.lip)) this.lips();
-    if (this.fresh) { this.crouchS = damp(this.crouchS ?? 0, s.crouch ? 1 : 0, 26, dt); this.crouchW = damp(this.crouchW, this.crouchS, 26, dt); } else this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); if (this.fresh) { this.runS = damp(this.runS ?? 0, s.aim ? 0 : this.dash || 0, s.aim ? 40 : 18, dt); this.runW = damp(this.runW, this.runS, s.aim ? 40 : 18, dt); } else this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
+    if (this.fresh) { this.crouchS = damp(this.crouchS ?? 0, s.crouch ? 1 : 0, 26, dt); this.crouchW = damp(this.crouchW, this.crouchS, 26, dt); } else this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); if (this.fresh) { this.runS = damp(this.runS ?? 0, s.aim ? 0 : this.dash || 0, s.aim ? 40 : 18, dt); this.runW = damp(this.runW, this.runS, s.aim ? 40 : 18, dt); } else this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planT = /^t:plan/.test(this.one.up?.clip) ? 0 : (this.planT || 0) + dt; this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 - (this.w.up[N + 'sprint_plan'] || 0) : 0, 14, dt); this.dash = 0;
     // --- locomotion weights
     const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.swim;
     if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (!s.grounded) lo.fall = 1;
@@ -240,7 +241,7 @@ export class Character {
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground
       if (Math.abs(this.legs) > .005) for (const b of [B.thigh_l, B.thigh_r]) { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); this.spin(b, q1.setFromAxisAngle(Y, this.legs)); }
       // upper body always faces the aim direction; the pitch is shared along the spine
-      const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && this.hold.cls !== 'dual' ? this.aimW * .42 : 0, pw = lerp(.35, .72, this.aimW) * (this.hold ? 1 : .6);
+      const stance = this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && this.hold.cls !== 'dual' ? this.aimW * .42 : 0, pw = lerp(.35, .72, Math.max(this.aimW, this.planW)) * (this.hold ? 1 : .6);
       if (T) { this.fk(this.chain); this.square(); }
       spine.forEach((b, i) => { b.mq.multiplyQuaternions(b.par.mq, b.quaternion); b.mp.copy(b.position).applyQuaternion(b.par.mq).add(b.par.mp); q1.setFromAxisAngle(Y, (-this.hip * (T ? 1 - Math.max(this.aimW, this.planW) : 1) - stance) / 3); q2.setFromAxisAngle(X, T ? -this.head * pw / 3 + this.push.x : -this.head * pw / 3 + this.aimW * .05 - this.crouchW * this.holdW * .17); q1.premultiply(q2); if (T) q1.multiply(_sq).premultiply(q2.setFromAxisAngle(Z, this.push.z)); if (this.hew.w) q1.premultiply(q2.setFromAxisAngle(Y, this.hew.turn / 3)).premultiply(q2.setFromAxisAngle(X, this.hew.bend / 3)); this.spin(b, q1); });
       this.fk([B.neck_01, B.Head]); q1.setFromAxisAngle(Y, stance * .92 + clamp(s.turn, -.5, .5)); q2.setFromAxisAngle(X, -this.head * (1 - pw) * .8 + this.adsW * .06); q3.setFromAxisAngle(Z, this.adsW * -.12); this.spin(B.Head, q1.premultiply(q2).premultiply(q3));
@@ -275,7 +276,7 @@ export class Character {
     q1.setFromUnitVectors(t6.subVectors(c.mp, b.mp).normalize(), t3.subVectors(t5, b.mp).normalize()); this.spin(b, q1); c.mq.multiplyQuaternions(b.mq, c.quaternion); c.mp.copy(c.position).applyQuaternion(b.mq).add(b.mp);
   }
   arms(dt) {
-    const B = this.bones, s = this.s, w = this.holdW, C = _c.copy(B.upperarm_l.mp).add(B.upperarm_r.mp).multiplyScalar(.5);
+    let w = this.holdW; const B = this.bones, s = this.s, C = _c.copy(B.upperarm_l.mp).add(B.upperarm_r.mp).multiplyScalar(.5);
     if (this.hold?.type === 'build') {
       if (this.fresh) return;   // the clips do it
       // blueprint in the left hand, wrench in the right: held up and out, so both can be seen from behind
@@ -284,9 +285,11 @@ export class Character {
     }
     if (this.hold?.type === 'item') {
       // carry at the chest; drinking tips the bottle to the mouth, bandaging works across the body
-      const u = this.useW = damp(this.useW || 0, s.use ? 1 : 0, 9, dt), dr = s.use === 'drink' ? 1 : 0, bob = Math.sin(this.t * (s.use ? 7 : 2)) * (s.use ? .012 : .005);
+      const u = this.useW = damp(this.useW || 0, s.use ? 1 : 0, 9, dt), calm = this.calmW = damp(this.calmW ?? 1, !this.fresh ? 1 : s.grounded ? 1 - smooth(2.6, 5.4, s.speed) : 0, 9, dt); w *= Math.max(u, calm); /* on the run and in the air the arms swing */ const dr = s.use === 'drink' ? 1 : 0, bob = Math.sin(this.t * (s.use ? 7 : 2)) * (s.use ? .012 : .005);
       this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(lerp(-.16, dr ? -.05 : .02, u), lerp(-.24, dr ? .06 : -.16, u) + bob, lerp(.33, dr ? .2 : .27, u)).add(C), _p.set(-.8, -.8, -.1), this.len.armr, w); this.hand(B.hand_r, 'r', _q.setFromEuler(_e.set(lerp(-.1, dr ? -1.5 : -.3, u), lerp(.35, .9, u), 0)), 'grip', w);
-      if (s.use === 'wrap') { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.16, -.2 - bob, .27).add(C), _p.set(.8, -1, 0), this.len.arml, u * w); } return;
+      if (s.use === 'wrap') { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a.set(.16, -.2 - bob, .27).add(C), _p.set(.8, -1, 0), this.len.arml, u * w); }
+      // in the air the arms hang down at both sides
+      const air = this.airW = damp(this.airW || 0, this.fresh && !s.grounded && !s.use ? 1 : 0, 10, dt); if (air > .01) for (const d of ['l', 'r']) { const m = d === 'l' ? 1 : -1, h = B['hand_' + d], W = air * this.holdW; h.quaternion.slerp(h.rl, W); this.ik(B['upperarm_' + d], B['lowerarm_' + d], h, _a.set(m * .42, -.43, -.06).add(C), _p.set(m, -.1, -.9), this.len['arm' + d], W); } return;
     }
     if (this.hold?.type === 'pickaxe') return this.haft(dt, C, w); if (!this.gun) return; const g = this.gun, H = HOLD[this.hold.cls], aim = this.aimW, ads = this.adsW * aim, run = this.runW, def = this.hold.def; g.root.visible = true; if (g.barrel) { this.whirl = Math.max(0, this.whirl - dt / 1.4); this.turned = ((this.turned || 0) + this.whirl * dt * 26) % 6.2832; g.barrel.rotation.z = this.turned; } if (this.gun2) return this.both(dt, C, w, H, aim, ads, run);
     // blend carry poses: offset + euler (pitch, yaw, roll)
@@ -305,7 +308,7 @@ export class Character {
     _q.setFromEuler(_e.set(-(aimP + pitch + this.rec * .10 + rx), yaw + ry, roll + rz, 'YXZ')); _qa.setFromAxisAngle(X, -aimP);
     _g.set(px, py + br, pz - this.rec * .055).applyQuaternion(_qa).add(C); if (own) { led = this.led(clip, this.one.up.t, C, _qa); _g.lerp(_gp, own); _q.slerp(_gq, own); } const free = this.fresh ? run * (1 - aim) * (1 - k) * (1 - own) : 0; if (this.fresh && !free) this.sway(1 - aim);
     // sprinting in the test version: the hand of the clip carries the gun, instead of the gun leading the hand
-    if (free > .01) { const h = B.hand_r; _qh.copy(GRIPS.rgrip ??= gripQuat('r', 'grip')).multiply(h.rq).invert().premultiply(h.mq); _v5.set(-.012, -.028, -.082).applyQuaternion(_qh).negate().add(h.mp); _q.slerp(_qh, free); _g.lerp(_v5, free); }
+    if (free > .01) { const h = B.hand_r; _qh.copy(GRIPS.rgrip ??= gripQuat('r', 'grip')).multiply(h.rq).invert().premultiply(h.mq); if (this.hold.cls !== 'pistol') { /* a long gun points from the right hand to the left one */ _v4.set(.047, -.04, .037).add(gl).applyQuaternion(_qh).normalize(); _qh.premultiply(q1.setFromUnitVectors(_v4, _v5.subVectors(B.hand_l.mp, h.mp).normalize())); } _v5.set(-.012, -.028, -.082).applyQuaternion(_qh).negate().add(h.mp); _q.slerp(_qh, free); _g.lerp(_v5, free); }
     g.root.position.copy(_g); g.root.quaternion.copy(_q);
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     const wr = led ? w * (1 - own * (1 - led[0])) : w; if (wr > .01) { this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, wr); this.hand(B.hand_r, 'r', _q, 'grip', wr); }
@@ -342,10 +345,11 @@ export class Character {
     _g.lerpVectors(TOOL.ready.p, TOOL.run.p, go); _q.copy(TOOL.ready.q).slerp(TOOL.run.q, go);
     if (H.w) { const S = H.S, k0 = S[H.i - 1], k1 = S[H.i]; _v.lerpVectors(k0.p || _g, k1.p || _g, H.t); _qa.copy(k0.q || _q).slerp(k1.q || _q, H.t); _g.lerp(_v, H.w); _q.slerp(_qa, H.w); }
     const K = this.kept; if (K && K.t < HAND) { const k = smooth(0, 1, K.t / HAND); _g.lerpVectors(K.p, _v.copy(_g), k); _q.copy(q1.copy(K.r).slerp(_q, k)); } (this.toolP ??= new V()).copy(_g); (this.toolQ ??= new Q()).copy(_q);
-    _g.x += Math.cos(a) * .014 * m; _g.y += Math.cos(a * 2 + .6) * .013 * m + Math.sin(this.t * 1.9) * .004; _q.premultiply(q1.setFromAxisAngle(Y, Math.sin(a) * .08 * m)); _qa.setFromAxisAngle(X, -up); _g.applyQuaternion(_qa).add(C); _q.premultiply(_qa);
+    const sw = Math.sin(a) * m * go; _g.x += Math.cos(a) * .014 * m - sw * .07; _g.y += Math.cos(a * 2 + .6) * .013 * m + Math.sin(this.t * 1.9) * .004 + sw * .04; _g.z -= sw * .05; _q.premultiply(q1.setFromAxisAngle(Y, Math.sin(a) * (.08 * m + .1 * go * m)));
+    const rh = this.slide = damp(this.slide ?? HIGH, lerp(HIGH, RH, Math.max(H.w, H.own ? this.one.up?.wup || 0 : 0)), 24, dt), I = this.items.main; if (I) I.root.position.set(-.075, -.035, .01 - rh).applyQuaternion(_qh.copy(r.rq).invert()); _qa.setFromAxisAngle(X, -up); _g.applyQuaternion(_qa).add(C); _q.premultiply(_qa);
     // the right hand carries it, the left one goes where the handle really is
     const lead = H.own ? w * (1 - (this.one.up?.wup || 0)) : w; if (lead > .01) { this.ik(B.upperarm_r, B.lowerarm_r, r, _g, _p.set(-.8, -.8, -.15), this.len.armr, lead); this.hand(r, 'r', _q, 'haft', lead); }
-    _qh.copy(GRIPS.rhaft ??= gripQuat('r', 'haft')).multiply(r.rq).invert().premultiply(r.mq); _a.set(.07, LH - RH, 0).applyQuaternion(_qh).add(r.mp);
+    _qh.copy(GRIPS.rhaft ??= gripQuat('r', 'haft')).multiply(r.rq).invert().premultiply(r.mq); _a.set(.07, LH - rh, 0).applyQuaternion(_qh).add(r.mp);
     // too far away for the left arm: the right hand brings it closer
     const far = _v.subVectors(_a, B.upperarm_l.mp).length() - (this.len.arml[0] + this.len.arml[1]) * .99; if (far > 0 && w > .5) { _v.setLength(-far); _a.add(_v); _h.copy(r.mp).add(_v); _qa.copy(r.mq); this.ik(B.upperarm_r, B.lowerarm_r, r, _h, _p.set(-.8, -.8, -.15), this.len.armr, 1); r.mq.copy(_qa); this.local(r); }
     // a hand may turn around the handle: it follows the forearm, so that the wrist stays straight
@@ -376,7 +380,7 @@ export class Character {
   fluid(name, o) {
     const J = TAKES[name] && this.pack.clips[N + name]?.jolt; if (J) { this.jolt = { J, t: 0, sec: TAKES[name][0], k: o.k ?? TAKES[name][1] }; return true; }   // a hit pushes the body, whatever it is doing: hands and legs carry on
     if (name === 'jump') { this.air = 1e-6; this.hop = 0; if (this.one.lo) this.one.lo.dying = true; return true; }
-    if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run); o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); const L = this.meta('land'); if (L.own === true) o.speed *= L.dur / .55; } return false;
+    if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run) * lerp(.4, 1, smooth(-8, -13, this.fell ?? -13)); /* a small jump only bends the knees a little */ o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); const L = this.meta('land'); if (L.own === true) o.speed *= L.dur / .55; } return false;
   }
   /** building and editing have movements of their own: placing, drawing on the blueprint, the tick at the end */
   gesture(name, o) { if (o.door && N + 'door' in this.pack.clips) name = 'door'; const id = name === 'death' && this.s.down && N + 'death_down' in this.pack.clips ? 'death_down' : name === 'build' && this.one.up?.name === 'trace' ? 'plan_confirm' : ALIAS[name] || name, T = { plan_place: .34, plan_confirm: .5, knock: .72, getup: .95 }[id]; if (name === 'chop') return this.hewing(o); if (/^(knock|getup)$/.test(id)) { o.speed = this.meta(id).dur / T; o.to = 1; o.fade = .08; o.out = .22; } else if (T) { o.speed = this.meta(id).dur / T; o.fade = .06; } else if (TAKES[id] && this.meta(id).own === true) { const [sec, k] = TAKES[id]; o.speed = this.meta(id).dur / sec; o.to = 1; o.k ??= k; } return id; }
@@ -396,7 +400,7 @@ export class Character {
     if (s.skydive) { const f = smooth(-38, -50, s.vy); this.tilt(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.tiltW = this.tilt(lo, 'glide', 1); return 1; } this.tiltW = 0; if (s.swim) { this.add(lo, v > .6 ? 'swim' : 'swimidle', 1); return 1; }
     if (s.rides) { at[N + 'carried'] = (s.sway || 0) * (M[N + 'carried'].dur - .001); this.add(lo, 'carried', 1); return 1; }
     if (s.down) { const mv = clamp(v / .5), f = (d / (Math.PI / 2) % 4 + 4) % 4, i = Math.floor(f); let len = 0; for (const [q, w] of [[i % 4, 1 - f + i], [(i + 1) % 4, f - i]]) { const id = 'crawl_' + 'nwse'[q], c = M[N + id]; this.add(lo, id, w * mv); len += w * c.speed * c.dur; } this.add(lo, 'downed', 1 - mv); this.beat = v / len; return 1; }
-    if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); const aim = t < .4 || this.hold?.type !== 'gun' || !(N + 'fall_aim' in M) ? 0 : this.aimW; this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1 - aim); this.add(lo, 'fall_aim', aim); return 1; }
+    if (this.air) { /* falling is the end of the jump: one knee up until the ground is there, also off an edge */ const t = this.air; this.fell = s.vy; at[N + 'jump'] = clamp(t / .42) * (M[N + 'jump'].dur - .001); const aim = t < .4 || this.hold?.type !== 'gun' || !(N + 'fall_aim' in M) ? 0 : this.aimW; this.add(lo, 'jump', 1 - aim); this.add(lo, 'fall_aim', aim); return 1; }
     const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(5.27 / BODY, 5.45 / BODY, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash && !s.carries ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
     for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); const j = w * (1 - c) * jog * (1 - run), k = q === 'n' ? w * dash : 0; this.add(L, 'jog_' + q, j - k); this.add(L, 'sprint', k); } const sprint = (1 - c) * jog * run; this.add(L, 'sprint', sprint); this.dash = (L[N + 'sprint'] || 0) * mv; this.turnW = sprint;
     let sp = 0, dur = 0, sum = 0; for (const n in L) { sp += L[n] * M[n].speed; dur += L[n] * M[n].dur; sum += L[n]; lo[n] = L[n] * mv; } const k = v / (sp / sum), far = clamp(k ** .45, .75, Math.abs(d) > 1.75 ? 1.5 : 1.3); this.beat = Math.min(1.8, k / far) / (dur / sum); return this.far = damp(this.far || 1, far, 12, dt);
@@ -404,7 +408,7 @@ export class Character {
   /** diving or gliding to a side, if there is a file for that. @returns how much of the lean is in the movement itself */
   tilt(lo, id, k) { const L = this.s.lean, side = id + (L > 0 ? '_left' : '_right'), w = N + side in this.pack.clips ? smooth(.04, 1, Math.abs(L)) : 0; this.add(lo, id, k * (1 - w)); this.add(lo, side, k * w); return w; }
   /** arms of a sprint: they carry what is in the hands */
-  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (this.s.carries && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'carry', 1); return; } if (h?.type === 'build' && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'plan', 1); return; } if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', dual: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
+  carry(up) { const w = up[N + 'sprint'], h = this.hold; if (this.s.carries && !this.s.swim) { for (const n in up) delete up[n]; this.add(up, 'carry', 1); return; } if (h?.type === 'build' && !this.s.swim) { /* running on without placing anything: the sheet swings along in the left hand */ const r = w && N + 'sprint_plan' in this.pack.clips ? w * smooth(.5, .9, this.planT) : 0; for (const n in up) delete up[n]; this.add(up, 'plan', 1 - r); if (r) this.add(up, 'sprint_plan', r); return; } if (h?.type !== 'gun') { for (const n of Object.keys(up)) if (n + '_free' in this.pack.clips) { up[n + '_free'] = up[n]; delete up[n]; } return; } if (!w) return; delete up[N + 'sprint']; up[N + ({ pistol: 'sprint_pistol', dual: 'sprint_pistol', shotgun: 'sprint_shotgun' }[h.cls] || 'sprint_ar')] = w; }
   /** on the shoulders of a teammate. how: 'up' (being lifted), 'on', 'down' (being put down), or nothing any more. sec: how long that takes. the pictures before and after meet exactly, so the change is not blended */
   ride(how, sec) { const s = this.s; if (how === 'up' || how === 'down') { const id = 'carried_' + how; this.play(id, { speed: this.meta(id).dur / sec, hold: true, fade: how === 'up' ? .12 : .001 }); s.rides = how; } else { s.rides = how || null; this.snap(how ? 'carried' : 'downed'); } }
   snap(n) { this.one.lo = this.one.up = null; if (!this.fresh) return; for (const half of ['lo', 'up']) { const W = this.w[half], S = (this.soft ??= { lo: {}, up: {} })[half]; for (const k in W) W[k] = 0; for (const k in S) S[k] = 0; W[N + n] = S[N + n] = 1; } }

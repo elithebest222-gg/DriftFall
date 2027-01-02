@@ -276,7 +276,7 @@ A mistake never breaks the game: what cannot be used is left out, and the Maker 
 
 ## Movements, and your own ones
 
-The game has 75 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, carried on the shoulders of a teammate, revived and back up. Everybody has them, the bots as well.
+The game has 72 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, jumping, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, carried on the shoulders of a teammate, revived and back up. Everybody has them, the bots as well.
 
 Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else. It also takes a whole folder at once. Movements that came in that way stay with you: *Give the movements to every player* leaves them out, and a page never loads them from its `custom` folder.
 
@@ -286,6 +286,8 @@ Add `test.html` to the end of your page's address to try other movements or char
 4. If a file contains a character, you can play as it. You can put in several (up to 12), name them and choose one, on the page or with the button at the bottom of the lobby. If the file has only masks and no colours for some parts, you choose the colours of the top, sleeves, pants, leather, skin and shiny parts, or drop in the real pictures as well (their names usually end with `_D`). A character keeps the shoulders, arms, neck and hips of its file: the game's skeleton takes on its build, and small helpers between the bones keep elbows, wrists and knees from collapsing.
 5. Press **Play the test version**, or add `?test` to the address of the game. **O** switches between the old and the new movements while you play.
 6. Tick **Use my files in the normal game too** and the normal game shows them as well, online too. Only you see them: for everybody else you wear your normal skin. The bar at the bottom left of the lobby changes the character or leads back to the files.
+
+Falling is the end of the jump: one knee stays up until the ground is there. On the run a long gun lies low in front of the belly and points from the right hand to the left one, the pickaxe is carried across the body with its head up at the right, and the blueprint is held in front of the face, wherever you look. With a file for `sprint_plan` the arms swing while you run on with the blueprint without placing anything.
 
 The pickaxe is always in both hands. Files for the swings (`pickaxe_swing`, `pickaxe_swing_2` for the way back, `pickaxe_swing_crouch`, `pickaxe_swing_idle` for the end, `pickaxe_equip`) lead the right hand, and the left one stays on the handle. The game moves the moment of the strike to where the hit counts.
 
