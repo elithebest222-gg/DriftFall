@@ -1,5 +1,5 @@
 // Admins: the people who run this page. Their account owns everything, and in matches against bots they may switch on powers.
-// All of this happens on the admin's own computer. It reaches nobody else: powers do not exist in ranked, in tournaments or in matches with other people.
+// All of this happens on the admin's own computer. It reaches nobody else: powers do not exist in Arena, in tournaments or in matches with other people.
 import { COSMETICS } from './config.js';
 import { save, persist, online, level } from './save.js';
 import { addXp, grant, levelInfo, levelXp, transact } from './progress.js';
@@ -26,7 +26,7 @@ export function adminSheet(app, back) {
     el.innerHTML = `<h2>${ICON.crown}Admin</h2>${g ? '' : online() ? '<p class="dim">You are on a game server that keeps its own progress. Go offline to use this for your account.</p>' : `<p>All ${things()} items are yours. New ones are added by themselves.</p><div class="give"><button class="btn" data-g="coins">${coin}+${COINS.toLocaleString('en')} coins</button><button class="btn" data-g="levels">${ICON.bolt}+${LEVELS} levels</button></div><p class="dim" role="status">${said || `Level ${level()}, ${save.coins.toLocaleString('en')} coins`}</p>`}
       <h3>Powers against bots</h3>${can ? Object.entries(POWERS).map(([k, [n, d]]) => `<button class="sw${app.powers[k] ? ' on' : ''}" role="switch" aria-checked="${!!app.powers[k]}" data-p="${k}"><i></i><span>${n}<small>${d}</small></span></button>`).join('') : ''}
       ${g && can && g.loot && g.player?.alive ? `<button class="btn" data-g="token">${ICON.token}Find a DriftFall token</button>` : ''}<p class="dim">DriftFall token: ${tokenRules().on ? `in one of ${tokenRules().oneIn.toLocaleString('en')} chests` : 'switched off'}. Change it in <a href="${HUB ? HUB + '/edit/main/custom/token.json' : 'custom/token.json'}" target="_blank" rel="noopener">custom/token.json</a>.</p>${g && said ? `<p class="dim" role="status">${said}</p>` : ''}
-      <p class="dim">${can ? 'A match with a power gives no XP, coins or quests. ' : ''}Powers never work in ranked, in tournaments or with other people.</p><div class="row"><button class="btn go" data-x="ok">${g ? 'Back' : 'Close'}</button></div>`;
+      <p class="dim">${can ? 'A match with a power gives no XP, coins or quests. ' : ''}Powers never work in Arena, in tournaments or with other people.</p><div class="row"><button class="btn go" data-x="ok">${g ? 'Back' : 'Close'}</button></div>`;
   };
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { back(); return; } audio.ui('ui_click'); const { p, g: give } = b.dataset;

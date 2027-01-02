@@ -96,11 +96,15 @@ export function cupHud(ui, g) {
   const C = g.cup, [pts, rank] = C.now ? C.now(g.player.team) : [C.pts, C.rank], e = ui.cupEl = h('div', 'cuph', `<i>${medal(2)}</i><b>${pts}</b><span>Points<small></small></span>`); ui.tr.append(e, ui.cupBox = h('div', 'cupr')); ui.cupN = ui.cupTo = pts; ui.cupRank = rank; place(ui, g); ui.app.board.begin(g);
 }
 const place = (ui, g) => put(ui.cupEl.lastChild.lastChild, `Match ${g.cup.round} of ${g.cup.of}, #${ui.cupRank}`);
+/** a line next to the map that says what the points were for, with the sound and the bump of the badge. icon: SVG, cls: 'win' for the golden one, long: it stays a little longer */
+export function gained(ui, icon, text, n, cls = '', long) {
+  const r = h('div', cls, `${icon}<span>${text}</span><b>${n < 0 ? '' : '+'}${n}</b>`), e = ui.cupEl || ui.arena?.e; ui.cupBox.prepend(r); while (ui.cupBox.children.length > 4) ui.cupBox.lastChild.remove(); ui.wait(() => r.classList.add('off'), long ? 5000 : 3200); ui.wait(() => r.remove(), long ? 5400 : 3600);
+  audio.play('coins', { fixed: true, vol: .55, rate: long ? .9 : 1.15, gap: .05 }); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit');
+}
 /** what: why there are more points now ('elim', 'top', 'win'), n: how many, k: for 'top' how many teams were left */
 export function cupPoints(ui, total, rank, what, n, k) {
   const g = ui.g; if (!ui.cupEl || !g?.cup) return; const old = ui.cupTo; ui.cupTo = clamp(+total || 0, 0, 9999); if ((what && n) || old !== ui.cupTo) ui.app.board.count(g, ui.cupTo, what); ui.cupRank = clamp(+rank || 1, 1, 99); place(ui, g); n = +n || 0; if (!what || !n) { ui.cupN = ui.cupTo; put(ui.cupEl.children[1], String(ui.cupTo)); return; }
-  const text = what === 'win' ? 'Victory' : what === 'top' ? `Top ${+k || 1}` : g.mode.team > 1 ? 'Team elimination' : 'Elimination', r = h('div', what === 'win' ? 'win' : '', `${medal(what === 'win' ? 2 : what === 'top' ? 1 : 0)}<span>${text}</span><b>+${n}</b>`); ui.cupBox.prepend(r); while (ui.cupBox.children.length > 4) ui.cupBox.lastChild.remove(); ui.wait(() => r.classList.add('off'), what === 'elim' ? 3200 : 5000); ui.wait(() => r.remove(), what === 'elim' ? 3600 : 5400);
-  audio.play('coins', { fixed: true, vol: .55, rate: what === 'elim' ? 1.15 : .9, gap: .05 }); ui.cupEl.classList.remove('hit'); void ui.cupEl.offsetWidth; ui.cupEl.classList.add('hit'); clearInterval(ui.cupT); const by = Math.max(1, Math.ceil((ui.cupTo - ui.cupN) / 14)); ui.cupT = setInterval(() => { if (!ui.cupEl || ui.cupN >= ui.cupTo) { clearInterval(ui.cupT); return; } ui.cupN = Math.min(ui.cupTo, ui.cupN + by); put(ui.cupEl.children[1], String(ui.cupN)); }, 40);
+  gained(ui, medal(what === 'win' ? 2 : what === 'top' ? 1 : 0), what === 'win' ? 'Victory' : what === 'top' ? `Top ${+k || 1}` : g.mode.team > 1 ? 'Team elimination' : 'Elimination', n, what === 'win' ? 'win' : '', what !== 'elim'); clearInterval(ui.cupT); const by = Math.max(1, Math.ceil((ui.cupTo - ui.cupN) / 14)); ui.cupT = setInterval(() => { if (!ui.cupEl || ui.cupN >= ui.cupTo) { clearInterval(ui.cupT); return; } ui.cupN = Math.min(ui.cupTo, ui.cupN + by); put(ui.cupEl.children[1], String(ui.cupN)); }, 40);
 }
 /** after the own match: how it went, then the table as soon as everybody is done, the prize after the last match */
 export function cupScreen(ui, r) {
