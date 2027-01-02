@@ -59,8 +59,8 @@ export class Teamplay {
   done(a, t) {
     const g = this.g, f = t.ref, was = g.src; g.src = null;
     if (t.kind === 'box') g.loot.openBox(f, a);
-    else if (t.kind === 'card') { this.removeCard(f, 'held'); audio.play('card', { at: a, vol: 1, range: 40 }); g.fx.sparkle(f.x, f.y + .6, f.z, [.5, 1.6, 2.4], 16); g.award(a, 'card'); for (const m of [a, ...this.mates(a)]) g.to(m).mate(f.who, 'held'); }
-    else if (t.kind === 'revive') { f.reviver = null; f.downed = false; f.hp = K.reviveHp; f.lastHurt = g.time - 9; f.knockedBy = null; f.safeT = g.time + .6; f.char.play('getup', { speed: 1.7, fade: .15 }); f.refit(); a.char.stop(); audio.play('revive_done', { at: f, vol: 1, range: 60 }); g.fx.sparkle(f.x, f.y + .8, f.z, [.5, 2.2, .8], 24); g.award(a, 'revive'); g.stat(a, 'revives'); g.tally(a, 'revives'); g.to(f).banner('Back on your feet', `${a.name} revived you`, 'good'); g.to(a).mate(f, 'revived'); }
+    else if (t.kind === 'card') { this.removeCard(f, 'held'); audio.play('card', { at: a, vol: 1, range: 40 }); g.award(a, 'card'); for (const m of [a, ...this.mates(a)]) g.to(m).mate(f.who, 'held'); }
+    else if (t.kind === 'revive') { f.reviver = null; f.downed = false; f.hp = K.reviveHp; f.lastHurt = g.time - 9; f.knockedBy = null; f.safeT = g.time + .6; f.char.play('getup', { speed: 1.7, fade: .15 }); f.refit(); a.char.stop(); audio.play('revive_done', { at: f, vol: 1, range: 60 }); g.award(a, 'revive'); g.stat(a, 'revives'); g.tally(a, 'revives'); g.to(f).banner('Back on your feet', `${a.name} revived you`, 'good'); g.to(a).mate(f, 'revived'); }
     else { f.user = null; f.cool = K.vanCool; a.char.stop(); const back = this.held(a); back.forEach((m, i) => this.reboot(m, f, i, a)); g.app.vanUsed?.(f); audio.play('reboot_done', { at: f, vol: 1.5, range: 220, echo: true }); g.fx.beam(f.x, f.y, f.z); } g.src = was;
   }
   /** brings an eliminated teammate back on a parachute above the van */

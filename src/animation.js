@@ -165,7 +165,7 @@ export class Character {
     const handQ = basis(t1.set(0, -1, 0), Z, t2.set(-1, 0, 0), new Q());                                  // item +Y -> thumb, +Z -> fingertips (right hand)
     if (what.type === 'pickaxe') { this.attach('main', makeItem(PICKAXES[what.id].model, PICKAXES[what.id].rarity), 'hand_r', 'r', new V(-.075, -.035, .01 - RH), handQ); this.hold = { type: 'pickaxe' }; if (this.fresh) this.play('pick_equip', { half: 'up', speed: this.meta('pick_equip').dur / .4, fade: .08, out: .12 }); }
     else if (what.type === 'weapon') { const w = WEAPONS[what.id]; this.gun = makeItem(w.each || w.model, what.rarity); this.group.add(this.gun.root); if (w.each) { this.gun2 = makeItem(w.each, what.rarity); this.group.add(this.gun2.root); this.left = false; } this.hold = { type: 'gun', cls: w.hold, def: w, pts: this.gun.points }; }
-    else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item' }; }
+    else if (what.type === 'item') { const c = CONSUMABLES[what.id]; this.attach('main', makeItem(c.model, c.rarity), 'hand_r', 'r', new V(-.085, -.075, 0), handQ); this.hold = { type: 'item', time: c.time || 0 }; }
     else if (what.type === 'build') { this.attach('main', makeItem(this.fresh ? 'h_pencil' : 'h_wrench'), 'hand_r', 'r', new V(-.075, -.035, .01), handQ); const lq = basis(t1.set(0, 1, 0), Z, t2.set(1, 0, 0), new Q()); this.attach('off', makeItem('h_plan'), 'hand_l', 'l', new V(.08, -.045, 0), lq); this.hold = { type: 'build' }; if (this.fresh) this.play('plan_equip', { half: 'up', speed: this.meta('plan_equip').dur / .42, fade: .07 }); }
   }
   setGlider(id) { this.posed = true; if (this.glider) { this.glider.gone?.(); this.glider.root.removeFromParent(); this.glider = null; } if (id) { this.glider = makeItem(GLIDERS[id].model, GLIDERS[id].rarity); this.gliderOpen = 0; this.group.add(this.glider.root); this.glider.far?.(this.lod || 0); } }
@@ -174,7 +174,14 @@ export class Character {
   muzzle(out) { this.now(); if (!this.gun) return null; const g = this.firing; g.root.updateWorldMatrix(true, false); return out.copy(g.points.muzzle || t1.set(0, .05, .7)).applyMatrix4(g.root.matrixWorld); }
   eject(out) { if (!this.gun) return null; const g = this.firing; return out.copy(g.points.eject || t1.set(-.03, .06, .08)).applyMatrix4(g.root.matrixWorld); }
   kick(k = 1) { this.now(); this.recV += 9 * k; if (this.gun2) { this.left = !this.left; this.recs ??= [0, 0]; this.recs[this.left ? 1 : 0] = 1; } if (this.hold?.def?.wind) this.whirl = 1; this.boltT = 0; }
-  startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; if (this.fresh && this.pack.clips[N + 'reload']?.gun && this.hold?.type === 'gun' && this.hold.cls !== 'pistol' && this.hold.cls !== 'dual' && !def.perShell) { this.play('reload', { half: 'up', speed: this.meta('reload').dur / dur, fade: .14, out: .18 }); this.reload.file = true; } }
+  startReload(dur, def) { this.now(); this.reload = { t: 0, dur, def }; const id = this.reloads(def); if (id) { this.play(id, { half: 'up', speed: this.meta(id).dur / dur, fade: .14, out: .18 }); this.reload.file = id; } }
+  /** which reload out of a file there is for the gun in the hands. rifles are the rule, a sniper rifle and a launcher take theirs if they have none of their own */
+  reloads(def) { const h = this.hold, has = id => this.pack.clips[N + id]?.gun ? id : null; if (!this.fresh || h?.type !== 'gun' || h.cls === 'dual') return null; if (def.perShell) return has('reload_shell'); if (h.cls === 'pistol') return has('reload_pistol'); return (h.cls === 'launcher' ? has('reload_launcher') : def.bolt ? has('reload_sniper') : null) || has('reload'); }
+  /** drinking and bandaging out of a file, if there is one. it starts and ends with the item */
+  cures() {
+    const h = this.hold, C = this.pack.clips, has = id => N + id in C ? id : null, id = !this.s.use || h?.type !== 'item' || !this.fresh ? null : this.s.use === 'drink' ? h.time > 2.5 && has('drink_big') || has('drink') : h.time > 4 && has('medkit') || has('bandage'), o = this.one.up;
+    if (id !== (this.cure || null)) { if (this.cure && o?.name === this.cure) this.stop('up'); this.cure = id; if (id) { const d = this.meta(id).dur; this.play(id, { half: 'up', speed: id === 'bandage' ? 1 : clamp(d / h.time, .8, 1.35), fade: .14, out: .16, loop: id === 'bandage' }); } }
+  }
 
   // ------------------------------------------------------------ per-frame
   /** fine: with every triangle a body from a file has. a few steps away nobody sees the difference, and half the match may be wearing one */
@@ -222,7 +229,7 @@ export class Character {
     this.fk(this.chain); const pelvis = B.pelvis, spine = [B.spine_01, B.spine_02, B.spine_03], emote = s.emote || s.dead || (s.down && !s.swim); const full = !emote;
     for (let t = Math.min(dt, .5); t > 1e-6; t -= 1 / 60) { const h = Math.min(t, 1 / 60); this.rec += this.recV * h; this.recV += (-this.rec * 420 - this.recV * 26) * h; }   // in small steps: people far away or behind the camera are animated every few frames only, and a spring grows without end when its step is too long
     this.head = damp(this.head, clamp(s.pitch, -.9, .9), 14, dt);
-    const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) { const I = this.items[k]; I.root.visible = !(this.lod > 2) && !s.swim && !s.glide && !s.skydive && !s.climb; if (I.tick && I.root.visible) I.tick(dt); } this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
+    this.cures(); const gunW = this.hold?.type === 'gun' && full && !s.glide && !s.skydive && !s.swim && !s.climb ? 1 : 0; for (const k in this.items) { const I = this.items[k]; I.root.visible = !(this.lod > 2) && !s.swim && !s.glide && !s.skydive && !s.climb; if (I.tick && I.root.visible) I.tick(dt); } this.holdW = damp(this.holdW, gunW || ((this.hold?.type === 'build' || this.hold?.type === 'item' || this.hold?.type === 'pickaxe') && full && !s.glide && !s.skydive && !s.swim && !s.climb && (!this.busy('up') || this.hold.type === 'pickaxe' && HEWS.test(this.one.up.clip)) ? 1 : 0), 16, dt); this.stroke();
     if (full && !s.skydive) {
       const lean = clamp(s.lean, -1, 1) * (1 - (s.glide && this.tiltW || 0)); if (Math.abs(this.hip) > .005 || lean) { q1.setFromAxisAngle(Y, this.hip); q2.setFromAxisAngle(Z, -lean * .13); this.spin(pelvis, q1.premultiply(q2)); }
       // sideways steps: the thighs turn out for whatever the pelvis cannot reach, so the feet track the ground
@@ -284,7 +291,7 @@ export class Character {
     let hl = null, k = 0, own = 0, led = null, clip = null; const pts = g.points, gl = pts.gripL || _v.set(0, .02, .3), mg = pts.mag || _v2.set(0, -.05, .12);
     if (this.reload) {
       const r = this.reload; r.t += dt; const u = r.t / r.dur; if (u >= 1) this.reload = null; else {
-        const sm = (a, b) => smooth(a, b, u), tip = sm(0, .14) * (1 - sm(.84, 1)); rx = -.18 * tip; ry = .16 * tip; rz = (def.perShell ? -.55 : .45) * tip; k = sm(.04, .2) * (1 - sm(.84, .97)); if (r.file && this.one.up?.name === 'reload') { own = smooth(0, 1, this.one.up.wup || 0); clip = this.pack.clips[N + 'reload']; }
+        const sm = (a, b) => smooth(a, b, u), tip = sm(0, .14) * (1 - sm(.84, 1)); rx = -.18 * tip; ry = .16 * tip; rz = (def.perShell ? -.55 : .45) * tip; k = sm(.04, .2) * (1 - sm(.84, .97)); if (r.file && this.one.up?.name === r.file) { own = smooth(0, 1, this.one.up.wup || 0); clip = this.pack.clips[N + r.file]; }
         const away = sm(.26, .44) * (1 - sm(.5, .68)) * (1 - own); hl = _h.set(mg.x + .02, mg.y - .05, mg.z).lerp(_v3.set(.16, -.36, -.02), away); if (g.mag && !def.perShell) { g.mag.position.copy(g.mag.userData.home); g.mag.position.y -= away * .3; g.mag.position.x += away * .1; g.mag.visible = !(u > .4 && u < .52); g.mag.rotation.z = away * .6; }
         if (g.bolt) g.bolt.position.z = g.bolt.userData.home.z - .06 * smooth(.76, .82, u) * (1 - smooth(.84, .88, u));
       }
@@ -296,7 +303,7 @@ export class Character {
     g.root.position.copy(_g); g.root.quaternion.copy(_q);
     // right hand on the grip, left hand on the fore-end (or the magazine while reloading)
     const wr = led ? w * (1 - own * (1 - led[0])) : w; if (wr > .01) { this.ik(B.upperarm_r, B.lowerarm_r, B.hand_r, _a.set(-.012, -.028, -.082).applyQuaternion(_q).add(_g), _p.set(-.75, -.9, -.15), this.len.armr, wr); this.hand(B.hand_r, 'r', _q, 'grip', wr); }
-    const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k * (1 - own)); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); const wl = (pist ? w * (1 - free) : w) * (led ? 1 - own * (1 - led[1]) : 1); if (wl > .01) { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, wl); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', wl); } if (led && clip.mag && g.mag) this.magazine(g, clip, this.one.up.t);
+    const pist = this.hold.cls === 'pistol'; _v4.copy(gl); if (hl) _v4.lerp(hl, k * (1 - own)); _a.copy(_v4).add(pist && !hl ? _v5.set(.045, -.035, -.075) : _v5.set(.035, -.068, -.045)).applyQuaternion(_q).add(_g); const wl = (pist ? w * (1 - free) : w) * (led ? 1 - own * (1 - led[1]) : 1); if (wl > .01) { this.ik(B.upperarm_l, B.lowerarm_l, B.hand_l, _a, _p.set(.55, -1, -.1), this.len.arml, wl); this.hand(B.hand_l, 'l', _q, pist && !hl ? 'wrap' : 'fore', wl); } if (led && clip.mag && g.mag && !def.perShell) this.magazine(g, clip, this.one.up.t);
   }
   /** a pistol in each hand. what the right one does the left one does in the mirror. reloading: both go down to the belt and come up with new magazines */
   both(dt, C, w, H, aim, ads, run) {
