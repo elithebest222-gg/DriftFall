@@ -4,8 +4,8 @@ import * as THREE from '../vendor/three/three.module.js';
 import { World } from './world.js';
 import { Stage } from './stage.js';
 import { Character, worn } from './animation.js';
-import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, priceOf, skinNo } from './config.js';
-import { save, persist, level, owns, act, road } from './save.js';
+import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, skinNo } from './config.js';
+import { costOf, save, persist, level, owns, act, road } from './save.js';
 import { season } from './seasons.js';
 import { pic, tickThumbs } from './thumbs.js';
 import { baseOf, frame, kindOf, ranksHTML, withOthers, withRank } from './pages.js';
@@ -129,7 +129,7 @@ export class Lobby {
     else if (a === 'lockless') { this.choosing = false; this.pick = null; this.fit(); this.drawn = ''; this.draw(); } else if (a === 'gaze' || a === 'ungaze') { this.gaze = a === 'gaze'; this.drawn = ''; this.draw(); }
     else if (a === 'shuffle') { shuffle(); this.pick = null; this.changed(); this.fit(); this.draw(); } else if (a === 'presets') this.modal(presetSheet(b?.dataset.go || 'load', (what, i) => { if (what === 'close') { audio.ui('ui_back'); this.close(); return; } if (what === 'drop') { audio.ui('ui_off'); this.changed(); return; } if (!(what === 'load' ? wearPreset(i) : keepPreset(i))) return; audio.ui('ui_equip'); this.close(); this.changed(); this.fit(); this.draw(); if (what === 'save') this.app.net.say(`Saved as preset ${i + 1}`); }));
     else if (a === 'unemote') { if (save.emotes.length > 1) save.emotes.splice(this.nr, 1); this.changed(); this.act('lockless'); }
-    else if (a === 'buy') { const { s, id } = this.look1 || {}, d = s && COSMETICS[s][id]; if (!d || save.coins < priceOf(s, id) || owns(s, id) || !(await act('buy', s, id)) || !this.world) return; if (s !== 'emote') save.look[s] = id; this.changed(); audio.play('ui_buy', { fixed: true }); this.dk0 = this.lookKey(); this.draw(); this.reward('New in your locker', d.name, pic(s, id, d.rarity)); }
+    else if (a === 'buy') { const { s, id } = this.look1 || {}, d = s && COSMETICS[s][id]; if (!d || save.coins < costOf(s, id) || owns(s, id) || !(await act('buy', s, id)) || !this.world) return; if (s !== 'emote') save.look[s] = id; this.changed(); audio.play('ui_buy', { fixed: true }); this.dk0 = this.lookKey(); this.draw(); this.reward('New in your locker', d.name, pic(s, id, d.rarity)); }
     else if (a === 'unlook') { this.look1 = null; this.dress(); this.drawn = ''; this.draw(); } else if (a === 'tolocker') { const { s, id } = this.look1; this.go('locker'); this.choose1(s, undefined, id); } else if (a === 'wquests') { this.qtab = 'season'; this.go('quests'); }
     else if (a === 'claim' || a === 'wclaim') { const i = this.first(), r = await act(a === 'claim' ? 'claimPass' : 'claimRoad'); if (!r || !this.world) return; this.roads[this.tab] = { sel: i }; this.draw(); this.prize('Reward claimed', r); }
     else if (a === 'net') { const off = N.ready || N.state === 'connecting'; this.app.goOnline(!off); this.close(); }

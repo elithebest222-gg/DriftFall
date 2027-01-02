@@ -131,6 +131,7 @@ export class Hub {
       case 'result': this.result(M, m); break;
       case 'scores': this.scores(m.rows); break;
       case 'prize': this.prize(M, m); break;
+      case 'token': this.token(M, m); break;
       case 'crash': console.error('match', M.id, m.error); this.end(M, 'The match stopped because of an error'); break;
       case 'closed': this.end(M); break;
     }
@@ -141,6 +142,8 @@ export class Hub {
   scores(rows) { const out = this.board?.put(rows); if (!out?.length) return; this.store.touch(); const now = Date.now(), s = JSON.stringify({ t: 'rows', n: this.online.size, rows: out }); for (const p of this.online.values()) if (now < p.watch) p.send(s); }
   /** a tournament is over: what one of its players has won */
   prize(M, m) { const book = this.store.cup(m.uid, m.rec), p = this.online.get(m.uid); if (!p) return; p.send({ t: 'prize', book }); this.profile(p); }
+  /** somebody, or a teammate, has found a DriftFall token */
+  token(M, m) { if (!this.store.token(m.uid, M.id)) return; const p = this.online.get(m.uid); if (p) this.profile(p); }
   profile(p) { p.send({ t: 'profile', profile: p.acc.profile }); }
   end(M, why) { if (!M || !this.matches.delete(M.id)) return; for (const uid of M.people) { const p = this.online.get(uid); if (p?.match !== M) continue; p.match = null; p.send({ t: 'closed' }); if (why) p.note(why); this.profile(p); if (p.party) this.tell(p.party); } M.thread.match = null; setTimeout(() => M.thread.kill(), 300); this.log(`match ${M.id} ended`); }
   stop() { this.stopping = true; clearInterval(this.timer); }

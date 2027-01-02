@@ -14,6 +14,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
 | other backgrounds for the menu | [`backgrounds.json`](backgrounds.json) | pictures in [`images/`](images) |
 | to choose what is in the shop, the battle pass or a cup, and for how much | [`shop.json`](shop.json) | nothing |
+| to change how rare the DriftFall token is | [`token.json`](token.json) | nothing |
 
 ## The easy way: the Maker
 
@@ -369,6 +370,18 @@ What you leave out stays as usual. For the whole shop, at the top of the file:
 - Somebody has to be there from the start, so one skin is always free: the first one of `skins.json`, or those with `"free": true`. The same goes for the loading screen that everybody sees.
 - Players keep what they have, also if you take it out of the shop or change its price. If you put something on a level of the pass that somebody has passed already, they get it too.
 - Keep the `id` of a thing once people have bought it. With a new `id` it is a new thing.
+
+### The DriftFall token: `token.json`
+
+Very rarely a chest has a DriftFall token in it. It makes the whole item shop free for the player who finds it and for the team.
+
+| Field | What you can write |
+| --- | --- |
+| `on` | `false`: there are none |
+| `oneIn` | one in so many chests has a token, 1 to 100,000,000. `137500` is the usual number and very rare. With `2000` players see one now and then, `1` puts one into every chest |
+| `days` | for how many days the shop is free, 1 to 60. Usually 14 |
+
+A wrong number never breaks anything: the usual one takes its place.
 
 ## Good to know
 
