@@ -45,11 +45,19 @@ const TALL = middle(Object.fromEntries(MAN.map(b => [b.name, b.p])), { p: new V(
 export function pose(get) {
   const loc = {}, W = { pelvis: new Q() }, P = { pelvis: v(0, 0, 0) }; for (const b of MAN) { if (!b.up) continue; loc[b.name] = turned(b.name, get); P[b.name] = b.p.clone().sub(AT[b.up].p).applyQuaternion(W[b.up]).add(P[b.up]); W[b.name] = W[b.up].clone().multiply(loc[b.name]); }
   // the file says where the middle of the body is. Unity counts to the other side: x is the right of the person
-  const M = middle(P, { p: new V(), q: new Q() }), q = new Q(get('RootQ.x'), -get('RootQ.y'), -get('RootQ.z'), get('RootQ.w')); if (q.lengthSq() < .01) q.identity(); loc.pelvis = q.normalize().multiply(M.q.invert()); return { loc, hip: v(-get('RootT.x'), get('RootT.y') || 1, get('RootT.z')).multiplyScalar(TALL).sub(M.p.applyQuaternion(loc.pelvis)) };
+  const M = middle(P, { p: new V(), q: new Q() }), q = new Q(get('RootQ.x'), -get('RootQ.y'), -get('RootQ.z'), get('RootQ.w')); if (q.lengthSq() < .01) q.identity(); q.normalize(); loc.pelvis = q.clone().multiply(M.q.invert()); const at = v(-get('RootT.x'), get('RootT.y') || 1, get('RootT.z')), hip = at.clone().multiplyScalar(TALL).sub(M.p.applyQuaternion(loc.pelvis)); for (const s of ['l', 'r']) stand(s, get, loc, hip, at, q); return { loc, hip };
+}
+/** the file also says where the soles are. near the ground the leg is bent so that the foot is really there: legs of other lengths would slide over it. the foot keeps the way it points, and high up the muscles alone count */
+const SOLE = v(.0076, -.0929, -.0168);
+function stand(s, get, loc, hip, at, q) {
+  const N = s === 'l' ? 'LeftFootT.' : 'RightFootT.', g = v(-get(N + 'x'), get(N + 'y'), get(N + 'z')); if (g.lengthSq() < .01) return; g.applyQuaternion(q).add(at); const up = Math.max(0, Math.min(1, (g.y - .15) / .25)), much = 1 - up * up * (3 - 2 * up); if (!much) return; const [th, ca, fo] = ['thigh_', 'calf_', 'foot_'].map(b => b + s), W = loc.pelvis.clone().multiply(loc[th]), C = W.clone().multiply(loc[ca]), F = C.clone().multiply(loc[fo]);
+  const to = g.sub(v(s === 'l' ? SOLE.x : -SOLE.x, SOLE.y, SOLE.z).applyQuaternion(F)).multiplyScalar(TALL), from = AT[th].p.clone().sub(AT.pelvis.p).applyQuaternion(loc.pelvis).add(hip), a = AT[ca].p.clone().sub(AT[th].p), b = AT[fo].p.clone().sub(AT[ca].p), A = a.length(), B = b.length(); a.applyQuaternion(W); b.applyQuaternion(C); to.lerp(from.clone().add(a).add(b), 1 - much); const far = Math.min(A + B - .002, Math.max(Math.abs(A - B) + .05, to.distanceTo(from)));
+  const n = b.clone().cross(a), want = Math.acos(Math.max(-1, Math.min(1, (far * far - A * A - B * B) / (2 * A * B)))), now = a.angleTo(b); if (n.lengthSq() < 1e-8) n.set(-1, 0, 0).applyQuaternion(W); n.normalize(); const bend = new Q().setFromAxisAngle(n, now - want); C.premultiply(bend); b.applyQuaternion(bend);
+  const swing = new Q().setFromUnitVectors(a.add(b).normalize(), to.sub(from).normalize()); W.premultiply(swing); C.premultiply(swing); loc[th].copy(loc.pelvis).invert().multiply(W); loc[ca].copy(W).invert().multiply(C); loc[fo].copy(C).invert().multiply(F);
 }
 
 /** the curves that are used. fingers, eyes and the places of hands and feet are left out */
-const USED = new Set(['x', 'y', 'z'].map(k => 'RootT.' + k).concat(['x', 'y', 'z', 'w'].map(k => 'RootQ.' + k), Object.values(MUSCLES).flatMap(L => L.filter(Boolean).map(m => m[0]))));
+const USED = new Set(['x', 'y', 'z'].map(k => 'RootT.' + k).concat(['x', 'y', 'z', 'w'].map(k => 'RootQ.' + k), ['LeftFootT.', 'RightFootT.'].flatMap(n => ['x', 'y', 'z'].map(k => n + k)), Object.values(MUSCLES).flatMap(L => L.filter(Boolean).map(m => m[0]))));
 const nameIn = text => /^  m_Name: *(.+?) *$/m.exec(text.slice(0, 1200))?.[1].replace(/^(['"])(.*)\1$/, '$2') || '';
 /** the text of a .anim file -> { name, from, dur, rate, human, curves: { name: numbers, four for every key: moment, value, slope before it, slope after it } } */
 export function readAnim(text, file = '') {
