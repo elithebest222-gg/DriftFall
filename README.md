@@ -324,6 +324,10 @@ Only the rotations of the bones are used, so no bone can stretch or bulge. The f
 
 Every night four skins, three pickaxes, three back blings, two gliders, four emotes, two wraps, a loading screen and a music track are on sale. The four big cards on the left are the **featured** skins, the small ones on the right the **daily** items, one of every kind first, and the rest is further down. **New!** is on everything that was not on sale for a week, and behind "Next at 8 pm" is what comes tomorrow. Everything in the folder `custom` is sold by itself: common 200 coins, uncommon 300, rare 500, epic 800, legendary 1,200, loading screens 100 to 500. Coins are only earned by playing. A new selection arrives **at 8 pm** on each player's own clock. The order is fixed, so everybody has the same shop, and everything has its turn before anything comes back. The numbers, the prices and what is there every night are in [`custom/shop.json`](custom/shop.json); a mistake there never breaks the game. `SHOP_HOUR` in `src/shop.js` changes the hour.
 
+### The start island
+
+A battle royale begins on the **start island**, a small island far out in the sea. Everybody runs around there for half a minute: pick up the guns on the ground, shoot, build, dance, find your friends. Nobody can get hurt, and nothing counts. The bus is parked in the middle. When it takes off, everybody is in it, with empty pockets. The small clock next to the map shows when that is. Blitz and the modes without a bus have no start island. `START` in `src/config.js` says how long it takes and how many players are there; on a game server it is `ISLE_SECONDS`, and `0` goes straight into the bus.
+
 ### The DriftFall token and other things in chests
 
 Now and then a chest has more in it than loot. It glows in gold, a golden tile flies out of it and shows what it is. There is nothing to pick up, it is yours at once, and **the whole team gets something too**, also teammates who are out of the match already, and also when an AI teammate opens the chest.
@@ -451,6 +455,7 @@ docker run -p 8080:8080 -v driftfall-data:/data driftfall
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | Where the server listens |
 | `DATA_DIR` | `server/data` | Accounts, coins, progress and the leaderboard (`accounts.json`). Keep and back up this folder |
 | `QUEUE_SECONDS` | `15` | How long matchmaking waits for more people |
+| `ISLE_SECONDS` | `30` | How long everybody is on the start island before the bus takes off, `0` = not at all |
 | `MAX_MATCHES` | `8` | Matches at the same time, one thread each |
 
 - Use HTTPS in front of it (a reverse proxy or your host's own). The page then switches to `wss://` by itself. The proxy must pass WebSocket upgrades for `/ws`.
@@ -488,6 +493,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `seasons.json`, `src/seasons.js`, `decor.js` | Which season is on; looks, challenges and rewards; decorations and weather |
 | `src/shop.js`, `stock.js`, `shopmaker.js` | The nightly item shop; what is sold, in the pass, in a cup or free (`custom/shop.json`); the tab of the Maker for it |
 | `src/token.js`, `tokenshow.js` | The DriftFall token and the other things in chests: how rare they are (`custom/token.json`), and the animation when a chest has one |
+| `src/startisle.js` | The start island: its ground, what stands on it, and where everybody begins |
 | `src/wraps.js` | The patterns of the wraps, drawn by code, and how they lie on a gun |
 | `src/songs.js` | The covers of the music tracks and which song belongs to them |
 | `custom/`, `src/custom.js`, `retarget.js`, `skinfile.js`, `bones.js`, `files3d.js`, `models/made.js` | Skins, emotes, animations, maps and loading screens of whoever owns the page: the files, the reader, fitting a foreign animation or a whole foreign character to our skeleton, making bones for a model that has none, reading and writing 3D files, characters out of parts |

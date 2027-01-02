@@ -17,6 +17,7 @@ import { LOOKS, islandKey } from './seasons.js';
 import { detailMaterial, grain, U } from './materials.js';
 import { HALF, TILE, STOREY } from './config.js';
 import { furnish, isOwn, ownMap } from './ownmap.js';
+import { furnishIsle, onIsle, raise } from './startisle.js';
 import { smooth, fbm, clamp, lerp, rng } from './util.js';
 
 const cache = {}, SPAN = { island: 1000, crosswater: 1000, reload: 430, homestead: 690, range: 200, field: 124 }, SINK = 7;   // how far the sea lies below the deck of an arena
@@ -32,10 +33,11 @@ export class World {
     this.season = kind === 'island' && o.season || null; const K = this.look = own?.look || this.season?.look || LOOKS.regular; this.icy = K.still === 'ice'; this.key = kind === 'island' ? islandKey(this.season) : id; this.headless = !!o.headless; this.landmark = null; U.snow.value = K.cover?.[1] || 0; U.cover.value.set(K.cover?.[0] || '#f1f7ff'); U.night.value = K.night; U.leafK.value = K.leaf?.[2] || 0; if (K.leaf) { U.leafA.value.set(K.leaf[0]); U.leafB.value.set(K.leaf[1]); } U.skyTop.value.set(K.sky[0]); U.skyHor.value.set(K.sky[1]); this.vans = []; this.pads = []; this.kind = kind; this.scene = scene; this.renderer = renderer; this.quality = quality; this.actors = []; this.spots = []; this.maxLevel = 22; this.time = 0; this.root = new THREE.Group(); scene.add(this.root);
     solidMat ??= detailMaterial({ snow: true }); this.physics = new Physics(); const land = !isArena(kind); this.clock = 0;
     if (own) for (const k in cache) if (/^(terrain:|map)custom:/.test(k) && cache[k].own !== own) { cache[k].dispose?.(); delete cache[k]; }
-    if (land) { this.field = this.land(kind); this.physics.height = (x, z) => this.field.height(x, z); this.physics.waterY = 0; } else this.physics.height = () => -40;
-    this.heightAt = own ? own.heightAt : land ? this.physics.height : () => 0; if (own) this.physics.mesh = own.mesh; const names = batchNames(); this.batch = new Batch(names, kind === 'island' || kind === 'crosswater' ? 25000 : kind === 'reload' ? 14000 : kind === 'homestead' ? 20000 : own ? 9000 : kind === 'field' ? 4600 : 3200, solidMat, this.root); this.structures = new Structures(this); this.props = new Props(this); this.M = matrixAt;
+    const shore = land && !['range', 'field'].includes(kind); if (land) { this.field = this.land(kind); if (shore) raise(this.field); this.physics.height = (x, z) => this.field.height(x, z); this.physics.waterY = 0; } else this.physics.height = () => -40;
+    this.heightAt = own ? (x, z) => onIsle(this, x, z) ? this.field.height(x, z) : own.heightAt(x, z) : land ? this.physics.height : () => 0; if (own) this.physics.mesh = own.mesh; const names = batchNames(); this.batch = new Batch(names, kind === 'island' || kind === 'crosswater' ? 25000 : kind === 'reload' ? 14000 : kind === 'homestead' ? 20000 : own ? 9000 : kind === 'field' ? 4600 : 3200, solidMat, this.root); this.structures = new Structures(this); this.props = new Props(this); this.M = matrixAt;
     if (!this.headless) { this.sky = makeSky(); this.root.add(this.sky); this.lights(); }
     if (own) furnish(this, own); else if (kind === 'island') { this.places = PLACES; buildIsland(this); if (K.decor) decorate(this, terrainSpec().lakes); } else if (kind === 'reload') { this.places = Small.PLACES; Small.buildReload(this); } else if (kind === 'homestead') { this.places = Farm.PLACES; Farm.buildHomestead(this); } else if (kind === 'crosswater') { this.places = Cross.PLACES; Cross.buildCrosswater(this); } else if (kind === 'range') buildRange(this); else buildArena(this, kind);
+    if (shore && this.field.isle) furnishIsle(this, this.field.isle);
     if (this.headless) { this.map = null; return; }
     if (own?.view) this.root.add(own.view.group);
     if (land) { const key = 'terrain:' + this.key; this.terrain = cache[key] ??= new TerrainMesh(this.field, this.root); if (own) this.terrain.own = own; this.root.add(this.terrain.group); this.water = makeWater(this.field); this.root.add(this.water); this.grass = new Grass(this.field, this.water.userData.heightTex, quality.grass); this.root.add(this.grass.mesh); this.field.maskTex.needsUpdate = this.field.mask2Tex.needsUpdate = true; } else this.sea();
@@ -96,7 +98,7 @@ export class World {
     g.strokeStyle = '#161a24'; g.lineWidth = 3; g.beginPath(); for (const a of L) if (a.kind === 'wall' && a.open !== 'garage') { g.moveTo(U2(a.i * TILE), U2(a.j * TILE)); g.lineTo(U2((a.i + (a.ax ? 0 : 1)) * TILE), U2((a.j + (a.ax ? 1 : 0)) * TILE)); } g.stroke();
   }
   /** the surface closest to a height. on a map of one's own there can be several above each other */
-  near(x, z, y) { if (!this.own) return this.heightAt(x, z); const h = this.own.floors.near(x, z, y); return h === h ? h : this.heightAt(x, z); }
+  near(x, z, y) { if (!this.own || onIsle(this, x, z)) return this.heightAt(x, z); const h = this.own.floors.near(x, z, y); return h === h ? h : this.heightAt(x, z); }
   placeAt(x, z) { let best = null, d = 1e9; for (const p of this.places || []) { const q = Math.hypot(p.x - x, p.z - z) - p.r; if (q < 0 && q < d) { d = q; best = p; } } return best; }
   dispose() { this.boardTex?.dispose(); this.boardGeo?.dispose(); this.boardMat?.dispose(); this.signs?.forEach(o => o.dispose()); this.batch.dispose(); this.structures.dispose(); this.terrain?.group.removeFromParent(); this.own?.view?.group.removeFromParent(); this.water?.userData.dispose(); this.grass?.dispose(); this.sky?.geometry.dispose(); this.sky?.material.dispose(); this.sun?.shadow.map?.dispose(); this.sun?.dispose(); this.root.removeFromParent(); this.scene.fog = null; }
 }

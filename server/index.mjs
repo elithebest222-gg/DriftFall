@@ -1,6 +1,6 @@
 // DRIFTFALL game server: hands out the page, keeps accounts, forms parties, finds matches and runs each match on its own thread.
 //   npm start            http://localhost:8080
-// Settings (environment): PORT, HOST, DATA_DIR, QUEUE_SECONDS, MAX_MATCHES
+// Settings (environment): PORT, HOST, DATA_DIR, QUEUE_SECONDS, ISLE_SECONDS, MAX_MATCHES
 // The season comes from seasons.json next to index.html, read again whenever the file changes.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -21,7 +21,7 @@ await loadCustom(true);   /* the names of the page's own skins and emotes: witho
 const store = new Store(E.DATA_DIR || join(ROOT, 'server', 'data')); let stopping = false;
 let seen = 0; const reread = () => { try { const f = join(ROOT, 'seasons.json'), t = statSync(f).mtimeMs; if (t === seen) return; seen = t; setSeasons(readFileSync(f, 'utf8')); console.log(`Season: ${season()?.name || 'none, the regular island'}`); if (seasonProblem()) console.error(seasonProblem()); } catch (e) { console.error('seasons.json:', e.message); } }; reread();
 const thread = () => { const w = new Worker(new URL('./worker.mjs', import.meta.url)), T = { post: m => w.postMessage(m), kill: () => w.terminate() }; w.on('message', m => T.onmessage(m)); w.on('error', e => T.onerror(e)); w.on('exit', () => T.onexit()); return T; };
-const hub = new Hub({ store, thread, wait: WAIT, limit: LIMIT, season: () => { reread(); return season()?.raw || null; }, log: console.log }); hub.launched = () => setTimeout(() => hub.warm(), 4000).unref();
+const hub = new Hub({ store, thread, wait: WAIT, isle: E.ISLE_SECONDS ? +E.ISLE_SECONDS : undefined, limit: LIMIT, season: () => { reread(); return season()?.raw || null; }, log: console.log }); hub.launched = () => setTimeout(() => hub.warm(), 4000).unref();
 
 // ================================================================ the page itself
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.vrm': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.fbx': 'application/octet-stream', '.bvh': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.avif': 'image/avif', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };

@@ -136,6 +136,8 @@ export class Combat {
     if (c.heal) a.hp = Math.min(c.cap || 100, a.hp + c.heal); if (c.shield) a.sh = Math.min(c.cap || 100, a.sh + c.shield); a.inv.use(a.inv.sel); a.use = null; a.sound('heal', .8); a.cool = .25; if (!a.inv.current()) a.refit(); this.g.onHealed?.(a);
   }
   throwIt(a, it) { const c = CONSUMABLES[it.id]; a.cool = .9; a.char.play('throw', { half: 'up', speed: 1.7, fade: .06 }); a.sound('swing1', .6); if (!this.g.auth) return; this.queue(.22, () => { if (!a.alive || a.downed) return; this.aim(a, _o, _d); const m = makeItem(c.model, 0), v = c.push ? 22 : 19; m.root.position.set(a.x + Math.sin(a.yaw) * .4 - Math.cos(a.yaw) * .3, a.y + 1.65, a.z + Math.cos(a.yaw) * .4 + Math.sin(a.yaw) * .3); this.g.scene.add(m.root); this.shots.push({ kind: 'grenade', a, m: m.root, p: m.root.position, v: new V(_d.x * v + a.vx * .4, _d.y * v + 3.6, _d.z * v + a.vz * .4), t: 0, life: 2.6, c, what: it.id }); this.g.app.projectile?.(this.shots[this.shots.length - 1]); a.inv.use(a.inv.sel); if (!a.inv.current()) a.refit(); }); }
+  /** nothing is in the air any more */
+  clear() { for (const s of this.shots) s.m?.removeFromParent(); this.shots.length = 0; }
   queue(t, f) { this.shots.push({ kind: 'timer', t: 0, life: t, f }); }
   rocket(x, y, z, d, part = 'w_launcher_Mag') { const m = new THREE.Group(), b = new THREE.Mesh(geo[part], gearMat()); b.castShadow = true; geo[part].boundingBox.getCenter(b.position).negate(); m.add(b); m.position.set(x, y, z); m.lookAt(x + d.x, y + d.y, z + d.z); this.g.scene.add(m); return m; }
   /** online: something another machine launched. it flies and bounces here, but only the server lets it hurt */

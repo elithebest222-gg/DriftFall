@@ -1,6 +1,6 @@
 // Bots: perception, looting, rotating with the storm, fighting, taking cover, building, searching and playing for their team.
 // They press the same buttons as a person (ctl and actions), so they share every speed, reload, material and line-of-sight limit.
-import { WEAPONS, CONSUMABLES, BUILD_COST } from './config.js';
+import { WEAPONS, CONSUMABLES, BUILD_COST, EMOTES } from './config.js';
 import { clamp, wrap, toward, damp, noise2, lerp } from './util.js';
 import { Mason } from './aibuild.js';
 
@@ -19,6 +19,9 @@ export const SKILL = {
 export function skillOf(d) { if (typeof d !== 'number' || !Number.isFinite(d)) return SKILL[d] || SKILL.medium; const L = Object.values(SKILL), k = clamp(d, 0, L.length - 1), i = Math.min(L.length - 2, Math.floor(k)), out = {}; for (const q in L[0]) out[q] = lerp(L[i][q], L[i + 1][q], k - i); return out; }
 const RANGE = { ar: [12, 90, 34], burst: [16, 110, 42], smg: [0, 34, 11], pump: [0, 13, 5], auto: [0, 13, 6], sniper: [35, 260, 90], pistol: [0, 45, 16], launcher: [12, 60, 26], revolver: [0, 60, 22], dmr: [25, 150, 60], lmg: [4, 70, 26], double: [0, 9, 4], quiet: [0, 45, 15], bow: [18, 80, 36], rail: [12, 160, 45], ember: [0, 13, 5], frost: [4, 70, 24], solar: [6, 95, 32], gale: [0, 12, 6], anvil: [10, 95, 36], twin: [0, 38, 13], wasp: [0, 26, 9], spin: [4, 60, 22], hunt: [22, 190, 65], semi: [30, 230, 80], lever: [12, 120, 45], nade: [9, 34, 18], charge: [0, 14, 6], pull: [6, 40, 16], bounce: [4, 90, 28], swarm: [10, 90, 32] }, POWER = { ar: 8, burst: 7.6, smg: 7, pump: 8.5, auto: 8, sniper: 7.5, pistol: 5, launcher: 6.5, revolver: 6.2, dmr: 7.6, lmg: 7.4, double: 7.8, quiet: 7.2, bow: 6, rail: 8.2, ember: 8.8, frost: 8.4, solar: 9, gale: 2, anvil: 8, twin: 6.8, wasp: 6.6, spin: 7.6, hunt: 6.8, semi: 7.6, lever: 7.2, nade: 6, charge: 8.1, pull: 2.4, bounce: 8.6, swarm: 8.4 };
 
+/** what AI players dance on the start island */
+const MOVES = Object.keys(EMOTES).filter(k => !EMOTES[k].custom);
+
 export class Bot {
   constructor(game, a, o = {}) {
     this.g = game; this.a = a; this.skill = o.skill ?? rr(.2, .85); this.leader = o.leader || null; this.duel = !!o.duel; const D = this.D = skillOf(o.difficulty), v = lerp(1.25, .8, this.skill); this.mate = !!o.mate; this.err = D.err * v; this.react = D.react * v; this.turn = D.turn / v; this.buildy = game.mode.nobuild ? 0 : clamp(D.build / v, 0, 1.3); this.coverT = 0; this.look = 0; this.t = R() * .3; this.st = 'idle'; this.path = null; this.k = 0; this.goal = null; this.foe = null; this.seen = -99; this.vis = false; this.acq = 0; this.strafe = R() < .5 ? 1 : -1; this.strT = 0; this.stuck = 0; this.chk = .5; this.seed = R() * 999; this.pathT = 0; this.buildT = rr(0, 2); this.ay = a.yaw; this.ap = 0; this.want = null; this.smash = 0; this.ignore = new Map(); this.push = 0; this.plan = null; this.healT = 0; this.mason = game.mode.br && !game.mode.nobuild ? new Mason(this) : null;
@@ -26,9 +29,20 @@ export class Bot {
   dropAt(x, z) { this.drop = { x, z }; }
   update(dt) {
     const a = this.a, c = a.ctl; c.use = false; if (!a.alive) return; if (a.downed) { this.mason?.update(); this.crawl(c, dt); return; } if (a.mode === 'bus') { this.bus(c); return; } if (a.mode === 'dive' || a.mode === 'glide') { this.sky(c, dt); return; }
+    if (this.g.warm) { this.stroll(c, dt); return; }
     if (a.soft && !a.grounded && a.mode === 'ground' && a.vy < -7 && a.canGlide()) { const z = this.g.storm?.next; this.drop = this.gk === 'pad' || !this.goal ? z ? { x: z.x, z: z.z } : null : this.goal; c.jump = true; }   // thrown up by a launch pad: open the parachute
     this.t -= dt; this.buildT -= dt; this.push -= dt; this.pathT -= dt; if (this.t <= 0) { this.t = this.g.near(a.x, a.z) > 140 ? .34 : .17; this.sense(); this.think(); } this.mason?.update(); this.act(dt);
   }
+  /** on the start island: walk around, hop, dance, build a little, hit a tree */
+  stroll(c, dt) {
+    const a = this.a, I = this.g.world.isle; c.mx = c.mz = 0; c.sprint = c.crouch = c.fire = c.fired = c.aim = c.walk = c.jump = false; this.rest = (this.rest ?? rr(0, 3)) - dt;
+    if (this.rest > 0) { if (this.doing === 'chop') c.fire = true; else if (this.doing === 'hop') c.jump = R() < .04; else if (!a.emote) this.aimAt(dt, this.idleY ?? a.yaw, 1.5); return; } if (a.emote) a.stopEmote(); if (a.building) { a.building = false; a.refit(); }
+    if (!this.way) { const q = R() * 6.283, r = Math.sqrt(R()) * I.r * .66; this.way = [I.x + Math.sin(q) * r, I.z + Math.cos(q) * r, rr(4, 9)]; this.runs = R() < .6; }
+    const [x, z] = this.way, dx = x - a.x, dz = z - a.z, D = Math.hypot(dx, dz) || 1; if (a.blocked) this.side = .5; if ((this.way[2] -= dt) < 0 || D < 1.4) { this.way = null; this.rest = rr(.6, 4); this.idleY = a.yaw + rr(-1.6, 1.6); const u = R(); this.doing = u < .24 ? 'dance' : u < .4 ? 'hop' : u < .52 ? 'build' : u < .62 ? 'chop' : ''; if (this.doing === 'dance') { this.rest += 3; a.startEmote(MOVES[R() * MOVES.length | 0]); } else if (this.doing === 'build' && !this.g.mode.nobuild && this.put('wall', a.yaw) && R() < .6) this.put('ramp', a.yaw); return; }
+    let ux = dx / D, uz = dz / D; if ((this.side = (this.side || 0) - dt) > 0) [ux, uz] = [ux * .3 - uz, uz * .3 + ux]; c.mx = ux; c.mz = uz; c.sprint = this.runs; if (a.blocked && R() < .05) c.jump = true; this.aimAt(dt, Math.atan2(ux, uz));
+  }
+  /** the bus takes off: nothing from the start island stays in the head */
+  calm() { this.way = this.goal = this.foe = this.want = null; this.doing = ''; this.rest = undefined; this.side = 0; }
   /** knocked: get away from the shooter, towards the nearest teammate who can help */
   crawl(c, dt) { const a = this.a; c.fire = c.fired = c.jump = c.sprint = c.crouch = c.aim = false; let h = null, hd = 60; for (const m of this.g.team.mates(a)) if (m.alive && !m.downed) { const d = Math.hypot(m.x - a.x, m.z - a.z); if (d < hd) { hd = d; h = m; } } const f = a.knockedBy, yaw = a.reviver || (h && hd < 1.6) ? null : h ? Math.atan2(h.x - a.x, h.z - a.z) : f ? Math.atan2(a.x - f.x, a.z - f.z) : null; if (yaw === null) { c.mx = c.mz = 0; return; } this.ay = a.yaw = turn(a.yaw, yaw, 2 * dt); c.mx = Math.sin(a.yaw); c.mz = Math.cos(a.yaw); }
   bus(c) { const b = this.g.bus; if (!b) return; if (this.leader && this.leader.mode === 'bus') return; if (this.leader) { if (b.open) { this.w0 = (this.w0 ?? rr(.2, .7)) - .016; if (this.w0 < 0) c.jump = true; } return; } if (!this.drop) return; if (b.open && b.s > b.along(this.drop.x, this.drop.z) - 75) c.jump = true; }

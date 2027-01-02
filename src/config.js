@@ -1,4 +1,6 @@
 // Shared constants and data tables. No game logic lives here.
+/** the start island before a battle royale (startisle.js). isle: seconds until the bus takes off, 0 = straight into the bus. crowd: how many players there are at most, people first, and on a small computer */
+export const START = { isle: 30, crowd: 18, lite: 9 };
 export const TILE = 4, STOREY = 3.2, WORLD = 1000, HALF = WORLD / 2;
 /** people are drawn and simulated at this scale: a wall is well over twice as tall as a person, a floor four times as wide */
 export const BODY = .8;
