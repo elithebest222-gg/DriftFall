@@ -1,9 +1,13 @@
 // Ground squares: a landscape that was cut into square files. Each one has a short head { n, grass, hole }, then n x n points (height and slope), then how much grass grows there.
-// The Maker puts them side by side on a board of 4 x 4 places. They are for trying things out in one's own browser: a map made of them is played there, there is no download for GitHub.
+// The Maker puts them side by side on a board of 4 x 4 places, or as many as the land needs. They are for trying things out in one's own browser: a map made of them is played there, there is no download for GitHub.
 import { clamp, smooth } from './util.js';
 
-export const LAND = /\.dfland$/i, BOARD = 4, SEA = -45; const MAGIC = 'DFLAND01', APART = 4, SOFT = .16, enc = new TextEncoder(), dec = new TextDecoder();   // points are 4 m apart. SOFT: how much of a square bends so that it meets one that does not belong next to it
+export const LAND = /\.dfland$/i, BOARD = 4, WIDEST = 12, SEA = -45; const MAGIC = 'DFLAND01', APART = 4, SOFT = .16, enc = new TextEncoder(), dec = new TextDecoder();   // points are 4 m apart. SOFT: how much of a square bends so that it meets one that does not belong next to it
 
+/** how many places a board has along one side */
+export const across = at => Math.round(Math.sqrt(at.length));
+/** the part of a board that is played on. cut: [column, row, how many squares wide], or nothing for all of it */
+export const cutOut = (at, cut) => { if (!cut) return at; const n = across(at); return at.map((k, i) => { const x = i % n - cut[0], y = Math.floor(i / n) - cut[1]; return x >= 0 && y >= 0 && x < cut[2] && y < cut[2] ? k : -1; }); };
 /** the head of a square, or null. b: at least its beginning, size: how long the whole file is */
 export function headOfSquare(b, size = b.length) {
   if (b.length < 16) return null; const L = b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; if (L < 8 || L > 400 || 4 + L > b.length || b[4] !== 123) return null; let J; try { J = JSON.parse(dec.decode(b.subarray(4, 4 + L))); } catch { return null; }
@@ -20,27 +24,28 @@ const side = (S, s, k) => { const n = S.n, h = S.high; return h[s === 0 ? k * n 
 export function joins(a, b, down) { if (a.n !== b.n) return false; const s = down ? 3 : 1; let d = 0, lo = Infinity, hi = -Infinity; for (let k = 0; k < a.n; k++) { const v = side(a, s, k); d += Math.abs(v - side(b, s - 1, k)); if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo > 1 && d / a.n < .05; }
 /** what belongs together: a list of groups, the best one first. a group is a list of [square, column, row] */
 export function groupsOf(L) {
-  const seen = new Set(), out = []; for (let i = 0; i < L.length; i++) { if (seen.has(i)) continue; const G = [[i, 0, 0]]; seen.add(i); for (const [a, x, y] of G) for (let b = 0; b < L.length; b++) { if (seen.has(b)) continue; const at = joins(L[a], L[b], false) ? [x + 1, y] : joins(L[b], L[a], false) ? [x - 1, y] : joins(L[a], L[b], true) ? [x, y + 1] : joins(L[b], L[a], true) ? [x, y - 1] : null; if (!at || G.some(g => g[1] === at[0] && g[2] === at[1])) continue; const xs = [...G.map(g => g[1]), at[0]], ys = [...G.map(g => g[2]), at[1]]; if (Math.max(...xs) - Math.min(...xs) >= BOARD || Math.max(...ys) - Math.min(...ys) >= BOARD) continue; seen.add(b); G.push([b, ...at]); } const x0 = Math.min(...G.map(g => g[1])), y0 = Math.min(...G.map(g => g[2])); out.push(G.map(([k, x, y]) => [k, x - x0, y - y0])); }
+  const seen = new Set(), out = []; for (let i = 0; i < L.length; i++) { if (seen.has(i)) continue; const G = [[i, 0, 0]]; seen.add(i); for (const [a, x, y] of G) for (let b = 0; b < L.length; b++) { if (seen.has(b)) continue; const at = joins(L[a], L[b], false) ? [x + 1, y] : joins(L[b], L[a], false) ? [x - 1, y] : joins(L[a], L[b], true) ? [x, y + 1] : joins(L[b], L[a], true) ? [x, y - 1] : null; if (!at || G.some(g => g[1] === at[0] && g[2] === at[1])) continue; const xs = [...G.map(g => g[1]), at[0]], ys = [...G.map(g => g[2]), at[1]]; if (Math.max(...xs) - Math.min(...xs) >= WIDEST || Math.max(...ys) - Math.min(...ys) >= WIDEST) continue; seen.add(b); G.push([b, ...at]); } const x0 = Math.min(...G.map(g => g[1])), y0 = Math.min(...G.map(g => g[2])); out.push(G.map(([k, x, y]) => [k, x - x0, y - y0])); }
   const worth = G => G.length * 10 + G.reduce((s, g) => s + L[g[0]].green, 0) / G.length; return out.sort((a, b) => worth(b) - worth(a));
 }
-/** puts squares onto the board, groups stay together. all: as many as there is room for, else only the best group. @returns the board: a list of 16, a square or -1 */
+/** puts squares onto the board, groups stay together. all: as many as there is room for, else only the best group. @returns the board: a list of 16 or more, always as many rows as columns, a square or -1 */
 export function lay(L, all) {
-  const B = Array(BOARD * BOARD).fill(-1); for (const G of all ? groupsOf(L) : groupsOf(L).slice(0, 1)) place: for (let y = 0; y < BOARD; y++) for (let x = 0; x < BOARD; x++) if (G.every(([, i, j]) => x + i < BOARD && y + j < BOARD && B[(y + j) * BOARD + x + i] < 0)) { for (const [k, i, j] of G) B[(y + j) * BOARD + x + i] = k; break place; } return B;
+  const Gs = all ? groupsOf(L) : groupsOf(L).slice(0, 1); let n = BOARD; for (const [, x, y] of Gs[0] || []) n = Math.max(n, x + 1, y + 1);
+  for (; ; n++) { const B = Array(n * n).fill(-1); let left = 0; for (const G of Gs) { left++; place: for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (G.every(([, i, j]) => x + i < n && y + j < n && B[(y + j) * n + x + i] < 0)) { for (const [k, i, j] of G) B[(y + j) * n + x + i] = k; left--; break place; } } if (!left || n >= WIDEST) return B; }
 }
 
-/** the board and its squares -> one file, the ground of a map */
-export function packLand(files, board) { const parts = [], L = []; let at = 0; for (const b of files) { L.push([at, b.length]); parts.push(b); at += b.length; } const head = enc.encode(JSON.stringify({ board, files: L })), out = new Uint8Array(12 + head.length + at); out.set(enc.encode(MAGIC)); new DataView(out.buffer).setUint32(8, head.length, true); out.set(head, 12); parts.forEach((b, i) => out.set(b, 12 + head.length + L[i][0])); return out; }
+/** the board and its squares -> one file, the ground of a map. cut: only this part of it is played on */
+export function packLand(files, board, cut) { const parts = [], L = []; let at = 0; for (const b of files) { L.push([at, b.length]); parts.push(b); at += b.length; } const head = enc.encode(JSON.stringify({ board, files: L, cut: cut || undefined })), out = new Uint8Array(12 + head.length + at); out.set(enc.encode(MAGIC)); new DataView(out.buffer).setUint32(8, head.length, true); out.set(head, 12); parts.forEach((b, i) => out.set(b, 12 + head.length + L[i][0])); return out; }
 export function openLand(buf) {
   const u = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength), bad = () => { throw new Error('it is damaged. Put the squares into the Maker again'); }; if (u.length < 12 || dec.decode(u.subarray(0, 8)) !== MAGIC) bad(); const n = new DataView(u.buffer, u.byteOffset).getUint32(8, true); if (12 + n > u.length) bad(); let J; try { J = JSON.parse(dec.decode(u.subarray(12, 12 + n))); } catch { bad(); }
-  if (!Array.isArray(J.files) || J.files.length > 400 || !Array.isArray(J.board)) bad(); const files = J.files.map(f => { const a = 12 + n + f?.[0], e = a + f?.[1]; if (!(a >= 12 + n && e > a && e <= u.length)) bad(); return u.slice(a, e); }); return { files, board: Array.from({ length: BOARD * BOARD }, (_, i) => Number.isInteger(J.board[i]) && J.board[i] >= 0 && J.board[i] < files.length ? J.board[i] : -1) };
+  if (!Array.isArray(J.files) || J.files.length > 400 || !Array.isArray(J.board)) bad(); const files = J.files.map(f => { const a = 12 + n + f?.[0], e = a + f?.[1]; if (!(a >= 12 + n && e > a && e <= u.length)) bad(); return u.slice(a, e); }); const w = Math.min(WIDEST, Math.max(BOARD, Math.ceil(Math.sqrt(J.board.length)))), C = J.cut, cut = Array.isArray(C) && C.length === 3 && C.every(Number.isInteger) && C[0] >= 0 && C[1] >= 0 && C[2] > 0 && Math.max(C[0], C[1]) + C[2] <= w ? C : null; return { files, cut, board: Array.from({ length: w * w }, (_, i) => Number.isInteger(J.board[i]) && J.board[i] >= 0 && J.board[i] < files.length ? J.board[i] : -1) };
 }
 /**
  * The ground that a board makes. Squares that do not belong together are bent near their common line until they meet, so there is no wall between them.
  * @returns { metres: how wide it really is, wide, deep (the longer side is 1), sea: the height the water should have, heights(u, v), grass(u, v) }, both NaN where no square lies
  */
 export function readLand(buf) {
-  const { files, board } = openLand(buf), S = board.map(k => k < 0 ? null : readSquare(files[k])), on = S.map((s, i) => s && [i % BOARD, Math.floor(i / BOARD)]).filter(Boolean); if (!on.length) throw new Error('no square lies on the board'); const n = S.find(Boolean).n; if (S.some(s => s && s.n !== n)) throw new Error('the squares on the board have different sizes');
-  const x0 = Math.min(...on.map(p => p[0])), y0 = Math.min(...on.map(p => p[1])), cols = Math.max(...on.map(p => p[0])) - x0 + 1, rows = Math.max(...on.map(p => p[1])) - y0 + 1, at = (c, r) => c < 0 || r < 0 || c >= cols || r >= rows ? null : S[(r + y0) * BOARD + c + x0], q = n - 1, M = new Map(), f = d => 1 - smooth(0, SOFT, d);
+  const { files, board, cut } = openLand(buf), wide = across(board), S = cutOut(board, cut).map(k => k < 0 ? null : readSquare(files[k])), on = S.map((s, i) => s && [i % wide, Math.floor(i / wide)]).filter(Boolean); if (!on.length) throw new Error('no square lies on the board'); const n = S.find(Boolean).n; if (S.some(s => s && s.n !== n)) throw new Error('the squares on the board have different sizes');
+  const x0 = Math.min(...on.map(p => p[0])), y0 = Math.min(...on.map(p => p[1])), cols = Math.max(...on.map(p => p[0])) - x0 + 1, rows = Math.max(...on.map(p => p[1])) - y0 + 1, at = (c, r) => c < 0 || r < 0 || c >= cols || r >= rows ? null : S[(r + y0) * wide + c + x0], q = n - 1, M = new Map(), f = d => 1 - smooth(0, SOFT, d);
   // corners: the middle of all squares that touch there
   const corner = (c, r) => { let s = 0, k = 0; for (const [a, b, i] of [[c, r, 0], [c - 1, r, q], [c, r - 1, q * n], [c - 1, r - 1, n * n - 1]]) { const Q = at(a, b); if (Q) { s += Q.high[i]; k++; } } return s / k; };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
