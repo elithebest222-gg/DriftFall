@@ -13,11 +13,11 @@ export const RARITY = [
 ];
 
 export const AMMO = {
-  light: { name: 'Light Ammo', model: 'a_light', max: 480, drop: 36, color: '#ffd23f' },
-  medium: { name: 'Medium Ammo', model: 'a_medium', max: 480, drop: 30, color: '#5fd35a' },
-  heavy: { name: 'Heavy Ammo', model: 'a_heavy', max: 60, drop: 8, color: '#8f6bff' },
-  shells: { name: 'Shells', model: 'a_shells', max: 80, drop: 10, color: '#ff5a4a' },
-  rockets: { name: 'Rockets', model: 'a_rockets', max: 12, drop: 3, color: '#ff8a1f' },
+  light: { name: 'Light Ammo', model: 'a_light', max: 999, drop: 36, color: '#ffd23f' },
+  medium: { name: 'Medium Ammo', model: 'a_medium', max: 999, drop: 30, color: '#5fd35a' },
+  heavy: { name: 'Heavy Ammo', model: 'a_heavy', max: 999, drop: 8, color: '#8f6bff' },
+  shells: { name: 'Shells', model: 'a_shells', max: 999, drop: 10, color: '#ff5a4a' },
+  rockets: { name: 'Rockets', model: 'a_rockets', max: 999, drop: 3, color: '#ff8a1f' },
 };
 
 // rate = shots per second, spread in degrees, kick = camera recoil in degrees, falloff = [start, end, min multiplier]
@@ -75,7 +75,7 @@ export const MATERIALS = {
   stone: { name: 'Stone', model: 'm_stone', hp: 300, start: 85, grow: 9, color: '#c2b6a5', icon: '🧱', hit: ['hit_stone1', 'hit_stone2'], pick: ['pick_stone1', 'pick_stone2', 'pick_stone3'] },
   metal: { name: 'Metal', model: 'm_metal', hp: 450, start: 95, grow: 16, color: '#8ea9c6', icon: '🔩', hit: ['hit_metal1', 'hit_metal2'], pick: ['pick_metal1', 'pick_metal2'] },
 };
-export const MAT_MAX = 500, BUILD_COST = 10;
+export const MAT_MAX = 999, BUILD_COST = 10;
 
 // ---------------------------------------------------------------- cosmetics (all original designs)
 // The characters are the ones of the page: whatever is in custom/skins.json (custom.js puts it in here). The game itself only has this plain figure, which steps in while there are none.

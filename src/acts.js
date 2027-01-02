@@ -16,7 +16,8 @@ export const BETTER = { wood: 'stone', stone: 'metal' }, MEND = .25, MEND_COST =
 export const dented = p => p.hp < p.max - .5 && !(p.t < MATERIALS[p.mat]?.grow);
 export const ACTS = {
   select(g, a, i) { if (!fit(a) || !int(i, -1, 4) || (a.mode !== 'ground' && a.mode !== 'swim')) return false; g.builder?.a === a && g.builder.stop(); if (a.inv.sel === i && i >= 0) i = -1; if (a.building) { a.building = false; a.refit(); } return a.select(i); },
-  drop(g, a, i) { if (!fit(a) || !int(i, 0, 4) || a.mode !== 'ground') return false; const it = a.inv.slots[i]; if (!it) return false; if (!g.auth) return true; a.inv.remove(i); g.loot.toss(a, it); a.switched(); return true; },
+  /** puts something down. i: a slot, or ammo, material and traps by their name like 'ammo:light'. n: how many of it, left out: all */
+  drop(g, a, i, n) { if (!fit(a) || !(int(i, 0, 4) || (typeof i === 'string' && i.length < 20)) || a.mode !== 'ground') return false; const all = a.inv.count(i); if (!int(n ??= all, 1, all)) return false; if (!g.auth) return true; g.loot.toss(a, a.inv.part(i, n)); if (typeof i === 'number') a.switched(); return true; },
   swap(g, a, i, j) { if (!a.alive || !int(i, 0, 4) || !int(j, 0, 4) || i === j) return false; a.inv.swap(i, j); a.refit(); return true; },
   emote(g, a, id) { if (!fit(a) || !EMOTES[id] || !a.emotes.includes(id)) return false; g.builder?.a === a && g.builder.stop(); if (!a.startEmote(id)) return false; if (g.auth) g.onEmote(a); return true; },
   stopuse(g, a) { if (a.use) { a.use = null; a.char.s.use = null; } return true; },
