@@ -110,6 +110,10 @@ The **emote wheel** opens with B, in the lobby and in a match: hold the key, poi
 
 The **Social panel** (the two people at the top right, the **Party** button, or the pause menu in an online match) has everything for it: party chat or team chat, microphone, headphones (hear nobody), who is in the party and who is talking, mute and volume for every friend, the written chat, party codes, and the voice settings: open microphone or hold a key, how loud you have to speak, which microphone, and **Hear yourself** to test it.
 
+**Inventory** (Tab): everything you carry in three rows, **Equipment**, **Ammo** and **Resources**, and on the left what the chosen thing can do. Drag something to another slot to change places, drag it out of the boxes to put it down. **X** puts down all of it, **Z** asks how many: that works for ammo, materials, traps and stacks, so you can share with your team. What you have put down stays there until you walk away from it. 999 of every ammo and material is the most you can carry. Auto-run goes on while the page is open.
+
+The item bar shows all the rounds there are for a gun, in it and in your bag, with the sign of its ammo. The big number on the left is what is in the gun now, and after it what is left in the bag.
+
 ## Ranked
 
 The switch **Normal / Ranked** stands under the mode in the menu and on the page Game Modes. It works for Solo, Duos, Trios and Squads; Versus and Training have no ranks. All four share one rank: Bronze, Silver, Gold, Platinum, Diamond, Elite and Champion with the steps I to III, and Mythic above them. A click on your rank shows the whole ladder.
@@ -472,7 +476,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `backdrop.js`, `settings.js` | Menu: actions, page layouts, the light and the rooms of the seasons, the pictures behind the pages (`assets/ui/back-*.png`, drawn by `tools/paint_backgrounds.cjs`, or your own from `custom/backgrounds.json`), settings |
-| `src/ui.js`, `sheets.js`, `mapview.js` | HUD, pause and inventory, map |
+| `src/ui.js`, `bag.js`, `sheets.js`, `mapview.js` | HUD, inventory, pause, map |
 | `src/endscreen.js`, `winbanner.js`, `reported.js` | The screen after a match; the ribbon with the #1; names you reported |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
