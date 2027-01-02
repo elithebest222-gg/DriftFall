@@ -347,7 +347,11 @@ The quality setting stands on **Auto**. On start the game looks at the processor
 
 ## The menu
 
-The tabs are at the top: Home, Compete, Battle pass, Quests, Reward road, Locker, Shop. The gear opens the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+The tabs are at the top: Play, Battle pass, Reward road (only while a season is on), Quests, Compete, Locker, Item shop, Career. The three lines in the corner open the menu with Settings, Key bindings, Game modes, Profile and Account. Settings has six pages (Graphics, Controls, Keyboard, Audio, Network, Account); a yellow dot marks what you changed, the panel on the right explains the selected line, and **Share** turns all settings into a code for another computer. Coins are earned by playing. Nothing in the game costs real money.
+
+The **lobby** is a blue room with a round stand for everybody in the party. On the left are your level, the next ten steps of the battle pass and three challenges, on the right the mode with **Change** and **Play**. The switch between normal and ranked is on the page behind Change, next to Battle Royale. The switch **Fill** decides whether other people can join your match: with **Don't fill** it is only your party and AI players.
+
+When you are **out of a match**, the screen shows your place, what the match did for your challenges, and the coins and XP it brought. The match goes on behind it. The buttons on the right: Ready up (the next match), Report player, Spectate, Item shop & locker, and Return to lobby. Nobody reads reports: on your own device the reported name is replaced by “Player”, and in your party you do not hear them or read their chat.
 
 The lobby has no music. The buttons have their own sounds instead: Play, tabs, cards, arrows, switches, putting something on, buying and closing (`ui_*` in `tools/build_sounds.py`). The picture behind the loading bar is a **loading screen**. The game brings none of its own: all of them come out of `custom/loading-screens.json`, and the locker has a page to choose one. **Trailer** at the bottom left plays the trailer of the game (`assets/trailer.mp4`).
 
@@ -446,7 +450,8 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/cups.js`, `cupview.js` | Tournaments: points, table, prizes; the page Compete, the table and the badge in a match |
 | `src/models/` | The plain figure and the parts for skins, trees, props and the newer weapons, generated in code |
 | `src/lobby.js`, `pages.js`, `stage.js`, `settings.js` | Menu: actions, page layouts, the 3D scene behind it, settings |
-| `src/ui.js`, `sheets.js`, `mapview.js` | HUD, results, pause and inventory, map |
+| `src/ui.js`, `sheets.js`, `mapview.js` | HUD, pause and inventory, map |
+| `src/endscreen.js`, `reported.js` | The screen after a match; names you reported |
 | `src/net/client.js`, `link.js`, `wire.js` | Online client: prediction, smoothing, connection, message format |
 | `src/net/hub.js`, `runner.js`, `thread.js` | Parties, matchmaking and matches, shared by the server and hosting browsers |
 | `src/net/rooms.js`, `host.js`, `mesh.js` | Online play without a server |

@@ -19,7 +19,8 @@ import { Wheel } from './wheel.js';
 import { drawCompass, drawMini } from './mapview.js';
 import { MapScreen, placeKey } from './mapscreen.js';
 import { goalText } from './islands.js';
-import { inventorySheet, pauseSheet, outScreen, resultScreen } from './sheets.js';
+import { inventorySheet, pauseSheet, outScreen } from './sheets.js';
+import { questMarks, resultScreen } from './endscreen.js';
 import { cupHud, cupPoints, cupScreen } from './cupview.js';
 import { Marks } from './pings.js';
 import { BETTER, dented } from './acts.js';
@@ -37,12 +38,12 @@ const KO_TIME = 3200;
 export class UI {
   constructor(root, app) { this.root = root; this.app = app; this.g = null; this.modal = false; this.sheet = null; this.hud = null; this.lockEl = h('div', 'lock', '<span>Click to play</span>'); this.lockEl.hidden = true; root.append(this.lockEl); this.nums = []; this.plates = new Map(); this.later = new Set(); }
   /** something covers the whole screen: the match behind it need not be drawn */
-  get still() { return !!this.res?.still || !!this.big?.open; }
+  get still() { return !!this.big?.open; }
   wait(f, ms) { const t = setTimeout(() => { this.later.delete(t); f(); }, ms); this.later.add(t); return t; }
 
   // ================================================================ building the HUD
   begin(g) {
-    this.end(); this.g = g; const H = this.hud = h('div'); H.id = 'hud'; const add = (k, c, html) => { const e = this[k] = h('div', c, html); H.append(e); return e; }; this.t = 0;
+    this.end(); this.g = g; this.marks0 = questMarks(); const H = this.hud = h('div'); H.id = 'hud'; const add = (k, c, html) => { const e = this[k] = h('div', c, html); H.append(e); return e; }; this.t = 0;
     add('scope', 'scope').hidden = true; add('sight', 'sight', SIGHT).hidden = true; add('vig', 'vig'); add('vst', 'vig st'); add('vdn', 'vig dn'); add('vfi', 'vig fi'); add('vic', 'vig ic'); add('dirs', 'dirs'); add('plateBox', ''); add('numBox', ''); this.marks = new Marks(this, add('markBox', '')); add('cross', 'cross', '<i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><i class="dot"></i>'); this.cr = [...this.cross.children]; add('hm', 'hm');
     this.compass = h('canvas', 'compass'); H.append(this.compass); this.cctx = this.compass.getContext('2d'); const me = g.player.team; if (g.mode.goal) { add('scoreEl', 'score', `${[me, 1 - me].map((t, i) => `<div class="side${i ? ' b' : ''}" style="border-color:${SIDES[g.mode.ffa ? i : t].color}"><span></span><b>0</b></div>`).join('')}<span class="goal">First to ${g.mode.goal}</span>`); this.sc = this.scoreEl.querySelectorAll('b'); this.scN = this.scoreEl.querySelectorAll('.side span'); this.score(g.score); } else this.scoreEl = null;
     const tr = add('tr', 'tr'); this.mini = h('canvas', 'mini'); tr.append(this.mini); this.mctx = this.mini.getContext('2d'); this.mrow = h('div', 'mrow'); tr.append(this.mrow); if (g.mode.br) { this.mrow.innerHTML = `<span class="st">${ICON.clock}<b></b></span><span title="Players left">${ICON.man}<b></b></span>${g.mode.team > 1 ? `<span title="Teams left">${SQUAD}<b class="tms"></b></span>` : ''}<span title="Your eliminations">${ICON.elim}<b></b></span>${g.mode.lives ? `<span class="rsp" title="Respawns">${ICON.heart}<b></b></span>` : ''}`; this.mr = this.mrow.querySelectorAll('b:not(.tms)'); this.tms = this.mrow.querySelector('.tms'); this.stBox = this.mrow.firstChild; if (g.mode.ranked) { const r = rankAt(save.rank.p); this.mrow.insertAdjacentHTML('beforeend', `<span class="rkh" title="Ranked: ${r.name}">${badge(r.k)}</span>`); } } else this.mrow.remove(); this.cupEl = this.cupDraw = null; if (g.mode.cup) cupHud(this, g); this.clockEl = null; if (g.mode.quick || g.made?.r.time) add('clockEl', g.made ? 'clock made' : 'clock', `${ICON.clock}<b></b>`);
@@ -193,7 +194,7 @@ export class UI {
   inventory() { inventorySheet(this); }
   /** the local player's match ended: r is the settled result with everything that was earned */
   result(r) {
-    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); this.big.show(false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : 1700);
+    const g = this.g; if (!g || g.over) return; this.app.comms.close(false); this.big.show(false); this.closeSheet(false); g.paused = false; vis(this.countEl, false); g.ended(r); const t = g.player.team; if (r.won) this.banner(g.mode.br ? 'Victory' : g.mode.versus && g.side(t).length > 1 ? 'Your side wins' : 'You win', g.mode.br ? g.mode.team > 1 ? 'Your team is the last one standing' : 'Last one standing' : g.mode.ffa ? `${r.score[t]} of ${g.mode.goal} points` : `${r.score[t]} : ${r.score[1 - t]}`, 'good'); const page = () => { if (this.g === g && this.hud) (g.mode.cup ? cupScreen : resultScreen)(this, r); }; if (!r.won && g.mode.br && g.mode.cup) outScreen(this, r, page); else this.wait(page, r.won ? 2600 : g.mode.br ? r.book?.rank ? 1500 : 500 : 1700);
   }
 }
 void rarityVars;
