@@ -76,5 +76,5 @@ export function asClip(an, root = person()) {
   for (let i = 0; i < n; i++) { const t = i / (n - 1) * an.dur, { loc, hip } = pose(k => { const K = an.curves[k]; return K ? valueAt(K, an.from + t) : 0; }); times[i] = t; hip.toArray(P, i * 3); for (const b in loc) loc[b].toArray(R[b], i * 4); } for (const b in R) for (let i = 4; i < n * 4; i += 4) if (R[b][i] * R[b][i - 4] + R[b][i + 1] * R[b][i - 3] + R[b][i + 2] * R[b][i - 2] + R[b][i + 3] * R[b][i - 1] < 0) for (let x = 0; x < 4; x++) R[b][i + x] *= -1;
   return { root, clip: new THREE.AnimationClip(an.name, an.dur, [new THREE.VectorKeyframeTrack('pelvis.position', times, P), ...MAN.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, R[b.name]))]) };
 }
-/** the bones of the plain person */
-export function person() { const root = new THREE.Group(), B = {}; for (const b of MAN) { const o = B[b.name] = new THREE.Bone(); o.name = b.name; o.position.copy(b.p); if (b.up) { o.position.sub(AT[b.up].p); B[b.up].add(o); } else root.add(o); } return root; }
+/** the bones of the plain person. what is in the right hand goes where the palm goes: a reload needs to know that */
+export function person() { const root = new THREE.Group(), B = {}; for (const b of MAN) { const o = B[b.name] = new THREE.Bone(); o.name = b.name; o.position.copy(b.p); if (b.up) { o.position.sub(AT[b.up].p); B[b.up].add(o); } else root.add(o); } const gun = new THREE.Bone(); gun.name = 'weapon_r'; gun.position.set(-.08, -.02, 0); B.hand_r.add(gun); return root; }

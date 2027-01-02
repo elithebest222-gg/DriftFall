@@ -26,7 +26,7 @@ export async function readPack(file, tell) {
 }
 /** one movement (an: readAnim) as the game needs it for a slot. @returns { C: { m, f }, no: why it does not fit there, or '' } */
 export function made(an, id) {
-  const S = SLOTS.find(s => s.id === id), { root, clip } = asClip(an), R = retarget({ root, clip }, { move: S.air ? 'air' : 'ground', gun: id === 'reload' }), q = { files: { m: { [id]: settle(id, R.m, 'm') }, f: { [id]: settle(id, R.f, 'f') } }, names: {} }, C = { m: q.files.m[id], f: q.files.f[id] }; return { C, no: (sift(q)[0] || '').replace(/^"[^"]*" (is something else|cannot be used): /, '').replace(/\. It is (left out|used for "[^"]*" now)$/, '') };
+  const S = SLOTS.find(s => s.id === id), { root, clip } = asClip(an), R = retarget({ root, clip }, { move: S.air ? 'air' : 'ground', gun: /^reload/.test(id) }), q = { files: { m: { [id]: settle(id, R.m, 'm') }, f: { [id]: settle(id, R.f, 'f') } }, names: {} }, C = { m: q.files.m[id], f: q.files.f[id] }; return { C, no: (sift(q)[0] || '').replace(/^"[^"]*" (is something else|cannot be used): /, '').replace(/\. It is (left out|used for "[^"]*" now)$/, '') };
 }
 /** running, walking and crouching: the directions belong together, or the body jumps into another posture at every turn. so the set with the most of the missing directions goes first, and what fits best by its name decides between sets that have as many */
 function inSets(all, have) {

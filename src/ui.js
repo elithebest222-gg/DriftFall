@@ -185,7 +185,7 @@ export class UI {
   landed(name) { this.g.rig.snap = false; if (this.g.mode.br && !this.lnd) { this.lnd = true; if (!name) this.banner('Boots on the ground', 'Find a weapon', 'info'); } }
   pad(glide) { this.pads = (this.pads || 0) + 1; if (glide && this.pads < 4) this.toast(`${keyLabel('jump')} in the air opens the parachute`); }
   jumped(yaw) { const r = this.g.rig; r.yaw = yaw; r.pitch = -.5; this.lnd = false; this.toast(`${keyLabel('jump')} opens and cuts the parachute`); }
-  target(at) { this.hit(at, 'HIT', false, true); audio.play('coins', { vol: .5, fixed: true }); this.g.fx.sparkle(at.x, at.y, at.z, [2.2, 1.6, .4], 14); }
+  target(at) { this.hit(at, 'HIT', false, true); audio.play('coins', { vol: .5, fixed: true }); }
   weak(w) { this.g.player.weak = w; }
   /** somebody of the own team has set a marker */
   pinged(a, kind, x, y, z, ref) { if (this.hud) this.marks.set(this.g, a, kind, x, y, z, ref); }
