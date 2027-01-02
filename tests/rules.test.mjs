@@ -1,5 +1,6 @@
 // The seasons file and the nightly item shop, without a browser.  node --test tests/rules.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { SIGNS, TINTS, flag, readFlag } from '../src/banners.js'; import { cleanLook } from '../src/net/wire.js';
 import { SEASON_IDS, LOOKS, PROP_NAMES, islandKey, readSeason, readSeasons, sourceOf } from '../src/seasons.js'; import { SHOP, nextAt, nightOf, nightsUntil, offers, onSale, untilNew } from '../src/shop.js'; import { COSMETICS, EMOTES, MODES, WEAPONS, priceOf, skinFor, skinNo, starter, wardrobe } from '../src/config.js'; import { LAST, PAY, STEP, TIERS, TIER_COINS, TOP, rankAt, rankLines, rankMatch, rankSkill, rankSum } from '../src/ranks.js'; import { bookMatch, freshProfile, migrate, VERSION, trim } from '../src/progress.js'; import { SOURCES } from '../src/audio.js';
 const text = readFileSync(new URL('../seasons.json', import.meta.url), 'utf8'), file = JSON.parse(text), key = x => x.s + ':' + x.id;
 
@@ -41,6 +42,15 @@ test('up, down and the floors', () => {
 });
 test('ranked matches are booked once with the normal rewards, others leave the rank alone', () => {
   const p = migrate(freshProfile()), m = { id: 'one', mode: 'r_solo', place: 1, won: true, kills: 4, xp: [] }; assert.deepEqual(p.rank, { p: 0, top: 0, n: 0 }); const b = bookMatch(p, m, []); assert.equal(b.rank.to, 74); assert.equal(p.rank.p, 74); assert.ok(!bookMatch(p, m, [])?.rank); assert.equal(p.rank.p, 74); const c = bookMatch(p, { ...m, id: 'two', mode: 'solo' }, []); assert.ok(c && !c.rank); assert.equal(p.rank.p, 74); for (const bad of [{ p: -5, top: 'x', n: NaN }, null, 7, { p: 1e99 }]) { const q = migrate({ ...p, rank: bad }); assert.ok(q.rank.p >= 0 && Number.isFinite(q.rank.p) && q.rank.top >= q.rank.p && Number.isFinite(q.rank.n), JSON.stringify(q.rank)); }
+});
+
+test('the career page counts every kind of match by itself', () => {
+  const p = migrate(freshProfile()), play = (id, mode, place, kills = 0, won = place === 1) => bookMatch(p, { id, mode, br: !!MODES[mode].br, place, won, kills, xp: [] }, []); play('a', 'solo', 1, 4); play('b', 'r_solo', 20, 2); play('c', 'cwduos', 6, 1); play('d', 'squads', 3); play('e', 'blitz', 1, 3); play('f', 'arena', 2); play('a', 'solo', 1, 4);
+  const at = l => ['n', 'w', 'k', 'a', 'b'].map(k => p.stats[`${l}.${k}`] || 0); assert.deepEqual(at('solo'), [2, 1, 6, 1, 2]); assert.deepEqual(at('duo'), [1, 0, 1, 0, 1]); assert.deepEqual(at('trio'), [0, 0, 0, 0, 0]); assert.deepEqual(at('squad'), [1, 0, 0, 1, 1]); assert.deepEqual(at('ltm'), [2, 1, 3, 0, 0]); assert.equal(p.stats.matches, 6); assert.deepEqual(migrate(JSON.parse(JSON.stringify(p))).stats, p.stats);
+});
+test('a banner is a sign and a colour, anything else becomes the plain one', () => {
+  for (const id of Object.keys(SIGNS)) for (let t = 0; t < TINTS.length; t++) { assert.deepEqual(readFlag(`${id}-${t}`), [id, t]); assert.match(flag(`${id}-${t}`), /^<svg class="flag"[^]*<\/svg>$/); }
+  for (const bad of ['', 'star', 'star-14', 'constructor-1', 'star-1"', null, 5, {}]) { assert.equal(readFlag(bad), null); assert.equal(migrate({ ...freshProfile(), look: { ...freshProfile().look, banner: bad } }).look.banner, 'drop-0'); assert.equal(cleanLook({ banner: bad }).banner, undefined); } assert.equal(cleanLook({ banner: 'cat-3' }).banner, 'cat-3'); assert.equal(migrate({ ...freshProfile(), look: { ...freshProfile().look, banner: 'cat-3' } }).look.banner, 'cat-3');
 });
 
 // ---------------------------------------------------------------- accounts

@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { CONSUMABLES, EMOTES, MATERIALS, QUESTS, RARITY, SIDES, WEAPONS } from './config.js';
 import { itemColor, itemDef, itemRarity } from './inventory.js';
 import { img, rarityVars, ready } from './thumbs.js';
+import { flag, flagOf } from './banners.js';
 import { keyLabel } from './input.js';
 import { discover, save, level } from './save.js';
 import { levelInfo, questProgress } from './progress.js';
@@ -56,7 +57,7 @@ export class UI {
     this.root.append(H); this.fps = 60; this.plates.clear(); this.nums = []; this.hurtA = 0; this.wOn = false; this.wT = 0; this.xpT = 0; this.xpNow = save.xp; this.xpLv = level(); this.roster(); this.resize();
   }
   /** one row per teammate; rebuilt when somebody joins or leaves */
-  roster() { const g = this.g; if (!this.hud) return; this.teamEl.textContent = ''; this.questEl.style.setProperty('--n', g.actors.filter(a => a.team === g.player.team && a !== g.player).length); this.tEl = g.actors.filter(a => a.team === g.player.team && a !== g.player).map(a => { const e = h('div', 'mate', `<em>${ICON.heart}</em><span>${esc(a.name)}</span><i class="s"></i><i></i><small></small>`); e.style.setProperty('--m', a.color); this.teamEl.append(e); const [ic, , s, hp, st] = e.children; return { a, e, ic, s, hp, st }; }); }
+  roster() { const g = this.g; if (!this.hud) return; this.teamEl.textContent = ''; this.questEl.style.setProperty('--n', g.actors.filter(a => a.team === g.player.team && a !== g.player).length); this.tEl = g.actors.filter(a => a.team === g.player.team && a !== g.player).map(a => { const e = h('div', 'mate', `<em>${ICON.heart}</em><span>${flag(flagOf(a.look, a.name))}${esc(a.name)}</span><i class="s"></i><i></i><small></small>`); e.style.setProperty('--m', a.color); this.teamEl.append(e); const [ic, , s, hp, st] = e.children; return { a, e, ic, s, hp, st }; }); }
   end() { this.closeSheet(false); this.hud?.remove(); this.res?.remove(); this.res = null; this.fell?.shut(); this.hud = null; this.big = null; this.g = null; this.modal = false; this.lockEl.hidden = true; for (const t of this.later) clearTimeout(t); this.later.clear(); clearInterval(this.cupT); this.cupEl = this.cupDraw = null; clearTimeout(this.bT); clearTimeout(this.tT); }
   resize() { if (!this.hud) return; const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.compass, this.mini]) { c.width = Math.round(c.clientWidth * d) || 300; c.height = Math.round(c.clientHeight * d) || 40; } this.big.size(); this.cy = null; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); }
 

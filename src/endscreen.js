@@ -1,5 +1,6 @@
 // The screen after a match: the place on top, the quests this match moved on the left, what it brought in the lower middle, what to do now on the right.
 // No table with numbers. Behind it the match goes on, seen from whoever is being watched.
+import { flag, flagOf } from './banners.js';
 import { backToEdit } from './studioui.js';
 import { COSMETICS, MILESTONES, QUESTS } from './config.js';
 import { levelInfo } from './progress.js';
@@ -28,7 +29,7 @@ export function resultScreen(ui, r) {
     <aside class="qp">${b ? '<h3>Quest progress:</h3><ul></ul>' : m.made && m.ffa && r.table ? `<h3>Result:</h3><ol class="ranks">${r.table.map(([n, v, t]) => `<li class="${t === me ? 'me' : ''}"><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ol>` : ''}</aside>
     <section class="gain">${b ? '<p><b data-n="coins">0</b><em>Coins</em> collected</p><p class="all"><b data-n="total">0</b><em>XP</em> Match total</p><p><b data-n="rest">0</b><em>XP</em> Survival</p><p><b data-n="fight">0</b><em>XP</em> Combat</p><p class="unl" hidden></p>' : m.made ? '<p class="dim">A game made by a player: no XP, coins or challenges here.</p>' : g.boosted ? '<p class="dim">Admin powers were on, so this match does not count.</p>' : ''}</section>
     <nav class="todo">${testing(ui) ? B('edit', 'Back to editing') : ''}${B('re', 'Ready up!')}${B('report', 'Report player')}${watch ? B('watch', 'Spectate') : ''}${B('shop', 'Item shop &amp; locker')}${B('out', 'Return to lobby')}</nav><footer>${`<button data-x="${watch ? 'watch' : 'out'}"><kbd>Esc</kbd>Back</button>`}</footer>`); ui.root.append(el);
-  const say = el.querySelector('.eyes'), look = () => { if (ui.res !== el) return; const a = g.view, t = a && a !== g.player ? `Spectating: ${a.name}` : ''; if (say.textContent !== t) say.textContent = t; ui.wait(look, 300); }; look();
+  const say = el.querySelector('.eyes'), look = () => { if (ui.res !== el) return; const a = g.view, t = a && a !== g.player ? `Spectating: ${a.name}` : ''; if (say.dataset.who !== t) { say.dataset.who = t; say.innerHTML = t && `${flag(flagOf(a.look, a.name))}<span>${esc(t)}</span>`; } ui.wait(look, 300); }; look();
   const list = () => { const u = ui.res === el && el.querySelector('.qp ul'); if (!u) return; const was = ui.marks0 || {}, L = all().map((q, k) => ({ q, k, n: Math.min(questProgress(q), q.goal) })).map(x => ({ ...x, moved: x.n > (was[x.q.id] ?? 0) })).sort((x, y) => y.moved - x.moved || (x.n >= x.q.goal) - (y.n >= y.q.goal) || y.n / y.q.goal - x.n / x.q.goal || x.k - y.k); u.innerHTML = L.slice(0, 8).map(({ q, n, moved }) => `<li class="${moved ? 'moved' : ''}"><i>${questIcon(q)}</i><div><b>${esc(q.text)}</b><span>${n0(n)} / ${n0(q.goal)}</span><u style="--v:${clamp(n / q.goal)}"></u></div></li>`).join(''); };
   const key = e => { if (ui.res !== el) { removeEventListener('keydown', key, true); return; } if (e.code !== 'Escape' || e.repeat || ui.sheet || el.classList.contains('later') || performance.now() - t0 < 900) return; e.preventDefault(); e.stopPropagation(); act(watch ? 'watch' : 'out'); }; addEventListener('keydown', key, true);
   const act = x => {

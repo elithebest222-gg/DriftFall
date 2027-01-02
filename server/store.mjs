@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import * as P from '../src/progress.js';
+import * as P from '../src/progress.js'; import { readFlag } from '../src/banners.js';
 import { COSMETICS } from '../src/config.js';
 import { Board } from '../src/net/scores.js';
 import { cleanName } from '../src/net/wire.js';
@@ -21,7 +21,7 @@ export class Store {
   // ---------------------------------------------------------------- changes to a profile. the rules are the ones in src/progress.js
   dress(a, m) {
     const p = a.profile; if (m.name !== undefined) { const n = cleanName(m.name); if (n !== 'You') p.name = n; } if (p.name === 'You') p.name = 'Drifter ' + (1000 + Math.floor(Math.random() * 9000));   // nobody chose a name yet: others need something to call them
-    if (m.look && typeof m.look === 'object') for (const s in p.look) if (typeof m.look[s] === 'string' && P.owns(p, s, m.look[s])) p.look[s] = m.look[s]; if (Array.isArray(m.emotes)) { const e = [...new Set(m.emotes.filter(x => typeof x === 'string' && P.owns(p, 'emote', x)))].slice(0, 8); if (e.length) p.emotes = e; }
+    if (m.look && typeof m.look === 'object') for (const s in p.look) if (s === 'banner' ? readFlag(m.look[s]) : typeof m.look[s] === 'string' && P.owns(p, s, m.look[s])) p.look[s] = m.look[s]; if (Array.isArray(m.emotes)) { const e = [...new Set(m.emotes.filter(x => typeof x === 'string' && P.owns(p, 'emote', x)))].slice(0, 8); if (e.length) p.emotes = e; }
     if (Array.isArray(m.fav)) p.fav = m.fav.filter(x => typeof x === 'string' && x.length < 40 && COSMETICS[x.split(':')[0]]?.[x.split(':')[1]]).slice(0, 200); this.touch();
   }
   act(a, name, args) { const shape = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null; if (!shape || !Array.isArray(args) || shape.some((_, i) => typeof args[i] !== 'string' || args[i].length > 40)) return null; const r = P[name](a.profile, ...args.slice(0, shape.length)); if (r) { P.unlocks(a.profile); this.touch(); } return r || null; }
