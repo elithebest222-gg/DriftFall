@@ -18,9 +18,9 @@ export class CameraRig {
   land(k) { if (save.settings.shake) this.dipV -= .7 + 2.1 * k; }
   bump(k) { if (save.settings.shake) this.shake = Math.min(1.6, this.shake + k); }
   dir(out) { const c = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
-  /** follow an actor. o: {ads 0/1, zoom, scope, sight, building, glide, sprint, tac, slide, physics} */
+  /** follow an actor. o: {ads 0/1, zoom, scope, sight, building, glide, sprint, physics} */
   follow(a, dt, o) {
-    this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.low = damp(this.low, a.downed ? 1.9 : a.crouched || a.sliding ? 1 : 0, a.downed ? 9 : 16, dt); this.crouch = damp(this.crouch, this.low, a.downed ? 9 : 16, dt); /* starts and ends softly */
+    this.t += dt; const cam = this.cam, S = save.settings; this.ads = damp(this.ads, o.ads ? 1 : 0, 15, dt); this.low = damp(this.low, a.downed ? 1.9 : a.crouched ? 1 : 0, a.downed ? 9 : 16, dt); this.crouch = damp(this.crouch, this.low, a.downed ? 9 : 16, dt); /* starts and ends softly */
     // recoil spring: part of the kick stays in the aim, the rest settles back
     const ky = this.vy * Math.min(1, dt * 22), kx = this.vx * Math.min(1, dt * 22); this.vy -= ky; this.vx -= kx; this.pitch = clamp(this.pitch + ky, -1.45, 1.42); this.yaw = wrap(this.yaw + kx);
     const want = o.glide ? 6.2 + (o.fall || 0) * 1.4 : BACK * (S.camDist ?? 1), tight = o.sight ? .6 : 2.2; this.dist = damp(this.dist, want, 6, dt); const dist = lerp(this.dist, tight, this.ads), side = lerp(o.glide ? 0 : SIDE, o.sight ? .2 : .52, this.ads), h = lerp(EYE, .96, this.crouch) * (BODY / .9) + (o.glide ? .5 : 0);
@@ -31,7 +31,7 @@ export class CameraRig {
     this.d = d < this.d || this.snap ? damp(this.d, d, 40, dt) : damp(this.d, d, 7, dt); if (this.snap) this.d = d; if (this.d > d + .5) this.d = d + .5; cam.position.set(ox - dx * this.d, oy - dy * this.d, oz - dz * this.d); this.near = this.d < .9;
     if ((o.scope && this.ads > .55) || (o.sight && this.ads > .8)) cam.position.set(hx + dx * .35, hy, hz + dz * .35);
     if (ph) { const g = ph.height(cam.position.x, cam.position.z); if (a.y > g - 1 && cam.position.y < g + .25) cam.position.y = g + .25; }
-    const V = this.base, base = o.glide ? WIDE + 6 + (o.fall || 0) * 14 : V + (o.slide ? 3 : o.tac ? 4 : 0) /* running does not change the view */, f = lerp(base, o.scope ? o.zoom : V * Math.min(1, (o.zoom ?? 55) / WIDE), this.ads); /* the zoom of a gun is meant for a view 74 degrees tall, a scope always shows the same */ this.fov = damp(this.fov, f, this.ads > .01 || o.ads || o.glide ? 14 : 7, dt); /* aiming is quick, the wider view of a slide comes and goes softly */ this.apply(dt, dx, dy, dz); this.snap = false;
+    const V = this.base, base = o.glide ? WIDE + 6 + (o.fall || 0) * 14 : V /* running does not change the view */, f = lerp(base, o.scope ? o.zoom : V * Math.min(1, (o.zoom ?? 55) / WIDE), this.ads); /* the zoom of a gun is meant for a view 74 degrees tall, a scope always shows the same */ this.fov = damp(this.fov, f, this.ads > .01 || o.ads || o.glide ? 14 : 7, dt); /* aiming is quick, the wider view of the parachute comes and goes softly */ this.apply(dt, dx, dy, dz); this.snap = false;
   }
   apply(dt, dx, dy, dz) {
     const cam = this.cam; this.shake = Math.max(0, this.shake - dt * (1.6 + this.shake * 2.2)); const k = this.shake * this.shake * .02, t = this.t * 38; v.copy(cam.position).add({ x: dx, y: dy, z: dz }); cam.up.set(0, 1, 0); cam.lookAt(v); if (k > 1e-5) { cam.rotateX(Math.sin(t) * k); cam.rotateY(Math.sin(t * 1.31 + 1) * k); cam.rotateZ(Math.sin(t * .83 + 2) * k * .8); }

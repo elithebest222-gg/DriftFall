@@ -51,8 +51,8 @@ Open http://localhost:8080 in a desktop browser. It needs a keyboard and a mouse
 | W A S D or arrow keys | Move | Left mouse | Shoot, place, swing |
 | Mouse | Look | Right mouse | Aim |
 | Space | Jump, climb, leave the bus, open or cut the parachute | R | Reload |
-| Shift | Tactical sprint (you sprint by default; Settings can turn that off) | E | Pick up, open or close a door; hold it to open a chest, revive, collect a card or use a van |
-| Ctrl | Crouch; slide while running | F | Pickaxe |
+| Shift | Sprint (you sprint by default; Settings can turn that off, then you hold this key) | E | Pick up, open or close a door; hold it to open a chest, revive, collect a card or use a van |
+| Ctrl | Crouch | F | Pickaxe |
 | = | Auto-run, on and off | 1-5 | Item slots |
 | ` | Walk quietly | Mouse wheel | Next item |
 
@@ -276,7 +276,7 @@ A mistake never breaks the game: what cannot be used is left out, and the Maker 
 
 ## Movements, and your own ones
 
-The game has 70 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, sliding, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, revived and back up. Everybody has them, the bots as well.
+The game has 69 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, revived and back up. Everybody has them, the bots as well.
 
 Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else. It also takes a whole folder at once. Movements that came in that way stay with you: *Give the movements to every player* leaves them out, and a page never loads them from its `custom` folder.
 

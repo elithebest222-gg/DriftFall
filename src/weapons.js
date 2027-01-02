@@ -12,7 +12,7 @@ const SOFT = new Set(['grass', 'soft', 'dirt', 'sand', 'snow', 'water']);   // s
 const V = THREE.Vector3, RAD = Math.PI / 180, _o = new V(), _d = new V(), _m = new V(), _h = new V(), _r = new V(), _u = new V();
 /** ray against an upright body: returns {t, head} or null */
 export function rayActor(a, ox, oy, oz, dx, dy, dz, max) {
-  const Z = BODY / .9, H = (a.downed ? .85 : a.sliding ? .92 : a.crouched ? 1.2 : a.mode === 'swim' ? 1.6 : 1.68) * Z, r = .33 * Z, hr = .2 * Z, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19 * Z; let best = null;
+  const Z = BODY / .9, H = (a.downed ? .85 : a.crouched ? 1.2 : a.mode === 'swim' ? 1.6 : 1.68) * Z, r = .33 * Z, hr = .2 * Z, px = ox - a.x, pz = oz - a.z, hy = a.y + H - .19 * Z; let best = null;
   { const py = oy - hy, B = px * dx + py * dy + pz * dz, C = px * px + py * py + pz * pz - hr * hr, D = B * B - C; if (D > 0) { const t = -B - Math.sqrt(D); if (t > 0 && t < max) best = { t, head: true }; } }
   const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - r * r, D = B * B - A * C; if (A > 1e-8 && D > 0) { const t = Math.max(0, (-B - Math.sqrt(D)) / A), y = oy + dy * t; if (t < max && y > a.y && y < a.y + H - .36 * Z && (!best || t < best.t - .25)) best = { t, head: false }; }
   return best;
@@ -44,7 +44,7 @@ export class Combat {
   update(a, dt) {
     const c = a.ctl, g = this.g; a.cool -= dt; a.bloom = damp(a.bloom, 0, 5.5, dt); a.equipT = Math.max(0, a.equipT - dt); const it = a.inv.current(), w = it?.type === 'weapon' ? WEAPONS[it.id] : null, was = a.charge || 0, wind = a.wind || 0; a.charge = 0; a.wind = Math.max(0, wind - dt / 1.1); a.char.whirl = a.wind;   /* a charge is lost and a minigun slows down unless something below goes on with it */
     if (!a.alive || a.downed || a.mode === 'bus' || a.mode === 'dive' || a.mode === 'glide' || (a.task && a.task.kind !== 'box')) { a.ads = false; a.swingHit = null; return; } if (a.swingHit !== null) { a.swingHit -= dt; if (a.swingHit <= 0) { a.swingHit = null; this.swing(a); } }
-    if (a.building || a.emote || a.climb) { a.ads = false; return; } a.ads = !!w && c.aim && !a.sliding && !a.reloadT && a.equipT < .1 && a.mode === 'ground';
+    if (a.building || a.emote || a.climb) { a.ads = false; return; } a.ads = !!w && c.aim && !a.reloadT && a.equipT < .1 && a.mode === 'ground';
     if (a.use) { this.useTick(a, dt); return; }
     if (!it) { if (c.fire && a.cool <= 0 && a.mode !== 'swim') { a.cool = .56; a.char.play('chop', { half: 'up', speed: a.char.meta('chop').dur / .54, fade: .07 }); a.swingHit = .23; a.sound('swing' + (1 + Math.random() * 3 | 0), .17); } return; }
     if (it.type === 'item') { if (c.fired && a.cool <= 0) CONSUMABLES[it.id].throwable ? this.throwIt(a, it) : this.startUse(a, it); return; }
@@ -177,13 +177,13 @@ export class Combat {
     const g = this.g, r = s.w.splash, p = s.p; if (!g.server && (s.fx = (s.fx || 0) - dt) < 0) { s.fx = .05; g.fx.sink(p, r, s.t / s.life); } const hurts = g.auth && (s.hurtT -= dt) <= 0; if (hurts) s.hurtT = .3;
     for (const a of g.auth ? g.actors : [g.player]) {
       if (!a?.alive || a.downed || a.dummy || a.mode !== 'ground' || a === s.a || s.a && a.team === s.a.team || a.safeT > g.time) continue; const x = p.x - a.x, y = p.y + .1 - (a.y + .9), z = p.z - a.z, d = Math.hypot(x, y, z); if (d > r || !g.world.physics.clear(p.x, p.y + .25, p.z, a.x, a.y + 1, a.z, c => c.ref?.isProp)) continue;
-      const v = Math.min(8.5, d * 5), k = 1 - Math.exp(-7 * dt); if (a.climb) a.climb = null; a.vx += (x / (d || 1) * v - a.vx) * k; a.vz += (z / (d || 1) * v - a.vz) * k; a.vy += (clamp(y * 3, -6, 5) + LIFT - a.vy) * k; a.grounded = a.sliding = false; a.soft = true; if (hurts) { const was = g.src; g.src = null; g.hurt(a, s.dmg, s.a, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon: s.w.name }); g.src = was; }
+      const v = Math.min(8.5, d * 5), k = 1 - Math.exp(-7 * dt); if (a.climb) a.climb = null; a.vx += (x / (d || 1) * v - a.vx) * k; a.vz += (z / (d || 1) * v - a.vz) * k; a.vy += (clamp(y * 3, -6, 5) + LIFT - a.vy) * k; a.grounded = false; a.soft = true; if (hurts) { const was = g.src; g.src = null; g.hurt(a, s.dmg, s.a, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon: s.w.name }); g.src = was; }
     }
   }
   /** a ball of air bursts: everybody close is thrown, the shooter as well. aimed at the own feet it is a jump */
   gust(p, w, dmg, by) {
     const g = this.g, r = w.splash, was = g.src; g.src = null; g.fx.gust(p, r); audio.play('gust', { at: p, vol: 1.3, range: 130, echo: true }); this.noise.push({ x: p.x, y: p.y, z: p.z, team: by?.team, who: by, t: g.time, r: 60 });
-    for (const a of g.actors) { const own = a === by; if (!a.alive || a.downed || a.mode === 'bus' || (!own && by && a.team === by.team)) continue; const dx = a.x - p.x, dy = a.y + .9 - p.y, dz = a.z - p.z, d = Math.hypot(dx, dy, dz); if (d > r + .4 || !g.world.physics.clear(p.x, p.y + .25, p.z, a.x, a.y + 1, a.z, c => c.ref?.isProp)) continue; const k = clamp(1.25 - d / (r + .6)); if (!own) { if (a.safeT > g.time) continue; g.hurt(a, dmg * k, by, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon: w.name }); if (!a.alive || a.downed) continue; } a.vx += dx / (d + .3) * 15 * k; a.vz += dz / (d + .3) * 15 * k; a.vy = Math.max(a.vy, (own ? 15 : 10.5) * k); a.grounded = a.sliding = false; if (own) a.soft = true; }
+    for (const a of g.actors) { const own = a === by; if (!a.alive || a.downed || a.mode === 'bus' || (!own && by && a.team === by.team)) continue; const dx = a.x - p.x, dy = a.y + .9 - p.y, dz = a.z - p.z, d = Math.hypot(dx, dy, dz); if (d > r + .4 || !g.world.physics.clear(p.x, p.y + .25, p.z, a.x, a.y + 1, a.z, c => c.ref?.isProp)) continue; const k = clamp(1.25 - d / (r + .6)); if (!own) { if (a.safeT > g.time) continue; g.hurt(a, dmg * k, by, { at: { x: a.x, y: a.y + 1, z: a.z }, weapon: w.name }); if (!a.alive || a.downed) continue; } a.vx += dx / (d + .3) * 15 * k; a.vz += dz / (d + .3) * 15 * k; a.vy = Math.max(a.vy, (own ? 15 : 10.5) * k); a.grounded = false; if (own) a.soft = true; }
     g.src = was;
   }
   /** a shockwave: nobody is hurt, everybody close flies a long way, friends and the thrower too. whoever was thrown lands softly */

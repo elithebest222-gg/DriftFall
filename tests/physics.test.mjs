@@ -32,7 +32,7 @@ const T = {
     }
   },
   'a shot at a body hits it at every height, also between neck and head'() {
-    for (const pose of ['stand', 'crouched', 'sliding', 'downed']) { const a = { x: 0, y: 0, z: 0, [pose]: true }; let top = 0, holes = ''; for (let y = .02; y < 1.8; y += .01) if (rayActor(a, 0, y, -12, 0, 0, 1, 40)) { if (top && y - top > .011) holes += ` ${top.toFixed(2)}-${y.toFixed(2)}`; top = y; } assert.ok(top > .6 && !holes, `${pose}: ${holes}`); }
+    for (const pose of ['stand', 'crouched', 'downed']) { const a = { x: 0, y: 0, z: 0, [pose]: true }; let top = 0, holes = ''; for (let y = .02; y < 1.8; y += .01) if (rayActor(a, 0, y, -12, 0, 0, 1, 40)) { if (top && y - top > .011) holes += ` ${top.toFixed(2)}-${y.toFixed(2)}`; top = y; } assert.ok(top > .6 && !holes, `${pose}: ${holes}`); }
   },
   'removed colliders stop colliding'() { const p = mk(), c = p.box(0, 1, 3, 2, 1, .1); p.remove(c); const a = actor(); sim(p, a, 1, a => { a.vz = 6; }); assert.ok(a.z > 5); assert.equal(p.count, 0); },
   'never NaN when starting inside geometry'() { const p = mk(); p.box(0, 1, 0, 1, 1, 1); p.cyl(0, 0, 0, .5, 3); p.ramp(0, 0, 0, 1, 3.2); const a = actor(); sim(p, a, 1); assert.ok(Number.isFinite(a.x + a.y + a.z)); },

@@ -13,7 +13,7 @@ export class Teamplay {
   standing(team, but) { return this.g.actors.some(b => b.team === team && b !== but && b.alive && !b.downed && !b.gone); }
   canKnock(v) { return this.on && !v.downed && !v.gone && this.standing(v.team, v); }
   knock(v, by, why, o = {}) {
-    const g = this.g, foe = by && by !== v ? by : null; this.stop(v); v.downed = true; v.hp = 100; v.sh = 0; v.knockedBy = foe; v.reviver = null; v.cancel(); v.building = false; v.editing = null; v.sliding = v.crouched = false; if (v.mode !== 'swim') v.mode = 'ground'; v.char.setGlider(null); v.char.equip(null); v.char.play('knock', { speed: 1.5, fade: .06, to: .7 }); v.safeT = g.time + .8; if (g.builder?.a === v) g.builder.stop();
+    const g = this.g, foe = by && by !== v ? by : null; this.stop(v); v.downed = true; v.hp = 100; v.sh = 0; v.knockedBy = foe; v.reviver = null; v.cancel(); v.building = false; v.editing = null; v.crouched = false; if (v.mode !== 'swim') v.mode = 'ground'; v.char.setGlider(null); v.char.equip(null); v.char.play('knock', { speed: 1.5, fade: .06, to: .7 }); v.safeT = g.time + .8; if (g.builder?.a === v) g.builder.stop();
     audio.play('knock', { at: v, vol: 1, range: 90 }); g.fx.shieldPop({ x: v.x, y: v.y + .8, z: v.z }); g.all.feed(foe, v, why, { weapon: o.weapon, head: !!o.head, knock: true }); if (foe) { g.award(foe, 'knock'); g.tally(foe, 'knocks'); g.to(foe).knocked(v); } g.to(v).banner('You are down', 'Crawl to safety. A teammate can revive you', 'bad'); for (const m of this.mates(v)) g.to(m).mate(v, 'down');
   }
   /** the last one standing fell: everyone lying down goes with them */

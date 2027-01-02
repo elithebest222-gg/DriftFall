@@ -80,7 +80,7 @@ export class Character {
     this.look = look; this.sex = def.sex; this.pack = anims[def.sex]; this.group = new THREE.Group(); this.group.scale.setScalar(BODY); this.model = P.model; this.group.add(this.model); this.bones = {}; for (const b of P.skeleton.bones) this.bones[b.name] = b; this.full = [P.mesh]; const sk = P.skeleton;
     this.skeleton = sk; this.core(); this.mixer = new THREE.AnimationMixer(this.model); this.act = { lo: {}, up: {} }; this.w = { lo: {}, up: {} };
     // state driven by the owner
-    this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, slide: false, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
+    this.s = { speed: 0, dir: 0, crouch: 0, grounded: true, vy: 0, swim: false, glide: false, skydive: false, pitch: 0, aim: 0, ads: 0, sprint: 0, lean: 0, turn: 0, dead: false, emote: null, ground: null, fire: 0 };
     this.phase = Math.random(); this.t = Math.random() * 2; this.hip = 0; this.one = { lo: null, up: null }; this.air = 0; this.hold = null; this.items = {}; this.rec = 0; this.recV = 0; this.aimW = 0; this.adsW = 0; this.runW = 0; this.holdW = 0; this.crouchW = 0; this.footY = [0, 0, 0]; this.look = look; this.fl = [0, 0]; this.hew = { w: 0 };
     this.blink = 2; this.head = this.talk = 0; this.lip = null; if (look.back && BACKBLING[look.back]?.model) this.attachBack(BACKBLING[look.back].model);
     P.mesh.boundingSphere = new THREE.Sphere(new V(0, 1, 0), 2.4); this.thrifty(); def.dress?.(this);
@@ -199,8 +199,8 @@ export class Character {
     this.talk = s.talk || this.talk > .01 ? damp(this.talk, s.talk || 0, s.talk > this.talk ? 40 : 22, dt) : 0; if (!this.shape && (this.talk || this.lip)) this.lips();
     if (this.fresh) { this.crouchS = damp(this.crouchS ?? 0, s.crouch ? 1 : 0, 26, dt); this.crouchW = damp(this.crouchW, this.crouchS, 26, dt); } else this.crouchW = damp(this.crouchW, s.crouch ? 1 : 0, 14, dt); this.aimW = damp(this.aimW, s.aim ? 1 : 0, s.aim ? 24 : 9, dt); this.adsW = damp(this.adsW, s.ads ? 1 : 0, 16, dt); if (this.fresh) { this.runS = damp(this.runS ?? 0, s.aim ? 0 : this.dash || 0, s.aim ? 40 : 18, dt); this.runW = damp(this.runW, this.runS, s.aim ? 40 : 18, dt); } else this.runW = damp(this.runW, s.sprint && !s.aim && s.speed > 5.8 && s.grounded ? 1 : 0, 10, dt); this.planW = damp(this.planW || 0, this.fresh && this.hold?.type === 'build' ? 1 : 0, 14, dt); this.dash = 0;
     // --- locomotion weights
-    const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.slide && !s.swim;
-    if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (s.slide) lo.slide = 1; else if (!s.grounded) lo.fall = 1;
+    const v = s.speed, lo = {}, T = this.fresh; let stride = 1, back = false, far = 1; const d = s.dir, moving = v > .35 && s.grounded && !s.swim;
+    if (T) far = this.flow(dt, lo, v, d); else if (s.down && !s.swim) { const mv = clamp(v / .5); lo.crawl = mv; lo.downed = 1 - mv; stride = M.crawl.speed * M.crawl.dur; } else if (s.swim) { lo[v > .6 ? 'swim' : 'swimidle'] = 1; } else if (!s.grounded) lo.fall = 1;
     else {
       const c = this.crouchW, mv = clamp(v / .8), rw = smooth(1.6, 4.6, v), sw = smooth(5.9, 7.4, v) * (Math.abs(d) < 1.2 ? 1 : 0); lo.idle = (1 - mv) * (1 - c); lo.crouch = (1 - mv) * c; lo.crouchwalk = mv * c; lo.walk = mv * (1 - rw) * (1 - c); lo.run = mv * rw * (1 - sw) * (1 - c); lo.sprint = mv * sw * (1 - c);
       const ahead = clamp(Math.cos(s.dir)); let len = 0, tw = 0; for (const n of ['walk', 'run', 'sprint', 'crouchwalk']) { len += (lo[n] || 0) * M[n].speed * lerp(1, GAIT[n] || 1, ahead) * M[n].dur; tw += lo[n] || 0; } stride = tw > .01 ? len / tw : 1;
@@ -241,10 +241,10 @@ export class Character {
       this.fk([B.neck_01, B.Head]); q1.setFromAxisAngle(Y, stance * .92 + clamp(s.turn, -.5, .5)); q2.setFromAxisAngle(X, -this.head * (1 - pw) * .8 + this.adsW * .06); q3.setFromAxisAngle(Z, this.adsW * -.12); this.spin(B.Head, q1.premultiply(q2).premultiply(q3));
     }
     if (s.skydive && !T) { q1.setFromAxisAngle(X, 1.15); this.spin(pelvis, q1); }
-    this.fk(this.chain); if (T && full && s.grounded && !s.slide && !s.swim && !s.climb && !(this.lod > 1)) this.soles(dt, far, d);
+    this.fk(this.chain); if (T && full && s.grounded && !s.swim && !s.climb && !(this.lod > 1)) this.soles(dt, far, d);
     if (s.climb) this.holdW = 0; if (this.holdW > .01) this.arms(dt); else if (this.gun) { this.gun.root.visible = false; if (this.gun2) this.gun2.root.visible = false; }
     if (s.climb) this.grab(s.climb); if (s.glide) this.hang(dt);
-    if (T) { /* soles() did it */ } else if (s.grounded && s.ground && full && !s.slide && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
+    if (T) { /* soles() did it */ } else if (s.grounded && s.ground && full && !(this.lod > 0)) this.feet(dt); else this.footY[2] = damp(this.footY[2], 0, 12, dt), pelvis.position.y;
     if (T) this.settle(dt); this.pose();
     if (this.back?.root && this.back.root.name === 'b_drone') this.back.root.position.y += Math.sin(this.t * 3) * .0006;
   }
@@ -368,7 +368,7 @@ export class Character {
   add(o, n, w) { if (w > .001) o[N + n] = (o[N + n] || 0) + w; }
   /** starts that the new set does in its own way. @returns true: nothing is left to play */
   fluid(name, o) {
-    if (name === 'jump') { this.air = 1e-6; this.hop = 0; if (this.one.lo) this.one.lo.dying = true; return true; } if (name === 'slidestart' || name === 'slideexit') return true;
+    if (name === 'jump') { this.air = 1e-6; this.hop = 0; if (this.one.lo) this.one.lo.dying = true; return true; }
     if (name === 'land') { const run = clamp((this.s.speed - 1) / 4); o.half = 'lo'; o.k = lerp(1, .4, run); o.speed = lerp(1.25, 1.9, run); o.fade = .05; o.to = lerp(1, .7, run); } return false;
   }
   /** building and editing have movements of their own: placing, drawing on the blueprint, the tick at the end */
@@ -382,12 +382,12 @@ export class Character {
   now() { const n = this.next; if (!n) return; this.next = null; this.equipKey = '-'; this.hold = null; this.equip(n.what); }
   /** which clips play and how fast. @returns how much longer the steps have to be than they are in the clips */
   flow(dt, lo, v, d) {
-    const s = this.s, M = this.pack.clips, at = this.at ??= {}, P = this.push ??= { x: 0, z: 0, vx: 0, vz: 0 }, go = s.grounded && !s.slide && !s.swim && !s.down, vx = go ? v * Math.sin(d) : 0, vz = go ? v * Math.cos(d) : 0; this.beat = 0;
+    const s = this.s, M = this.pack.clips, at = this.at ??= {}, P = this.push ??= { x: 0, z: 0, vx: 0, vz: 0 }, go = s.grounded && !s.swim && !s.down, vx = go ? v * Math.sin(d) : 0, vz = go ? v * Math.cos(d) : 0; this.beat = 0;
     // the body leans into a start and back when it stops
     P.vx = damp(P.vx, vx, 6, dt); P.vz = damp(P.vz, vz, 6, dt); const calm = (1 - this.aimW * .6) / 3; this.turnW = 0; P.x = damp(P.x, clamp((vz - P.vz) * .045, -.2, .2) * calm, 14, dt); P.z = damp(P.z, clamp((vx - P.vx) * -.04, -.16, .16) * calm, 14, dt);
     const flies = !s.grounded || this.hop !== null && this.hop !== undefined && this.hop < .2; if (!flies || s.swim || s.down) { this.air = 0; this.hop = null; } else { if (!this.air) this.air = .42; this.air += dt; if (this.hop !== null) this.hop += dt; }
     if (s.skydive) { const f = smooth(-38, -50, s.vy); this.tilt(lo, 'dive', 1 - f); this.add(lo, 'dive_down', f); return 1; } if (s.glide) { this.tiltW = this.tilt(lo, 'glide', 1); return 1; } this.tiltW = 0; if (s.swim) { this.add(lo, v > .6 ? 'swim' : 'swimidle', 1); return 1; }
-    if (s.down) { const mv = clamp(v / .5), f = (d / (Math.PI / 2) % 4 + 4) % 4, i = Math.floor(f); let len = 0; for (const [q, w] of [[i % 4, 1 - f + i], [(i + 1) % 4, f - i]]) { const id = 'crawl_' + 'nwse'[q], c = M[N + id]; this.add(lo, id, w * mv); len += w * c.speed * c.dur; } this.add(lo, 'downed', 1 - mv); this.beat = v / len; return 1; } if (s.slide) { this.add(lo, 'slide', 1); return 1; }
+    if (s.down) { const mv = clamp(v / .5), f = (d / (Math.PI / 2) % 4 + 4) % 4, i = Math.floor(f); let len = 0; for (const [q, w] of [[i % 4, 1 - f + i], [(i + 1) % 4, f - i]]) { const id = 'crawl_' + 'nwse'[q], c = M[N + id]; this.add(lo, id, w * mv); len += w * c.speed * c.dur; } this.add(lo, 'downed', 1 - mv); this.beat = v / len; return 1; }
     if (this.air) { const t = this.air, a = M[N + 'jump'], b = M[N + 'jump_fall']; at[N + 'jump'] = clamp(t / .42) * (a.dur - .001); at[N + 'jump_fall'] = clamp(t - .42, 0, b.dur - .001); const aim = t < .4 || this.hold?.type !== 'gun' || !(N + 'fall_aim' in M) ? 0 : this.aimW; this.add(lo, t < .4 ? 'jump' : t < .35 + b.dur ? 'jump_fall' : 'fall', 1 - aim); this.add(lo, 'fall_aim', aim); return 1; }
     const c = this.crouchW, mv = clamp(v / .8), jog = smooth(1.9, 3.3, v), run = smooth(5.27 / BODY, 5.45 / BODY, v) * (Math.abs(d) < .8 ? 1 : 0), dash = STYLE.dash ? smooth(4.2, 5.6, v) * (1 - this.aimW) * (1 - run) * (1 - c) * jog : 0, f = (d / (Math.PI / 4) % 8 + 8) % 8, i = Math.floor(f), L = {}; this.add(lo, 'stand', (1 - mv) * (1 - c)); this.add(lo, 'crouch', (1 - mv) * c); if (mv < .01) return 1;
     for (const [q, w] of [[DIRS[i % 8], 1 - f + i], [DIRS[(i + 1) % 8], f - i]]) { this.add(L, 'crouch_' + q, w * c); this.add(L, 'walk_' + q, w * (1 - c) * (1 - jog)); const j = w * (1 - c) * jog * (1 - run), k = q === 'n' ? w * dash : 0; this.add(L, 'jog_' + q, j - k); this.add(L, 'sprint', k); } const sprint = (1 - c) * jog * run; this.add(L, 'sprint', sprint); this.dash = (L[N + 'sprint'] || 0) * mv; this.turnW = sprint;
