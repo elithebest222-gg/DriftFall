@@ -12,6 +12,7 @@ Everything in this folder belongs to you. Change a file here on GitHub, press th
 | a map | nothing, if you upload `my-map.dfmap` from the Maker. Otherwise [`maps.json`](maps.json) | the finished map or a ground in [`maps/`](maps), buildings in [`buildings/`](buildings) |
 | game modes for everybody | nothing, if you upload `my-games.dfgames` from the game | the file in [`games/`](games) |
 | a loading screen | [`loading-screens.json`](loading-screens.json) | pictures in [`images/`](images) |
+| other backgrounds for the menu | [`backgrounds.json`](backgrounds.json) | pictures in [`images/`](images) |
 | to choose what is in the shop, the battle pass or a cup, and for how much | [`shop.json`](shop.json) | nothing |
 
 ## The easy way: the Maker
@@ -318,6 +319,21 @@ Keep it light: up to 300 thousand triangles run well on a Chromebook, 900 thousa
 | `everybody` (at the top of the file) | the `id` of the screen that everybody sees who has not picked another one. Empty: the first one that is on |
 
 Players pick theirs in the locker under **Loading**. The game has no loading screens of its own: only the ones in this list are in it. If none is on, there is a plain evening sky.
+
+### Backgrounds of the menu: `backgrounds.json`
+
+Every page of the menu has a picture behind it. Put your own (`.png`, `.jpg` or `.webp`, best 1920 x 1080 and under 1 MB) into `custom/images` and write its name behind the page:
+
+```json
+"lobby": "my-background.png",
+```
+
+| Line | Where it is |
+| --- | --- |
+| `lobby` | the first page and the quests. The players stand in it: a picture with flat ground at the bottom and the horizon a little below the middle looks best |
+| `locker`, `pass`, `shop`, `compete`, `career` | these pages |
+
+Two pictures come with the game: `"meadow"` (the lobby) and `"blue"` (all the others). `"shop": "meadow"` puts the meadow behind the shop. An empty line keeps what is there by itself. While a season with its own decoration is on, the lobby shows that season, unless you write a picture there.
 
 ### The shop, the battle pass and the cups: `shop.json`
 

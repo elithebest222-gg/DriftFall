@@ -5,13 +5,14 @@ import { LOOKS } from './models/people.js';
 import { COLOR, COLORS, PARTS, PLAIN, SKINS, madeLook } from './models/made.js';
 import { setStandard } from './loading.js';
 import { stock } from './stock.js';
+import { COMES, PLACES, setBackdrops } from './backdrop.js';
 import { LAND } from './squares.js';
 import { BUILDING, GROUND, LARGE, MAPS, PLAY, SAME, SMALL, addMap, cleanPlan, clearMaps, everywhere, fileIn, headOf } from './ownmap.js';
 import { LOOKS as SKIES } from './seasons.js';
 import { GEAR, GRIPS, KINDS, addGear, buildGear, cleanGear, headOfGear, openModel } from './gear.js';
 
 const NODE = !!globalThis.process?.versions?.node, HOME = new URL('../custom/', import.meta.url), MOST = 200;
-export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json' };
+export const FILES = { skins: 'skins.json', emotes: 'emotes.json', screens: 'loading-screens.json', animations: 'animations.json', maps: 'maps.json', gear: 'gear.json', shop: 'shop.json', backs: 'backgrounds.json' };
 /** on github.io the address says whose repository this is */
 export const HUB = (() => { const L = globalThis.location, m = /^([\w-]+)\.github\.io$/i.exec(L?.hostname || ''); if (!m) return null; const r = L.pathname.split('/')[1]; return `https://github.com/${m[1]}/${r && !r.includes('.') ? r : m[1] + '.github.io'}`; })();
 /** the length of every emote from the folder, for servers that never see it move: clip -> { dur } */
@@ -64,6 +65,10 @@ export function readStep(o) {
 export function readScreen(o) {
   const name = words(o.name, 28, 'My Loading Screen'), image = isText(o.image) ? fileAt('images', o.image, IMAGE) : null; if (!image) return { error: `"${name}": ${isText(o.image) ? `image "${words(o.image, 40, '')}" cannot be used` : 'it has no "image"'}. Put a .png, .jpg or .webp into custom/images and write its name` };
   return { screen: { name, rarity: rank(o.rarity), price: 0, how: ['custom'], custom: true, img: new URL(image.split('/').map(encodeURIComponent).join('/'), HOME).href }, image };
+}
+/** the pictures behind the pages of the menu: page -> one that comes with the game, or a file in custom/images. only the lines that say something */
+export function readBackdrops(text, say) {
+  const f = FILES.backs, J = text === undefined ? {} : parsed(text, f, say), L = {}; for (const k of PLACES) { const v = J?.[k]; if (!isText(v)) continue; const n = v.trim().toLowerCase(), file = COMES.includes(n) ? n : fileAt('images', v, IMAGE); if (file) L[k] = file; else say(`custom/${f}: the picture "${words(v, 40, '')}" for "${k}" cannot be used. Put a .png, .jpg or .webp into custom/images and write its name, or write one of these: ${list(COMES)}`); } return L;
 }
 /** a pickaxe or a glider made of one 3D file: { kind, item: for the list of the game, file, o: how it is turned and sized } or an error text */
 export function readTool(o) {
@@ -123,6 +128,7 @@ export function readCustom(T) {
   for (const [id, r] of todo.maps) if (r.plan) { todo.files.push([r.ground, () => { r.gone = true; }], ...r.need.filter(f => f !== r.ground).map(f => [f, () => { r.plan.things = r.plan.things.filter(t => t.file !== f); }])); if (r.image) todo.files.push([r.image, () => { r.image = null; }]); void id; } todo.files = todo.files.filter(f => f[0]);
   const J = each(FILES.screens, 'screens', readScreen, (id, r) => { LOADINGS[id] = r.screen; todo.files.push([r.image, () => { delete LOADINGS[id]; }]); });
   if (isText(J.everybody)) { const v = J.everybody.trim(), id = [v, 'my-' + v.replace(/^my[- ]/, '')].find(k => Object.hasOwn(LOADINGS, k)); if (id) todo.standard = id; else say(`custom/${FILES.screens}: "everybody" names the screen "${words(v, 28, '')}", but there is none with that id switched on`); }
+  { const B = readBackdrops(T[FILES.backs], say), use = {}; for (const k in B) { use[k] = COMES.includes(B[k]) ? B[k] : address(B[k]).href; if (use[k] !== B[k]) todo.files.push([B[k], () => { delete use[k]; setBackdrops(use); }]); } setBackdrops(use); }
   restall(T[FILES.shop] ?? null); return todo;
 }
 /** some bytes out of the middle of a file. a page that cannot do that sends all of it */
