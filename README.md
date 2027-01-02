@@ -324,6 +324,8 @@ Every night four skins, three pickaxes, three back blings, two gliders, four emo
 
 **A hundred players** are in every Battle Royale match on the big island: you, your friends, whoever joins, and AI players for the rest. So that it stays smooth on a small Chromebook, AI players far away take fewer and longer steps, bodies in the distance move less often and are drawn in one go, and there is a plan how many are left at which moment (about 80 a minute after landing, 60 a minute later, a dozen when the fourth circle closes): among themselves AI players fight softer or harder until it fits. That never touches people: against you nothing changes. The numbers are in `pace` and `nap` in `src/game.js`.
 
+**AI players build** in every battle royale, each piece paid with materials they have knocked down themselves. Shot at, they put up a wall, often with a ramp behind it to shoot over the top. When somebody stands higher they build stairs up to them. To heal they close themselves in a box and leave it through a door they edit into the wall, and late in a match some sit in a small fort until the circle moves on. The difficulty decides how often and how fast they do it; they do not aim better because of it. The numbers are `wall`, `lag` and `rise` in `SKILL` (`src/ai.js`).
+
 A party that is too big for one team is split up inside the same match: two friends in Solo play against each other, four friends in Duos make two teams.
 
 In Duos, Trios and Squads a hit that would eliminate you knocks you down first. Teammates revive you by holding E, or carry your card to a reboot van. They can also lift you onto their shoulders by holding R and take you to safety: whoever carries walks slower and cannot shoot, build or sprint, and you go on losing health until somebody revives you. R or E puts you down again. Whoever is knocked, swims or is thrown into the air drops the one they carry. Bots come in Easy, Medium, Hard and Expert. They finish what they started, chop their way through a fence when the way around is long, and leave people alone who are out of reach. Only Expert is meant to hurt.
@@ -437,7 +439,7 @@ Your own server keeps its own progress for each browser, separate from the accou
 | `src/mapscreen.js`, `mapview.js`, `mapimage.js` | The big map with its two tabs; compass, small map and what is drawn on both; the picture of an island from above |
 | `src/pings.js`, `comms.js` | Markers; chat and voice on the screen |
 | `src/teamplay.js`, `storm.js`, `bus.js` | Knock, carry, revive, reboot; storm; bus |
-| `src/ai.js`, `nav.js` | Bots and path finding |
+| `src/ai.js`, `aibuild.js`, `nav.js` | Bots, what they build, and path finding |
 | `src/progress.js`, `config.js` | XP, coins, quests, rewards; all numbers and content |
 | `src/accounts.js`, `account.js`, `save.js` | Accounts and saving, the account window, what is kept in the browser |
 | `src/admin.js` | Who is an admin, everything unlocked, powers against bots |
