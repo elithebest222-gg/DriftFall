@@ -17,12 +17,11 @@ export const rarityOf = (id, r = 0) => WEAPONS[id].only ?? r, weaponItem = (id, 
 export function rollWeapon(R, tier, m = {}) { const id = R.weighted(m.guns ? WT.filter(w => m.guns.includes(w[0])) : WT), r = m.gold ? 4 : R.weighted(RT[tier]); return r === 4 && R.chance(RARE) ? weaponItem(R.pick(m.rare || LT)) : weaponItem(id, r); }
 const ammoFor = (id, k = 1) => { const a = WEAPONS[id].ammo; return a in AMMO ? [ammoItem(a, AMMO[a].drop * k | 0)] : []; };
 
-let glowTex, glowGeo, beamGeo; const glowMats = {}, beamMats = {};
+let glowTex, glowGeo; const glowMats = {};
 function glowSetup() {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.5, 'rgba(255,255,255,.35)'); r.addColorStop(.72, 'rgba(255,255,255,.5)'); r.addColorStop(.8, 'rgba(255,255,255,.08)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); glowGeo = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
-  beamGeo = new THREE.CylinderGeometry(.16, .26, 2.6, 12, 1, true).translate(0, 1.3, 0); const p = beamGeo.attributes.position, col = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { col.set([1, 1, 1, p.getY(i) > 1.3 ? 0 : .34], i * 4); } beamGeo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.62)'); r.addColorStop(.45, 'rgba(255,255,255,.3)'); r.addColorStop(.8, 'rgba(255,255,255,.07)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); glowGeo = new THREE.PlaneGeometry(2.3, 2.3).rotateX(-Math.PI / 2);
 }
-const gm = c => glowMats[c] ??= new THREE.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), bm = c => beamMats[c] ??= new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+const gm = c => glowMats[c] ??= new THREE.MeshBasicMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 
 export class Loot {
   constructor(game, R) { this.g = game; this.R = R; this.items = new Set(); this.boxes = []; this.byId = new Map(); this.nextId = 1; this.opening = []; this.t = 0; this.cells = new Map(); }
@@ -49,7 +48,7 @@ export class Loot {
     const mine = loose(it); if (mine) for (const e of this.items) if (e.own === a && e.it.type === it.type && e.it.id === it.id && Math.hypot(e.x - a.x, e.z - a.z) < 3.4) { e.it = { ...e.it, n: e.it.n + it.n }; if (this.g.server) this.g.app.itemNew(e); return e; }   /* more of the same goes on the same pile */
     const s = Math.sin(a.yaw), c = Math.cos(a.yaw), v = mine ? 1.8 : 4, e = this.drop(it, a.x + s * .5, a.y + 1.1, a.z + c * .5, s * v + a.vx * .4, 3, c * v + a.vz * .4); e.by = a; e.lock = 1.2; if (mine) e.own = a; return e;
   }
-  view(e) { if (!glowTex) glowSetup(); const m = itemDef(e.it), col = itemColor(e.it), g = new THREE.Group(), p = makeItem(m.model, itemRarity(e.it)), w = e.it.type === 'weapon'; p.root.scale.setScalar(w ? 1.15 : e.it.type === 'item' ? 1.7 : e.it.type === 'trap' ? 1.5 : 1.25); if (w) p.root.rotation.z = .25; const gl = new THREE.Mesh(glowGeo, gm(col)); gl.position.y = .04; g.add(p.root, gl); if (w || !loose(e.it) || e.it.type === 'trap') g.add(new THREE.Mesh(beamGeo, bm(col))); g.userData.item = p.root; this.g.scene.add(g); return g; }
+  view(e) { if (!glowTex) glowSetup(); const m = itemDef(e.it), col = itemColor(e.it), g = new THREE.Group(), p = makeItem(m.model, itemRarity(e.it)), w = e.it.type === 'weapon'; p.root.scale.setScalar(w ? 1.15 : e.it.type === 'item' ? 1.7 : e.it.type === 'trap' ? 1.5 : 1.25); if (w) p.root.rotation.z = .25; const gl = new THREE.Mesh(glowGeo, gm(col)); gl.position.y = .04; g.add(p.root, gl); g.userData.item = p.root; this.g.scene.add(g); return g; }
   remove(e) { if (e.gone) return; this.items.delete(e); this.byId.delete(e.id); if (this.g.server) this.g.app.itemGone(e); e.view?.removeFromParent(); e.view = null; e.gone = true; }
   /** whoever is close enough takes the item. returns true when something was taken */
   take(a, e, swap = true) {
