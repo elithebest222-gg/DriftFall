@@ -228,6 +228,8 @@ These are only there if you have a file for them, the game gets along without:
 | `reload_sniper` | Reloading a sniper rifle | `arms_jog` | Running with empty hands: the arms |
 | `reload_launcher` | Reloading a launcher | `arms_walk` | Walking with empty hands: the arms |
 | `drink` | Drinking | `arms_crouch` | Crouching with empty hands: the arms |
+| `stand_ar` | Standing with a rifle | `arms_pistol` | With a pistol: the arms |
+| `stand_pick` | Standing with the pickaxe | `sprint_pick` | Sprint, pickaxe |
 
 `n` is ahead, `s` back, `e` right, `w` left.
 

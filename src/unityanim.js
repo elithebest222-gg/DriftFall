@@ -8,13 +8,13 @@ const MAN = [['pelvis', null, 0, .97, 0, 12], ['spine_01', 'pelvis', 0, 1.06, 0,
   ...['l', 'r'].flatMap(s => { const m = s === 'l' ? 1 : -1; return [['clavicle_' + s, 'spine_03', .03 * m, 1.46, 0, .5], ['upperarm_' + s, 'clavicle_' + s, .17 * m, 1.46, 0, 2], ['lowerarm_' + s, 'upperarm_' + s, .44 * m, 1.46, 0, 1.5], ['hand_' + s, 'lowerarm_' + s, .69 * m, 1.46, 0, .5], ['thigh_' + s, 'pelvis', .095 * m, .93, 0, 10], ['calf_' + s, 'thigh_' + s, .095 * m, .5, 0, 4], ['foot_' + s, 'calf_' + s, .095 * m, .08, 0, .8], ['ball_' + s, 'foot_' + s, .095 * m, .015, .13, .2]]; })].map(([name, up, x, y, z, kg]) => ({ name, up, p: v(x, y, z), kg }));
 const AT = Object.fromEntries(MAN.map(b => [b.name, b]));
 /** what the muscles do: bone -> [the twist along it, how it swings, how it swings], each as [its name, the axis it turns around in the T-pose, degrees at -1, degrees at 1]. a right bone is the mirror image */
-const MID = { spine_01: 'Spine', spine_02: 'Chest', spine_03: 'UpperChest', neck_01: 'Neck', Head: 'Head' }, MUSCLES = {};
-for (const b in MID) { const n = MID[b], top = b === 'neck_01' || b === 'Head', d = b === 'spine_03' ? 20 : 40; MUSCLES[b] = [[`${n} ${top ? 'Turn' : 'Twist'} Left-Right`, [0, -1, 0], d, d], [`${n} ${top ? 'Tilt ' : ''}Left-Right`, [0, 0, 1], d, d], [`${n} ${top ? 'Nod Down-Up' : 'Front-Back'}`, [-1, 0, 0], d, d]]; }
+const MID = { spine_01: ['Spine', 40, 37, 40], spine_02: ['Chest', 23, 40, 56], spine_03: ['UpperChest', 26, 20, 16], neck_01: ['Neck', 40, 40, 38], Head: ['Head', 43, 41, 44] }, MUSCLES = {};   // name, degrees of the twist, to the side, to the front
+for (const b in MID) { const [n, d, e, f] = MID[b], top = b === 'neck_01' || b === 'Head'; MUSCLES[b] = [[`${n} ${top ? 'Turn' : 'Twist'} Left-Right`, [0, -1, 0], d, d], [`${n} ${top ? 'Tilt ' : ''}Left-Right`, [0, 0, 1], e, e], [`${n} ${top ? 'Nod Down-Up' : 'Front-Back'}`, [-1, 0, 0], f, f]]; }
 const LIMB = {
-  clavicle: [null, ['Shoulder Down-Up', [0, 0, 1], 15, 30], ['Shoulder Front-Back', [0, 1, 0], 15, 15]],
-  upperarm: [['Arm Twist In-Out', [-1, 0, 0], 90, 90], ['Arm Down-Up', [0, 0, 1], 60, 100], ['Arm Front-Back', [0, 1, 0], 100, 100]],
+  clavicle: [null, ['Shoulder Down-Up', [0, 0, 1], 5, 26], ['Shoulder Front-Back', [0, 1, 0], 14, 15]],
+  upperarm: [['Arm Twist In-Out', [-1, 0, 0], 95, 87], ['Arm Down-Up', [0, 0, 1], 64, 97], ['Arm Front-Back', [0, 1, 0], 98, 88]],
   lowerarm: [['Forearm Twist In-Out', [-1, 0, 0], 90, 90], ['Forearm Stretch', [0, 1, 0], 80, 80]],
-  hand: [null, ['Hand Down-Up', [0, 0, 1], 80, 80], ['Hand In-Out', [0, 1, 0], 40, 40]],
+  hand: [null, ['Hand Down-Up', [0, 0, 1], 72, 81], ['Hand In-Out', [0, 1, 0], 36, 40]],
   thigh: [['Upper Leg Twist In-Out', [0, 1, 0], 60, 60], ['Upper Leg In-Out', [0, 0, 1], 60, 60], ['Upper Leg Front-Back', [1, 0, 0], 90, 50]],
   calf: [['Lower Leg Twist In-Out', [0, 1, 0], 90, 90], ['Lower Leg Stretch', [-1, 0, 0], 80, 80]],
   foot: [null, ['Foot Up-Down', [1, 0, 0], 50, 50], ['Foot Twist In-Out', [0, 0, 1], 30, 30]],
@@ -22,10 +22,10 @@ const LIMB = {
 };
 /** a muscle at 0 is half stretched: that person sits with bent knees and holds the bent arms a bit to the front. this is how far each bone is turned then, seen from the T-pose, in degrees (left side).
  * the second one is how the hand and the foot lie on their bones. measured with movements that were there both with muscles and with real bones */
-const ZERO = { clavicle: [[-6, 2, -2]], upperarm: [[8, -32, -38]], lowerarm: [[2, -80, 3]], hand: [[0, 0, 0], [24, 3, 11]], thigh: [[-32, 1, 7]], calf: [[83, -6, -3]], foot: [[1, 0, -3], [-8, 0, 0]] };
+const ZERO = { spine_01: [[-2, 0, 0]], spine_02: [[10, 0, 0]], spine_03: [[-10, 0, 0]], neck_01: [[-10, 0, 0]], Head: [[10, 0, 0]], clavicle: [[2, 0, -2]], upperarm: [[1, -29, -35]], lowerarm: [[1, -83, 2]], hand: [[0, 0, 0], [18, 3, 8]], thigh: [[-30, 2, 6]], calf: [[84, -8, -2]], foot: [[1, 0, -3], [-7, 1, 0]] };
 for (const s of ['l', 'r']) for (const b in LIMB) MUSCLES[b + '_' + s] = LIMB[b].map(m => m && [`${s === 'l' ? 'Left' : 'Right'} ${m[0]}`, s === 'l' ? m[1] : [m[1][0], -m[1][1], -m[1][2]], ...m.slice(2)]);
 
-const A = new V(), T = new Q(), about = (x, y, z) => { const a = Math.hypot(x, y, z); return a > 1e-9 ? new Q().setFromAxisAngle(v(x / a, y / a, z / a), a) : new Q(); }, still = (b, i) => { const a = ZERO[b.slice(0, -2)]?.[i]; if (!a) return null; const m = b.endsWith('_r') ? -1 : 1; return about(a[0] * RAD, a[1] * RAD * m, a[2] * RAD * m); };
+const A = new V(), T = new Q(), about = (x, y, z) => { const a = Math.hypot(x, y, z); return a > 1e-9 ? new Q().setFromAxisAngle(v(x / a, y / a, z / a), a) : new Q(); }, still = (b, i) => { const a = (ZERO[b] || ZERO[b.slice(0, -2)])?.[i]; if (!a) return null; const m = b.endsWith('_r') ? -1 : 1; return about(a[0] * RAD, a[1] * RAD * m, a[2] * RAD * m); };
 const BEFORE = Object.fromEntries(MAN.map(b => [b.name, still(b.name, 0)])), AFTER = Object.fromEntries(MAN.map(b => [b.name, still(b.name, 1)]));
 /** how a bone is turned against the one it hangs on when its muscles have these values. the twist comes first, then the swing */
 function turned(b, get) {
