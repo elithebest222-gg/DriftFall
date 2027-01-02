@@ -8,7 +8,7 @@ export const PHASES = [{ wait: 80, shrink: 65, r: 265, dmg: 1 }, { wait: 45, shr
 /** per map: where the storm starts (outside the island), how far the first circle may lie from the middle, how far any circle may, and the circles */
 const RINGS = { island: { far: 580, first: 190, reach: 380, phases: PHASES }, reload: { far: 260, first: 60, reach: 135, phases: [{ wait: 50, shrink: 35, r: 125, dmg: 1 }, { wait: 34, shrink: 28, r: 80, dmg: 2 }, { wait: 28, shrink: 25, r: 46, dmg: 5 }, { wait: 22, shrink: 22, r: 22, dmg: 8 }, { wait: 14, shrink: 24, r: 0, dmg: 10 }] },
   homestead: { far: 400, first: 120, reach: 245, phases: [{ wait: 65, shrink: 50, r: 185, dmg: 1 }, { wait: 42, shrink: 40, r: 110, dmg: 2 }, { wait: 34, shrink: 32, r: 62, dmg: 5 }, { wait: 26, shrink: 28, r: 30, dmg: 8 }, { wait: 20, shrink: 24, r: 12, dmg: 10 }, { wait: 12, shrink: 24, r: 0, dmg: 12 }] },
-  blitz: { far: 260, start: 84, first: 22, reach: 150, phases: [{ wait: 14, shrink: 9, r: 48, dmg: 5 }, { wait: 5, shrink: 9, r: 25, dmg: 9 }, { wait: 4, shrink: 8, r: 10, dmg: 14 }, { wait: 3, shrink: 8, r: 0, dmg: 30 }] } };   // adds up to sixty seconds
+  blitz: { far: 260, start: 112, first: 14, reach: 150, phases: [{ wait: 14, shrink: 11, r: 60, dmg: 5 }, { wait: 4, shrink: 9, r: 30, dmg: 9 }, { wait: 3, shrink: 8, r: 11, dmg: 14 }, { wait: 3, shrink: 8, r: 0, dmg: 30 }] } };   // adds up to sixty seconds
 const ringsOf = m => m.quick ? RINGS.blitz : RINGS[m.map] || RINGS.island;
 export class Storm {
   constructor(game, R) {
