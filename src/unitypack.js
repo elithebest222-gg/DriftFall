@@ -1,9 +1,9 @@
 // A whole Unity package (.unitypackage) with movements in it: what moves a person is taken out, and the best one is found for everything the game does.
 // A package can hold hundreds of them. Most are variants for other weapons, starts, stops and turns. Only the Maker and test.html load this, in the browser of whoever has the package.
 import { readAnim, asClip } from './unityanim.js';
-import { SLOTS, settle } from './moves.js';
+import { SLOTS, gunOf, settle } from './moves.js';
 import { retarget } from './retarget.js';
-import { sortOut } from './tracks.js';
+import { partOf, sortOut } from './tracks.js';
 import { sift } from './sift.js';
 
 const dec = new TextDecoder();
@@ -25,8 +25,9 @@ export async function readPack(file, tell) {
   return { list, other, why };
 }
 /** one movement (an: readAnim) as the game needs it for a slot. @returns { C: { m, f }, no: why it does not fit there, or '' } */
-export function made(an, id) {
-  const S = SLOTS.find(s => s.id === id), { root, clip } = asClip(an), R = retarget({ root, clip }, { move: S.air ? 'air' : 'ground', gun: /^reload/.test(id) }), q = { files: { m: { [id]: settle(id, R.m, 'm') }, f: { [id]: settle(id, R.f, 'f') } }, names: {} }, C = { m: q.files.m[id], f: q.files.f[id] }; return { C, no: (sift(q)[0] || '').replace(/^"[^"]*" (is something else|cannot be used): /, '').replace(/\. It is (left out|used for "[^"]*" now)$/, '') };
+export function made(an, id, name = an.name) {
+  const part = partOf(name, id); if (part) an = { ...an, from: (an.from || 0) + part[0] * an.dur, dur: (part[1] - part[0]) * an.dur };
+  const S = SLOTS.find(s => s.id === id), { root, clip } = asClip(an), R = retarget({ root, clip }, { move: S.air ? 'air' : 'ground', gun: gunOf(id) }), q = { files: { m: { [id]: settle(id, R.m, 'm') }, f: { [id]: settle(id, R.f, 'f') } }, names: {} }, C = { m: q.files.m[id], f: q.files.f[id] }; return { C, no: (sift(q)[0] || '').replace(/^"[^"]*" (is something else|cannot be used): /, '').replace(/\. It is (left out|used for "[^"]*" now)$/, '') };
 }
 /** running, walking and crouching: the directions belong together, or the body jumps into another posture at every turn. so the set with the most of the missing directions goes first, and what fits best by its name decides between sets that have as many */
 function inSets(all, have) {
@@ -35,7 +36,7 @@ function inSets(all, have) {
 }
 /** the best movement of a package for everything that is not there yet. have(id): there is one already. @returns { got: { slot: { C, title } }, had: [slot] } */
 export async function choose(list, have, tell) {
-  const all = inSets(sortOut(list, true), have), got = {}, had = []; let i = 0; for (const id in all) { await tell?.(++i, Object.keys(all).length); if (have(id)) { had.push(id); continue; } for (const f of all[id].slice(0, 4)) try { const { C, no } = made(f.an, id); if (no) continue; got[id] = { C, title: f.title }; break; } catch (e) { console.warn(f.title, e.message); } }
+  const all = inSets(sortOut(list, true), have), got = {}, had = []; let i = 0; for (const id in all) { await tell?.(++i, Object.keys(all).length); if (have(id)) { had.push(id); continue; } for (const f of all[id].slice(0, 4)) try { const { C, no } = made(f.an, id, short(f.title)); if (no) continue; got[id] = { C, title: f.title }; break; } catch (e) { console.warn(f.title, e.message); } }
   return { got, had };
 }
 export const short = title => title.split('/').pop();

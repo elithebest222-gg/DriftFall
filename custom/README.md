@@ -147,7 +147,7 @@ After a minute or two reload the game. To change it, upload a new one with the s
 - **Something is in the wrong place?** The game sees where the steps go and whether somebody stands, crouches or lies. Running to the left under the name `jog_e` is used for `jog_w`. What is broken is left out, the rest still works. The Maker tells you about all of it.
 - Files for single movements (below) go before the one with everything.
 - **What is on GitHub already** comes along when you add single files or a package, so the new file does not lose anything.
-- **A Unity package** (`.unitypackage`) can hold hundreds of movements. The Maker unpacks it on your computer, nothing is sent anywhere, and takes the best one for everything you do not have yet: the normal one for a person, not the starts, stops, turns and variants for special weapons. For running, walking and crouching all directions come from the same set if there is one, so the body does not change its posture when you turn. You can pick several packages at once (running, swimming, skydiving, weapons): they are looked at together. Things the game has no movement of its own for get one too, if it is in there: reloading a pistol (`reload_pistol`), a shotgun (`reload_shell`), a sniper rifle (`reload_sniper`) and a launcher (`reload_launcher`), drinking (`drink`, `drink_big`), bandaging (`bandage`) and the med kit (`medkit`). To use another one, click a movement in the list and choose it under *out of your package*. Do not upload the package itself, the game only needs the small file you save here. In Unity the movements have to be **Humanoid** and saved as text (*Edit, Project Settings, Editor, Asset Serialization: Force Text*), which is the normal setting.
+- **A Unity package** (`.unitypackage`) can hold hundreds of movements. The Maker unpacks it on your computer, nothing is sent anywhere, and takes the best one for everything you do not have yet: the normal one for a person, not the starts, stops, turns and variants for special weapons. For running, walking and crouching all directions come from the same set if there is one, so the body does not change its posture when you turn. You can pick several packages at once (running, swimming, skydiving, weapons): they are looked at together. Things the game has no movement of its own for get one too, if it is in there: reloading a pistol (`reload_pistol`), two pistols (`reload_dual`), a shotgun (`reload_shell`), a sniper rifle (`reload_sniper`) and a launcher (`reload_launcher`), taking out a gun (`equip` for rifles, `equip_pistol`, `equip_dual`, `equip_shotgun`, `equip_launcher`), opening a door (`door`), what the arms do while the hands are empty (`arms_jog`, `arms_walk`, `arms_crouch`), drinking (`drink`, `drink_big`), bandaging (`bandage`) and the med kit (`medkit`). Some things are not in such a package under their own name. Then the game takes what fits: searching for a chest, opening a door for a card, one pose to crouch in, which it lets breathe. Running ahead and to a side is made out of running ahead, with the hips turned, if only one of them is there. To use another one, click a movement in the list and choose it under *out of your package*. Do not upload the package itself, the game only needs the small file you save here. In Unity the movements have to be **Humanoid** and saved as text (*Edit, Project Settings, Editor, Asset Serialization: Force Text*), which is the normal setting.
 
 #### One file for one movement: `animations.json`
 
@@ -174,41 +174,62 @@ After a minute or two reload the game. To change it, upload a new one with the s
 
 | For | Movement | For | Movement |
 | --- | --- | --- | --- |
-| `stand` | Standing | `plan_equip` | Blueprint out |
-| `jog_n` | Jog N | `plan_place` | Placing a piece |
-| `jog_nw` | Jog NW | `plan_edit` | Editing |
-| `jog_w` | Jog W | `plan_confirm` | Edit done |
-| `jog_sw` | Jog SW | `step` | Turning |
-| `jog_s` | Jog S | `slide` | Slide |
-| `jog_se` | Jog SE | `chop` | Pickaxe, first swing |
-| `jog_e` | Jog E | `chop_2` | Pickaxe, second swing |
-| `jog_ne` | Jog NE | `chop_crouch` | Crouched, first swing |
-| `sprint` | Sprint | `chop_crouch_2` | Crouched, second swing |
-| `sprint_ar` | Sprint, rifle | `chop_rest` | Pickaxe back to rest |
-| `sprint_shotgun` | Sprint, shotgun | `pick_equip` | Pickaxe out |
-| `sprint_pistol` | Sprint, pistol | `dive` | Skydiving |
-| `jump` | Jump | `dive_down` | Diving down |
-| `jump_fall` | Jump to fall | `glide` | Gliding |
-| `fall` | Falling | `downed` | Knocked |
-| `land` | Landing | `crawl_n` | Crawl N |
-| `crouch` | Crouching | `crawl_w` | Crawl W |
-| `crouch_n` | Crouch N | `crawl_s` | Crawl S |
-| `crouch_nw` | Crouch NW | `crawl_e` | Crawl E |
-| `crouch_w` | Crouch W | `roll` | Rolling |
-| `crouch_sw` | Crouch SW | `mantle` | Climbing up |
-| `crouch_s` | Crouch S | `swim` | Swimming |
-| `crouch_se` | Crouch SE | `swimidle` | Treading water |
-| `crouch_e` | Crouch E | `throw` | Throwing |
-| `crouch_ne` | Crouch NE | `pickup` | Picking up |
-| `walk_n` | Walk N | `chestopen` | Opening a chest |
-| `walk_nw` | Walk NW | `cardpick` | Taking a card |
-| `walk_w` | Walk W | `revive` | Helping a teammate up |
-| `walk_sw` | Walk SW | `reboot` | At the reboot van |
-| `walk_s` | Walk S | `hit` | Hit |
-| `walk_se` | Walk SE | `hithead` | Hit on the head |
-| `walk_e` | Walk E | `knock` | Going down |
-| `walk_ne` | Walk NE | `getup` | Getting up |
-| `plan` | Blueprint in hand | `death` | Out |
+| `stand` | Standing | `plan_confirm` | Edit done |
+| `jog_n` | Jog N | `step` | Turning |
+| `jog_nw` | Jog NW | `chop` | Pickaxe, first swing |
+| `jog_w` | Jog W | `chop_2` | Pickaxe, second swing |
+| `jog_sw` | Jog SW | `chop_crouch` | Crouched, first swing |
+| `jog_s` | Jog S | `chop_crouch_2` | Crouched, second swing |
+| `jog_se` | Jog SE | `chop_rest` | Pickaxe back to rest |
+| `jog_e` | Jog E | `pick_equip` | Pickaxe out |
+| `jog_ne` | Jog NE | `dive` | Skydiving |
+| `sprint` | Sprint | `dive_down` | Diving down |
+| `sprint_ar` | Sprint, rifle | `glide` | Gliding |
+| `sprint_shotgun` | Sprint, shotgun | `downed` | Knocked |
+| `sprint_pistol` | Sprint, pistol | `crawl_n` | Crawl N |
+| `jump` | Jump | `crawl_w` | Crawl W |
+| `jump_fall` | Jump to fall | `crawl_s` | Crawl S |
+| `fall` | Falling | `crawl_e` | Crawl E |
+| `land` | Landing | `roll` | Rolling |
+| `crouch` | Crouching | `mantle` | Climbing up |
+| `crouch_n` | Crouch N | `swim` | Swimming |
+| `crouch_nw` | Crouch NW | `swimidle` | Treading water |
+| `crouch_w` | Crouch W | `throw` | Throwing |
+| `crouch_sw` | Crouch SW | `pickup` | Picking up |
+| `crouch_s` | Crouch S | `chestopen` | Opening a chest |
+| `crouch_se` | Crouch SE | `cardpick` | Taking a card |
+| `crouch_e` | Crouch E | `revive` | Helping a teammate up |
+| `crouch_ne` | Crouch NE | `reboot` | At the reboot van |
+| `walk_n` | Walk N | `hit` | Hit |
+| `walk_nw` | Walk NW | `hithead` | Hit on the head |
+| `walk_w` | Walk W | `knock` | Going down |
+| `walk_sw` | Walk SW | `getup` | Getting up |
+| `walk_s` | Walk S | `death` | Out |
+| `walk_se` | Walk SE | `carry` | Carrying a teammate |
+| `walk_e` | Walk E | `carry_up` | Lifting a teammate |
+| `walk_ne` | Walk NE | `carry_down` | Putting a teammate down |
+| `plan` | Blueprint in hand | `carried` | Being carried |
+| `plan_equip` | Blueprint out | `carried_up` | Being lifted |
+| `plan_place` | Placing a piece | `carried_down` | Being put down |
+| `plan_edit` | Editing |  |  |
+
+These are only there if you have a file for them, the game gets along without:
+
+| For | Movement | For | Movement |
+| --- | --- | --- | --- |
+| `glide_left` | Gliding to the left | `drink_big` | Drinking a big bottle |
+| `glide_right` | Gliding to the right | `bandage` | Putting on a bandage |
+| `dive_left` | Skydiving to the left | `medkit` | Using a med kit |
+| `dive_right` | Skydiving to the right | `equip` | Taking out a rifle |
+| `fall_aim` | Falling while aiming | `equip_dual` | Taking out two pistols |
+| `death_down` | Out after being knocked | `equip_pistol` | Taking out a pistol |
+| `reload` | Reloading a rifle | `equip_shotgun` | Taking out a shotgun |
+| `reload_dual` | Reloading two pistols | `equip_launcher` | Taking out a launcher |
+| `reload_pistol` | Reloading a pistol | `door` | Opening a door |
+| `reload_shell` | One shell into a shotgun | `arms_jog` | Running with empty hands: the arms |
+| `reload_sniper` | Reloading a sniper rifle | `arms_walk` | Walking with empty hands: the arms |
+| `reload_launcher` | Reloading a launcher | `arms_crouch` | Crouching with empty hands: the arms |
+| `drink` | Drinking |  |  |
 
 `n` is ahead, `s` back, `e` right, `w` left.
 

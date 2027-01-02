@@ -14,12 +14,22 @@ const PIECE = /additive|(^|_)AO(_|$)|_W$|_(start|stop|pivot|pose|poses|lean_cent
 const SPECIAL = /hoverboard|balloon|carry|carried|fireman|robot|[a-z]bot_|heavy|injured|zombie|npc|patrol|vehicle|mount|guard|noise|break(?!action)|turn|_to_|_(into|out|bounce)(_|$)|_(in|out)tro_cmm|blade|claw|saber|sledge|spear|s(c?)ythe|hammer|grappl|missile|fists?_|from_?standing|_glider$|_prop$|lobby|front_?end|skydive_death|swim.*elimin|divejump|swim_sprint_|reload_end|crouch_?sprint|sprint.*crouch|swim.*(dbno|downed)|(dbno|downed).*(swim|fall|death)|melee|minigun|bow(_|$)|sword|_copy$|foot_?forward|\.\d+$/i;
 /** in a package: the plain ones, for the things that everybody has */
 const PLAIN = /(^|\/)((AssaultRifle_FrontClip|Pistol_GripClip|SniperRifle_BoltAction|Launcher)_Reload_CMM|\w*PAReload_Loop_CMM|Swim_Sprint|HangGlider_Glide(_Left|_Right)?|Dive(_Left|_Right|_B_Down)?|(Mini|Slurp)\w*_Drinking_CMM|Death_(Fwd|DBNO)|TwoHanded_Loop_Swing[12]_InMotion\w*|\w*Bandages?_\w*Cycle)$/;
+/** in a package: what fits a movement although it was made for something else, and which part of it is used (0 to 1). an idle pose of one moment is enough, moves.js lets it breathe */
+const ALSO = [
+  [/^Crouch_Consumable\w*_Pose_CM[MF]$/, 'crouch'], [/^Hoverboard_Jump_Land_CMM$/, 'land'], [/^Melee_Evade_N$/, 'roll'], [/^GrapplingHook_Travel_Up$/, 'mantle'], [/^ConsumableLarge_Swim_S_Core$/, 'swimidle'], [/^Spear_Combo_Attack1_CMM$/, 'throw'], [/^Search_End$/, 'pickup'], [/^Search_Loop$/, 'chestopen'], [/^Search_Loop$/, 'reboot'], [/^DoorOpen$/, 'cardpick'], [/^DoorOpen$/, 'door'],
+  [/^Patrol_Pistol_HitReact_A$/, 'hit', 0, .55], [/^Patrol_PumpkinLauncher_HitReact_A$/, 'hithead', 0, .55], [/^M_Jog_Melee_TwoHanded_E_ScaledForTurnInPlace$/, 'step'], [/^M_Jog_NoWep_N_Core$/, 'arms_jog'], [/^Walk_N_NoWeapon$/, 'arms_walk'], [/^Crouch_NoWeapon_N_Core$/, 'arms_crouch'], [/^DualPistol_Reload_CMM$/, 'reload_dual'],
+  [/^(AR|AssaultRifle)_Equip(_CMM)?$/, 'equip'], [/^PumpShotgun_Equip\w*$/, 'equip_shotgun'], [/^Pistol_GripClip_Equip_CMM$/, 'equip_pistol'], [/^RPG_Equip$/, 'equip_launcher'], [/^DualPistol_Equip_CMM$/, 'equip_dual'],
+  [/^FireCarry_Jog_N_CMM_Core$/, 'carry'], [/^FireCarry_Jog_N_DBNO_CMM$/, 'carried'], [/^FiremansCarry_Pickup_CMM$/, 'carry_up'], [/^FiremansCarry_Pickup_DBNO_CMM$/, 'carried_up'], [/^FiremansCarry_Drop_CMM$/, 'carry_down'], [/^FiremansCarry_Drop_DBNO_CMM$/, 'carried_down'],
+], ONLY = /^(equip|door|arms_|carr)/;
+/** the part of a movement that is used for a slot. @returns [from, to] or nothing */
+export const partOf = (name, id) => ALSO.find(a => a[1] === id && a[2] !== undefined && a[0].test(name))?.slice(2);
 /** which of many files is the best one for which movement. L: [{ title }], pack: they come out of a package, only what anybody can do is wanted, held like a rifle. @returns { slot: [the best one, the next best, ...] } */
 export function sortOut(L, pack = false) {
   const out = {}, main = L.some(f => /\/MainPlayer\//.test(f.title)); for (const f of L) {
     const n = f.title.split('/').pop(), id = !PIECE.test(n) && (!main || /\/MainPlayer\//.test(f.title)) && slotOf(n); if (!id || pack && (SPECIAL.test(n) || f.an?.dur < .12 /* one single pose */)) continue; const is = (re, k) => re.test(f.title) ? k : 0;
     f.fit = is(/_Core(_|$)/, 3) + is(/two_?handed|THMelee/i, 2) + is(/NoWep|NoWeapon|_Default|_Base/, 1.5) + is(/AssaultRifle|_AR/, 1) + is(/_CMM|\/Male\/|\/M_/, 1) - is(/_CMF|\/Female\/|\/F_/, 1) - is(/heavy|injured|carr|zombie|npc|vehicle|mount|hoverboard|interrogat|emote|dance|minigun|bow|sword/i, 4) + (pack ? is(PLAIN, 9) + is(/ARRelaxed|Walk_\w+_NoWeapon|Sprint_(Default|AR|Pistol)$|Shotgun/i, 4) - is(/blueprint|pistol|smg|dual|launcher|consumable/i, /^(sprint|reload)_/.test(id) ? 0 : 3) : 0) - n.length * .03; (out[id] ||= []).push(f);
   }
+  if (pack) { for (const id in out) if (ONLY.test(id)) delete out[id]; for (const f of L) for (const [re, id] of ALSO) if (re.test(f.title.split('/').pop())) (out[id] ||= []).push({ ...f, fit: 20, of: f }); }
   for (const id in out) out[id].sort((a, b) => b.fit - a.fit); return out;
 }
 

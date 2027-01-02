@@ -276,7 +276,7 @@ A mistake never breaks the game: what cannot be used is left out, and the Maker 
 
 ## Movements, and your own ones
 
-The game has 69 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, revived and back up. Everybody has them, the bots as well.
+The game has 75 movements of its own in `src/moves.js`: standing, walking, running and sprinting in every direction, with and without a weapon, crouching, jumping, rolling, pulling yourself up, swimming, gliding, diving, throwing, picking up, opening chests, building and editing, taking out the pickaxe and swinging it from the right and from the left in turn, getting hit, knocked down, crawling in every direction, carried on the shoulders of a teammate, revived and back up. Everybody has them, the bots as well.
 
 Add `test.html` to the end of your page's address to try other movements or characters, without changing the game for anybody else. It also takes a whole folder at once. Movements that came in that way stay with you: *Give the movements to every player* leaves them out, and a page never loads them from its `custom` folder.
 
