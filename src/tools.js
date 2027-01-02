@@ -26,7 +26,7 @@ const MAKE = {
     rod('shaft', .023, .023, .22, 6, '#ffc21f', -.01); rod('stripe', .0236, .0236, .018, 6, '#1f6fe0', .055); rod('wood', .023, .006, .062, 6, '#f0cf9a', -.151); rod('lead', .006, .001, .02, 6, '#33363d', -.192); rod('band', .025, .025, .034, 12, '#c8ccd2', .117); rod('rubber', .022, .022, .036, 12, '#ff7a9c', .152);
   },
   h_plan(add) {
-    const W = .38, H = .27, y = .025, face = geo('face', () => new THREE.PlaneGeometry(W, H));
+    const W = .5, H = .34, y = .025, face = geo('face', () => new THREE.PlaneGeometry(W, H));
     add(geo('back', () => new THREE.BoxGeometry(.005, H, W)), mat('#174f9f'), 0, y, W / 2);
     for (const s of [1, -1]) add(face, drawing(), s * .0032, y, W / 2).rotation.y = s * Math.PI / 2;   // both sides read the right way round
     for (const z of [0, W]) { add(geo('roll', () => new THREE.CylinderGeometry(.02, .02, H + .02, 12)), mat('#2b7be0'), 0, y, z); for (const e of [1, -1]) add(geo('cap', () => new THREE.CylinderGeometry(.024, .024, .018, 12)), mat('#ffc21f'), 0, y + e * (H / 2 + .018), z); }

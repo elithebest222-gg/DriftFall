@@ -88,7 +88,7 @@ export class Actor {
   canGlide() { return !!this.g.mode.br || !!this.g.mode.creative; }
   /** touching the ground at v m/s. the damage comes from the same function on the client and the server */
   landed(v) {
-    const s = this.surf(), k = clamp((v - 3) / 12), n = this.soft ? 0 : fallDamage(v), hard = v > 13 && !this.load; this.g.fx.land(this.x, this.y, this.z, s, .35 + k * .9); this.sound(n ? 'land_hard' : 'land', .3 + k * .7); this.foot(1); if (!this.downed) this.char.play(hard ? 'roll' : 'land', { half: hard ? undefined : 'lo', speed: hard ? 1.5 : 1.7, fade: .06, to: hard ? 1 : .7 }); if (this.local) { this.g.rig?.bump(hard || n ? k * .7 + (n ? .5 : 0) : k * .25); this.g.rig?.land(k); }
+    const s = this.surf(), k = clamp((v - 3) / 12), n = this.soft ? 0 : fallDamage(v), hard = v > 13 && !this.load; this.g.fx.land(this.x, this.y, this.z, s, .35 + k * .9); this.sound(n ? 'land_hard' : 'land', .3 + k * .7); this.foot(1); if (!this.downed) this.char.play('land', { half: 'lo', speed: 1.7, fade: .06, to: .7 }); if (this.local) { this.g.rig?.bump(hard || n ? k * .7 + (n ? .5 : 0) : k * .25); this.g.rig?.land(k); }
     if (n && !this.g.mode.practice) this.g.hurt(this, n, null, { fall: true });
   }
   deploy() { this.mode = 'glide'; this.char.setGlider(this.look.glider || 'canopy'); this.sound('glider', .9); this.vy = Math.max(this.vy * .35, -14); this.crouched = false; this.cut = false; if (this.char.gun || this.char.hold) this.char.equip(null); }

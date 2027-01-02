@@ -187,31 +187,29 @@ After a minute or two reload the game. To change it, upload a new one with the s
 | `sprint_ar` | Sprint, rifle | `glide` | Gliding |
 | `sprint_shotgun` | Sprint, shotgun | `downed` | Knocked |
 | `sprint_pistol` | Sprint, pistol | `crawl_n` | Crawl N |
-| `jump` | Jump | `crawl_w` | Crawl W |
-| `jump_fall` | Jump to fall | `crawl_s` | Crawl S |
-| `fall` | Falling | `crawl_e` | Crawl E |
-| `land` | Landing | `roll` | Rolling |
-| `crouch` | Crouching | `mantle` | Climbing up |
-| `crouch_n` | Crouch N | `swim` | Swimming |
-| `crouch_nw` | Crouch NW | `swimidle` | Treading water |
-| `crouch_w` | Crouch W | `throw` | Throwing |
-| `crouch_sw` | Crouch SW | `pickup` | Picking up |
-| `crouch_s` | Crouch S | `chestopen` | Opening a chest |
-| `crouch_se` | Crouch SE | `cardpick` | Taking a card |
-| `crouch_e` | Crouch E | `revive` | Helping a teammate up |
-| `crouch_ne` | Crouch NE | `reboot` | At the reboot van |
-| `walk_n` | Walk N | `hit` | Hit |
-| `walk_nw` | Walk NW | `hithead` | Hit on the head |
-| `walk_w` | Walk W | `knock` | Going down |
-| `walk_sw` | Walk SW | `getup` | Getting up |
-| `walk_s` | Walk S | `death` | Out |
-| `walk_se` | Walk SE | `carry` | Carrying a teammate |
-| `walk_e` | Walk E | `carry_up` | Lifting a teammate |
-| `walk_ne` | Walk NE | `carry_down` | Putting a teammate down |
-| `plan` | Blueprint in hand | `carried` | Being carried |
-| `plan_equip` | Blueprint out | `carried_up` | Being lifted |
-| `plan_place` | Placing a piece | `carried_down` | Being put down |
-| `plan_edit` | Editing |  |  |
+| `jump` | Jump and falling | `crawl_w` | Crawl W |
+| `land` | Landing | `crawl_s` | Crawl S |
+| `crouch` | Crouching | `crawl_e` | Crawl E |
+| `crouch_n` | Crouch N | `mantle` | Climbing up |
+| `crouch_nw` | Crouch NW | `swim` | Swimming |
+| `crouch_w` | Crouch W | `swimidle` | Treading water |
+| `crouch_sw` | Crouch SW | `throw` | Throwing |
+| `crouch_s` | Crouch S | `pickup` | Picking up |
+| `crouch_se` | Crouch SE | `chestopen` | Opening a chest |
+| `crouch_e` | Crouch E | `cardpick` | Taking a card |
+| `crouch_ne` | Crouch NE | `revive` | Helping a teammate up |
+| `walk_n` | Walk N | `reboot` | At the reboot van |
+| `walk_nw` | Walk NW | `hit` | Hit |
+| `walk_w` | Walk W | `hithead` | Hit on the head |
+| `walk_sw` | Walk SW | `knock` | Going down |
+| `walk_s` | Walk S | `getup` | Getting up |
+| `walk_se` | Walk SE | `death` | Out |
+| `walk_e` | Walk E | `carry` | Carrying a teammate |
+| `walk_ne` | Walk NE | `carry_up` | Lifting a teammate |
+| `plan` | Blueprint in hand | `carry_down` | Putting a teammate down |
+| `plan_equip` | Blueprint out | `carried` | Being carried |
+| `plan_place` | Placing a piece | `carried_up` | Being lifted |
+| `plan_edit` | Editing | `carried_down` | Being put down |
 
 These are only there if you have a file for them, the game gets along without:
 
@@ -225,11 +223,11 @@ These are only there if you have a file for them, the game gets along without:
 | `death_down` | Out after being knocked | `equip_pistol` | Taking out a pistol |
 | `reload` | Reloading a rifle | `equip_shotgun` | Taking out a shotgun |
 | `reload_dual` | Reloading two pistols | `equip_launcher` | Taking out a launcher |
-| `reload_pistol` | Reloading a pistol | `door` | Opening a door |
-| `reload_shell` | One shell into a shotgun | `arms_jog` | Running with empty hands: the arms |
-| `reload_sniper` | Reloading a sniper rifle | `arms_walk` | Walking with empty hands: the arms |
-| `reload_launcher` | Reloading a launcher | `arms_crouch` | Crouching with empty hands: the arms |
-| `drink` | Drinking |  |  |
+| `reload_pistol` | Reloading a pistol | `sprint_plan` | Sprint, blueprint |
+| `reload_shell` | One shell into a shotgun | `door` | Opening a door |
+| `reload_sniper` | Reloading a sniper rifle | `arms_jog` | Running with empty hands: the arms |
+| `reload_launcher` | Reloading a launcher | `arms_walk` | Walking with empty hands: the arms |
+| `drink` | Drinking | `arms_crouch` | Crouching with empty hands: the arms |
 
 `n` is ahead, `s` back, `e` right, `w` left.
 
