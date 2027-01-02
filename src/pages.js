@@ -20,7 +20,7 @@ import { cupOf, prizeOf } from './cups.js';
 import { MAPS, ownModes } from './ownmap.js';
 import { SAYS } from './comms.js';
 
-export const VERSION = '4.82.0';
+export const VERSION = '4.83.0';
 const TABS = [['play', 'Play'], ['pass', 'Battle pass'], ['road', 'Reward road'], ['quests', 'Quests'], ['compete', 'Compete'], ['locker', 'Locker'], ['shop', 'Item shop'], ['profile', 'Career']];
 /** modes that share a card on the home screen: the arrows step through them */
 export const KINDS = [['Crosswater: the new island', ['cwsquads', 'cwsolo', 'cwduos', 'cwtrios']], ['Battle royale', ['solo', 'duos', 'trios', 'squads', 'homestead', 'reload', 'blitz']], ['Versus', ['redblue', 'arena', 'boxfight']], ['Training', ['practice', 'creative']]], ownKinds = () => Object.keys(MAPS).map(id => [MAPS[id].plan.name, ownModes().filter(k => MODES[k].own === id)]).filter(k => k[1].length), kindOf = m => MODES[m]?.own ? ownKinds().find(k => k[1].includes(m)) : KINDS.find(k => k[1].includes(baseOf(m))) || KINDS[1];
@@ -90,7 +90,7 @@ const PAGES = {
       <div class="base">${MAKER}${PARTNER}<button class="film" data-a="trailer">${ICON.play}Trailer</button></div>
       <section class="launch"><h2>${m.ranked ? `<small>Arena</small> ${MODES[m.base].name}` : m.name}</h2><div class="opt">${m.ranked ? rankTag() : m.cup ? `<span>${openCup(on) ? `Match ${openCup(on).round + 1} of ${m.cup}` : `Win ${prizeName(cupOf(on))}`}</span>` : m.br && m.team > 1 ? `<button class="fill" data-a="fill" role="switch" aria-checked="${!!save.settings.fill}" title="Don't fill: nobody else comes into your team">${save.settings.fill ? 'Fill' : "Don't fill"}</button>` : `<span>${best && m.br ? `Best #${best.place}` : sub}</span>`}</div>
         <button class="mode" data-tab="modes" title="${lead ? 'Choose a mode' : 'Chosen by the leader'}">${lead ? 'Change' : 'Modes'}</button>
-        ${N.queue ? `<button class="play wait" data-a="cancel"><b>${N.queue.left > 0 ? `Starting in ${N.queue.left}` : 'Finding players'}</b><small>${N.queue.n} player${N.queue.n === 1 ? '' : 's'} so far. Click to cancel</small></button>` : `<button class="play" data-a="play"><b>Play!</b></button>`}</section>`;
+        ${N.queue ? `<button class="play wait" data-a="cancel"><b>Finding players</b><small>${N.queue.n} player${N.queue.n === 1 ? '' : 's'} so far. Click to cancel</small></button>` : `<button class="play" data-a="play"><b>Play!</b></button>`}</section>`;
   },
   compete: cupPage,
   modes: discoverPage,

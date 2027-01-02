@@ -122,7 +122,7 @@ export class TerrainMesh {
     // the whole ground is one draw call: every chunk in both levels of detail lives in one buffer
     this.group = new THREE.Group(); this.chunks = []; const mat = terrainMaterial(F), C = 25, geos = [];            // 25 quads = 50 m per chunk
     for (let cj = 0; cj < (N - 1) / C; cj++) for (let ci = 0; ci < (N - 1) / C; ci++) {
-      const off = c => Math.max(0, Math.abs((c + .5) * C * STEP - HALF) - C); if (Math.hypot(off(ci), off(cj)) > F.limit) continue;   // deep sea all over: nobody ever sees the bottom
+      const off = c => Math.max(0, Math.abs((c + .5) * C * STEP - HALF) - C); if (Math.hypot(off(ci), off(cj)) > F.limit && !(F.isle && Math.abs((ci + .5) * C * STEP - HALF - F.isle.x) < 86 && Math.abs((cj + .5) * C * STEP - HALF - F.isle.z) < 86)) continue;   // deep sea all over: nobody ever sees the bottom
       const lod = []; for (const st of [1, 5]) lod.push(this.build(F, ci * C, cj * C, C, st));
       if (!lod[0].index.count) { lod.forEach(g => g.dispose()); continue; } const s = lod[0].boundingSphere; this.chunks.push({ cx: (ci + .5) * C * STEP - HALF, cz: (cj + .5) * C * STEP - HALF, l: 0, sx: s.center.x, sy: s.center.y - (F.sink || 0), sz: s.center.z, sr: s.radius + 3 }); geos.push(lod);
     }

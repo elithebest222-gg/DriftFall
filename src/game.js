@@ -4,7 +4,7 @@
 //   client  online play: picture and prediction only, the server decides (see net/client.js)
 // Anything that changes health, items, builds, experience or coins checks `this.auth`.
 import * as THREE from '../vendor/three/three.module.js';
-import { MODES, WEAPONS, BOT_LEVEL, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, TEAM_COLORS, SIDES, skinNo, wardrobe } from './config.js';
+import { MODES, WEAPONS, BOT_LEVEL, BOT_NAMES, FRIENDS, OUTFITS, BACKBLING, PICKAXES, GLIDERS, AMMO, XP, START, TEAM_COLORS, SIDES, skinNo, wardrobe } from './config.js';
 import { World } from './world.js';
 import { Actor } from './player.js';
 import { Combat } from './weapons.js';
@@ -28,6 +28,8 @@ import { luck, tokenRules } from './token.js';
 import { season, seasonStat } from './seasons.js';
 import { LOOKS } from './models/people.js';
 import { GEAR as MODELS } from './gear.js';
+import { PARK, onIsle } from './startisle.js';
+import { makeItem } from './animation.js';
 import { rng } from './util.js';
 
 const keys = o => Object.keys(o), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -42,7 +44,7 @@ export const NOBODY = new Proxy({}, { get: () => () => {} });
 export class Game {
   constructor(app, modeId, o = {}) {
     this.app = app; this.role = o.role || 'local'; this.auth = this.role !== 'client'; this.server = this.role === 'server'; this.headless = !!app.headless; this.id = o.id || `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; Object.assign(this, { renderer: app.renderer, scene: app.scene, cam: app.cam, input: app.input, ui: app.ui, quality: app.quality });
-    this.mode = { id: modeId, ...MODES[modeId] }; const isle = this.mode.studio ? clean(o.island) || blank() : null; if (isle) this.mode = modeOf(isle, !!o.edit); if (this.mode.made) this.boosted = true; /* games made by players count for nothing: no XP, no coins, no challenges */ this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = this.mode.made?.level || (o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : BOT_LEVEL)); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
+    this.mode = { id: modeId, ...MODES[modeId] }; const isle = this.mode.studio ? clean(o.island) || blank() : null; if (isle) this.mode = modeOf(isle, !!o.edit); if (this.mode.made) this.boosted = true; /* games made by players count for nothing: no XP, no coins, no challenges */ this.isleT = Math.min(120, Math.max(0, +(o.isle ?? START.isle) || 0)); this.time = 0; this.frame = 0; this.over = null; this.paused = false; this.actors = []; this.bots = []; this.byId = new Map(); this.score = [0, 0]; this.player = null; this.view = null; this.difficulty = this.mode.made?.level || (o.difficulty ?? (this.mode.ranked ? rankSkill(save.rank.p) : this.mode.cup ? CUP_LEVEL : BOT_LEVEL)); this.season = o.season !== undefined ? o.season : season(); this.seed = o.seed ?? (Math.random() * 1e9 | 0); const R = this.R = rng(this.seed); this.lv = new THREE.Vector3(1e6, 0, 1e6);
     const w = this.world = o.world || new World(this.renderer, this.scene, this.mode.map, this.quality, { season: this.season, headless: this.headless }); w.actors = this.actors; w.navDirty = () => { this.navV = (this.navV || 0) + 1; }; if (this.server) w.onGate = p => this.app.pieceGate(p); else w.onDoor = (p, open) => audio.play(open ? 'door_open' : 'door_shut', { at: { x: p.gate.cx, y: p.o.y + 1.2, z: p.gate.cz }, vol: .8, range: 38 }); w.onPieceHit = (p, n, by, at) => this.pieceHit(p, n, by, at); w.onPieceBreak = (p, by, c) => this.pieceBroke(p, by, c); w.onPieceEdit = p => { if (!this.auth || !this.traps.list.has(p)) return; if (this.server) this.app.trapGone(this.traps.list.get(p)); this.traps.drop(p); };
     this.fx = app.makeFx(this); this.combat = new Combat(this); this.nav = new Nav(w); this.navBudget = 0; this.shots = 0; this.loot = new Loot(this, R); this.team = new Teamplay(this); this.traps = new Traps(this); if (isle) this.studio = new Studio(this, isle, o.edit); if (this.mode.cup && this.auth) this.cup = new Cup(this, o.cup); if (this.mode.made) this.made = new Made(this); this.populate(o); this.made?.begin(); if (this.auth) this.cup?.begin(); if (this.player) app.attach?.(this); this.start();
   }
@@ -76,9 +78,27 @@ export class Game {
   kit(a) { if (this.made) { this.made.kit(a); return; } const v = a.inv; v.clear(); [weaponItem('pump', 3), weaponItem('ar', 4), weaponItem('smg', 2), weaponItem('sniper', 3), useItem('mini', 6)].forEach((it, i) => { v.slots[i] = it; }); v.mats = { wood: 500, stone: 500, metal: 500 }; for (const k in AMMO) v.ammo[k] = AMMO[k].max; }
   start() {
     const m = this.mode, w = this.world, ui = this.ui; ui.begin?.(this);
-    if (m.drop) this.dropIn(); else if (m.br) { this.loot.stock(w.spots, m.lives ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield && this.auth) for (const a of this.actors) a.sh = m.shield; this.phase = 'count'; this.count = m.wait || 6.5; audio.playMusic(null); }
+    if (m.drop) this.dropIn(); else if (m.br) { this.loot.stock(w.spots, m.lives ? 1.25 : 1); this.storm = new Storm(this, this.R); this.bus = new Bus(this, this.R); for (const a of this.actors) a.spawn(this.bus.x, this.bus.y, this.bus.z, this.bus.yaw, 'bus'); if (m.lives) for (const a of this.actors) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield && this.auth) for (const a of this.actors) a.sh = m.shield; this.phase = 'count'; this.count = m.wait || 6.5; if (this.isleT && w.isle) this.warmUp(); audio.playMusic(null); }
     else if (m.goal) { this.phase = 'round'; this.board(); this.round(true); ui.intro(m); audio.playMusic('music_battle', { vol: .55 }); }
     else { this.phase = 'play'; this.seats(); for (const a of this.actors) this.enter(a); this.loot.stock(w.spots); if (m.practice) this.rack(); audio.playMusic(null); ui.intro(m); }
+  }
+  // ---------------------------------------------------------------- the start island
+  /** everybody is on the start island, and nothing counts yet */
+  get warm() { return this.phase === 'isle'; }
+  /** before the bus: people, their teammates and some AI players run around on the start island, with guns on the ground and wood in the bag. the rest waits out of sight */
+  warmUp() {
+    const w = this.world, I = w.isle, P = this.actors.filter(a => a.human), side = new Set(P.map(a => a.team)), B = this.bots.map(b => b.a), L = [...P, ...B.filter(a => side.has(a.team)), ...B.filter(a => !side.has(a.team))].slice(0, Math.max(P.length, this.quality?.lite ? START.lite : START.crowd)), from = Math.random() * I.seats.length | 0;
+    this.phase = 'isle'; this.count = this.isleT; this.park(); L.forEach((a, k) => { const [x, y, z, yaw] = I.seats[(from + k) % I.seats.length]; a.spawn(x, y, z, yaw); const v = a.inv; v.mats.wood = v.mats.stone = this.mode.nobuild ? 0 : 200; for (const t in v.ammo) if (t !== 'rockets') v.ammo[t] = 60; v.touch(); if (a.bot) a.bot.ay = yaw; if (a.local && this.rig) { this.rig.yaw = yaw; this.rig.pitch = 0; this.rig.snap = true; } });
+    ['ar', 'pump', 'smg', 'sniper', 'auto', 'burst', 'pistol', 'dmr', 'ar', 'smg', 'pump', 'revolver'].forEach((id, k) => { const [x, y, z] = I.seats[(from + 24 + k * 2 + L.length) % I.seats.length]; this.loot.drop(weaponItem(id, rarityOf(id, k % 4)), x + .9, y + .2, z + .6); });
+  }
+  /** the bus on the start island. the real one is not to be seen until it takes off */
+  park() { const I = this.world.isle; if (!I || this.parked) return; const x = I.x + PARK.x, z = I.z + PARK.z, y = this.world.heightAt(x, z), c = Math.cos(PARK.yaw), s = Math.sin(PARK.yaw), cols = PARK.sides.map(([u, v, t, a, b, e]) => this.world.physics.box(x + u * c + t * s, y + v, z - u * s + t * c, a, b, e, PARK.yaw, null, 'metal')); this.parked = { cols, m: null }; if (this.bus) this.bus.m.visible = false; if (this.server) return; const m = this.parked.m = makeItem('v_bus').root; m.position.set(x, y + PARK.up, z); m.rotation.y = PARK.yaw; this.scene.add(m); }
+  unpark() { const p = this.parked; if (!p) return; this.parked = null; for (const c of p.cols) this.world.physics.remove(c); p.m?.removeFromParent(); if (this.bus) this.bus.m.visible = true; }
+  /** the bus takes off: everybody is in it, with empty pockets, and the start island is tidied up */
+  takeOff() {
+    const w = this.world, m = this.mode, B = this.bus; this.unpark(); this.combat.clear(); for (const p of [...w.structures.pieces.values()]) if (!p.world) w.structures.destroy(p, null, true); w.structures.falling.length = 0; for (const e of [...this.loot.items]) if (onIsle(w, e.x, e.z)) this.loot.remove(e); this.builder?.stop();
+    for (const a of this.actors) { if (!a.alive || a.gone) continue; if (a.emote) a.stopEmote(); a.cancel(); a.inv.clear(); for (const k in a.tally) a.tally[k] = 0; a.stats = { shots: 0, hits: 0 }; a.dmgDone = 0; a.spawn(B.x, B.y, B.z, B.yaw, 'bus'); if (m.lives) { a.inv.mats.wood = 100; a.inv.touch(); } if (m.shield) a.sh = m.shield; if (a.bot) a.bot.calm?.(); }
+    this.phase = 'play'; this.all.depart();
   }
   /** Blitz: no bus. every team hangs on its parachutes in a ring around one place, with weapons in the bag, and the storm is on its way from the first second */
   dropIn() {
@@ -132,12 +152,13 @@ export class Game {
   boost() { const p = this.player; if (p?.local) p.inv.infinite = !!this.mode.infinite || this.power('gear'); if (!this.boosted && this.mayBoost && this.phase !== 'over' && Object.values(this.app.powers).some(Boolean)) this.boosted = true; }
   /** countdowns, the bus and the storm */
   flow(dt) {
+    if (this.phase === 'isle') { if (!this.told) { this.told = true; for (const a of this.actors) if (a.human) this.to(a).isle(); } this.count -= dt; if (this.count <= 0) this.takeOff(); return; }
     if (this.phase === 'count') { const c0 = Math.ceil(this.count); this.count -= dt; const c = Math.ceil(this.count); if (c !== c0 && c > 0 && c <= 5) this.all.tick(c); this.bus.update(dt * .4); if (this.count <= 0) { this.phase = 'play'; this.all.depart(); } }
     else if (this.bus) { this.bus.update(dt); if (this.bus.done) { this.bus.dispose(); this.bus = null; } }
     if (this.phase === 'ready') { const c0 = Math.ceil(this.count); this.count -= dt; const c = Math.ceil(this.count); if (c !== c0) this.all.tick(Math.max(0, c)); if (this.count <= 0) { this.phase = 'play'; this.all.count(0, this.mode.br ? 'GO' : 'FIGHT'); } }
     if (this.phase === 'play' && this.storm && !this.power('storm') && (!this.bus || this.bus.frac > .9)) this.storm.update(dt);
   }
-  get live() { return this.phase === 'play' || this.phase === 'over'; }
+  get live() { return this.phase === 'play' || this.phase === 'over' || this.phase === 'isle'; }
   /**
    * With a hundred players half of them would be out a minute after landing, because every bot shoots at whoever it sees. So there is a plan how many are left at which moment of the storm,
    * and among themselves bots fight softer or harder, and look less far for each other, until it fits. People are never part of that: nothing changes for them or against them.
@@ -153,13 +174,13 @@ export class Game {
   /** one tick of one body: the only place where input turns into movement, shots and interactions */
   stepActor(a, dt, live = this.live) {
     const x = a.x, z = a.z, was = this.src; this.src = a; a.clock += dt; a.update(dt); if (live) { this.combat.update(a, dt); if (a.human || a.bot) this.team.interact(a, dt); } a.ctl.fired = a.ctl.used = false; this.src = was;
-    if (a.human && this.auth && a.alive && a.mode === 'ground') { const d = Math.hypot(a.x - x, a.z - z); if (d < 1 && a.grounded) { a.tally.distance += d; if (this.season && this.world.onStill?.(a.x, a.y, a.z)) a.tally.ice = (a.tally.ice || 0) + d; } if ((a.placeT = (a.placeT || 0) - dt) < 0) { a.placeT = .5; this.visit(a); } }
+    if (a.human && this.auth && a.alive && a.mode === 'ground') { const d = Math.hypot(a.x - x, a.z - z); if (d < 1 && a.grounded && !this.warm) { a.tally.distance += d; if (this.season && this.world.onStill?.(a.x, a.y, a.z)) a.tally.ice = (a.tally.ice || 0) + d; } if ((a.placeT = (a.placeT || 0) - dt) < 0) { a.placeT = .5; this.visit(a); } }
   }
-  visit(a) { if (!this.mode.br) return; const p = this.world.placeAt(a.x, a.z); if (!p) return; if (!a.places.has(p.name)) { a.places.add(p.name); this.to(a).place(p.name); if (a.places.size > 1 || a.grounded) { this.award(a, 'place'); this.stat(a, 'places'); } } }
+  visit(a) { if (!this.mode.br || this.warm) return; const p = this.world.placeAt(a.x, a.z); if (!p) return; if (!a.places.has(p.name)) { a.places.add(p.name); this.to(a).place(p.name); if (a.places.size > 1 || a.grounded) { this.award(a, 'place'); this.stat(a, 'places'); } } }
 
   // ================================================================ rewards. only the authority hands them out, never the player's own machine in an online match
   /** add to a persistent counter used by challenges */
-  stat(a, stat, n = 1) { if (!this.auth || !a?.human || this.boosted) return; if (this.server) this.app.bump(a, stat, n); else bump(stat, n); }
+  stat(a, stat, n = 1) { if (!this.auth || !a?.human || this.boosted || this.warm) return; if (this.server) this.app.bump(a, stat, n); else bump(stat, n); }
   /** the real people of a team who are still in this match, alive or not */
   people(t) { return this.actors.filter(a => a.human && !a.gone && a.team === t); }
   /** what is in the chest this player has just opened, besides the loot: 'token', a kind of thing to wear (token.js) or null. one find for every team with real people in it, and none where nothing counts */
@@ -172,14 +193,14 @@ export class Game {
   onToken(a, b) { const days = tokenRules().days; for (const q of this.people(a.team)) { if (this.server) this.app.token(q); else foundToken(this.id); this.to(q).token(q === a ? '' : a.name, days, b ? b.id : -1); } }
   /** the counters of the season that is on */
   seasonal(a, kind, n = 1) { const s = seasonStat(this.season, kind); if (s) this.stat(a, s, n); }
-  tally(a, k, n = 1) { if (a?.tally) a.tally[k] = (a.tally[k] || 0) + n; }
+  tally(a, k, n = 1) { if (a?.tally && !this.warm) a.tally[k] = (a.tally[k] || 0) + n; }
   award(a, kind, n = 1) {
-    if (!this.auth || !a?.human || this.mode.creative || a.result || this.boosted) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (kind === 'elim') v = this.mode.goal ? 60 * k : this.mode.lives ? 150 * k : v; if (this.season) v *= this.season.xpBoost; v = Math.round(v * (this.mode.pay || 1)); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
+    if (!this.auth || !a?.human || this.mode.creative || a.result || this.boosted || this.warm) return; const [unit, label] = XP[kind], L = a.xpLog.get(kind) || [kind, 0, 0], CAP = { collect: 40, build: 100, target: 60, heads: 15, ammo: 20 }; const k = Math.min(n, (CAP[kind] ?? 1e9) - L[1]); if (k <= 0) return; let v = unit * k; if (kind === 'elim') v = this.mode.goal ? 60 * k : this.mode.lives ? 150 * k : v; if (this.season) v *= this.season.xpBoost; v = Math.round(v * (this.mode.pay || 1)); L[1] += k; L[2] += v; a.xpLog.set(kind, L); this.to(a).xp(kind, v, label);
   }
 
   // ================================================================ damage and elimination
   hurt(v, n, by, o = {}) {
-    if (!this.auth || !v.alive || this.phase === 'over' || this.phase === 'ready' || (by && by !== v && by.team === v.team)) return; if ((v.human && this.mode.creative && (o.fall || !by)) || (v.local && this.power('god'))) return; if (v.safeT > this.time) return; const was = this.src; this.src = null;
+    if (!this.auth || !v.alive || this.phase === 'over' || this.phase === 'ready' || this.warm || (by && by !== v && by.team === v.team)) return; if ((v.human && this.mode.creative && (o.fall || !by)) || (v.local && this.power('god'))) return; if (v.safeT > this.time) return; const was = this.src; this.src = null;
     if (by?.bot && v.bot && by !== v) n *= this.mode.br ? this.soft ?? .5 : 1; n = Math.max(1, Math.round(n)); let left = n, sh = 0; if (!o.storm && !o.fall && !v.downed) { sh = Math.min(v.sh, left); v.sh -= sh; left -= sh; } const hp = Math.min(v.hp, left), out = v.hp - hp <= 0; v.hp -= hp; v.lastHurt = this.time; if (by) v.hurtBy = by; if (by && by !== v) { if (this.server && by.human) (by.marks ||= new Map()).set(v.id, this.time); by.dmgDone += sh + hp; this.tally(by, 'damage', sh + hp); if (o.weapon) v.hitWith = o.weapon; if (by.human) (v.struck ||= new Map()).set(by.id, this.time); } if (v.human) this.tally(v, 'taken', sh + hp); if (v.emote) v.stopEmote(); const at = o.at || { x: v.x, y: v.y + 1.2, z: v.z };
     if (!o.storm) { this.fx.body(at, sh > 0 && hp <= 0, !!o.head); if (sh > 0 && v.sh <= 0) { this.fx.shieldPop({ x: v.x, y: v.y + 1, z: v.z }); audio.play('shieldbreak', { at: v, vol: .9, range: 60 }); } if (!v.downed && !(v.char.lod >= 1)) v.char.play(o.head ? 'hithead' : 'hit', { half: 'up', speed: 1.6, fade: .05, to: .7 }); }
     if (by?.human && v !== by) { this.to(by).hit({ x: at.x, y: at.y, z: at.z }, n, sh > 0, !!o.head, out, v); if (o.head && !v.dummy) { this.tally(by, 'headshots'); this.stat(by, 'headshots'); this.award(by, 'heads'); } } if (v.human) this.to(v).hurt(by, n, sh > 0, { storm: !!o.storm, fall: !!o.fall });
