@@ -14,6 +14,8 @@ export class Link {
   constructor(app) { this.app = app; this.state = 'off'; this.subs = new Set(); this.reset(); this.url = ''; this.error = ''; this.tries = 0; this.calls = new Map(); this.n = 0; setRemote((name, args) => this.call(name, args)); setInterval(() => this.beat(), 2000); }
   reset() { this.party = null; this.queue = null; this.players = 0; this.ping = 0; this.uid = ''; this.notice = ''; }
   get ready() { return this.state === 'on'; }
+  /** how many people have the game open right now, this one included. 0: not known (yet) */
+  get crowd() { return !this.ready ? 0 : this.rooms ? this.app.board?.crowd || 0 : this.players; }
   listen(f) { this.subs.add(f); return () => this.subs.delete(f); }
   changed() { for (const f of [...this.subs]) f(); }
   // ---------------------------------------------------------------- connecting
@@ -40,8 +42,8 @@ export class Link {
   side(uid, side) { this.send({ t: 'party', op: 'side', uid, side }); }
   /** the party sees which mode its leader has in mind */
   mode(mode = save.mode) { if (this.party?.leader === this.uid) this.send({ t: 'party', op: 'mode', mode }); }
-  /** fill off: only this party and bots */
-  go(mode) { this.sync(); this.send({ t: 'queue', mode, difficulty: save.settings.difficulty, bots: !save.settings.fill, ...(mode === 'studio' && { island: this.app.island?.data }) }); }
+  /** looks for other people first; AI players take the places that are left. fill off: nobody else comes into this team */
+  go(mode) { this.sync(); this.send({ t: 'queue', mode, fill: save.settings.fill, ...(mode === 'studio' && { island: this.app.island?.data }) }); }
   cancel() { this.send({ t: 'unqueue' }); }
   // ---------------------------------------------------------------- messages
   got(m) {
@@ -51,7 +53,7 @@ export class Link {
       case 'did': { const f = this.calls.get(m.id); this.calls.delete(m.id); if (m.profile) useProfile(m.profile); f?.(m.r); break; }
       case 'party': this.party = m.party ? { ...m.party, members: m.party.members.map(p => ({ ...p, me: p.uid === this.uid })) } : null; if (this.party && this.party.mode !== save.mode) this.mode(); this.changed(); break;
       case 'queue': this.queue = m.queue; this.changed(); break;
-      case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) this.changed(); } break; }
+      case 'pong': { this.ping = Math.round(performance.now() - this.pt); if (m.players !== this.players || !this.app.game) { const ch = m.players !== this.players; this.players = m.players; if (ch) { this.app.lobby?.crowd(); this.changed(); } } break; }
       case 'rows': this.app.board.hear(m); break;
       case 'said': this.app.comms.hear(m); break; case 'dance': this.app.lobby?.seen(m); break;
       case 'voice': this.app.comms.hearVoice(m); break;

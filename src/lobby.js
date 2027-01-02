@@ -8,7 +8,7 @@ import { BODY, COSMETICS, EMOTES, FRIENDS, MILESTONES, PASS, QUESTS, skinNo } fr
 import { costOf, save, persist, level, owns, act, road } from './save.js';
 import { season } from './seasons.js';
 import { pic, tickThumbs } from './thumbs.js';
-import { baseOf, frame, kindOf, ranksHTML, withOthers, withRank } from './pages.js';
+import { baseOf, crowdState, crowdText, frame, kindOf, ranksHTML, withOthers, withRank } from './pages.js';
 import { gridOf, inUse, keepPreset, nameTag, presetSheet, putOn, shuffle, wearPreset } from './lockerview.js';
 import { pickTier, slideTo } from './passview.js';
 import { ledgerHTML } from './careerview.js';
@@ -75,6 +75,8 @@ export class Lobby {
     const E = this.el, old = k => { const i = E.querySelector(k); return i && { v: i.value, on: document.activeElement === i, a: i.selectionStart }; }, f = old('#find'), top = this.drawn === this.tab ? E.querySelector('.sc')?.scrollTop : 0; E.dataset.tab = this.tab; E.classList.toggle('dimmed', ALONE.has(this.tab) && !this.plain); E.classList.toggle('still', this.drawn === this.tab); this.drawn = this.tab; E.innerHTML = frame(this); this.names = [...E.querySelectorAll('[data-at]')]; const s = E.querySelector('.sc'); if (s && top) s.scrollTop = top; const i = E.querySelector('#find'); if (f?.on && i) { i.focus(); i.setSelectionRange(f.a, f.a); } if (this.sheet?.redraw) this.sheet.redraw(); this.place();
   }
   /** the leaderboard has changed. several changes at once are drawn together */
+  /** the number of people online changes without drawing the page again */
+  crowd() { const e = this.el?.querySelector('.foot .pop'), N = this.app.net; if (!e) return; const k = crowdState(N), t = crowdText(N); if (e.dataset.k !== k) e.dataset.k = k; if (e.lastChild.textContent !== t) e.lastChild.textContent = t; }
   scores() { if (this.tab !== 'compete' || this.wdue) return; this.wdue = setTimeout(() => { this.wdue = 0; if (this.tab === 'compete' && this.world) boardDraw(this); }, 300); }
 
   // ---------------------------------------------------------------- sheets and drawers
@@ -96,7 +98,7 @@ export class Lobby {
   click(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset, say = n => audio.ui(n || 'ui_pick'); if (d.tab) { say('ui_tab'); this.close(); this.go(d.tab); }
     else if (d.slot) { say('ui_tab'); this.choose1(d.slot, d.nr); }
-    else if (d.set) { say('ui_tab'); this.set = d.set; this.drawn = ''; this.draw(); } else if (d.diff) { say(); save.settings.difficulty = d.diff; persist(); this.draw(); } else if (d.lane) { say('ui_tab'); this.lane = d.lane; this.draw(); } else if (d.q) { say('ui_tab'); this.qtab = d.q; this.drawn = ''; this.draw(); }
+    else if (d.set) { say('ui_tab'); this.set = d.set; this.drawn = ''; this.draw(); } else if (d.lane) { say('ui_tab'); this.lane = d.lane; this.draw(); } else if (d.q) { say('ui_tab'); this.qtab = d.q; this.drawn = ''; this.draw(); }
     else if (d.ranked) { say(); save.settings.ranked = d.ranked === '1'; this.choose(save.mode); this.draw(); } else if (d.m) { say(); this.choose(d.m); this.go('play'); } else if (d.step) { say('ui_step'); const l = kindOf(save.mode)[1]; this.choose(l[(l.indexOf(baseOf(save.mode)) + +d.step + l.length) % l.length]); this.draw(); }
     else if (d.cup) { if (this.cup === d.cup && !this.cupx) this.act('cupmore'); else { say(); this.cup = d.cup; this.draw(); } } else if (d.cups) { say('ui_step'); this.cupDir = +d.cups; this.cup = cupStep(this.cup, +d.cups); this.draw(); } else if (d.wb) { say(); this.wall = d.wb === 'all'; boardDraw(this); } else if (d.pick) { say(); const [slot, id] = d.pick.split(':'); this.pick = { slot, id }; this.dress(slot, id); this.draw(); }
     else if (d.tier) { say(); this.tier(+d.tier); } else if (d.page) { say('ui_step'); slideTo(this, +d.page * Math.max(1, (this.fits || 9) - 2), this.steps.length); this.draw(); } else if (d.look) { say(); const [s, id] = d.look.split(':'); this.tab = 'shop'; this.look1 = { s, id }; this.dress(s, id); this.draw(); }

@@ -1,7 +1,7 @@
 // Tournaments. A cup is three matches with the same players: every elimination and every good place is worth points, the points of all matches are added up,
 // and whoever leads the table at the end wins the prize of the day. All cups are open every day; like the item shop their prizes change at 8 pm.
 // Plain numbers and one small class that a match (game.js) carries along, so the browser, a hosting browser and the server use the same file.
-import { COSMETICS, MODES, priceOf } from './config.js';
+import { BOT_LEVEL, COSMETICS, MODES, priceOf } from './config.js';
 import { SHOP, nightOf } from './shop.js';
 
 /** what the cups are called in a profile, in the order of the page: first the ones for one player, then the teams */
@@ -9,7 +9,7 @@ export const CUPS = Object.values(MODES).filter(m => m.cup).map(m => m.event), c
 /** coins: for winning again after tonight's prize is won, for a prize that is already in the locker, for second and third, for the best third of the table */
 export const CUP_PAY = { again: 150, twice: 500, medal: 100, good: 50 };
 /** how good the AI players are, the same for everybody */
-export const CUP_LEVEL = 'medium';
+export const CUP_LEVEL = BOT_LEVEL;
 
 // ---------------------------------------------------------------- the prize of the day
 /** what is handed out: the things of the page itself (skins, pickaxes, gliders), and while there are only a few of them also the better pickaxes, back blings and gliders of the item shop. every cup gives away another one for free, and tomorrow they all move on. things that belong to one cup take turns there */

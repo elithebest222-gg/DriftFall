@@ -1,6 +1,7 @@
 // The leaderboard of the tournaments: real people, their names and the points they have today.
 // GitHub Pages cannot store anything, so the players' browsers keep the list together. Everybody has a copy. While somebody looks at it or plays a cup, their browser meets the
 // others at one well-known address: the first one there keeps the list and passes every change on, and when that browser closes, the next one takes over.
+// The same meeting place counts who is there: every open game stays connected to it, and the number stands at the bottom of the menu. It is a number, no names.
 // With login.json filled in, the results of logged-in players are also kept online (cloud.js), so they are there when nobody else is. A game server keeps the list by itself.
 import { MODES } from '../config.js';
 import { standings, worth } from '../cups.js';
@@ -11,8 +12,8 @@ import { Wire } from './mesh.js';
 import { Board, whole } from './scores.js';
 import { cleanName } from './wire.js';
 
-/** how many browsers one other serves at a time */
-export const SEATS = 50;
+/** how many browsers one other serves at a time. whoever finds no seat comes back now and then and is counted as well. AWAY: how often, in seconds */
+export const SEATS = 50, AWAY = 50;
 const KEY = 'driftfall.board', PLACE = 'board';
 /** the number under which this profile stands in the list. it says nothing about the person */
 export const myId = () => { if (!save.pid) { save.pid = newCode(12); persist(); } return save.pid; };
@@ -22,29 +23,31 @@ export function myName() { if (save.name !== 'You') return cleanName(save.name);
 /** the list in a browser, with its connection to the others */
 export class WorldBoard {
   constructor(app) {
-    this.app = app; let old = []; try { old = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* nothing kept, or storage blocked */ } this.board = new Board(old); this.state = 'off'; this.people = 0; this.wires = new Set(); this.wire = this.sign = this.mesh = this.run = null; this.until = this.next = this.tries = this.asked = 0; this.busy = false;
+    this.app = app; let old = []; try { old = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* nothing kept, or storage blocked */ } this.board = new Board(old); this.state = 'off'; this.people = 0; this.last = 0; this.seats = SEATS; this.away = new Map(); this.wires = new Set(); this.wire = this.sign = this.mesh = this.run = null; this.until = this.next = this.tries = this.asked = 0; this.busy = false;
     setInterval(() => this.tick(), 1000); addEventListener('pagehide', () => this.drop());
   }
   get listed() { return save.settings.listed; }
   get server() { return !!this.app.net.ws; }
   /** which entry is the player's own */
   get me() { return this.server ? this.app.net.uid : save.pid; }
-  /** somebody looks at the list or plays for it: stay connected for the next minute */
+  /** how many people have the game open. while the connection changes hands the last number stays for a moment. 0: not known */
+  get crowd() { return this.state === 'on' ? this.people : Date.now() - this.last < 45000 ? this.people : 0; }
+  /** somebody looks at the list or plays for it: get the newest results */
   need() { this.until = Date.now() + 60000; if (!this.wire && !this.sign && !this.busy && Date.now() >= this.next) this.tick(); this.online(); }
-  changed() { this.app.lobby?.scores(); }
+  changed() { this.app.lobby?.scores(); this.app.lobby?.crowd(); }
   store() { clearTimeout(this.timer); this.timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.board.rows)); } catch { /* storage blocked: the list lasts for this visit */ } }, 400); }
   /** news from anywhere. returns what was new */
   take(rows) { const out = this.board.put(rows); if (out.length) { this.store(); this.changed(); } return out; }
 
   // ---------------------------------------------------------------- the others
   tick() {
-    const N = this.app.net, now = Date.now(), want = now < this.until || !!this.run; if (this.run && now - this.run.at > 240000) this.post(this.run, true); if (this.server) { this.state = N.ready ? this.people ? 'on' : 'connecting' : 'off'; if (want && N.ready && now > this.asked) { this.asked = now + 25000; N.send({ t: 'board' }); } return; }
+    const N = this.app.net, now = Date.now(); this.app.lobby?.crowd(); if (this.run && now - this.run.at > 240000) this.post(this.run, true); if (this.server) { this.state = N.ready ? this.people ? 'on' : 'connecting' : 'off'; if ((now < this.until || this.run) && N.ready && now > this.asked) { this.asked = now + 25000; N.send({ t: 'board' }); } return; }
     const mesh = N.rooms?.mesh || null; if (mesh !== this.mesh) { this.drop(); this.mesh = mesh; this.next = 0; } if (!mesh?.peer || !N.ready) { this.set(N.state === 'connecting' ? 'connecting' : 'off'); return; }
-    if (this.sign) { for (const w of [...this.wires]) if (now - w.heard > 40000) w.kill(); if (!want && !this.wires.size) this.drop(); return; }
-    if (this.wire) { if (!want) { this.drop(); return; } if (now - this.wire.heard > 16000) { this.wire.kill(); return; } if (now > this.wire.ping) { this.wire.ping = now + 5000; this.wire.send('{"t":"ping"}'); } return; }
-    if (want && !this.busy && now >= this.next) this.connect(mesh);
+    if (this.sign) { for (const w of [...this.wires]) if (now - w.heard > 40000) w.kill(); this.heads(); return; }
+    if (this.wire) { if (now - this.wire.heard > 16000) { this.wire.kill(); return; } if (now > this.wire.ping) { this.wire.ping = now + 5000; this.wire.send('{"t":"ping"}'); } return; }
+    if (!this.busy && now >= this.next) this.connect(mesh);
   }
-  set(state, people = state === 'on' ? this.people : 0) { if (state === this.state && people === this.people) return; this.state = state; this.people = people; this.changed(); }
+  set(state, people = this.people) { if (state === 'on') this.last = Date.now(); if (state === this.state && people === this.people) return; this.state = state; this.people = people; this.changed(); }
   async connect(mesh) {
     this.busy = true; this.set('connecting'); const ours = () => this.mesh === mesh && !mesh.dead; let ok = false; try {
       let w = null; try { w = await mesh.reach(PLACE, 8000); } catch (e) { if (e.message !== 'gone') throw e; } if (!ours()) { w?.kill(); return; }
@@ -56,21 +59,23 @@ export class WorldBoard {
   /** the own entries stay here if the player does not want to be on the list */
   mail(rows = this.board.rows) { const me = save.pid; return JSON.stringify({ t: 'rows', rows: this.listed ? rows : rows.filter(r => r.id !== me), n: this.people }); }
   join(w) {
-    this.wire = w; w.heard = Date.now(); w.ping = 0; let full = false; w.onmessage = s => { w.heard = Date.now(); const m = this.read(s); if (!m) return; this.tries = 0; if (m.full) full = true; if (Array.isArray(m.rows)) this.take(m.rows); this.set('on', whole(m.n, 1, 999) ? m.n : this.people || 2); };
-    w.onclose = () => { if (this.wire !== w) return; this.wire = null; if (full) { this.later(50000); return; } this.set('connecting'); this.later(900); }; w.send(this.mail());
+    this.wire = w; w.heard = Date.now(); w.ping = 0; let full = 0; w.onmessage = s => { w.heard = Date.now(); const m = this.read(s); if (!m) return; this.tries = 0; if (m.full) full = whole(m.wait, 1, 3600) ? m.wait : AWAY; if (Array.isArray(m.rows)) this.take(m.rows); this.set('on', whole(m.n, 1, 999) ? m.n : this.people || 2); };
+    w.onclose = () => { if (this.wire !== w) return; this.wire = null; if (full) { this.last = Date.now() + full * 1500; this.later(full * 1000); return; } this.set('connecting'); this.later(900); }; w.send(this.mail());
   }
   read(s) { try { const m = JSON.parse(s); return m && typeof m === 'object' ? m : null; } catch { return null; } }
   /** this browser keeps the list: everybody else connects here */
   keep(sign) {
-    this.sign = sign; this.tries = 0; this.set('on', 1); const count = () => { this.set('on', this.wires.size + 1); this.tell('{"t":"n","n":' + this.people + '}'); };
+    this.sign = sign; this.tries = 0; this.away.clear(); this.set('on', 1);
     sign.on('connection', c => { const w = new Wire(c); w.heard = Date.now(); let left = 60, at = w.heard; c.on('open', () => {
-      if (this.sign !== sign) { w.kill(); return; } if (this.wires.size >= SEATS) { w.send(JSON.stringify({ t: 'rows', rows: this.board.rows, n: this.people, full: true })); setTimeout(() => w.kill(), 2500); return; }
-      this.wires.add(w); w.onclose = () => { if (this.wires.delete(w) && this.sign === sign) count(); };
-      w.onmessage = s => { const now = Date.now(); left = Math.min(60, left + (now - at) * .004); at = w.heard = now; if (--left < 0 || s.length > 4e5) { w.kill(); return; } const m = this.read(s); if (m?.t === 'ping') w.send('{"t":"n","n":' + this.people + '}'); else if (m?.t === 'rows') { const out = this.take(m.rows); if (!w.met) { w.met = true; w.send(this.mail()); count(); } if (out.length) this.tell(this.mail(out), w); } };
+      if (this.sign !== sign) { w.kill(); return; } if (this.wires.size >= this.seats) { const wait = Math.max(AWAY, this.away.size); this.away.set(c.peer, Date.now() + wait * 1500 + 20000); this.heads(); w.send(JSON.stringify({ t: 'rows', rows: this.board.rows, n: this.people, full: true, wait })); setTimeout(() => w.kill(), 2500); return; }
+      this.wires.add(w); this.away.delete(c.peer); w.onclose = () => { if (this.wires.delete(w) && this.sign === sign) this.heads(); };
+      w.onmessage = s => { const now = Date.now(); left = Math.min(60, left + (now - at) * .004); at = w.heard = now; if (--left < 0 || s.length > 4e5) { w.kill(); return; } const m = this.read(s); if (m?.t === 'ping') w.send('{"t":"n","n":' + this.people + '}'); else if (m?.t === 'rows') { const out = this.take(m.rows); if (!w.met) { w.met = true; w.send(this.mail()); this.heads(); } if (out.length) this.tell(this.mail(out), w); } };
     }); });
     let tries = 0; sign.on('open', () => { tries = 0; }); sign.on('disconnected', () => { setTimeout(() => { if (this.sign === sign && sign.disconnected && !sign.destroyed) try { sign.reconnect(); } catch { /* tried again at the next drop */ } }, Math.min(20000, 700 * 1.8 ** tries++)); });
     sign.on('error', e => { if (e.type === 'unavailable-id' && this.sign === sign) { this.drop(); this.next = Date.now() + 1000; } }); sign.on('close', () => { if (this.sign === sign) { this.drop(); this.later(); } });   // the address went to somebody else while this browser was away
   }
+  /** everybody with a seat, those who come back now and then, and this browser itself */
+  heads() { const now = Date.now(); for (const [k, t] of this.away) if (now > t) this.away.delete(k); const n = 1 + this.away.size + [...this.wires].filter(w => w.met).length; if (n !== this.people || this.state !== 'on') { this.set('on', n); this.tell('{"t":"n","n":' + n + '}'); } }
   tell(s, but = null) { for (const w of this.wires) if (w !== but) w.send(s); }
   drop() { const { wire, sign, wires } = this; this.wire = this.sign = null; this.wires = new Set(); if (wire) wire.kill(); for (const w of wires) w.kill(); sign?.destroy(); if (this.state !== 'off') this.set('off'); }
   /** from a game server */
